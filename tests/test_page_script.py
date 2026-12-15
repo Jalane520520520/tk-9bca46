@@ -237,6 +237,36 @@ class QuickReport(PageScript):
         self.assertEqual((self.p.input_value("[name=date_from]"), self.p.input_value("[name=date_to]")),
                          (f"{today - datetime.timedelta(days=6):%Y/%m/%d}", f"{today:%Y/%m/%d}"))
 
+    def set_decimals(self, value):
+        self.p.evaluate("""v => { var s = document.querySelector('[name=decimals]'); s.value = v;
+            s.dispatchEvent(new Event('change', {bubbles: true})); }""", value)
+
+    def test_a_report_saved_on_the_page_with_whole_numbers_prints_whole_numbers(self):
+        quick.save([])
+        self.p.reload()
+        self.ready()
+        self.set_decimals("0")
+        self.p.click("#qadd")
+        with self.p.expect_response("**/quick/save"):
+            self.p.press("#qs .q.new input", "Enter")
+        self.set_decimals("2")
+        with self.p.expect_response("**/quick/print") as got:
+            self.p.click("#qs .q .nm")
+        self.assertTrue(got.value.json()["ok"], got.value.json())
+        self.p.wait_for_timeout(900)
+        self.assertEqual(self.rows(), ([], []))
+        self.assertEqual(self.p.input_value("[name=decimals]"), "0")
+
+    def test_an_older_card_prints_and_shows_two_decimals(self):
+        self.set_decimals("0")
+        self.click_card(period="latest")
+        self.set_decimals("0")
+        with self.p.expect_response("**/quick/print"):
+            self.p.click("#qs .q .nm")
+        self.p.wait_for_timeout(900)
+        self.assertEqual(self.rows(), (["4.80"], ["4.80"]))
+        self.assertEqual(self.p.input_value("[name=decimals]"), "2")
+
     def test_a_saved_date_that_cannot_be_read_says_so_and_prints_nothing(self):
         made = self.click_card(**{"from": "2026/13/01", "to": "2026/13/07"})
         self.assertFalse(made["ok"])

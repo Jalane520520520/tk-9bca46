@@ -46,6 +46,8 @@ def clean_card(c) -> Optional[dict]:
         out["color"] = int(c.get("color", 0)) % NCOL
     except (TypeError, ValueError):
         out["color"] = 0
+    if str(c.get("decimals")) in ("0", "2"):
+        out["decimals"] = str(c["decimals"])
     if out["period"] == "range":
         out["from"], out["to"] = _s(c.get("from"), 10), _s(c.get("to"), 10)
         if c.get("with_time"):
@@ -79,6 +81,8 @@ def parse_day(text):
 def card_form(card: dict, today: Optional[datetime.date] = None) -> Dict[str, list]:
     f = {"db": [card.get("db", "")], "machine": list(card["m"]), "item": list(card.get("items") or []),
          "period": [card.get("period", "latest")]}
+    if card.get("decimals"):
+        f["decimals"] = [card["decimals"]]
     if card.get("period") == "range":
         today = today or datetime.date.today()
         raw = [card.get("from", ""), card.get("to", "")]

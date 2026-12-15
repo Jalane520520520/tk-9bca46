@@ -202,6 +202,7 @@ QUICK_JS = r"""
     var per = (q('input[name=period]:checked')[0] || {}).value || 'latest', s = {
       db: (form.querySelector('[name=db]') || {}).value || '', m: ticked(),
       items: q('input[name=item]:checked').map(function (b) { return b.value; }), period: per };
+    if (form.decimals) s.decimals = form.decimals.value;
     if (per === 'range') { s.from = form.date_from.value; s.to = form.date_to.value;
       if (form.with_time.checked) { s.with_time = true; s.time_from = form.time_from.value; s.time_to = form.time_to.value; } }
     return s; }
@@ -246,6 +247,7 @@ QUICK_JS = r"""
     var it = c.items && c.items.length ? c.items : DEF_ITEMS;
     q('input[name=item]').forEach(function (b) { b.checked = it.indexOf(b.value) >= 0; });
     q('input[name=period]').forEach(function (r) { r.checked = r.value === (c.period || 'latest'); });
+    if (form.decimals) form.decimals.value = c.decimals || '2';   // 以前存的没记位数，打出来是两位小数
     if (t) { form.with_time.checked = !!t.with_time;
       ['date_from', 'date_to', 'time_from', 'time_to'].forEach(function (k) { form[k].value = t[k]; }); }
     form.dispatchEvent(new Event('change')); }

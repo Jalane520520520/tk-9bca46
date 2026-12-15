@@ -176,6 +176,11 @@ class CardForm(unittest.TestCase):
         f = quick.card_form(c, today=self.TODAY)
         self.assertEqual((f["date_from"], f["date_to"]), (["2026-12-20"], ["2026-12-20"]))
 
+    def test_the_decimals_setting_is_kept_and_anything_else_is_dropped(self):
+        for saved, sent in (("0", ["0"]), ("2", ["2"]), (0, ["0"]), ("7", None), (None, None)):
+            with self.subTest(saved=saved):
+                self.assertEqual(quick.card_form(quick.clean_card(card(decimals=saved))).get("decimals"), sent)
+
     def test_the_slash_days_the_page_saves_keep_their_length(self):
         c = quick.clean_card(card(period="range", **{"from": "2026/11/01", "to": "2026/11/06"}))
         f = quick.card_form(c, today=self.TODAY)
