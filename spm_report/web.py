@@ -1394,7 +1394,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _do_POST(self):
         u = urllib.parse.urlparse(self.path)
-        f = self._form()
+        try:
+            f = self._form()
+        except UnicodeDecodeError:
+            return self._send(page("提交的内容无法识别，请刷新页面后重试。"), 400)
         if u.path == "/setup":
             if not auth.needs_setup():
                 return self._send(login_page(ok="管理员密码已设置，请直接登录"))

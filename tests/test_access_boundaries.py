@@ -1105,7 +1105,7 @@ class Notify(unittest.TestCase):
         fake.Tk = mock.Mock(side_effect=RuntimeError("no display"))
         with mock.patch.dict(os.environ, {"SPM_NO_GUI": "0"}), mock.patch.dict(sys.modules, {"tkinter": fake}), \
                 mock.patch("builtins.input") as inp, contextlib.redirect_stdout(out):
-            self.assertIsNone(lic.notify("原因 " + A, folder))
+            self.assertIs(lic.notify("原因 " + A, folder), False)
         text = "无法打开安装证书窗口：RuntimeError: no display\n原因 " + A + "\n"
         self.assertEqual((folder / "弹窗错误.txt").read_text("utf-8"), text)
         self.assertEqual(out.getvalue(), text + "\n")

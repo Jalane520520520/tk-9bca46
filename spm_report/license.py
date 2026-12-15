@@ -334,6 +334,7 @@ def notify(why: str, folder: Optional[Path] = None) -> bool:
             input("请将上方机器码发送给供应商，按回车键关闭")
         except Exception:
             pass
+        return False
 
 
 def check_reset(raw: bytes, machine: Optional[str] = None, public_key_b64: Optional[str] = None) -> dict:

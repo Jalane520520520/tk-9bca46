@@ -37,6 +37,8 @@ def main(argv=None) -> int:
         if a.list_databases:
             print("\n".join(source.list_databases()))
         elif a.check:
+            if not hasattr(source, "check"):
+                ap.error("--check 只能用于 SQL 数据源，当前数据源不支持")
             for line in source.check(a.database or "master"):
                 print(line)
         elif a.list_machines:
