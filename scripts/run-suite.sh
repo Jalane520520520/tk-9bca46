@@ -10,7 +10,7 @@
 #   test_build_on_mac  test_pyinstaller_flags_match_ps1 \
 #                      test_iscc_builds_test_installer needs the git-ignored ci/lic folder
 #   test_clean_script  test_source_zip_keeps_it_outside_the_app   needs ci/lic
-#   test_skeleton      test_picture_box_fixed_and_common_formats  imports pymupdf, not in uv.lock
+#   test_skeleton_designs  test_picture_box_fixed_and_common_formats  imports pymupdf, not in uv.lock
 #   tools/test_build_on_wuying  test_pack_ships_installer_script  imports gitee_ship (outside the folder)
 #   test_operator_db   test_operator_picture_request_cannot_name_another_database   imports PIXEL from
 #                      test_per_database, which imports pypdf (ticket 30's test; needs a ticket)
@@ -26,7 +26,7 @@ exec "${PYTHON:-python}" -m pytest -q -p netguard -p nolic -p requireui \
   --deselect tests/test_build_on_mac.py::SameStepsAsWuying::test_pyinstaller_flags_match_ps1 \
   --deselect tests/test_build_on_mac.py::SameStepsAsWuying::test_iscc_builds_test_installer \
   --deselect tests/test_clean_script.py::NeverInTheClientPackage::test_source_zip_keeps_it_outside_the_app \
-  --deselect tests/test_skeleton.py::Oct10EveningTest::test_picture_box_fixed_and_common_formats \
+  --deselect tests/test_skeleton_designs.py::Oct10EveningTest::test_picture_box_fixed_and_common_formats \
   --deselect tools/test_build_on_wuying.py::ReleaseBuild::test_pack_ships_installer_script \
   --deselect tests/test_operator_db.py::OperatorDbTest::test_operator_picture_request_cannot_name_another_database \
   "$@"

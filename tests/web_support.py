@@ -1,0 +1,125 @@
+import datetime
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from spm_report import quick, ui_settings, web
+from spm_report.config import ReportConfig, Settings
+from spm_report.model import Machine, Reading
+from spm_report.sources.sql import DbError
+
+D = datetime.datetime
+
+
+def png(w, h):
+    raw = b"".join(b"\x00" + b"\xff\x00\x00" * w for _ in range(h))
+
+    def chunk(kind, data):
+        body = struct.pack(">I", len(data)) + kind + data
+        return body + struct.pack(">I", zlib.crc32(kind + data))
+
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw))
+        + chunk(b"IEND", b"")
+    )
+
+
+def vel(value, at, point="P1", name="驱动端"):
+    return Reading(point, name, "速度 RMS", value, "mm/sec", at)
+
+
+VELOCITY = [
+    {
+        "kind": 2,
+        "assignment": 2,
+        "name": "振动速度",
+        "reason": "",
+        "values": [
+            {
+                "key": "k1",
+                "label": "速度 RMS",
+                "unit": "mm/sec",
+                "supported": True,
+                "reason": "",
+            }
+        ],
+    }
+]
+
+
+class Src:
+    def __init__(self, catalog=None, readings=None, machines=None, bad=()):
+        self.machines = machines or {
+            "db1": [
+                Machine("1", "M-1", "泵一"),
+                Machine("2", "M-2", "泵二", "一号站"),
+            ],
+            "db2": [Machine("9", "M-9", "别库")],
+        }
+        self.by_no = (
+            readings
+            if readings is not None
+            else {
+                "M-1": [
+                    vel(3.5, D(2026, 11, 20, 9, 30)),
+                    vel(4.0, D(2026, 11, 25, 9, 30)),
+                ],
+                "M-2": [vel(1.0, D(2026, 11, 25, 9, 30))],
+                "M-9": [vel(1.0, D(2026, 11, 25, 9, 30))],
+            }
+        )
+        self.catalog = VELOCITY if catalog is None else catalog
+        self.bad = set(bad)
+        self.asked = []
+
+    def list_databases(self):
+        return list(self.machines)
+
+    def list_machines(self, db):
+        self.asked.append(db)
+        if db in self.bad:
+            raise DbError("没有权限")
+        return self.machines[db]
+
+    def readings(self, db, m):
+        return self.by_no.get(m.no, [])
+
+    def measurement_catalog(self, db):
+        return self.catalog
+
+
+def F(db="db1", machine=("M-1",), item=("速度 RMS",), **extra):
+    f = {"db": [db], "machine": list(machine), "item": list(item)}
+    for k, v in extra.items():
+        f[k] = v if isinstance(v, list) else [v]
+    return f
+
+
+class Web(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        (self.tmp / "pics").mkdir()
+        self.src = Src()
+        old = dict(web.STATE)
+        web.STATE["source"] = self.src
+        web.STATE["settings"] = Settings(output_dir=self.tmp / "out")
+        web.STATE.pop("made", None)
+        self.addCleanup(lambda: (web.STATE.clear(), web.STATE.update(old)))
+        for p in (
+            mock.patch.object(ui_settings, "PATH", self.tmp / "ui.json"),
+            mock.patch.object(
+                web,
+                "load_report",
+                lambda: ReportConfig(picture_dir=self.tmp / "pics"),
+            ),
+            mock.patch.object(quick, "last", lambda name: {}),
+        ):
+            p.start()
+            self.addCleanup(p.stop)

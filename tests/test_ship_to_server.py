@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import ship_mac
 import ship_to_server as ship
 
 EXE = ship.NAME + ".exe"
@@ -210,7 +211,7 @@ class Mac:
         app, out = tmp_path / "app", tmp_path / "out"
         dist = app / "dist" / ship.NAME
         for p, text in {
-            app / "spm_report/license.py": f"KEY = '{ship.RELEASE_PUB}'",
+            app / "spm_report/license.py": f"KEY = '{ship_mac.RELEASE_PUB}'",
             app / "run_web.py": "",
             app / "spm.ico": "",
             dist / EXE: "exe",
@@ -220,13 +221,13 @@ class Mac:
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text)
         for name, value in {"APP": app, "DIST": dist, "OUT": out}.items():
-            monkeypatch.setattr(ship, name, value)
-        (out / "built_from.sig").write_text(ship.source_hash())
+            monkeypatch.setattr(ship_mac, name, value)
+        (out / "built_from.sig").write_text(ship_mac.source_hash())
         self.address, self.relay_works = "192.0.2.7\n", True
         self.web, self.ssh = ["sleep", "60"], ["sleep", "60"]
         self.children = []
         monkeypatch.setattr(
-            ship,
+            ship_mac,
             "subprocess",
             SimpleNamespace(
                 run=self.run, Popen=self.popen, DEVNULL=subprocess.DEVNULL
@@ -236,7 +237,7 @@ class Mac:
     def run(self, command, **_):
         answer = {
             "rsync": "",
-            "ssh-keygen": ship.RELAY_KEY,
+            "ssh-keygen": ship_mac.RELAY_KEY,
             "ipconfig": self.address,
         }
         if command[0] == "aliyun":
@@ -276,7 +277,7 @@ class Mac:
         return child
 
     def ship(self):
-        ship.ship(
+        ship_mac.ship(
             SimpleNamespace(
                 install=False, backup=None, full=False, source=Path("unused")
             )

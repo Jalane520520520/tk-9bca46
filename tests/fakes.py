@@ -5,4 +5,4 @@ here so new tests do not copy it. Two machines in `db1`, one in `db2`, and the
 reading item is "速度 RMS".
 """
 
-from tests.test_web_boundaries import Src, vel  # noqa: F401
+from tests.web_support import Src, vel  # noqa: F401

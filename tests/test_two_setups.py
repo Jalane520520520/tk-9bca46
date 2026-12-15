@@ -23,7 +23,7 @@ from spm_report.render_report import (
     wrap_text,
 )
 from tests.records import record
-from tests.test_rows_per_point import form, source
+from tests.rows_per_point_support import form, source
 
 FAST, SLOW = "5000 Hz, 6400 线数,加速度", "1000 Hz, 1600 线数,速度"
 LONG = (

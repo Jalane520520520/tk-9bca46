@@ -12,7 +12,7 @@ from spm_report import ui_settings, web
 from spm_report.config import ReportConfig
 from spm_report.model import Machine
 from spm_report.render_word import find_picture, save_picture
-from tests.test_rows_per_point import form, source
+from tests.rows_per_point_support import form, source
 
 TODAY = {"速度 RMS": {"预警": 4.0}}
 

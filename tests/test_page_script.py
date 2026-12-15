@@ -10,7 +10,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, quick, ui_settings, web
 from spm_report.model import Machine
-from tests import test_web_boundaries as wb
+from tests import web_support as wb
 
 try:
     from playwright.sync_api import sync_playwright
