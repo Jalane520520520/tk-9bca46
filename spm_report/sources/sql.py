@@ -355,9 +355,10 @@ class SqlSource:
                     got = True
             for r in meas.get(int(p["point_id"]), {}).values():
                 fields, vals = read_record(r["symcache"], str(r.get("tech_name") or ""))
+                setup = str(r.get("tech_name") or "").strip() or f"测量技术 {r['assignment']}"
                 for vkey, label, unit in fields:
                     rows.append(Reading(str(p["point_no"]), str(p["point_name"] or ""), label,
-                                        vals.get(vkey), unit, r["measured_at"]))
+                                        vals.get(vkey), unit, r["measured_at"], setup=setup))
                     got = True
             if not got:
                 rows.append(Reading(str(p["point_no"]), str(p["point_name"] or ""), "", None, "", None))

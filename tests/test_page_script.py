@@ -3,12 +3,14 @@ import json
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, quick, ui_settings, web  # noqa: E402
+from spm_report.model import Machine  # noqa: E402
 from tests import test_web_boundaries as wb  # noqa: E402
 
 try:
@@ -73,7 +75,7 @@ class PageScript(unittest.TestCase):
 
     def saved(self, no=None):
         ui = ui_settings.load()
-        return (ui["thresholds"] if no is None else ui["device_thresholds"][no])["速度 RMS"].get("预警")
+        return (ui["thresholds"] if no is None else ui_settings.device_map(ui, "db1")[no])["速度 RMS"].get("预警")
 
 
 class TypedLimits(PageScript):
@@ -135,6 +137,56 @@ class TypedLimits(PageScript):
         self.p.select_option("#thfor", "")
         self.assertEqual(self.p.input_value(WARN), "4.6")
         self.assertNotIn("请填数字", self.message())
+
+
+class LimitsPerDatabase(PageScript):
+    def setUp(self):
+        super().setUp()
+        src = web.STATE["source"]
+        src.machines["db2"] = [Machine("9", "M-1", "别库同号")]
+        self.type_limit("4.6")
+        self.p.select_option("#thfor", "M-1")
+        self.type_limit("3")
+        self.p.locator(WARN).blur()
+
+    def switch(self, db):
+        with self.p.expect_response("**/devices"):
+            self.p.select_option("#dbsel", db)
+        self.p.wait_for_timeout(1500)
+
+    def limits(self, db):
+        return ui_settings.load()["db_device_thresholds"].get(db)
+
+    def test_switching_the_database_does_not_carry_limits_over(self):
+        self.switch("db2")
+        self.assertFalse(self.limits("db2"))
+        self.assertEqual(self.p.evaluate("Object.keys(JSON.parse(document.getElementById('thall').value))"), [""])
+
+    def test_a_slow_database_does_not_get_the_old_limits_either(self):
+        real = web._db_section
+
+        def slow(*a, **k):
+            time.sleep(1)
+            return real(*a, **k)
+        with mock.patch.object(web, "_db_section", slow):
+            self.switch("db2")
+        self.assertFalse(self.limits("db2"))
+        self.assertEqual(self.limits("db1")["M-1"]["速度 RMS"]["预警"], 3)
+
+    def test_a_database_that_cannot_be_read_does_not_get_the_old_limits(self):
+        web.STATE["source"].bad.add("db2")
+        self.switch("db2")
+        self.assertFalse(self.limits("db2"))
+
+    def test_each_database_gets_its_own_limit_back(self):
+        self.switch("db2")
+        self.p.select_option("#thfor", "M-1")
+        self.assertEqual(self.p.input_value(WARN), "4.6")
+        self.type_limit("9")
+        self.switch("db1")
+        self.p.select_option("#thfor", "M-1")
+        self.assertEqual(self.p.input_value(WARN), "3")
+        self.assertEqual((self.limits("db1")["M-1"]["速度 RMS"]["预警"], self.limits("db2")["M-1"]["速度 RMS"]["预警"]), (3, 9))
 
 
 class QuickReport(PageScript):

@@ -1026,7 +1026,7 @@ class AdminSettings(Web):
         saved = json.loads((self.tmp / "ui.json").read_text("utf-8"))
         self.assertEqual(saved["title"], "我的 表头")
         self.assertEqual(saved["thresholds"]["速度 RMS"], {"正常": 1.0, "停机": 3.0})
-        self.assertEqual(saved["device_thresholds"]["M-1"]["HDm"], {"正常": 5.0})
+        self.assertEqual(saved["db_device_thresholds"][""]["M-1"]["HDm"], {"正常": 5.0})
         self.assertEqual(ui_settings.load()["title"], "我的 表头")
 
     def test_a_blank_title_is_saved_blank(self):

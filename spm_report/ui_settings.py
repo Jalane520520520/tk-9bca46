@@ -28,12 +28,22 @@ def load(path: Optional[Path] = None) -> dict:
         per = saved.get("device_thresholds")
         if isinstance(per, dict):
             data["device_thresholds"] = {str(no): clean_thresholds(th) for no, th in per.items() if isinstance(th, dict)}
+        by_db = saved.get("db_device_thresholds")
+        if isinstance(by_db, dict):
+            data["db_device_thresholds"] = {str(db): {str(no): clean_thresholds(th) for no, th in m.items() if isinstance(th, dict)}
+                                            for db, m in by_db.items() if isinstance(m, dict)}
     data.setdefault("device_thresholds", {})
+    data.setdefault("db_device_thresholds", {})
     return data
 
 
-def for_device(ui: dict, no: str) -> dict:
-    return ui.get("device_thresholds", {}).get(no, ui["thresholds"])
+def device_map(ui: dict, db: str) -> dict:
+    """某个库里各设备的限值。这个库还没存过，就是原来那份（device_thresholds，旧版也读它）；存过之后只认自己的。"""
+    return ui["db_device_thresholds"][db] if db in ui.get("db_device_thresholds", {}) else ui.get("device_thresholds", {})
+
+
+def for_device(ui: dict, no: str, db: str = "") -> dict:
+    return device_map(ui, db).get(no, ui["thresholds"])
 
 
 def clean_thresholds(th) -> dict:

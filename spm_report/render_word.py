@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import datetime
+import hashlib
 import io
+import urllib.parse
 from pathlib import Path
 from typing import List, Optional
 
@@ -129,11 +131,25 @@ def small(p, text, size=8, color=GREY, font="宋体"):
 PICTURE_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff")
 
 
-def find_picture(folder: Path, machine_no: str) -> Optional[Path]:
-    for ext in PICTURE_EXTS:
-        f = folder / f"{machine_no}{ext}"
-        if f.exists():
-            return f
+def _safe(name: str, keep: int = 80) -> str:
+    """库名、设备号当文件名用：把 / : .. 之类都转成 %xx，过长的用摘要。"""
+    q = urllib.parse.quote(name, safe="")
+    if len(q) > keep:
+        q = hashlib.sha1(name.encode("utf-8")).hexdigest()[:20]
+    return q.replace(".", "%2E") if q.strip(".") == "" or q.endswith(".") else q
+
+
+def picture_folder(folder: Path, db: str) -> Path:
+    return folder / f"db-{_safe(db)}"
+
+
+def find_picture(folder: Path, machine_no: str, db: str = "") -> Optional[Path]:
+    # 先找本库自己的图；没有就用原来放在图片文件夹里的那张（旧版也读它），所以各库一开始都有今天的图
+    for where, name in [(picture_folder(folder, db), _safe(machine_no)), (folder, machine_no)]:
+        for ext in PICTURE_EXTS:
+            f = where / f"{name}{ext}"
+            if f.exists():
+                return f
     return None
 
 
@@ -149,6 +165,16 @@ def upright_picture(path: Path) -> Optional[bytes]:
             return out.getvalue()
     except Exception:
         return None
+
+
+def save_picture(folder: Path, db: str, machine_no: str, ext: str, data: bytes) -> Path:
+    where = picture_folder(folder, db)
+    where.mkdir(parents=True, exist_ok=True)
+    for old_ext in PICTURE_EXTS:
+        (where / f"{_safe(machine_no)}{old_ext}").unlink(missing_ok=True)
+    out = where / f"{_safe(machine_no)}{ext}"
+    out.write_bytes(data)
+    return out
 
 
 def build(machine: Machine, rows: List[Reading], cfg: ReportConfig, out_path: Path,
@@ -213,7 +239,7 @@ def build(machine: Machine, rows: List[Reading], cfg: ReportConfig, out_path: Pa
     box.alignment = WD_TABLE_ALIGNMENT.CENTER
     c0 = box.rows[0].cells[0]
     p = setcell(c0, "")
-    pic = find_picture(cfg.picture_dir, machine.no)
+    pic = find_picture(cfg.picture_dir, machine.no, machine.db)
     if pic:
         p.add_run().add_picture(str(pic), width=Cm(16))
     else:

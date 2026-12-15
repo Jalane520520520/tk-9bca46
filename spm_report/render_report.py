@@ -134,7 +134,9 @@ def row_lines(row: Sequence[str], dense: bool) -> int:
 
 def row_twips(row: Sequence[str], dense: bool) -> int:
     size = ROW_SIZE[dense]
-    return ROW_TW[dense] + (row_lines(row, dense) - 1) * _line_tw(size - 1)
+    # 测量技术列用正文字号，行距比名称列大；折到三行以上，只按名称列的行距算会让文字压到下一行（两行还放得下）
+    n = max([0] + [len(wrap_text(v, WIDTHS[j], size)) for j, v in enumerate(row) if v and j != 1])
+    return max(ROW_TW[dense] + (row_lines(row, dense) - 1) * _line_tw(size - 1), n * _line_tw(size) if n > 2 else 0)
 
 
 def fmt2(v: Optional[float], decimals: int = 2) -> str:
@@ -197,9 +199,10 @@ def table_rows(readings: Iterable[Reading], items: Sequence[str], decimals: int 
             unit = units.get(label, "")
             found = sorted(by_point[point].get(label, []),
                            key=lambda r: r.measured_at or datetime.datetime.min, reverse=True)
-            if not every:
-                found = found[:1]
-            for r in found or [None]:
+            setups = list(dict.fromkeys(r.setup for r in found))
+            groups = [[r for r in found if r.setup == s] for s in setups] if len(setups) > 1 else [found]
+            for r in [r for g in groups for r in (g if every else g[:1])] or [None]:
+                shown_label = f"{label}（{r.setup}）" if r and r.setup and len(setups) > 1 else label
                 if r is None:
                     value = NO_DATA
                 elif r.value is None:
@@ -212,11 +215,11 @@ def table_rows(readings: Iterable[Reading], items: Sequence[str], decimals: int 
                         shown = r.value
                     if over_limit(label, shown, thresholds):
                         value += " " + WARN
-                rows.append([point if first else "", names[point] if first else "", label, unit,
+                rows.append([point if first else "", names[point] if first else "", shown_label, unit,
                              value, fmt_time(r.measured_at if r else None)])
                 first = False
-                if value.endswith(WARN) and (point, label) not in [a[:2] for a in alarms]:
-                    alarms.append((point, label, unit, value))
+                if value.endswith(WARN) and (point, shown_label) not in [a[:2] for a in alarms]:
+                    alarms.append((point, shown_label, unit, value))
     if alarms:
         rows.append([""] * len(COLS))
         rows.append([ALARM_TITLE, f"共 {len(alarms)} 项", "", "", "", ""])
@@ -277,7 +280,7 @@ def _device_page(doc, machine: Machine, rows: List[List[str]], cfg: ReportConfig
     cell = box.rows[0].cells[0]
     cell.width = Cm(17.4)
     p = setcell(cell, "")
-    pic = find_picture(cfg.picture_dir, machine.no)
+    pic = find_picture(cfg.picture_dir, machine.no, machine.db)
     height = _TEXT_LINE
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     if pic:

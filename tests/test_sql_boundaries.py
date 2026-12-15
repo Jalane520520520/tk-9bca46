@@ -363,7 +363,7 @@ class Readings(unittest.TestCase):
         return FakePyodbc({
             "SELECT p": (["point_id", "point_no", "point_name"],
                          [(1, "A-01", "高速轴"), ("2", "A-02", None), (3, "A-03", "没测过")]),
-            "SELECT m": (["point_id", "symcache", "tech_name", "measured_at"], measurements)})
+            "SELECT m": (["point_id", "symcache", "tech_name", "measured_at", "assignment"], [row + (1,) for row in measurements])})
 
     def shock(self, tech="HDm/HDc"):
         return record(decode.SHOCK, tech, {"RPM": 745, "HDm": 30, "HDc": 20}, 1)
@@ -374,9 +374,9 @@ class Readings(unittest.TestCase):
         with use(fake):
             rows = self.source(fake).readings("BONM", Machine("M1", "YM-7001", "主齿轮箱"))
         self.assertEqual(rows, [
-            Reading("A-01", "高速轴", "HDm", 30.0, "HDn", self.T1), Reading("A-01", "高速轴", "HDc", 20.0, "HDn", self.T1),
-            Reading("A-02", "", "HDm", 30.0, "HDn", self.T2), Reading("A-02", "", "HDc", 20.0, "HDn", self.T2),
-            Reading("A-02", "", "HDm", 30.0, "HDn", self.T2), Reading("A-02", "", "HDc", 20.0, "HDn", self.T2),
+            Reading("A-01", "高速轴", "HDm", 30.0, "HDn", self.T1, setup="HDm/HDc"), Reading("A-01", "高速轴", "HDc", 20.0, "HDn", self.T1, setup="HDm/HDc"),
+            Reading("A-02", "", "HDm", 30.0, "HDn", self.T2, setup="测量技术 1"), Reading("A-02", "", "HDc", 20.0, "HDn", self.T2, setup="测量技术 1"),
+            Reading("A-02", "", "HDm", 30.0, "HDn", self.T2, setup="HDm/HDc"), Reading("A-02", "", "HDc", 20.0, "HDn", self.T2, setup="HDm/HDc"),
             Reading("A-03", "没测过", "", None, "", None)])
         self.assertEqual([entry[2] for entry in fake.log], [("YM-7001",), ("YM-7001",)])
         self.assertEqual({entry[0] for entry in fake.log}, {"BONM"})

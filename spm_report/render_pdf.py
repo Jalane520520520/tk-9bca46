@@ -81,7 +81,7 @@ def build_pdf(devices, cfg, out_path, items=tuple(rr.DEFAULT_ITEMS), now=None,
                     box_h = 5.5+.504*max(len(limits)-1,0) if limits else 5.02
                     c.setStrokeColorRGB(0,0,0);c.setLineWidth(.5)
                     c.rect(1.8*CM,(29.7-4.1-box_h)*CM,17.4*CM,box_h*CM)
-                    picture = find_picture(cfg.picture_dir, machine.no)
+                    picture = find_picture(cfg.picture_dir, machine.no, machine.db)
                     if picture:
                         try:
                             upright = upright_picture(picture)

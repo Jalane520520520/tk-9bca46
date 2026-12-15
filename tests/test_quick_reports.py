@@ -156,11 +156,11 @@ class QuickRoutesTest(unittest.TestCase):
         self.assertIn("停机 7.2", pv["html"])
         self.assertIn("停机 11", pv["html"])
         ui = ui_settings.load()
-        self.assertEqual(ui["device_thresholds"]["PG-7006"]["速度 RMS"], {"停机": 11.0})
-        self.assertEqual(ui_settings.for_device(ui, "YM-7001")["速度 RMS"], {"停机": 7.2})
+        self.assertEqual(ui["db_device_thresholds"]["BONM"]["PG-7006"]["速度 RMS"], {"停机": 11.0})
+        self.assertEqual(ui_settings.for_device(ui, "YM-7001", "BONM")["速度 RMS"], {"停机": 7.2})
         ck2, _, _ = self.login("op", "op-123456")
         self.req("POST", "/preview", dict(form, th_all=json.dumps({"": {}, "PG-7006": {"速度 RMS": {"停机": 1}}})), ck2)
-        self.assertEqual(ui_settings.load()["device_thresholds"]["PG-7006"]["速度 RMS"], {"停机": 11.0})
+        self.assertEqual(ui_settings.load()["db_device_thresholds"]["BONM"]["PG-7006"]["速度 RMS"], {"停机": 11.0})
 
     def test_login_lasts_until_logout(self):
         ck, raw, _ = self.login()

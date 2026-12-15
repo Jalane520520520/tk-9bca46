@@ -70,6 +70,7 @@ class CsvSource:
 
     def readings(self, database: str, machine: Machine) -> List[Reading]:
         rows: List[Reading] = []
+        names = self.techniques(database)  # 导出里有的行没有 TechName，同一个设置要用同一个名字
         for mp in self.points.values():
             if clean_no(mp["MpCompno"]) != machine.no:
                 continue
@@ -78,9 +79,10 @@ class CsvSource:
                 if r["MpktInt"] != mp["MpIntno"]:
                     continue
                 fields, vals = read_record(r["symcache_hex"], r.get("TechName", ""))
+                setup = names.get(int(r["AssignmentInt"])) or f"测量技术 {r['AssignmentInt']}"
                 for key, label, unit in fields:
                     rows.append(Reading(clean_no(mp["MpNumber"]), mp["MpName"], label,
-                                        vals.get(key), unit, _parse_time(r["DateTime"])))
+                                        vals.get(key), unit, _parse_time(r["DateTime"]), setup=setup))
                     got = True
             if not got:
                 rows.append(Reading(clean_no(mp["MpNumber"]), mp["MpName"], "", None, "", None))

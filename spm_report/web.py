@@ -23,7 +23,7 @@ from pathlib import Path
 from spm_report import auth, quick, ui_settings
 from spm_report._version import __version__
 from spm_report.config import ROOT, load_report, load_settings, save_db_settings, server_string
-from spm_report.render_word import PICTURE_EXTS, find_picture, upright_picture
+from spm_report.render_word import PICTURE_EXTS, find_picture, save_picture, upright_picture
 from spm_report.render_report import (BOX_H, BOX_W, COLS, DEFAULT_ITEMS, END_LINES, ITEMS, PAGE_WARN, TECH_ITEMS, WARN,
                                       WIDTHS, _GEOM, _NOBOX_FIRST, row_heights, wrap_text, _line_tw, TRIAL_MARK, build_report, estimate_report_pages, limit_lines,
                                       paginate_device, table_rows, th_of, title_lines, info_lines, info_text)
@@ -334,6 +334,8 @@ QUICK_JS = r"""
     thall.value = JSON.stringify(TH); note(); });
   cells().forEach(function (c) { keep(c); c.addEventListener('change', function () { keep(c); }); });
   new MutationObserver(fillOptions).observe(document.getElementById('devbox'), {childList: true});
+  thall.addEventListener('reload', function () {   // 换库：限值跟着这个库走
+    TH = JSON.parse(thall.value || '{}'); thfor.value = ''; fillTable(TH['']); fillOptions(); note(); });
   fillOptions(); note();
 })();
 """
@@ -479,7 +481,7 @@ def selection(f):
         return None, "开始日期不能晚于结束日期"
     if d_from and d_to and d_from == d_to and t_from and t_to and t_from > t_to:
         return None, "开始时间不能晚于结束时间"
-    ms = [m for m in src.list_machines(db) if m.no in chosen]
+    ms = [dataclasses.replace(m, db=db) for m in src.list_machines(db) if m.no in chosen]
     missing = [no for no in chosen if no not in {m.no for m in ms}]
     if missing:
         return None, f"设备 {'、'.join(missing)} 不在「{db}」里，请刷新页面"
@@ -500,7 +502,7 @@ class Thresholds:
 
 def form_thresholds(f) -> Thresholds:
     ui = ui_settings.load()
-    glob, per = ui["thresholds"], dict(ui["device_thresholds"])
+    glob, per = ui["thresholds"], dict(ui_settings.device_map(ui, f.get("db", [""])[0]))
     if "th_all" in f:
         try:
             got = json.loads(f.get("th_all", ["{}"])[0] or "{}")
@@ -602,7 +604,7 @@ def _at(top, left, text, cls="", size=None, extra=""):
 
 
 def _picture_box(m, cfg, n_limits, db=""):
-    pic = find_picture(cfg.picture_dir, m.no)
+    pic = find_picture(cfg.picture_dir, m.no, m.db)
     if not pic:
         return "<div class=ph style='top:2.33cm'>［测点图位置］</div>"
     if pic.suffix.lower() in (".tif", ".tiff"):
@@ -707,7 +709,7 @@ def _db_section(src, db, form, role):
         ok = has_data(src, db, m)
         tick = (m.no in chosen_m) if chosen_m is not None else ok
         no = html.escape(m.no)
-        pic = find_picture(pic_dir, m.no)
+        pic = find_picture(pic_dir, m.no, db)
         if role != "admin":
             thumb = ""
         elif pic and pic.suffix.lower() in SHOWABLE:
@@ -791,7 +793,7 @@ def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None)
                         f"value='{'' if th.get(lv) is None else f'{th[lv]:g}'}'></td>" for lv in ui_settings.LEVELS)
         th_rows += f"<tr><td>{html.escape(label)}</td>{cells}</tr>"
     cards_js = json.dumps(quick.load(), ensure_ascii=False).replace("</", "<\\/")
-    th_all = dict(ui["device_thresholds"], **{"": ui["thresholds"]})
+    th_all = dict(ui_settings.device_map(ui, db), **{"": ui["thresholds"]})
     sel0 = " selected" if decimals == 0 else ""
     admin = " · <a href=/admin>账号管理</a>" if role == "admin" else ""
     note = html.escape(getattr(src, "label", "") or "")
@@ -950,6 +952,7 @@ def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None)
         if ($('dbname')) $('dbname').textContent = $('dbsel').value;
         $('devbox').innerHTML = d.devices;
         if ($('itembox')) $('itembox').innerHTML = d.items;
+        if (d.th_all && $('thall')) {{ $('thall').value = d.th_all; $('thall').dispatchEvent(new Event('reload')); }}
         $('selection_db').value = $('dbsel').value;
         form.querySelectorAll('.grp').forEach(function (g) {{
           if (!g.nextElementSibling.querySelector('input[name=machine]:checked')) g.classList.add('c');
@@ -1025,11 +1028,11 @@ def pictures_page(user, msg: str = "", error: str = "") -> bytes:
     folder = load_report().picture_dir
     rows = ""
     for m in src.list_machines(db) if db else []:
-        has = "已有图片 ✓" if find_picture(folder, m.no) else "还没有图片"
+        has = "已有图片 ✓" if find_picture(folder, m.no, db) else "还没有图片"
         rows += (f"<div class=row><div class=av>图</div><div class=n><b>{html.escape(m.no)}　{html.escape(m.name)}</b>"
                  f"<span class=muted>{has}</span></div>"
                  f"<form method=post action=/pictures/upload enctype=multipart/form-data style='margin-left:auto'>"
-                 f"<input type=hidden name=machine value='{html.escape(m.no)}'>"
+                 f"<input type=hidden name=machine value='{html.escape(m.no)}'><input type=hidden name=db value='{html.escape(db)}'>"
                  f"<input type=file name=picture accept='{ACCEPT}'> <button>上传</button></form></div>")
     return page(f"""{_topbar(user, "测点图")}<div class=wrap>{_notes(msg, error)}
 <h2>每台设备一张测点图</h2><div class=card>{rows}</div>
@@ -1144,7 +1147,9 @@ def save_admin_settings(f) -> dict:
     ui = ui_settings.load()
     th = form_thresholds(f)
     ui["title"] = ui_settings.clean_title(f.get("title", [""])[0])
-    ui["thresholds"], ui["device_thresholds"] = th.glob, th.per
+    ui["thresholds"] = th.glob
+    shown = f.get("selection_db", f.get("db", [""]))[0]  # 换库时表里还是上一个库的限值，存回那个库
+    ui["db_device_thresholds"][shown] = th.per  # device_thresholds 不动：旧版还读它
     ui_settings.save(ui)
     return ui
 
@@ -1362,7 +1367,7 @@ class Handler(BaseHTTPRequestHandler):
             no = qs.get("m", [""])[0]
             if not _has_machine(STATE["source"], no, qs.get("db", [""])[0]):
                 return self._send(page("没有这张图"), 404)
-            pic = find_picture(load_report().picture_dir, no)
+            pic = find_picture(load_report().picture_dir, no, qs.get("db", [""])[0])
             if not pic:
                 return self._send(page("没有这张图"), 404)
             kind = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".bmp": "image/bmp",
@@ -1458,7 +1463,11 @@ class Handler(BaseHTTPRequestHandler):
             except DbError as e:
                 return self._json({"devices": "", "items": "", "text": f"无法读取设备列表：{e}"})
             STATE["last_db"] = db
-            body = json.dumps({"devices": devices, "items": items}, ensure_ascii=False).encode("utf-8")
+            out = {"devices": devices, "items": items}
+            if user[1] == "admin":
+                ui = ui_settings.load()
+                out["th_all"] = json.dumps(dict(ui_settings.device_map(ui, db), **{"": ui["thresholds"]}), ensure_ascii=False)
+            body = json.dumps(out, ensure_ascii=False).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.end_headers()
@@ -1562,10 +1571,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(data) > 15 * 1024 * 1024:
                 return self._pic_reply(user, error="图片超过 15 MB，请压缩后重试")
             folder = load_report().picture_dir
-            folder.mkdir(parents=True, exist_ok=True)
-            for old_ext in PICTURE_EXTS:
-                (folder / f"{no}{old_ext}").unlink(missing_ok=True)
-            (folder / f"{no}{ext}").write_bytes(data)
+            save_picture(folder, f.get("db", [""])[0], no, ext, data)
             return self._pic_reply(user, msg=f"{no} 的测点图已保存", show=ext in SHOWABLE)
         if u.path in ("/db/test", "/db/save"):
             if user[1] != "admin":

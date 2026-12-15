@@ -365,7 +365,7 @@ class MeetingChangesTest(unittest.TestCase):
                         f"Content-Type: image/png\r\n\r\n").encode() + tiny_png() + f"\r\n--{b}--\r\n".encode()
                 st, _, h = req("POST", "/pictures/upload", body, f"multipart/form-data; boundary={b}", ck)
                 self.assertIn("YM-7001 的测点图已保存", h)
-                self.assertEqual((Path(d) / "pics" / "YM-7001.png").read_bytes(), tiny_png())
+                self.assertEqual((Path(d) / "pics" / "db-" / "YM-7001.png").read_bytes(), tiny_png())
                 bad = body.replace(tiny_png(), b"not an image")
                 _, _, h3 = req("POST", "/pictures/upload", bad, f"multipart/form-data; boundary={b}", ck)
                 self.assertIn("不是有效的图片", h3)
@@ -774,13 +774,15 @@ class Oct11DesignsTest(unittest.TestCase):
                                   {"Content-Type": "application/x-www-form-urlencoded"})
                 self.assertIn("data-no='YM-7001' title=选测点图>＋</em>", home)
                 b = "----x"
-                body = (f"--{b}\r\nContent-Disposition: form-data; name=\"machine\"\r\n\r\nYM-7001\r\n"
+                db = web.STATE["source"].list_databases()[0]
+                body = (f"--{b}\r\nContent-Disposition: form-data; name=\"db\"\r\n\r\n{db}\r\n"
+                        f"--{b}\r\nContent-Disposition: form-data; name=\"machine\"\r\n\r\nYM-7001\r\n"
                         f"--{b}\r\nContent-Disposition: form-data; name=\"picture\"; filename=\"a.png\"\r\n"
                         f"Content-Type: image/png\r\n\r\n").encode() + tiny_png() + f"\r\n--{b}--\r\n".encode()
                 hd = {"Content-Type": f"multipart/form-data; boundary={b}", "Cookie": ck, "X-Inline": "1"}
                 _, _, h = req("POST", "/pictures/upload", body, hd)
                 self.assertEqual(json.loads(h), {"ok": True, "text": "YM-7001 的测点图已保存", "show": True})
-                self.assertEqual((Path(d) / "pics" / "YM-7001.png").read_bytes(), tiny_png())
+                self.assertEqual((Path(d) / "pics" / f"db-{db}" / "YM-7001.png").read_bytes(), tiny_png())
                 _, _, h = req("POST", "/pictures/upload", body.replace(tiny_png(), b"not an image"), hd)
                 self.assertEqual(json.loads(h)["ok"], False)
                 _, _, home = req("GET", "/", None, {"Cookie": ck})

@@ -71,7 +71,7 @@ class DemoCsvSource(unittest.TestCase):
         rows = [r for r in self.src.readings("BONM", machine) if r.point_no == "YM-7001-01"]
         self.assertNotIn("", [r.technique for r in rows])
         newest_hdm = Reading("YM-7001-01", "主齿轮箱输入轴远电机端（MP：A1）", "HDm", -18.7, "HDn",
-                             datetime(2026, 8, 11, 14, 35, 3))
+                             datetime(2026, 8, 11, 14, 35, 3), setup="100 阶次, 1600 线数，HDm/HDc")
         self.assertIn(newest_hdm, rows)
 
     def test_the_technique_list_gives_one_name_per_assignment_number(self):
