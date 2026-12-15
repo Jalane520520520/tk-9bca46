@@ -37,3 +37,18 @@ py-modules = []
 
 [tool.setuptools.dynamic]
 version = { attr = "spm_report._version.__version__" }
+
+# ---- Code-quality guardrails (gist order of adoption; see scripts/README.md) ----
+
+[tool.pytest.ini_options]
+# "tools" holds the one test that sits beside its tool (tools/test_build_on_wuying.py).
+testpaths = ["tests", "tools"]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["spm_report"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

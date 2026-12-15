@@ -10,3 +10,9 @@ machine_id.json
 运行端口.txt
 quick_reports.json
 last_selection.json
+.history/
+.ruff_cache/
+.hypothesis/
+.coverage
+.pytest_cache/
+.pyright/
