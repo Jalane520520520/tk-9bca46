@@ -25,6 +25,8 @@ M_BAD = "安装证书无效（文件已被修改），请联系供应商"
 M_OTHER = "该证书与本机不匹配，请联系供应商"
 M_UNREADABLE = "无法读取本机信息，请重新打开软件，仍不行请联系供应商"
 ID_NAME = "machine_id.json"
+# A saved "latest date seen" more than this past the certificate's end date is a wrong clock, not a real expiry
+MAX_PAST_END = datetime.timedelta(days=366)
 
 
 def _fmt(h: str, groups: int = 4) -> str:
@@ -179,7 +181,16 @@ def _reg_write(text: str) -> None:
         pass
 
 
-def _read_state(folder: Path, machine: str) -> str:
+def _state_limit(exp: Optional[str]) -> Optional[datetime.date]:
+    if not exp:
+        return None
+    try:
+        return datetime.date.fromisoformat(exp) + MAX_PAST_END
+    except OverflowError:  # an end date in the last year the calendar has
+        return datetime.date.max
+
+
+def _read_state(folder: Path, machine: str, limit: Optional[datetime.date] = None) -> str:
     last = ""
     texts = []
     for p in _state_paths(folder):
@@ -193,7 +204,8 @@ def _read_state(folder: Path, machine: str) -> str:
     for t in texts:
         try:
             d = json.loads(t)
-            if hmac.compare_digest(d["mac"], _mac(machine, d["last_seen"])):
+            if hmac.compare_digest(d["mac"], _mac(machine, d["last_seen"])) \
+                    and (limit is None or datetime.date.fromisoformat(d["last_seen"]) <= limit):
                 last = max(last, d["last_seen"])
         except Exception:
             continue
@@ -235,9 +247,11 @@ def check(folder: Optional[Path] = None, today: Optional[datetime.date] = None,
         _write_code_file(folder, M_NO + machine)
         return False, M_OTHER + "\n这台电脑的机器码：" + machine
     if data is not None:
-        last = _read_state(folder, machine)
+        limit = _state_limit(data.get("expires"))
+        last = _read_state(folder, machine, limit)
         seen = max(today, datetime.date.fromisoformat(last)) if last else today
-        _write_state(folder, machine, seen.isoformat())
+        if limit is None or seen <= limit:  # a far-off date is not saved: it would expire the certificate for good
+            _write_state(folder, machine, seen.isoformat())
     return ok, why
 
 
@@ -257,8 +271,6 @@ def _judge(raw: bytes, folder: Path, machine: str, today: datetime.date,
         return False, M_OTHER_FULL, None
     if not isinstance(data.get("serial"), (str, type(None))):
         return False, M_BAD, None
-    last = _read_state(folder, machine)
-    seen = max(today, datetime.date.fromisoformat(last)) if last else today
     exp = data.get("expires")
     try:
         if exp and not (isinstance(exp, str) and len(exp) == 10 and exp[4] == "-" and exp[7] == "-"):
@@ -267,6 +279,8 @@ def _judge(raw: bytes, folder: Path, machine: str, today: datetime.date,
             datetime.date.fromisoformat(exp)
     except ValueError:
         return False, f"证书到期日 {exp} 无效，请联系供应商重新签发", None
+    last = _read_state(folder, machine, _state_limit(exp))
+    seen = max(today, datetime.date.fromisoformat(last)) if last else today
     if exp and seen > datetime.date.fromisoformat(exp):
         return False, f"安装证书已过期（到期日 {exp}），请联系供应商续期", data
     return True, f"安装证书有效：{data.get('customer')}" + (f"，到期日 {exp}" if exp else "，长期有效"), data
