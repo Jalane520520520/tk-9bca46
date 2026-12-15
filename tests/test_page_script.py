@@ -233,5 +233,33 @@ class NewestPreview(PageScript):
         self.assertEqual(self.p.inner_text("#pages"), "预览加载失败，请稍后重试")
 
 
+class PeriodLabel(PageScript):
+    EVERY, NEWEST = "时间段内每一次", "只一条最新值"
+
+    def seen(self):
+        shown = self.p.inner_text("#preview")
+        return self.p.inner_text("#s_t"), [v for v in ("6.10", "5.20", "4.80") if v in shown]
+
+    def setUp(self):
+        super().setUp()
+        self.p.evaluate("""() => { document.querySelectorAll('input[name=machine]').forEach(b => b.checked = b.value === 'M-1');
+            document.querySelector('form.side').dispatchEvent(new Event('change')); }""")
+        self.p.wait_for_timeout(600)
+        self.previewed(lambda: self.p.check("input[name=period][value=range]"))
+
+    def test_without_dates_the_label_says_the_newest_value(self):
+        self.assertEqual(self.seen(), (self.NEWEST, ["4.80"]))
+        self.previewed(lambda: self.p.fill("[name=date_from]", "  "))
+        self.assertEqual(self.seen(), (self.NEWEST, ["4.80"]))
+
+    def test_with_one_date_it_says_every_reading_until_the_date_is_cleared(self):
+        for name in ("date_from", "date_to"):
+            with self.subTest(name):
+                self.previewed(lambda: self.p.fill(f"[name={name}]", f"{NOW:%Y/%m/%d}"))
+                self.assertEqual(self.seen(), (self.EVERY, ["6.10", "5.20", "4.80"]))
+                self.previewed(lambda: self.p.fill(f"[name={name}]", ""))
+                self.assertEqual(self.seen(), (self.NEWEST, ["4.80"]))
+
+
 if __name__ == "__main__":
     unittest.main()

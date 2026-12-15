@@ -854,7 +854,7 @@ def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None)
     var timed = form.with_time.checked;
     form.date_from.disabled = form.date_to.disabled = form.with_time.disabled = !ranged;
     form.querySelectorAll('.dates .tm').forEach(function (t) {{ t.style.display = timed ? '' : 'none'; t.disabled = !ranged || !timed; }});
-    $('s_t').textContent = ranged ? '时间段内每一次' : '只一条最新值';
+    $('s_t').textContent = ranged && (form.date_from.value.trim() || form.date_to.value.trim()) ? '时间段内每一次' : '只一条最新值';
   }}
   function groups() {{
     form.querySelectorAll('.grp').forEach(function (g) {{
