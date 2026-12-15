@@ -97,7 +97,7 @@ input.swi:checked{background:#bb2227}input.swi:checked:after{left:13px}
 summary a{font-weight:400;margin-left:10px}
 .line{display:flex;align-items:center;margin:0 0 8px 18px}.tw{flex:1;min-width:0;position:relative;display:flex}.inwarn{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#d70015;pointer-events:none}.line>label{width:81px;color:#3c3c3c;flex:none}
 table.th{border-collapse:separate;border-spacing:4px;margin-left:14px}table.th th{font-weight:400;color:#6e6e6e;font-size:15px}
-table.th input{width:76px;min-height:21px;padding:1px 6px;text-align:center}
+table.th input{width:76px;min-height:21px;padding:1px 6px;text-align:center}table.th td{vertical-align:baseline}.thbad{color:#d70015;font-size:13px;text-align:center;white-space:pre}
 .done{margin:10px 0 0;padding:8px 10px;background:#fff;border-radius:6px}
 .foot{padding:12px 20px;display:flex;align-items:center;gap:10px;border-top:1px solid #d0d0d0}
 #pages{margin-right:auto;font-size:17px;font-weight:600}#warn{padding:0 20px 8px;color:#d70015;font-size:15px}
@@ -297,11 +297,23 @@ QUICK_JS = r"""
   if (!thfor) return;
   var TH = JSON.parse(thall.value || '{}'), LV = ['正常', '预警', '停机'];
   function cells() { return q('input[name^="th|"]'); }
-  function readTable() { var o = {}; cells().forEach(function (c) { var p = c.name.split('|'), v = c.value.trim();
-    o[p[1]] = o[p[1]] || {}; if (v !== '' && isFinite(+v)) o[p[1]][p[2]] = +v; }); return o; }
+  function num(text) {   // 空格子 null，认不出 undefined；1,000 分不清是一千还是一，不猜
+    var v = text.normalize('NFKC').trim().replace(/−/g, '-').replace(/[。｡]/g, '.');
+    if (v === '') return null;
+    if (/^[+-]?[1-9]\d{0,2},\d{3}$/.test(v)) return undefined;
+    v = v.replace(/^([^,.]*),([^,.]*)$/, '$1.$2');
+    return isFinite(+v) ? +v : undefined; }
+  function mark(c, bad) { var el = c.parentNode.querySelector('.thbad');
+    if (!bad) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.className = 'thbad'; c.parentNode.appendChild(el); }
+    el.textContent = '请填数字' + (c._last == null ? '' : '\n仍用 ' + c._last); el.scrollIntoView({block: 'nearest'}); }
+  function readTable() { var o = {}; cells().forEach(function (c) { var p = c.name.split('|'), v = num(c.value);
+    mark(c, v === undefined); if (v === undefined) v = c._last;
+    o[p[1]] = o[p[1]] || {}; if (v != null) o[p[1]][p[2]] = v; }); return o; }
+  function keep(c) { var v = num(c.value); if (v !== undefined) c._last = v; }
   function norm(o) { var out = {}; Object.keys(o || {}).sort().forEach(function (k) { var r = o[k] || {}, rr = {};
     LV.forEach(function (l) { if (r[l] != null) rr[l] = r[l]; }); if (Object.keys(rr).length) out[k] = rr; }); return JSON.stringify(out); }
-  function fillTable(o) { cells().forEach(function (c) { var p = c.name.split('|'), v = ((o || {})[p[1]] || {})[p[2]]; c.value = v == null ? '' : v; }); }
+  function fillTable(o) { cells().forEach(function (c) { var p = c.name.split('|'), v = ((o || {})[p[1]] || {})[p[2]]; c.value = v == null ? '' : v; keep(c); mark(c, false); }); }
   function note() { var no = thfor.value, el = document.getElementById('thnote');
     if (!no) { el.textContent = ''; return; }
     if (!TH[no]) { el.textContent = '与全部设备相同；在此修改仅对本设备生效'; return; }
@@ -318,6 +330,7 @@ QUICK_JS = r"""
     var no = thfor.value, v = readTable();
     if (!no) TH[''] = v; else if (norm(v) === norm(TH[''])) delete TH[no]; else TH[no] = v;
     thall.value = JSON.stringify(TH); note(); });
+  cells().forEach(function (c) { keep(c); c.addEventListener('change', function () { keep(c); }); });
   new MutationObserver(fillOptions).observe(document.getElementById('devbox'), {childList: true});
   fillOptions(); note();
 })();
