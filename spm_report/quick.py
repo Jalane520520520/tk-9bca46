@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+import datetime
+import json
+from pathlib import Path
+from typing import Dict, List, Optional
+
+from spm_report.config import ROOT
+
+PATH = ROOT / "quick_reports.json"
+LAST_PATH = ROOT / "last_selection.json"
+MAX_CARDS = 30
+NCOL = 10
+KEYS = ("db", "machine", "item", "period", "date_from", "date_to", "with_time", "time_from", "time_to",
+        "fmt", "outdir", "printer")
+
+
+def _read(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _write(path: Path, data) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _s(v, n=60) -> str:
+    return "".join(c for c in str(v or "") if ord(c) >= 32)[:n]
+
+
+def clean_card(c) -> Optional[dict]:
+    if not isinstance(c, dict):
+        return None
+    m = [_s(x) for x in (c.get("m") or []) if _s(x)][:500]
+    if not m:
+        return None
+    out = {"name": _s(c.get("name"), 80).strip() or "常用报告", "db": _s(c.get("db"), 128), "m": m,
+           "items": [_s(x, 30) for x in (c.get("items") or []) if _s(x, 30)][:20],
+           "period": "range" if c.get("period") == "range" else "latest"}
+    try:
+        out["color"] = int(c.get("color", 0)) % NCOL
+    except (TypeError, ValueError):
+        out["color"] = 0
+    if out["period"] == "range":
+        out["from"], out["to"] = _s(c.get("from"), 10), _s(c.get("to"), 10)
+        if c.get("with_time"):
+            out["with_time"] = True
+            out["time_from"], out["time_to"] = _s(c.get("time_from"), 5), _s(c.get("time_to"), 5)
+    return out
+
+
+def load(path: Optional[Path] = None) -> List[dict]:
+    data = _read(path or PATH, [])
+    return [c for c in (clean_card(x) for x in data) if c] if isinstance(data, list) else []
+
+
+def save(cards, path: Optional[Path] = None) -> List[dict]:
+    good = [c for c in (clean_card(x) for x in (cards or [])) if c][:MAX_CARDS]
+    _write(path or PATH, good)
+    return good
+
+
+def card_form(card: dict, today: Optional[datetime.date] = None) -> Dict[str, list]:
+    f = {"db": [card.get("db", "")], "machine": list(card["m"]), "item": list(card.get("items") or []),
+         "period": [card.get("period", "latest")]}
+    if card.get("period") == "range":
+        today = today or datetime.date.today()
+        try:
+            a = datetime.date.fromisoformat(card.get("from", ""))
+            b = datetime.date.fromisoformat(card.get("to", ""))
+            days = max((b - a).days, 0)
+        except ValueError:
+            days = 0
+        f["date_from"] = [(today - datetime.timedelta(days=days)).isoformat()]
+        f["date_to"] = [today.isoformat()]
+        if card.get("with_time"):
+            f["with_time"] = ["1"]
+            f["time_from"], f["time_to"] = [card.get("time_from", "")], [card.get("time_to", "")]
+    return f
+
+
+def remember(user: str, form: Dict[str, list], path: Optional[Path] = None) -> None:
+    path = path or LAST_PATH
+    data = _read(path, {})
+    if not isinstance(data, dict):
+        data = {}
+    keep = {k: [_s(x, 128) for x in form.get(k, [])][:500] for k in KEYS if form.get(k)}
+    if data.get(user) == keep:
+        return
+    data[user] = keep
+    try:
+        _write(path, data)
+    except OSError:
+        pass
+
+
+def last(user: str, path: Optional[Path] = None) -> Dict[str, list]:
+    data = _read(path or LAST_PATH, {})
+    got = data.get(user) if isinstance(data, dict) else None
+    return {k: [str(x) for x in v] for k, v in got.items() if k in KEYS and isinstance(v, list)} if isinstance(got, dict) else {}

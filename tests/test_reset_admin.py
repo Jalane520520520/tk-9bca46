@@ -1,0 +1,101 @@
+import datetime
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
+from cryptography.hazmat.primitives import serialization as s  # noqa: E402
+import base64  # noqa: E402
+import license_tool  # noqa: E402
+import make_license as ml  # noqa: E402
+from spm_report import auth, license as lic  # noqa: E402
+
+M = "AAAA-BBBB-CCCC-DDDD"
+
+
+class ResetAdmin(unittest.TestCase):
+    def setUp(self):
+        self.app = Path(tempfile.mkdtemp()); self.state = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.app, True); self.addCleanup(shutil.rmtree, self.state, True)
+        for p in (mock.patch.object(auth, "USERS_PATH", self.app / "users.json"),
+                  mock.patch.dict(os.environ, {"SPM_STATE_DIR": str(self.state)})):
+            p.start(); self.addCleanup(p.stop)
+        auth.setup_admin("old-123456")
+        self.priv = Ed25519PrivateKey.generate()
+        self.pub = base64.b64encode(self.priv.public_key().public_bytes(s.Encoding.Raw, s.PublicFormat.Raw)).decode()
+
+    def cert(self, machine=M, reset=True):
+        return json.dumps(ml.issue(self.priv, "现场", machine, reset_admin=reset)).encode()
+
+    def go(self, raw, new="new-123456"):
+        return auth.reset_with_certificate(raw, new, machine=M, public_key_b64=self.pub)
+
+    def test_reset_certificate_resets_and_new_password_logs_in(self):
+        self.assertEqual(self.go(self.cert()), "admin")
+        self.assertEqual(auth.verify("admin", "new-123456"), "admin")
+        self.assertIsNone(auth.verify("admin", "old-123456"))
+
+    def test_same_certificate_cannot_be_used_twice(self):
+        raw = self.cert(); self.go(raw)
+        with self.assertRaisesRegex(ValueError, "已使用"):
+            self.go(raw, "third-123456")
+        self.assertEqual(auth.verify("admin", "new-123456"), "admin")
+
+    def test_other_computer_refused(self):
+        with self.assertRaisesRegex(ValueError, "与本机不匹配"):
+            self.go(self.cert("EEEE-BBBB-CCCC-DDDD"))
+
+    def test_normal_licence_cannot_reset(self):
+        with self.assertRaisesRegex(ValueError, "不是重设证书"):
+            self.go(self.cert(reset=False))
+
+    def test_tampered_certificate_refused(self):
+        d = ml.issue(self.priv, "现场", M); d["reset_admin"] = True
+        with self.assertRaisesRegex(ValueError, "已被修改"):
+            self.go(json.dumps(d).encode())
+
+    def test_short_password_refused(self):
+        with self.assertRaisesRegex(ValueError, "至少 6 位"):
+            self.go(self.cert(), "123")
+
+    def test_reset_certificate_is_not_a_licence(self):
+        src = self.app / "r.lic"; src.write_bytes(self.cert())
+        ok, why = lic.import_license(src, folder=self.app, public_key_b64=self.pub, machine=M)
+        self.assertFalse(ok); self.assertIn("重设", why)
+        self.assertFalse((self.app / lic.LICENSE_NAME).exists())
+
+    def test_old_licences_still_verify(self):
+        d = ml.issue(self.priv, "现场", M)
+        self.assertNotIn("reset_admin", d)
+        self.assertNotIn(b"reset_admin", ml.payload_bytes(d))
+
+    def test_tool_issues_reset_certificate(self):
+        key = self.app / "key.pem"; ml.new_key(key)
+        r = license_tool.do_issue(key, "现场", M, "", self.app / "o", self.app, reset_admin=True)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(Path(r["path"]).name, "重设管理员.lic")
+        self.assertTrue(json.loads(Path(r["path"]).read_text("utf-8"))["reset_admin"])
+
+    def test_forgot_page_shows_machine_code_and_upload(self):
+        from spm_report import web
+        body = web.forgot_page().decode()
+        self.assertIn(lic.machine_code(), body); self.assertIn("type=file", body)
+        self.assertIn("选择供应商提供的证书", body)  # 自己的中文按钮：浏览器自带按钮随系统语言变英文
+        self.assertIn("placeholder='新密码（至少 6 位）'", body)
+        self.assertIn('u.path == "/forgot":\n            return self._send(forgot_page())', (ROOT / "spm_report/web.py").read_text("utf-8"))
+
+    def test_no_windows_admin_route_left(self):
+        for w in ("reset_admin_cli", "is_windows_admin", "--reset-admin"):
+            for f in ("spm_report/auth.py", "spm_report/web.py"):
+                self.assertNotIn(w, (ROOT / f).read_text("utf-8"), f)
+
+
+if __name__ == "__main__":
+    unittest.main()

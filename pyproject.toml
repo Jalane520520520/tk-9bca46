@@ -1,0 +1,39 @@
+# Dependencies are pinned to what the 11-28 build actually contained. Reproducibility over compatibility.
+# After any change:  uv lock && uv export --frozen --all-groups --no-emit-project --no-header --no-annotate -o requirements.txt && cp requirements.txt ci/app/
+# The version number lives only in spm_report/_version.py (SemVer, see the plan).
+[project]
+name = "spm-report"
+dynamic = ["version"]
+requires-python = "==3.12.*"
+dependencies = [
+  "python-docx==1.2.0",
+  "pyodbc==5.5.0",
+  "cryptography==50.0.2",
+  "reportlab==5.1.2",
+  "pypdfium2==5.15.2",
+  "pywin32==312; sys_platform == 'win32'",
+  "pywebview==6.2.1",
+  "pythonnet==3.2.1; sys_platform == 'win32'",
+]
+
+[dependency-groups]
+build = ["pyinstaller==6.22.3", "pillow==13.0.0", "pywinauto==0.6.9"]
+
+[tool.uv]
+package = false
+constraint-dependencies = [
+  "altgraph==0.17.5", "bottle==0.13.4", "cffi==2.1.1", "charset-normalizer==3.5.3", "clr-loader==0.3.1",
+  "comtypes==1.5.0", "lxml==6.2.0", "packaging==26.4", "pefile==2024.8.26", "proxy-tools==0.1.0",
+  "pycparser==3.12", "pyinstaller-hooks-contrib==2026.10", "pywin32-ctypes==0.2.3", "setuptools==84.2.1",
+  "six==1.17.0", "typing-extensions==4.16.0",
+]
+
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = []
+
+[tool.setuptools.dynamic]
+version = { attr = "spm_report._version.__version__" }

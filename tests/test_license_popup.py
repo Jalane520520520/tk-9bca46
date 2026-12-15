@@ -1,0 +1,75 @@
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from spm_report import license as lic  # noqa: E402
+
+try:
+    import tkinter as tk
+    tk.Tk().destroy()
+    HAS_TK = True
+except Exception:
+    HAS_TK = False
+
+
+@unittest.skipUnless(HAS_TK, "没有 tkinter：用 /usr/bin/python3 跑")
+class PopupBuildTest(unittest.TestCase):
+    def test_popup_builds_with_machine_code(self):
+        root = tk.Tk(); root.withdraw()
+        w = lic._build_popup(root, lic.M_NO + "5F9A-C2CC-79CD-6131")
+        self.assertEqual(w["code"].get(), "5F9A-C2CC-79CD-6131")
+        self.assertEqual(w["buttons"], ["复制", "导入证书", "关闭"])
+        root.destroy()
+
+    def test_popup_builds_without_code(self):
+        root = tk.Tk(); root.withdraw()
+        w = lic._build_popup(root, lic.M_BAD)
+        self.assertEqual(w["code"].get(), "")
+        root.destroy()
+
+
+class PopupErrorTest(unittest.TestCase):
+    def test_popup_error_leaves_trace(self):
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(lic, "_build_popup", side_effect=RuntimeError("boom")), \
+                mock.patch.dict(os.environ, {"SPM_NO_GUI": ""}), \
+                mock.patch("builtins.input", return_value=""):
+            lic.notify(lic.M_NO + "5F9A-C2CC-79CD-6131", folder=Path(d))
+            t = (Path(d) / "弹窗错误.txt").read_text("utf-8")
+            self.assertIn("boom" if HAS_TK else "tkinter", t)
+            self.assertIn("5F9A-C2CC-79CD-6131", t)
+
+    def test_no_gui_env_skips(self):
+        with mock.patch.dict(os.environ, {"SPM_NO_GUI": "1"}), \
+                mock.patch.object(lic, "_build_popup") as b:
+            lic.notify("x")
+            b.assert_not_called()
+
+
+
+
+@unittest.skipUnless(HAS_TK, "没有 tkinter：用 /usr/bin/python3 跑")
+class PopupImportTest(unittest.TestCase):
+    def _popup(self, result):
+        root = tk.Tk()
+        self.addCleanup(lambda: root.winfo_exists() and root.destroy() if False else None)
+        ui = lic._build_popup(root, lic.M_NO + "ABCD-1234-EF56-7890")
+        with mock.patch.object(lic, "import_license", return_value=result):
+            ui["import_path"](Path("x.lic"))
+        return root, ui
+
+    def test_good_import_closes_popup_and_says_imported(self):
+        root, ui = self._popup((True, lic.M_IMPORTED))
+        self.assertTrue(ui["state"]["imported"])
+        with self.assertRaises(tk.TclError):
+            root.winfo_exists()
+
+    def test_bad_import_stays_open_with_reason(self):
+        root, ui = self._popup((False, lic.M_BAD))
+        self.assertFalse(ui["state"]["imported"])
+        self.assertEqual(ui["msg"].get(), lic.M_BAD)
+        root.destroy()
