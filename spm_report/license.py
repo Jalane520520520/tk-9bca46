@@ -23,29 +23,81 @@ PUBLIC_KEY_B64 = "cEOPnXLXPwZn44+/rUA4MVAK/27FrBn5QotEYdvJtdw="
 M_NO = "未找到安装证书。请将以下机器码发送给供应商："
 M_BAD = "安装证书无效（文件已被修改），请联系供应商"
 M_OTHER = "该证书与本机不匹配，请联系供应商"
+M_UNREADABLE = "无法读取本机信息，请重新打开软件，仍不行请联系供应商"
+ID_NAME = "machine_id.json"
 
 
 def _fmt(h: str, groups: int = 4) -> str:
     return "-".join(h[i * 4:i * 4 + 4] for i in range(groups)).upper()
 
 
+_UUID_RE = re.compile(r"[0-9a-f-]{32,36}")
+
+
+def _id_key(guid: str) -> bytes:
+    return hashlib.sha256(("spmid|" + guid).encode()).digest()
+
+
+def _id_mac(guid: str, uuid: str) -> str:
+    return hmac.new(_id_key(guid), json.dumps(uuid).encode(), "sha256").hexdigest()
+
+
+def _id_paths():
+    ps = [Path(ROOT) / ID_NAME]
+    pd = os.environ.get("ProgramData")
+    if pd:
+        ps.append(Path(pd) / "SPMReport" / ID_NAME)
+    return ps
+
+
+def _recall_uuid(guid: str) -> Optional[str]:
+    """The hardware UUID read earlier on this PC. Counts only if it is sealed with this PC's MachineGuid,
+    so a copy from another PC or a hand-edited file is ignored."""
+    for p in _id_paths():
+        try:
+            d = json.loads(p.read_text("utf-8"))
+            if hmac.compare_digest(d["mac"], _id_mac(guid, d["uuid"])) and _UUID_RE.fullmatch(d["uuid"]):
+                return d["uuid"]
+        except Exception:
+            continue
+    return None
+
+
+def _remember_uuid(guid: str, uuid: str) -> None:
+    if _recall_uuid(guid) == uuid:
+        return
+    body = json.dumps({"uuid": uuid, "mac": _id_mac(guid, uuid)})
+    for p in _id_paths():
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            write_atomic(p, body)
+        except Exception:
+            pass
+
+
 def _raw_machine_id() -> str:
     parts = []
     if sys.platform == "win32":
+        guid = hw = ""
         try:
             import winreg
             k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0,
                                winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
-            parts.append(str(winreg.QueryValueEx(k, "MachineGuid")[0]).lower())
+            guid = str(winreg.QueryValueEx(k, "MachineGuid")[0]).lower()
         except Exception:
             pass
         try:
             out = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_ComputerSystemProduct).UUID"],
                                  capture_output=True, text=True, timeout=20, creationflags=0x08000000).stdout.strip()
             if re.fullmatch(r"[0-9A-Fa-f-]{32,36}", out) and set(out.replace("-", "").lower()) - {"f", "0"}:
-                parts.append(out.lower())
+                hw = out.lower()
         except Exception:
             pass
+        if guid and hw:
+            _remember_uuid(guid, hw)
+        elif guid:  # PowerShell slow, blocked or empty: use the UUID this PC gave last time, so the code does not change
+            hw = _recall_uuid(guid) or ""
+        parts = [p for p in (guid, hw) if p]
     elif sys.platform == "darwin":  # 开发机：硬件 UUID；uuid.getnode() 是会变的私有网卡地址（10-31 三天换 3 次码）
         try:
             out = subprocess.run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True, text=True, timeout=10).stdout
@@ -63,7 +115,7 @@ def _raw_machine_id() -> str:
         if not parts:
             import uuid
             parts.append(str(uuid.getnode()))
-    return "|".join(parts) or "unknown"
+    return "|".join(parts)
 
 
 _CODE: Optional[str] = None
@@ -72,7 +124,8 @@ _CODE: Optional[str] = None
 def machine_code() -> str:
     global _CODE
     if _CODE is None:
-        _CODE = _fmt(hashlib.sha256(("SPM-v1|" + _raw_machine_id()).encode()).hexdigest())
+        raw = _raw_machine_id()
+        _CODE = _fmt(hashlib.sha256(("SPM-v1|" + raw).encode()).hexdigest()) if raw else ""  # nothing readable: no shared code
     return _CODE
 
 
@@ -170,6 +223,8 @@ def check(folder: Optional[Path] = None, today: Optional[datetime.date] = None,
     folder = Path(folder or ROOT)
     machine = machine or machine_code()
     today = today or datetime.date.today()
+    if not machine:
+        return False, M_UNREADABLE
     path = folder / LICENSE_NAME
     if not path.exists():
         msg = M_NO + machine
@@ -224,6 +279,8 @@ def import_license(src: Path, folder: Optional[Path] = None, public_key_b64: Opt
                    machine: Optional[str] = None) -> Tuple[bool, str]:
     folder = Path(folder or ROOT)
     machine = machine or machine_code()
+    if not machine:
+        return False, M_UNREADABLE
     target = folder / LICENSE_NAME
     try:
         raw = Path(src).read_bytes()
@@ -345,7 +402,10 @@ def check_reset(raw: bytes, machine: Optional[str] = None, public_key_b64: Optio
         raise ValueError("证书无效（已被修改或非供应商签发）") from None
     if not good:
         raise ValueError("证书无效（已被修改或非供应商签发）")
-    if data.get("machine") != (machine or machine_code()):
+    machine = machine or machine_code()
+    if not machine:
+        raise ValueError(M_UNREADABLE)
+    if data.get("machine") != machine:
         raise ValueError("该证书与本机不匹配，请将机器码发送给供应商重新签发")
     if not data.get("reset_admin"):
         raise ValueError("该文件不是重设证书，请联系供应商重新签发")
