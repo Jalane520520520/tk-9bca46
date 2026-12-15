@@ -102,6 +102,18 @@ def read_record(raw, title=""):
     return fields, {key: v for key, v in values.items() if key in known}
 
 
+def items_missing(title, blobs):
+    """这些记录里，这项技术还有没有没找到的值；一条能读的都没有也算缺。"""
+    wanted, found = set(), set()
+    for blob in blobs:
+        fields, values = read_record(blob, title)
+        wanted.update(key for key, _, _ in fields)
+        found.update(values)
+    if wanted:
+        return not wanted <= found
+    return any(blobs) and not any(parse_record(b) for b in blobs)
+
+
 def user_unit(point_data, name):
     """用户自定义的值（如 轴承温度）的单位：测点设置 MPKT.MpData 里，名称后面紧跟着单位，
 都是「2 字节字数 + 文字」。找不到就返回空，不猜。"""

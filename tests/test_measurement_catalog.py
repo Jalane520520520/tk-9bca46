@@ -272,8 +272,6 @@ class SqlCatalogTest(unittest.TestCase):
         queries=load_queries()
         self.assertNotIn('IN (1, 2, 4)',queries['measurements'])
         self.assertIn('TechName',queries['measurements'])
-        self.assertIn('OUTER APPLY',queries['measurement_catalog'])
-        self.assertIn('TOP 1',queries['measurement_catalog'])
         for sql in queries.values():check_read_only(sql)
 
     def test_sql_catalog_preserves_unverified_acceleration(self):

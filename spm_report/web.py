@@ -401,9 +401,14 @@ def parse_clock(text):
     return datetime.time(int(m.group(1)), int(m.group(2)))
 
 
-def in_period(readings, d_from, d_to, t_from=None, t_to=None):
+def period_limits(d_from, d_to, t_from=None, t_to=None):
     lo = datetime.datetime.combine(d_from, t_from or datetime.time.min) if d_from else None
     hi = datetime.datetime.combine(d_to, t_to.replace(second=59, microsecond=999999) if t_to else datetime.time.max) if d_to else None
+    return lo, hi
+
+
+def in_period(readings, d_from, d_to, t_from=None, t_to=None):
+    lo, hi = period_limits(d_from, d_to, t_from, t_to)
     out = []
     for r in readings:
         if r.measured_at is None:
@@ -422,6 +427,11 @@ BAD_NAME = "账号名不超过 30 个字符，且不能换行"
 
 def _bad_name(name: str) -> bool:
     return len(name) > 30 or any(ord(c) < 32 for c in name)
+
+
+def stored_readings(src, db, m, lo=None, hi=None):
+    get = getattr(src, "readings_in", None)
+    return get(db, m, lo, hi) if get else src.readings(db, m)
 
 
 def selection(f):
@@ -458,7 +468,8 @@ def selection(f):
     missing = [no for no in chosen if no not in {m.no for m in ms}]
     if missing:
         return None, f"设备 {'、'.join(missing)} 不在「{db}」里，请刷新页面"
-    devices = [(m, in_period(src.readings(db, m), d_from, d_to, t_from, t_to)) for m in ms]
+    limits = period_limits(d_from, d_to, t_from, t_to)
+    devices = [(m, in_period(stored_readings(src, db, m, *limits), d_from, d_to, t_from, t_to)) for m in ms]
     decimals = 0 if f.get("decimals", ["2"])[0] == "0" else 2
     every = bool(d_from or d_to)
     return (devices, items, decimals, every, form_thresholds(f)), ""
@@ -563,7 +574,7 @@ def measurement_items(src, db):
 
 
 def has_data(src, db, m) -> bool:
-    return any(r.value is not None for r in src.readings(db, m))
+    return any(r.value is not None for r in stored_readings(src, db, m)) or any(r.value is not None for r in src.readings(db, m))
 
 
 _COL_X = [1.8 + 0.19 + sum(WIDTHS[:i]) for i in range(len(WIDTHS))]

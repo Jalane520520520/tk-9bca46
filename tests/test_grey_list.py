@@ -131,6 +131,7 @@ class ListedMachinesOnlyTest(unittest.TestCase):
             CREATE TABLE MPKT (MpIntno INT, MpNumber TEXT, MpCompno TEXT);
             CREATE TABLE MPKT_TECH (MpktInt INT, AssInt INT, TechName TEXT);
             CREATE TABLE measva (MpktInt INT);
+            CREATE TABLE MR_OLD3 (MpktInt INT);
             CREATE TABLE MEASRES (MrMpIntno INT, Alt1 REAL);
             INSERT INTO COMPREG VALUES ('   A-0001', '不平衡试验台');
             INSERT INTO MPKT VALUES (1, 'A-0001-01', ' A-0001'), (2, 'B-0003-01', '   B-0003'), (3, 'TJ-01', '    TJ');
@@ -139,7 +140,7 @@ class ListedMachinesOnlyTest(unittest.TestCase):
         """)
         self.assertEqual(db.execute(load_queries()['techniques']).fetchall(), [(1, '高清冲击脉冲'), (1, '振动速度')])
 
-    def test_catalog_records_use_the_same_machine_filter(self):  # OUTER APPLY 在 sqlite 跑不了，真库上核对
+    def test_catalog_records_use_the_same_machine_filter(self):
         q = load_queries()
         where = q['techniques'].split('WHERE', 1)[1].strip()
         self.assertTrue(q['measurement_catalog'].rstrip().endswith(where))

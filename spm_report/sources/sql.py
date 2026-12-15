@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 import re
 import threading
 import time
@@ -9,10 +10,13 @@ from typing import Dict, List, Optional
 
 from spm_report.config import ROOT, Settings
 from spm_report.model import Machine, Reading
-from spm_report.measurement_catalog import build_catalog, read_record, user_unit
+from spm_report.measurement_catalog import build_catalog, items_missing, read_record, user_unit
 
 QUERIES_PATH = ROOT / "queries.sql"
 CACHE_SECONDS = 20
+SEARCH_AGAIN_SECONDS = 600
+BATCH = 1000
+FIRST_DAY, LAST_DAY = datetime.datetime(1753, 1, 1), datetime.datetime(9999, 12, 31)  # SQL Server datetime 的范围
 NO_NAME = "无设备名"
 
 _FORBIDDEN = re.compile(
@@ -131,6 +135,7 @@ class SqlSource:
         self.queries = queries if queries is not None else load_queries()
         self._conns: Dict[str, object] = {}
         self._cache: Dict[tuple, tuple] = {}
+        self._older: Dict[tuple, list] = {}
         # 网页一打开会同时发几个请求，共用一条连接：同时查会撞（两台真测 11-03，设备/预览随机 503），排队查
         self._lock = threading.RLock()
 
@@ -159,19 +164,46 @@ class SqlSource:
         self._conns[database] = conn
         return conn
 
-    def _run(self, database: str, name: str, params: tuple = ()) -> List[dict]:
+    def _run(self, database: str, name: str, params: tuple = (), enough=None) -> List[dict]:
         sql = self.queries.get(name, "")
         check_read_only(sql)
         with self._lock:
-            return self._run_locked(database, sql, params)
+            if "MR_OLD3" in sql and not self._has_old_table(database):
+                sql = "\n".join(line for line in sql.splitlines() if "MR_OLD3" not in line)
+            return self._run_locked(database, sql, params, enough)
 
-    def _run_locked(self, database: str, sql: str, params: tuple) -> List[dict]:
+    def _has_old_table(self, database: str) -> bool:
+        key = ("old_table", database)
+        hit = self._fresh(key)
+        if hit is None:
+            rows = self._run_locked(database, check_read_only(self.queries["old_table"]), ())
+            hit = self._keep(key, rows[0]["id"] is not None)
+        return hit
+
+    def _fresh(self, key: tuple):
+        hit = self._cache.get(key)
+        return hit[1] if hit and time.time() - hit[0] < CACHE_SECONDS else None
+
+    def _keep(self, key: tuple, value):
+        now = time.time()
+        for old in [k for k, v in list(self._cache.items()) if now - v[0] >= CACHE_SECONDS]:
+            self._cache.pop(old, None)
+        self._cache[key] = (now, value)
+        return value
+
+    def _run_locked(self, database: str, sql: str, params: tuple, enough=None) -> List[dict]:
+        """enough：一批一批读，够了就停，返回空。"""
         conn = self._connect(database)
         try:
             cur = conn.cursor()
             try:
                 cur.execute(sql, params)
                 cols = [c[0] for c in cur.description]
+                if enough:
+                    while True:
+                        batch = cur.fetchmany(BATCH)
+                        if not batch or enough([dict(zip(cols, row)) for row in batch]):
+                            return []
                 return [dict(zip(cols, row)) for row in cur.fetchall()]
             finally:
                 cur.close()
@@ -202,9 +234,9 @@ class SqlSource:
 
     def _user_values(self, database: str) -> Dict[int, tuple]:
         key = ("user_values", database)
-        hit = self._cache.get(key)
-        if hit and time.time() - hit[0] < CACHE_SECONDS:
-            return hit[1]
+        hit = self._fresh(key)
+        if hit is not None:
+            return hit
         found = {}
         if "user_techniques" in self.queries:
             for r in self._run(database, "user_techniques"):
@@ -212,17 +244,52 @@ class SqlSource:
                 unit = user_unit(r["point_data"], name)
                 if unit:
                     found[int(r["point_id"])] = (name, unit)
-        self._cache[key] = (time.time(), found)
-        return found
+        return self._keep(key, found)
+
+    def _older_records(self, database: str, records: List[dict]) -> List[dict]:
+        """最新的记录里缺的值，以前的记录里可能有：只有缺的那几项技术才往前找，找齐就停。"""
+        groups: Dict[tuple, list] = {}
+        for r in records:
+            if r.get("symcache"):
+                groups.setdefault((int(r["assignment"]), str(r["tech_name"] or "").strip()), []).append(bytes(r["symcache"]))
+        out = []
+        for (assignment, title), blobs in groups.items():
+            if not items_missing(title, blobs):
+                continue
+            key = (database, assignment, title)
+            searched, useful = self._older.get(key, (0, []))
+            if items_missing(title, blobs + useful) and time.time() - searched >= SEARCH_AGAIN_SECONDS:
+                useful = self._search_older(database, assignment, title, blobs)
+                self._older[key] = (time.time(), useful)
+            out += [{"assignment": assignment, "tech_name": title, "symcache": b} for b in useful]
+        return out
+
+    def _search_older(self, database: str, assignment: int, title: str, blobs: List[bytes]) -> List[bytes]:
+        useful: List[bytes] = []
+        found: set = set()
+
+        def enough(batch):
+            for r in batch:
+                blob = bytes(r["symcache"] or b"")
+                values = set(read_record(blob, title)[1])
+                if str(r["tech_name"]).strip() == title and not values <= found:
+                    found.update(values)
+                    useful.append(blob)
+            return not items_missing(title, blobs + useful)
+
+        self._run(database, "older_records", (assignment, title), enough)
+        return useful
 
     def measurement_catalog(self, database: str):
         key = ("catalog", database)
-        hit = self._cache.get(key)
-        if hit and time.time() - hit[0] < CACHE_SECONDS:
-            return hit[1]
+        hit = self._fresh(key)
+        if hit is not None:
+            return hit
         try:
             techniques = self._run(database, "techniques")
             records = list(self._run(database, "measurement_catalog"))
+            if "older_records" in self.queries:
+                records += self._older_records(database, records)
             records += [{"assignment": 0, "tech_name": name, "user_unit": unit}
                         for name, unit in self._user_values(database).values()]
             catalog = build_catalog(techniques, records)
@@ -230,8 +297,7 @@ class SqlSource:
             if e.no_table or e.no_access:
                 return []
             raise
-        self._cache[key] = (time.time(), catalog)
-        return catalog
+        return self._keep(key, catalog)
 
     def list_machines(self, database: str) -> List[Machine]:
         try:
@@ -246,14 +312,27 @@ class SqlSource:
                         str(r.get("machine_group") or "")) for r in rows]
 
     def readings(self, database: str, machine: Machine) -> List[Reading]:
-        key = (database, machine.no)
-        hit = self._cache.get(key)
-        if hit and time.time() - hit[0] < CACHE_SECONDS:
+        return self._readings(database, machine, "all", ["measurements"])
+
+    def readings_in(self, database: str, machine: Machine, start=None, end=None) -> List[Reading]:
+        """每项技术最新的一条；给了开始或结束时间，再加上这段时间里的全部记录。"""
+        if start is None and end is None:
+            return self._readings(database, machine, "newest", ["measurements_newest"])
+        lo = min(max(start or FIRST_DAY, FIRST_DAY), LAST_DAY)
+        hi = min(max(end or LAST_DAY, FIRST_DAY), LAST_DAY).replace(microsecond=0) + datetime.timedelta(seconds=1)
+        return self._readings(database, machine, "period", ["measurements_newest", "measurements_between"], (lo, hi))
+
+    def _readings(self, database: str, machine: Machine, kind: str, names: List[str], limits: tuple = ()) -> List[Reading]:
+        key = (database, machine.no, kind)
+        hit = self._fresh(key)
+        if hit is not None and hit[0] == limits:
             return list(hit[1])
         points = self._run(database, "points", (machine.no,))
-        meas: Dict[int, list] = {}
-        for r in self._run(database, "measurements", (machine.no,)):
-            meas.setdefault(int(r["point_id"]), []).append(r)
+        meas: Dict[int, dict] = {}
+        for name in names:
+            for r in self._run(database, name, (machine.no,) + (limits if name == "measurements_between" else ())):
+                meas.setdefault(int(r["point_id"]), {}).setdefault(
+                    (r.get("assignment"), r.get("tech_name"), r["measured_at"]), r)
         user = self._user_values(database)
         extra: Dict[int, list] = {}
         if any(int(p["point_id"]) in user for p in points):
@@ -268,7 +347,7 @@ class SqlSource:
                     rows.append(Reading(str(p["point_no"]), str(p["point_name"] or ""), label,
                                         float(r["value"]), unit, r["measured_at"]))
                     got = True
-            for r in meas.get(int(p["point_id"]), []):
+            for r in meas.get(int(p["point_id"]), {}).values():
                 fields, vals = read_record(r["symcache"], str(r.get("tech_name") or ""))
                 for vkey, label, unit in fields:
                     rows.append(Reading(str(p["point_no"]), str(p["point_name"] or ""), label,
@@ -276,7 +355,7 @@ class SqlSource:
                     got = True
             if not got:
                 rows.append(Reading(str(p["point_no"]), str(p["point_name"] or ""), "", None, "", None))
-        self._cache[key] = (time.time(), rows)
+        self._keep(key, (limits, rows))
         return list(rows)
 
     def check(self, database: str) -> List[str]:

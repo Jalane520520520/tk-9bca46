@@ -54,6 +54,7 @@ class ReadOnlyTest(unittest.TestCase):
     def test_queries_file_parses_and_is_read_only(self):
         q = load_queries()
         self.assertEqual(set(q), {"databases", "machines", "unnamed_machines", "points", "measurements", "techniques", "measurement_catalog",
+                                  "old_table", "measurements_between", "measurements_newest", "older_records",
                                   "user_values", "user_techniques"})
         for sql in q.values():
             check_read_only(sql)
