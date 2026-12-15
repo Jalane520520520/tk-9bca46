@@ -3,7 +3,7 @@
 # Two TEST-ONLY plugins (scripts/pytest_plugins): netguard refuses every
 # non-loopback connection; nolic opens the start-up install check for tests.
 #
-# Ten things that fail on a clean checkout are left out here, not fixed (finding 7
+# Eleven things that fail on a clean checkout are left out here, not fixed (finding 7
 # of the gist; each needs a ticket). Plain `pytest` still shows them:
 #   tests/test_rows_per_point.py, test_two_setups.py, test_per_database.py,
 #   test_long_text_layout.py, test_photo_orientation.py   import pypdf, not in uv.lock
@@ -12,6 +12,8 @@
 #   test_clean_script  test_source_zip_keeps_it_outside_the_app   needs ci/lic
 #   test_skeleton      test_picture_box_fixed_and_common_formats  imports pymupdf, not in uv.lock
 #   tools/test_build_on_wuying  test_pack_ships_installer_script  imports gitee_ship (outside the folder)
+#   test_operator_db   test_operator_picture_request_cannot_name_another_database   imports PIXEL from
+#                      test_per_database, which imports pypdf (ticket 30's test; needs a ticket)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONPATH="scripts/pytest_plugins${PYTHONPATH:+:$PYTHONPATH}"
@@ -26,4 +28,5 @@ exec "${PYTHON:-python}" -m pytest -q -p netguard -p nolic -p requireui \
   --deselect tests/test_clean_script.py::NeverInTheClientPackage::test_source_zip_keeps_it_outside_the_app \
   --deselect tests/test_skeleton.py::Oct10EveningTest::test_picture_box_fixed_and_common_formats \
   --deselect tools/test_build_on_wuying.py::ReleaseBuild::test_pack_ships_installer_script \
+  --deselect tests/test_operator_db.py::OperatorDbTest::test_operator_picture_request_cannot_name_another_database \
   "$@"
