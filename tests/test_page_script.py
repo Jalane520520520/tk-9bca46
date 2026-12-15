@@ -217,6 +217,32 @@ class QuickReport(PageScript):
                 self.assertEqual((self.p.input_value("[name=date_from]"), self.p.input_value("[name=date_to]")),
                                  (f"{start:%Y/%m/%d}", f"{today:%Y/%m/%d}"))
 
+    def test_a_report_saved_on_the_page_for_seven_days_prints_seven_days(self):
+        today, old = NOW.date(), NOW.date() - datetime.timedelta(days=30)
+        quick.save([])
+        self.p.reload()
+        self.ready()
+        self.p.check("input[name=period][value=range]")
+        self.p.uncheck("input[name=machine][value='M-2']")
+        self.p.fill("[name=date_from]", f"{old:%Y/%m/%d}")
+        self.p.fill("[name=date_to]", f"{old + datetime.timedelta(days=6):%Y/%m/%d}")
+        self.p.click("#qadd")
+        with self.p.expect_response("**/quick/save"):
+            self.p.press("#qs .q.new input", "Enter")
+        self.assertIn("最近 7 天", self.p.inner_text("#qs .q .nm"))
+        with self.p.expect_response("**/quick/print") as got:
+            self.p.click("#qs .q .nm")
+        self.assertTrue(got.value.json()["ok"], got.value.json())
+        self.p.wait_for_timeout(900)
+        self.assertEqual((self.p.input_value("[name=date_from]"), self.p.input_value("[name=date_to]")),
+                         (f"{today - datetime.timedelta(days=6):%Y/%m/%d}", f"{today:%Y/%m/%d}"))
+
+    def test_a_saved_date_that_cannot_be_read_says_so_and_prints_nothing(self):
+        made = self.click_card(**{"from": "2026/13/01", "to": "2026/13/07"})
+        self.assertFalse(made["ok"])
+        self.assertIn("日期 2026/13/01 格式无效", made["text"])
+        self.assertEqual(list(self.d.glob("*.pdf")), [])
+
     def test_the_screen_shows_the_times_that_were_printed(self):
         day = NOW.date().isoformat()
         self.click_card(**{"from": day, "to": day, "with_time": True, "time_from": "00:01", "time_to": "00:01"})

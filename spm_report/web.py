@@ -28,6 +28,7 @@ from spm_report.render_report import (BOX_H, BOX_W, COLS, DEFAULT_ITEMS, END_LIN
                                       WIDTHS, _GEOM, _NOBOX_FIRST, row_heights, wrap_text, _line_tw, TRIAL_MARK, build_report, estimate_report_pages, limit_lines,
                                       paginate_device, table_rows, th_of, title_lines, info_lines, info_text)
 from spm_report import output
+from spm_report.quick import parse_day
 from spm_report.sortable_js import SORTABLE_JS
 from spm_report.imask_js import IMASK_JS
 from spm_report.sources import make_source
@@ -393,17 +394,6 @@ def setup_page(error: str = "") -> bytes:
 <form method=post action=/setup><div class=lbox>
 <div class=f><input type=password name=new placeholder='管理员密码（至少 6 位）' autocomplete=new-password autofocus></div>
 <div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=保存>→</button></div></div>{err}</form>""", cls="login")
-
-
-def parse_day(text):
-    t = (text or "").strip()
-    if not t:
-        return None
-    parts = [t[:4], t[4:6], t[6:]] if re.fullmatch(r"\d{8}", t) else re.split(r"[/\-.]", t)
-    try:
-        return datetime.date(*map(int, parts)) if len(parts) == 3 and all(x.isdigit() for x in parts) else None
-    except ValueError:
-        return None
 
 
 def show_day(text):

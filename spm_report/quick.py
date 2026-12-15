@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -64,19 +65,30 @@ def save(cards, path: Optional[Path] = None) -> List[dict]:
     return good
 
 
+def parse_day(text):
+    t = (text or "").strip()
+    if not t:
+        return None
+    parts = [t[:4], t[4:6], t[6:]] if re.fullmatch(r"\d{8}", t) else re.split(r"[/\-.]", t)
+    try:
+        return datetime.date(*map(int, parts)) if len(parts) == 3 and all(x.isdigit() for x in parts) else None
+    except ValueError:
+        return None
+
+
 def card_form(card: dict, today: Optional[datetime.date] = None) -> Dict[str, list]:
     f = {"db": [card.get("db", "")], "machine": list(card["m"]), "item": list(card.get("items") or []),
          "period": [card.get("period", "latest")]}
     if card.get("period") == "range":
         today = today or datetime.date.today()
-        try:
-            a = datetime.date.fromisoformat(card.get("from", ""))
-            b = datetime.date.fromisoformat(card.get("to", ""))
-            days = max((b - a).days, 0)
-        except ValueError:
-            days = 0
-        f["date_from"] = [(today - datetime.timedelta(days=days)).isoformat()]
-        f["date_to"] = [today.isoformat()]
+        raw = [card.get("from", ""), card.get("to", "")]
+        a, b = map(parse_day, raw)
+        if any(text.strip() and day is None for text, day in zip(raw, (a, b))):
+            f["date_from"], f["date_to"] = [raw[0]], [raw[1]]  # 认不出的日期原样交出去，由 selection() 报「格式无效」
+        else:
+            days = max((b - a).days, 0) if a and b else 0
+            f["date_from"] = [(today - datetime.timedelta(days=days)).isoformat()]
+            f["date_to"] = [today.isoformat()]
         if card.get("with_time"):
             f["with_time"] = ["1"]
             f["time_from"], f["time_to"] = [card.get("time_from", "")], [card.get("time_to", "")]

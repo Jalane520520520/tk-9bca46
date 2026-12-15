@@ -176,8 +176,19 @@ class CardForm(unittest.TestCase):
         f = quick.card_form(c, today=self.TODAY)
         self.assertEqual((f["date_from"], f["date_to"]), (["2026-12-20"], ["2026-12-20"]))
 
-    def test_a_card_whose_days_are_unreadable_or_backwards_becomes_today_only(self):
-        for a, b in (("", ""), ("x", "2026-11-05"), ("2026-11-05", "bad"), ("2026-11-09", "2026-11-05")):
+    def test_the_slash_days_the_page_saves_keep_their_length(self):
+        c = quick.clean_card(card(period="range", **{"from": "2026/11/01", "to": "2026/11/06"}))
+        f = quick.card_form(c, today=self.TODAY)
+        self.assertEqual((f["date_from"], f["date_to"]), (["2026-12-15"], ["2026-12-20"]))
+
+    def test_a_day_that_cannot_be_read_is_passed_on_for_the_message(self):
+        for a, b in (("x", "2026-11-05"), ("2026-11-05", "bad")):
+            with self.subTest(a=a, b=b):
+                f = quick.card_form({"m": ["A"], "period": "range", "from": a, "to": b}, today=self.TODAY)
+                self.assertEqual((f["date_from"], f["date_to"]), ([a], [b]))
+
+    def test_a_card_whose_days_are_missing_or_backwards_becomes_today_only(self):
+        for a, b in (("", ""), ("2026-11-09", "2026-11-05")):
             with self.subTest(a=a, b=b):
                 f = quick.card_form({"m": ["A"], "period": "range", "from": a, "to": b}, today=self.TODAY)
                 self.assertEqual((f["date_from"], f["date_to"]), (["2026-12-20"], ["2026-12-20"]))
