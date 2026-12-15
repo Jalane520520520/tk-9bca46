@@ -127,6 +127,12 @@ def _pick_driver(pyodbc) -> str:
     raise DbError("未安装数据库驱动（ODBC Driver 18 for SQL Server），请联系供应商")
 
 
+def _odbc_value(v: str) -> str:
+    if any(c in v for c in ";{}") or v != v.strip():
+        return "{" + v.replace("}", "}}") + "}"
+    return v
+
+
 class SqlSource:
     is_mock = False
 
@@ -149,7 +155,7 @@ class SqlSource:
         parts = [f"DRIVER={{{driver}}}", f"SERVER={s.server}", f"DATABASE={database}",
                  "ApplicationIntent=ReadOnly"]
         if s.auth == "sql":
-            parts += [f"UID={s.user}", f"PWD={s.password}"]
+            parts += [f"UID={_odbc_value(s.user)}", f"PWD={_odbc_value(s.password)}"]
         else:
             parts.append("Trusted_Connection=yes")
         if driver.startswith("ODBC Driver 18"):

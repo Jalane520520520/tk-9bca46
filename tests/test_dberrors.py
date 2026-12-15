@@ -145,6 +145,53 @@ class SharedConnectionTest(unittest.TestCase):
         self.assertFalse(conn.closed)
 
 
+class ConnectionQuotingTest(unittest.TestCase):
+    @staticmethod
+    def read_back(text):
+        out, i = {}, 0
+        while i < len(text):
+            j = text.index("=", i)
+            key, i = text[i:j], j + 1
+            if text[i:i + 1] == "{":
+                val, i = "", i + 1
+                while True:
+                    if text[i] == "}" and text[i + 1:i + 2] == "}":
+                        val, i = val + "}", i + 2
+                    elif text[i] == "}":
+                        i += 1
+                        break
+                    else:
+                        val, i = val + text[i], i + 1
+            else:
+                k = text.find(";", i)
+                val, i = text[i:k if k >= 0 else len(text)], (k if k >= 0 else len(text))
+            out[key] = val
+            i += 1
+        return out
+
+    def connect_text(self, user, password):
+        from unittest.mock import Mock, patch
+        from spm_report.config import Settings
+        driver = Mock()
+        settings = Settings(server="localhost,1433", auth="sql", user=user, password=password,
+                            driver="ODBC Driver 18 for SQL Server")
+        with patch.dict(sys.modules, {"pyodbc": driver}):
+            SqlSource(settings, {})._connect("BONM")
+        return driver.connect.call_args[0][0]
+
+    def test_user_and_password_survive_special_characters(self):
+        for user, password in (("sa", "test;123"), ("a;b", "x"), ("u", "a}b"), ("u", "{x"), ("u", "p;q}};{r"),
+                               ("u", " pad "), ("u", "a=b"), ("u", "100%#?")):
+            with self.subTest(user=user, password=password):
+                got = self.read_back(self.connect_text(user, password))
+                self.assertEqual((got["UID"], got["PWD"], got["DATABASE"], got["SERVER"]),
+                                 (user, password, "BONM", "localhost,1433"))
+
+    def test_an_ordinary_login_is_written_as_before(self):
+        text = self.connect_text("sa", "Plain-pass_1.2")
+        self.assertIn(";UID=sa;PWD=Plain-pass_1.2;", text + ";")
+
+
 class ConnectionLabelTest(unittest.TestCase):
     def test_custom_label_omitted_without_changing_connection_options(self):
         from unittest.mock import Mock, patch
