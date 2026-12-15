@@ -1,0 +1,53 @@
+[importlinter]
+root_package = spm_report
+include_external_packages = True
+
+[importlinter:contract:render-is-pure]
+name = Renderers do not import I/O, the web layer or the data sources
+type = forbidden
+source_modules =
+    spm_report.render_report
+    spm_report.render_word
+    spm_report.render_pdf
+forbidden_modules =
+    spm_report.web
+    spm_report.sources
+    spm_report.auth
+    pyodbc
+
+[importlinter:contract:sources-are-a-leaf]
+name = Data sources do not import the web layer or the renderers
+type = forbidden
+source_modules =
+    spm_report.sources
+forbidden_modules =
+    spm_report.web
+    spm_report.render_report
+    spm_report.render_word
+    spm_report.render_pdf
+
+[importlinter:contract:web-has-no-driver]
+name = The web layer never imports the database driver
+type = forbidden
+source_modules =
+    spm_report.web
+forbidden_modules =
+    pyodbc
+allow_indirect_imports = true
+
+[importlinter:contract:sources-by-entry-point]
+name = Reach the sources only through the package entry point
+type = forbidden
+source_modules =
+    spm_report.web
+    spm_report.selfcheck
+forbidden_modules =
+    spm_report.sources.sql
+    spm_report.sources.csvdump
+    spm_report.sources.mock
+allow_indirect_imports = true
+# Known and accepted for now: web and selfcheck import sources.sql directly
+# (4 import lines). Without these two lines the contract is broken (gist finding 3).
+ignore_imports =
+    spm_report.web -> spm_report.sources.sql
+    spm_report.selfcheck -> spm_report.sources.sql

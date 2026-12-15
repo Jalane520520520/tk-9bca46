@@ -14,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONPATH="scripts/pytest_plugins${PYTHONPATH:+:$PYTHONPATH}"
-exec "${PYTHON:-python}" -m pytest -q -p netguard -p nolic \
+exec "${PYTHON:-python}" -m pytest -q -p netguard -p nolic -p requireui \
   --ignore=tests/test_rows_per_point.py \
   --deselect tests/test_build_on_mac.py::SameStepsAsWuying::test_pyinstaller_flags_match_ps1 \
   --deselect tests/test_build_on_mac.py::SameStepsAsWuying::test_iscc_builds_test_installer \

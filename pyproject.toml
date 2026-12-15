@@ -52,3 +52,55 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+[tool.ruff]
+target-version = "py312"
+indent-width = 4
+line-length = 80
+extend-exclude = ["ci", "out", ".history", "checks", "验收", "notes", "evidence", "archives", "remote"]
+force-exclude = true
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+skip-magic-trailing-comma = false
+
+[tool.ruff.lint]
+preview = true
+explicit-preview-rules = true
+select = [
+  "E401", "E701", "E702", "E703", "W291", "W293",
+  "E711", "E712", "E722", "E741", "E9", "F632", "S606",
+  "BLE001", "S110", "S112",
+  "I",
+  "ERA001", "T201", "TRY201", "TRY203", "TRY400", "RET505", "RET506", "RET507", "RET508",
+  "ANN401", "PGH003", "PGH004", "S608", "S105", "S106", "S107", "TD002",
+  "PLR0913", "PLR1702",
+  "TID251",
+  "F", "W605", "B006", "B904", "E402", "RUF100", "PLC2701",
+]
+
+[tool.ruff.lint.pylint]
+max-args = 3
+max-nested-blocks = 3
+
+[tool.ruff.lint.isort]
+known-first-party = ["spm_report"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now" = { msg = "Take the clock as a parameter (R64)." }
+"datetime.date.today"   = { msg = "Take the clock as a parameter (R64)." }
+"time.time"             = { msg = "Take the clock as a parameter (R64)." }
+
+[tool.ruff.lint.per-file-ignores]
+"tools/**"        = ["T201", "TID251"]
+"tests/**"        = ["PLC2701", "PLR0913", "S105", "S106", "TID251"]
+
+[tool.pyright]
+include = ["spm_report"]
+pythonVersion = "3.12"
+pythonPlatform = "Windows"
+typeCheckingMode = "basic"
+reportMissingImports = "none"
+reportMissingModuleSource = "none"
