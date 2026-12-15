@@ -108,6 +108,25 @@ def title_size(title: str) -> float:
     return float(TITLE_MIN_PT)
 
 
+def title_lines(title: str) -> Tuple[float, List[str]]:
+    size = title_size(title)
+    return size, wrap_text((title or "").strip(), TITLE_FIT_W + CELL_PAD, size)
+
+
+INFO_PT, INFO_MIN_PT = 10.5, 7.0
+
+
+def info_text(machine: Machine) -> str:
+    return f"设备编号：{machine.no}　　设备名称：{machine.name}"
+
+
+def info_lines(text: str) -> Tuple[float, List[str]]:
+    size = INFO_PT
+    while size > INFO_MIN_PT and len(wrap_text(text, PAGE_TEXT_W + CELL_PAD, size)) > 1:
+        size -= 0.5
+    return size, wrap_text(text, PAGE_TEXT_W + CELL_PAD, size)
+
+
 def row_lines(row: Sequence[str], dense: bool) -> int:
     size = ROW_SIZE[dense]
     return max([1] + [len(wrap_text(v, WIDTHS[j], size - (1 if j == 1 else 0))) for j, v in enumerate(row) if v])
@@ -244,8 +263,9 @@ def _device_page(doc, machine: Machine, rows: List[List[str]], cfg: ReportConfig
 
     info = doc.add_paragraph()
     info.paragraph_format.space_after = Pt(4)
-    r = info.add_run(f"设备编号：{machine.no}　　设备名称：{machine.name}")
-    r.font.size = Pt(10.5)
+    text = info_text(machine)
+    r = info.add_run(text)
+    r.font.size = Pt(info_lines(text)[0])
     ea(r, "宋体")
 
     box = doc.add_table(rows=1, cols=1)
@@ -478,7 +498,7 @@ def build_report(devices: List[Tuple[Machine, List[Reading]]], cfg: ReportConfig
         cfg = dataclasses.replace(base, limits=limit_lines(th, decimals)) if th is not None else base
         rows = table_rows(readings, items, decimals, every, th)
         _device_page(doc, m, rows, cfg, now, first=(i == 0))
-    alone = paginate_device(len(rows), len(cfg.limits), last=True, box=True)[1] if devices else False
+    alone = paginate_device(len(rows), len(cfg.limits), last=True, box=True, heights=row_heights(rows))[1] if devices else False
     _end_block(doc, alone)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

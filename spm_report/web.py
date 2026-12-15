@@ -26,7 +26,7 @@ from spm_report.config import ROOT, load_report, load_settings, save_db_settings
 from spm_report.render_word import PICTURE_EXTS, find_picture
 from spm_report.render_report import (BOX_H, BOX_W, COLS, DEFAULT_ITEMS, END_LINES, ITEMS, PAGE_WARN, TECH_ITEMS, WARN,
                                       WIDTHS, _GEOM, _NOBOX_FIRST, row_heights, wrap_text, _line_tw, TRIAL_MARK, build_report, estimate_report_pages, limit_lines,
-                                      paginate_device, table_rows, th_of, title_size)
+                                      paginate_device, table_rows, th_of, title_lines, info_lines, info_text)
 from spm_report import output
 from spm_report.sortable_js import SORTABLE_JS
 from spm_report.imask_js import IMASK_JS
@@ -652,8 +652,11 @@ def preview_data(f, now=None, trial: bool = False):
             parts = []
             if pi == 0:
                 y = y_first + 0.504 * len(limits)
-                parts.append(f"<div class=ttl style='font-size:{title_size(title):g}pt'>{html.escape(title)}</div>")
-                parts.append(_at(3.53, 1.8, f"设备编号：{m.no}　　设备名称：{m.name}", size=10.5))
+                tsize, tlines = title_lines(title)
+                parts += [f"<div class=ttl style='font-size:{tsize:g}pt{f';top:{2.5 + li * _line_tw(tsize) / 567:.3f}cm' if li else ''}'>{html.escape(line)}</div>"
+                          for li, line in enumerate(tlines)]
+                isize, ilines = info_lines(info_text(m))
+                parts += [_at(3.53 + li * _line_tw(isize) / 567, 1.8, line, size=f"{isize:g}") for li, line in enumerate(ilines)]
                 box = _picture_box(m, cfg, len(limits), f.get("db", [""])[0]) + "".join(
                     f"<div class=lim style='top:{5.07 + 0.504 * j:.3f}cm'>{html.escape(line)}</div>" for j, line in enumerate(limits))
                 parts.append(f"<div class=box style='height:{5.5 + 0.504 * max(len(limits) - 1, 0) if limits else 5.02:.3f}cm'>{box}</div>")

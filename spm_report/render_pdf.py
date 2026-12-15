@@ -73,8 +73,10 @@ def build_pdf(devices, cfg, out_path, items=tuple(rr.DEFAULT_ITEMS), now=None,
                 header()
                 y = next_y
                 if pi == 0:
-                    text(2.5, 10.5, cfg.title if title is None else title, 18, center=True)
-                    text(3.53, 1.8, f'设备编号：{machine.no}　　设备名称：{machine.name}', 10.5)
+                    tsize, tlines = rr.title_lines(cfg.title if title is None else title)
+                    for li, line in enumerate(tlines):text(2.5+li*rr._line_tw(tsize)/567, 10.5, line, tsize, center=True)
+                    isize, ilines = rr.info_lines(rr.info_text(machine))
+                    for li, line in enumerate(ilines):text(3.53+li*rr._line_tw(isize)/567, 1.8, line, isize)
                     box_h = 5.5+.504*max(len(limits)-1,0) if limits else 5.02
                     c.setStrokeColorRGB(0,0,0);c.setLineWidth(.5)
                     c.rect(1.8*CM,(29.7-4.1-box_h)*CM,17.4*CM,box_h*CM)
