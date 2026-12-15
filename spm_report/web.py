@@ -1232,10 +1232,17 @@ def _startfile(path: str) -> None:
         pass
 
 
+FAULT = "程序出错了，这次操作没有完成。请重试；仍然出错，请将本机 desktop.log 交给供应商检查。"
+# Routes the page's own script calls and reads as JSON.
+JSON_ROUTES = ("/devices", "/estimate", "/preview", "/quick/save", "/quick/print", "/print", "/pickdir", "/open")
+
+
 class Handler(BaseHTTPRequestHandler):
     activity = None
     open_after = True
     print_after = True
+    log_folder = None  # where desktop.log goes; None = the desktop window's folder
+    _started = False
 
     def log_message(self, *args):
         pass
@@ -1263,6 +1270,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
+
+    def end_headers(self):
+        self._started = True
+        super().end_headers()
 
     def _json(self, data):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -1301,8 +1312,28 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self._guard(self._do_GET)
 
+    def _fault(self, error):
+        route = f"{self.command} {urllib.parse.urlparse(self.path).path}"
+        try:
+            from spm_report import desktop
+            desktop.log_fault(self.log_folder or desktop.profile_dir(), route, error)
+        except Exception:
+            pass
+        if self._started:
+            return  # the reply has begun; a second one would only corrupt it
+        self._headers_buffer = []
+        try:
+            if self.headers.get("X-Inline") or (self.command == "POST" and urllib.parse.urlparse(self.path).path in JSON_ROUTES):
+                return self._json({"ok": False, "text": FAULT, "warn": True, "total": 0, "per": {},
+                                   "html": f"<div class=hint>{html.escape(FAULT)}</div>"})
+            return self._send(page(f"<div class='wrap acc'><h2>程序出错</h2><div class=err>{html.escape(FAULT)}</div>"
+                                   "<p><a href=/>返回</a></p></div>"), 500)
+        except OSError:
+            pass
+
     def _guard(self, fn):
         activity = self.activity
+        self._started = False
         if activity is not None and not activity.enter():
             if self.command == 'POST':
                 self.rfile.read(int(self.headers.get('Content-Length', 0)))
@@ -1313,6 +1344,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-Inline"):
                 return self._json({"ok": False, "text": f"无法连接到数据库：{e}"})
             return self._send(_db_down_page(self._user(), str(e)), 503)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return  # the browser closed the connection: nothing to answer, not a fault of the app
+        except Exception as e:
+            return self._fault(e)
         finally:
             try:
                 close = getattr(STATE.get("source"), "close", None)

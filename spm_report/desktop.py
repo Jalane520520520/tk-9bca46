@@ -13,6 +13,7 @@ import socket
 import sys
 import threading
 import time
+import traceback
 
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
@@ -28,18 +29,42 @@ def profile_dir(root=ROOT, base=None):
     return Path(base) / 'SPMReport' / ('desktop-' + identity)
 
 
-def log_event(folder, stage, error=None):
+def _append_log(folder, message, *args):
     try:
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         handler = RotatingFileHandler(folder / 'desktop.log', maxBytes=256_000, backupCount=2, encoding='utf-8')
         handler.setFormatter(logging.Formatter('%(asctime)s %(message)s'))
-        record = logging.LogRecord('spm.desktop', logging.INFO, '', 0,
-                                   '%s shell=1%s', (stage, ' error=' + type(error).__name__ if error else ''), None)
-        handler.handle(record)
+        handler.handle(logging.LogRecord('spm.desktop', logging.INFO, '', 0, message, args, None))
         handler.close()
     except OSError:
         pass
+
+
+def log_event(folder, stage, error=None):
+    _append_log(folder, '%s shell=1%s', stage, ' error=' + type(error).__name__ if error else '')
+
+
+def fault_text(error):
+    """Traceback lines and the error name. A message can hold what the user typed, so it is kept only for the
+    kinds that cannot: disk and file errors (number and reason, not the name) and bad text or JSON (position only)."""
+    parts, seen = [], set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        if isinstance(error, OSError) and error.errno:
+            message = '[Errno %s] %s' % (error.errno, error.strerror)
+        elif isinstance(error, (json.JSONDecodeError, UnicodeError)):
+            message = str(error)[:300]
+        else:
+            message = ''
+        parts.append(''.join(traceback.format_tb(error.__traceback__)) + type(error).__name__ + (': ' + message if message else ''))
+        error = error.__cause__ or error.__context__
+    return 'Traceback (most recent call last):\n' + '\n-- caused by --\n'.join(reversed(parts))
+
+
+def log_fault(folder, route, error):
+    """An error nobody planned for; route is 'METHOD /path' without the query string."""
+    _append_log(folder, 'fault %s\n%s', route, fault_text(error))
 
 
 def notify(message):
