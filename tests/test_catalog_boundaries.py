@@ -527,7 +527,7 @@ class DisplayGroups(unittest.TestCase):
         group = catalog.display_groups(built)[0]
         self.assertEqual(
             [(v["label"], v["reason"]) for v in group["values"]],
-            [(l, NOT_SUP) for l in ("HDm", "HDc", "LR", "HR", "dBm", "dBc")],  # noqa: E741
+            [(ln, NOT_SUP) for ln in ("HDm", "HDc", "LR", "HR", "dBm", "dBc")],
         )
         self.assertEqual(
             group["values"][3],

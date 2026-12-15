@@ -14,9 +14,9 @@ PS1 = (ROOT / "tools" / "windows" / "build_wuying.ps1").read_text("utf-8-sig")
 
 def ps1_flags(name):
     line = next(
-        l
-        for l in PS1.splitlines()  # noqa: E741
-        if "-m PyInstaller" in l and f"--name {name}" in l
+        ln
+        for ln in PS1.splitlines()
+        if "-m PyInstaller" in ln and f"--name {name}" in ln
     )
     return line.split("-m PyInstaller", 1)[1].split("|")[0].split()
 
@@ -75,7 +75,7 @@ class SameStepsAsWuying(unittest.TestCase):
             self.assertEqual(mac, want, name)
 
     def test_pip_same_mirror_and_packages(self):
-        line = next(l for l in PS1.splitlines() if "-m pip install" in l)  # noqa: E741
+        line = next(ln for ln in PS1.splitlines() if "-m pip install" in ln)
         want = line.split("-m pip install", 1)[1].split()
         want = [w for w in want if w != "-q"]
         self.assertEqual(bom.PIP[3:], want)

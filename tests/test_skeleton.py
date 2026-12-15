@@ -1059,7 +1059,6 @@ class WindowDesignTest(unittest.TestCase):
 
         from spm_report import auth
 
-        old_path = auth.USERS_PATH if hasattr(auth, "USERS_PATH") else None  # noqa: F841
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "users.json"
             names = [

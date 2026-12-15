@@ -25,7 +25,7 @@ def clean_text():
 class CoversEveryPlaceTheAppStoresData(unittest.TestCase):
     def test_account_copies(self):
         src = (ROOT / "spm_report" / "auth.py").read_text("utf-8")
-        names = re.search(r"for k in \((.+?)\)\]", src).group(1)
+        names = re.search(r"for k in \((.+?)\)\s*\]", src, re.S).group(1)
         envs = [
             n for n in re.findall(r'"(\w+)"', names) if n != "SPM_STATE_DIR"
         ]

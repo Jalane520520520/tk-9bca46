@@ -200,8 +200,7 @@ class CatalogTest(unittest.TestCase):
         rows = {
             (p, when): raw
             for p, _, when, raw in (
-                l.split("\t")
-                for l in SITEDB.read_text().splitlines()  # noqa: E741
+                ln.split("\t") for ln in SITEDB.read_text().splitlines()
             )
         }
         for key, expected in shown.items():

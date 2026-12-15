@@ -105,11 +105,11 @@ class InstallerTest(unittest.TestCase):
             "ui_settings.json", t.split("Excludes:")[1].split("\n")[0]
         )
         line = [
-            l
-            for l in t.splitlines()  # noqa: E741
-            if l.startswith("Source:")
-            and "ui_settings.json" in l
-            and "Excludes" not in l
+            ln
+            for ln in t.splitlines()
+            if ln.startswith("Source:")
+            and "ui_settings.json" in ln
+            and "Excludes" not in ln
         ]
         self.assertTrue(
             line and "onlyifdoesntexist" in line[0],

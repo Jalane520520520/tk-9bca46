@@ -33,10 +33,8 @@ class VisibleNames(unittest.TestCase):
                 self.assertNotIn("SPM 报告程序", text)
                 self.assertNotIn("SPM 振动测量报告", text)
                 self.assertNotIn("'SPM report'", text)
-        self.assertIn(
-            f"'{NAME}.exe'",
-            (ROOT / "spm_report" / "selfcheck.py").read_text("utf-8"),
-        )
+        text = (ROOT / "spm_report" / "selfcheck.py").read_text("utf-8")
+        self.assertTrue(f"'{NAME}.exe'" in text or f'"{NAME}.exe"' in text)
 
 
 class CustomerDataStays(unittest.TestCase):
