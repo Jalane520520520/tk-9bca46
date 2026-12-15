@@ -185,7 +185,7 @@ QUICK_JS = r"""
   function q(sel) { return [].slice.call(form.querySelectorAll(sel)); }
   function post(url, data) {
     return fetch(url, {method: 'POST', body: new URLSearchParams(data)}).then(function (r) { return r.json(); }); }
-  // 提示条：一句话 + 一个动作（打开 WORD / 撤销）
+  // 提示条：一句话 + 一个动作（打开文件 / 撤销）
   var snack = document.createElement('div'); snack.className = 'snack'; snack.innerHTML = '<b></b><a></a>'; document.body.appendChild(snack);
   var st, act = null;
   snack.querySelector('a').onclick = function () { var f = act; snack.classList.remove('on'); if (f) f(); };
@@ -239,18 +239,20 @@ QUICK_JS = r"""
         if (d.classList.contains('busy') || d.querySelector('input')) return;
         clearTimeout(clickT); clickT = setTimeout(function () { printCard(c, i, d); }, 250); };
       d.ondblclick = function () { clearTimeout(clickT); edit(d, i); }; }); }
-  function applyCard(c) {   // 打的是哪几台，窗口里也勾成那样（同一个库时）
+  function applyCard(c, t) {   // 打的是哪几台、哪几天，窗口里也勾成那样（同一个库时）
     var dbEl = form.querySelector('[name=db]'); if (dbEl && c.db && dbEl.value !== c.db) return;
     boxes().forEach(function (b) { b.checked = c.m.indexOf(b.value) >= 0; });
     var it = c.items && c.items.length ? c.items : DEF_ITEMS;
     q('input[name=item]').forEach(function (b) { b.checked = it.indexOf(b.value) >= 0; });
     q('input[name=period]').forEach(function (r) { r.checked = r.value === (c.period || 'latest'); });
+    if (t) { form.with_time.checked = !!t.with_time;
+      ['date_from', 'date_to', 'time_from', 'time_to'].forEach(function (k) { form[k].value = t[k]; }); }
     form.dispatchEvent(new Event('change')); }
   function printCard(c, i, d) {
-    d.classList.add('busy'); applyCard(c);
+    d.classList.add('busy'); if (c.period !== 'range') applyCard(c);   // 时间段推到哪几天由服务器算，等它回话
     post('/quick/print', {i: i, printer: (form.querySelector('select[name=printer]') || {}).value || ''}).then(function (r) {
-      d.classList.remove('busy');
-      toast(r.text, r.file ? '打开 WORD' : '', r.file ? function () { post('/open', {f: r.file}); } : null); })
+      d.classList.remove('busy'); if (r.range) applyCard(c, r.range);
+      toast(r.text, r.file ? (/\.pdf$/i.test(r.file) ? '打开 PDF' : '打开 WORD') : '', r.file ? function () { post('/open', {f: r.file}); } : null); })
     .catch(function () { d.classList.remove('busy'); toast('打印失败：程序无响应，请重试'); }); }
   function edit(d, i) {   // 在这一行里直接写名字：灰字是默认名，一打字就没了；不写直接回车 = 用默认名
     var isNew = i >= CARDS.length, nm = d.querySelector('.nm'), inp = document.createElement('input'), done = false;
@@ -1491,14 +1493,18 @@ class Handler(BaseHTTPRequestHandler):
             if not cf["machine"]:
                 return self._json({"ok": False, "text": f"「{card['name']}」中的设备在数据库「{db}」中均不存在"})
             cf['fmt'] = ['pdf']
+            shown = {}
+            if card["period"] == "range":
+                shown["range"] = {k: show_day(cf[k][0]) for k in ("date_from", "date_to")}
+                shown["range"].update({k: cf.get(k, [""])[0] for k in ("with_time", "time_from", "time_to")})
             got, problem = make_report(user, cf)
             if got is None:
-                return self._json({"ok": False, "text": f"「{card['name']}」未打印：{problem}"})
+                return self._json({"ok": False, "text": f"「{card['name']}」未打印：{problem}", **shown})
             out, n_dev, pages, _ = got
             ok, why = print_file(str(out), f.get("printer", [""])[0]) if self.print_after else (True, "")
             note = f"（{'、'.join(gone)} 已从数据库中移除，未打印）" if gone else ""
             text = (f"已打印 {pages} 页 · {card['name']}" if ok else f"已生成 {pages} 页，没打印：{why}") + note
-            return self._json({"ok": ok, "text": text, "file": out.name, "pages": pages})
+            return self._json({"ok": ok, "text": text, "file": out.name, "pages": pages, **shown})
         if u.path == "/print":
             if f.get("db", [""])[0]:
                 STATE["last_db"] = f.get("db", [""])[0]

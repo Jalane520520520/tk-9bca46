@@ -137,5 +137,57 @@ class TypedLimits(PageScript):
         self.assertNotIn("请填数字", self.message())
 
 
+class QuickReport(PageScript):
+    ALL = ["6.10", "5.20", "4.80"]
+
+    def click_card(self, **card):
+        quick.save([dict({"name": "日报", "db": "db1", "m": ["M-1"], "items": ["速度 RMS"], "period": "range"}, **card)])
+        self.p.reload()
+        self.ready()
+        with self.p.expect_response("**/quick/print") as got:
+            self.p.click("#qs .q .nm")
+        self.p.wait_for_timeout(900)
+        return got.value.json()
+
+    def rows(self):
+        import pymupdf
+        pdf = max(self.d.glob("*.pdf"), key=lambda f: f.stat().st_mtime)
+        printed = "\n".join(page.get_text() for page in pymupdf.open(str(pdf)))
+        shown = self.p.inner_text("#preview")
+        return [v for v in self.ALL if v in shown], [v for v in self.ALL if v in printed]
+
+    def test_the_screen_shows_the_days_that_were_printed(self):
+        today, old = NOW.date(), NOW.date() - datetime.timedelta(days=30)
+        for a, b, start in ((today, today, today), (old, old + datetime.timedelta(days=2), today - datetime.timedelta(days=2))):
+            with self.subTest(a.isoformat()):
+                self.click_card(**{"from": a.isoformat(), "to": b.isoformat()})
+                self.assertEqual(self.rows(), (self.ALL, self.ALL))
+                self.assertEqual((self.p.input_value("[name=date_from]"), self.p.input_value("[name=date_to]")),
+                                 (f"{start:%Y/%m/%d}", f"{today:%Y/%m/%d}"))
+
+    def test_the_screen_shows_the_times_that_were_printed(self):
+        day = NOW.date().isoformat()
+        self.click_card(**{"from": day, "to": day, "with_time": True, "time_from": "00:01", "time_to": "00:01"})
+        self.assertEqual(self.rows(), (["5.20"], ["5.20"]))
+        self.assertTrue(self.p.is_checked("[name=with_time]"))
+
+    def test_times_left_on_the_screen_do_not_stay_for_a_card_without_times(self):
+        self.p.evaluate("""() => { var f = document.querySelector('form.side'); f.with_time.checked = true;
+            f.time_from.value = '00:02'; f.time_to.value = '00:02'; f.dispatchEvent(new Event('change')); }""")
+        self.p.wait_for_timeout(600)
+        day = NOW.date().isoformat()
+        self.click_card(**{"from": day, "to": day})
+        self.assertEqual(self.rows(), (self.ALL, self.ALL))
+
+    def test_a_card_for_the_newest_value_shows_only_that(self):
+        self.click_card(period="latest")
+        self.assertEqual(self.rows(), (["4.80"], ["4.80"]))
+
+    def test_the_button_names_the_file_that_was_made(self):
+        made = self.click_card(period="latest")
+        self.assertTrue(made["file"].endswith(".pdf"))
+        self.assertEqual(self.p.inner_text(".snack a"), "打开 PDF")
+
+
 if __name__ == "__main__":
     unittest.main()
