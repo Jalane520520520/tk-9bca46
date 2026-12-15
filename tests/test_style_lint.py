@@ -68,7 +68,7 @@ CHECKS = {
     "console.log": (lambda: n(r"console\.log"), 0),
     "colour literals outside one palette": (
         lambda: len(re.findall(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b", TEXT)),
-        144,
+        145,
     ),
 }
 

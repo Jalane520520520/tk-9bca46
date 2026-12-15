@@ -383,10 +383,6 @@ class FormEdges(Live):
         stray = [p for p in self.tmp.rglob("*.docx") if out not in p.parents]
         self.assertEqual(stray, [])
 
-    # Known bug (gist finding 6): a form body that is not UTF-8 makes the
-    # handler raise instead of answering. Fixed on another branch; remove this
-    # mark when that fix is merged.
-    @unittest.expectedFailure
     def test_malformed_request_bodies(self):
         ck = self.login("boss", "boss-123456")
         bad = []
@@ -666,10 +662,6 @@ class StateFileWrites(unittest.TestCase):
             except OSError:
                 pass
 
-    # Known bug (gist finding 5): state files are written in place, so a
-    # power cut leaves a half-written file. Fixed on another branch; remove this
-    # mark when that fix is merged.
-    @unittest.expectedFailure
     def test_accounts_file_keeps_the_old_accounts(self):
         path = self.tmp / "users.json"
         with mock.patch.object(auth, "USERS_PATH", path):
@@ -682,10 +674,6 @@ class StateFileWrites(unittest.TestCase):
                 path.read_bytes(), before, "users.json was left half written"
             )
 
-    # Known bug (gist finding 5): state files are written in place, so a
-    # power cut leaves a half-written file. Fixed on another branch; remove this
-    # mark when that fix is merged.
-    @unittest.expectedFailure
     def test_settings_file_keeps_the_old_settings(self):
         from spm_report import config
 
@@ -706,10 +694,6 @@ class StateFileWrites(unittest.TestCase):
     @unittest.skipIf(
         sys.platform == "win32", "the key file only exists off Windows"
     )
-    # Known bug (gist finding 5): state files are written in place, so a
-    # power cut leaves a half-written file. Fixed on another branch; remove this
-    # mark when that fix is merged.
-    @unittest.expectedFailure
     def test_key_file_is_never_left_short(self):
         from spm_report import secret
 
