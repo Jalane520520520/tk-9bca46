@@ -10,26 +10,37 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import cli, license, web  # noqa: E402
-from spm_report.config import Settings  # noqa: E402
+from spm_report import cli, license, web
+from spm_report.config import Settings
 
 
 class BadFormBody(unittest.TestCase):
     def setUp(self):
         outer = self
         self.user = ("admin", "admin")
-        for p in (mock.patch.object(web.Handler, "_user", lambda self: outer.user),
-                  mock.patch.object(web.auth, "needs_setup", lambda: False)):
+        for p in (
+            mock.patch.object(web.Handler, "_user", lambda self: outer.user),
+            mock.patch.object(web.auth, "needs_setup", lambda: False),
+        ):
             p.start()
             self.addCleanup(p.stop)
-        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
+        self.httpd = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), web.Handler
+        )
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
 
     def post(self, path, body):
-        c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=5)
-        c.request("POST", path, body, {"Content-Type": "application/x-www-form-urlencoded"})
+        c = http.client.HTTPConnection(
+            "127.0.0.1", self.httpd.server_address[1], timeout=5
+        )
+        c.request(
+            "POST",
+            path,
+            body,
+            {"Content-Type": "application/x-www-form-urlencoded"},
+        )
         r = c.getresponse()
         return r.status, r.read().decode("utf-8")
 
@@ -41,7 +52,9 @@ class BadFormBody(unittest.TestCase):
                 self.assertIn("无法识别", text)
 
     def test_a_normal_body_is_still_read(self):
-        status, _ = self.post("/login", "user=nobody&password=wrong-pass".encode("utf-8"))
+        status, _ = self.post(
+            "/login", "user=nobody&password=wrong-pass".encode("utf-8")
+        )
         self.assertEqual(status, 401)
 
 
@@ -52,11 +65,15 @@ class CheckWithoutSupport(unittest.TestCase):
 
             def close(self):
                 self.closed = True
+
         src = Plain()
         err = io.StringIO()
-        with mock.patch.object(cli, "make_source", lambda s, name: src), \
-                mock.patch.object(cli, "load_settings", lambda: Settings()), \
-                redirect_stderr(err), redirect_stdout(io.StringIO()):
+        with (
+            mock.patch.object(cli, "make_source", lambda s, name: src),
+            mock.patch.object(cli, "load_settings", lambda: Settings()),
+            redirect_stderr(err),
+            redirect_stdout(io.StringIO()),
+        ):
             with self.assertRaises(SystemExit) as cm:
                 cli.main(["--check"])
         self.assertNotEqual(cm.exception.code, 0)
@@ -71,9 +88,13 @@ class CheckWithoutSupport(unittest.TestCase):
 
             def close(self):
                 pass
+
         out = io.StringIO()
-        with mock.patch.object(cli, "make_source", lambda s, name: Sql()), \
-                mock.patch.object(cli, "load_settings", lambda: Settings()), redirect_stdout(out):
+        with (
+            mock.patch.object(cli, "make_source", lambda s, name: Sql()),
+            mock.patch.object(cli, "load_settings", lambda: Settings()),
+            redirect_stdout(out),
+        ):
             self.assertEqual(cli.main(["--check", "--database", "D1"]), 0)
         self.assertEqual(out.getvalue().strip(), "ok D1")
 
@@ -81,8 +102,12 @@ class CheckWithoutSupport(unittest.TestCase):
 class NotifyAnswer(unittest.TestCase):
     def test_notify_says_false_when_the_window_cannot_open(self):
         folder = Path(tempfile.mkdtemp())
-        with mock.patch.dict("os.environ", {"SPM_NO_GUI": ""}), mock.patch.dict(sys.modules, {"tkinter": None}), \
-                mock.patch("builtins.input", return_value=""), redirect_stdout(io.StringIO()):
+        with (
+            mock.patch.dict("os.environ", {"SPM_NO_GUI": ""}),
+            mock.patch.dict(sys.modules, {"tkinter": None}),
+            mock.patch("builtins.input", return_value=""),
+            redirect_stdout(io.StringIO()),
+        ):
             got = license.notify("需要证书", folder)
         self.assertIs(got, False)
         self.assertTrue((folder / "弹窗错误.txt").exists())

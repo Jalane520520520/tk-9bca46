@@ -9,8 +9,8 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, web  # noqa: E402
-from spm_report.sources import sql as sqlmod  # noqa: E402
+from spm_report import auth, web
+from spm_report.sources import sql as sqlmod
 
 
 def _err(no_table=False, no_access=False, text="x"):
@@ -21,15 +21,32 @@ def _err(no_table=False, no_access=False, text="x"):
 
 class ClassifyTest(unittest.TestCase):
     def test_missing_table(self):
-        self.assertEqual(sqlmod._not_spm(Exception("[42S02] 对象名 'COMPREG' 无效。")), (True, False))
-        self.assertEqual(sqlmod._not_spm(Exception("Invalid object name 'COMPREG'.")), (True, False))
+        self.assertEqual(
+            sqlmod._not_spm(Exception("[42S02] 对象名 'COMPREG' 无效。")),
+            (True, False),
+        )
+        self.assertEqual(
+            sqlmod._not_spm(Exception("Invalid object name 'COMPREG'.")),
+            (True, False),
+        )
 
     def test_cannot_open_database(self):
-        self.assertEqual(sqlmod._not_spm(Exception("[42000] Cannot open database \"CNNC\" requested by the login")),
-                         (False, True))
+        self.assertEqual(
+            sqlmod._not_spm(
+                Exception(
+                    '[42000] Cannot open database "CNNC" requested by the login'
+                )
+            ),
+            (False, True),
+        )
 
     def test_network_error_is_not_swallowed(self):
-        self.assertEqual(sqlmod._not_spm(Exception("[08001] Could not open a connection (53)")), (False, False))
+        self.assertEqual(
+            sqlmod._not_spm(
+                Exception("[08001] Could not open a connection (53)")
+            ),
+            (False, False),
+        )
 
 
 class SourceToleranceTest(unittest.TestCase):
@@ -41,9 +58,15 @@ class SourceToleranceTest(unittest.TestCase):
             raise self.err
 
     def test_non_spm_library_has_no_devices(self):
-        self.assertEqual(self._Src(_err(no_table=True)).list_machines("CNNC"), [])
-        self.assertEqual(self._Src(_err(no_access=True)).list_machines("CNNC"), [])
-        self.assertEqual(self._Src(_err(no_table=True)).measurement_catalog("CNNC"), [])
+        self.assertEqual(
+            self._Src(_err(no_table=True)).list_machines("CNNC"), []
+        )
+        self.assertEqual(
+            self._Src(_err(no_access=True)).list_machines("CNNC"), []
+        )
+        self.assertEqual(
+            self._Src(_err(no_table=True)).measurement_catalog("CNNC"), []
+        )
 
     def test_network_error_still_raises(self):
         with self.assertRaises(sqlmod.DbError):
@@ -63,23 +86,43 @@ class PageTest(unittest.TestCase):
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.shutdown)
-        self.ck = self.req("POST", "/login", {"user": "admin", "password": "pw-123456"})[1]
+        self.ck = self.req(
+            "POST", "/login", {"user": "admin", "password": "pw-123456"}
+        )[1]
 
     def req(self, method, path, form=None, cookie=""):
         c = http.client.HTTPConnection("127.0.0.1", self.port)
         body = urllib.parse.urlencode(form or {}, doseq=True)
-        c.request(method, path, body if form is not None else None,
-                  {"Content-Type": "application/x-www-form-urlencoded", "Cookie": cookie})
+        c.request(
+            method,
+            path,
+            body if form is not None else None,
+            {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": cookie,
+            },
+        )
         r = c.getresponse()
-        out = r.status, (r.getheader("Set-Cookie") or "").split(";")[0], r.read().decode("utf-8")
+        out = (
+            r.status,
+            (r.getheader("Set-Cookie") or "").split(";")[0],
+            r.read().decode("utf-8"),
+        )
         c.close()
         return out
 
     def test_failed_refresh_carries_the_reason(self):
-        with mock.patch.object(web, "_db_section", side_effect=_err(text="连不上主机 10.0.0.5,1433")):
+        with mock.patch.object(
+            web,
+            "_db_section",
+            side_effect=_err(text="连不上主机 10.0.0.5,1433"),
+        ):
             st, _, body = self.req("POST", "/devices", {"db": "BONM"}, self.ck)
         self.assertEqual(st, 200)
-        self.assertIn("无法读取设备列表：连不上主机 10.0.0.5,1433", json.loads(body)["text"])
+        self.assertIn(
+            "无法读取设备列表：连不上主机 10.0.0.5,1433",
+            json.loads(body)["text"],
+        )
 
     def test_decimals_control_is_labelled_correctly(self):
         home = self.req("GET", "/", None, self.ck)[2]

@@ -11,20 +11,32 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
-from spm_report.render_word import (GREY, LIGHT, add_field, ea, find_picture, para_border, upright_picture,
-                                    row_height, setcell, small)
+from spm_report.render_word import (
+    LIGHT,
+    add_field,
+    ea,
+    find_picture,
+    row_height,
+    setcell,
+    small,
+    upright_picture,
+)
 
 ITEMS: List[Tuple[str, str]] = [
-    ("HDm", "HDn"), ("HDc", "HDn"),
-    ("位移 Rms", "µm"), ("速度 RMS", "mm/sec"), ("加速度 Rms", "m/s²"),
-    ("速度峰值", "mm/sec"), ("速度峰峰值", "mm/sec"),
+    ("HDm", "HDn"),
+    ("HDc", "HDn"),
+    ("位移 Rms", "µm"),
+    ("速度 RMS", "mm/sec"),
+    ("加速度 Rms", "m/s²"),
+    ("速度峰值", "mm/sec"),
+    ("速度峰峰值", "mm/sec"),
     ("HDrp", "dB"),
 ]
 TECH_ITEMS: Dict[int, List[str]] = {
@@ -46,11 +58,13 @@ def over_limit(label: str, value: Optional[float], thresholds) -> bool:
     th = (thresholds or {}).get(label) or {}
     limits = [th[k] for k in ("预警", "停机") if th.get(k) is not None]
     return value is not None and bool(limits) and value >= min(limits)
+
+
 BOX_W, BOX_H = 8.0, 5.0
 _TEXT_LINE = 0.463
 TOP_MARGIN, BOTTOM_MARGIN = 2.3, 1.8
 WIDTHS = [2.3, 6.0, 2.3, 1.5, 2.0, 3.3]
-CELL_PAD = 0.38       # 单元格左右边距合计，cm（Word 默认 0.19 × 2）
+CELL_PAD = 0.38  # 单元格左右边距合计，cm（Word 默认 0.19 × 2）
 ROW_TW = {True: 225, False: 270}
 ROW_SIZE = {True: 8.5, False: 9}
 
@@ -69,17 +83,25 @@ def wrap_text(text: str, width_cm: float, size: float) -> List[str]:
     avail = width_cm - CELL_PAD
 
     def wid(s: str) -> float:
-        return sum(em * (0.5 if ord(c) < 0x2E80 and not (0xFF01 <= ord(c) <= 0xFF60) else 1.0) for c in s)
+        return sum(
+            em
+            * (
+                0.5
+                if ord(c) < 0x2E80 and not (0xFF01 <= ord(c) <= 0xFF60)
+                else 1.0
+            )
+            for c in s
+        )
 
     lines, cur, w = [], "", 0.0
-    for tok in _TOKENS.findall(text):
+    for tok in _TOKENS.findall(text):  # noqa: PLR1702
         tw = wid(tok)
         if cur and w + tw > avail + 1e-9:
             if tok.isspace() or tok in _CLOSE:
                 cur, w = cur + tok, w + tw
                 continue
             carry = cur[-1] if len(cur) > 1 and cur[-1] in _OPEN else ""
-            lines.append(cur[:len(cur) - len(carry)])
+            lines.append(cur[: len(cur) - len(carry)])
             cur, w = carry, wid(carry)
         if tw > avail + 1e-9:
             for ch in tok:
@@ -122,21 +144,41 @@ def info_text(machine: Machine) -> str:
 
 def info_lines(text: str) -> Tuple[float, List[str]]:
     size = INFO_PT
-    while size > INFO_MIN_PT and len(wrap_text(text, PAGE_TEXT_W + CELL_PAD, size)) > 1:
+    while (
+        size > INFO_MIN_PT
+        and len(wrap_text(text, PAGE_TEXT_W + CELL_PAD, size)) > 1
+    ):
         size -= 0.5
     return size, wrap_text(text, PAGE_TEXT_W + CELL_PAD, size)
 
 
 def row_lines(row: Sequence[str], dense: bool) -> int:
     size = ROW_SIZE[dense]
-    return max([1] + [len(wrap_text(v, WIDTHS[j], size - (1 if j == 1 else 0))) for j, v in enumerate(row) if v])
+    return max(
+        [1]
+        + [
+            len(wrap_text(v, WIDTHS[j], size - (1 if j == 1 else 0)))
+            for j, v in enumerate(row)
+            if v
+        ]
+    )
 
 
 def row_twips(row: Sequence[str], dense: bool) -> int:
     size = ROW_SIZE[dense]
     # 测量技术列用正文字号，行距比名称列大；折到三行以上，只按名称列的行距算会让文字压到下一行（两行还放得下）
-    n = max([0] + [len(wrap_text(v, WIDTHS[j], size)) for j, v in enumerate(row) if v and j != 1])
-    return max(ROW_TW[dense] + (row_lines(row, dense) - 1) * _line_tw(size - 1), n * _line_tw(size) if n > 2 else 0)
+    n = max(
+        [0]
+        + [
+            len(wrap_text(v, WIDTHS[j], size))
+            for j, v in enumerate(row)
+            if v and j != 1
+        ]
+    )
+    return max(
+        ROW_TW[dense] + (row_lines(row, dense) - 1) * _line_tw(size - 1),
+        n * _line_tw(size) if n > 2 else 0,
+    )
 
 
 def fmt2(v: Optional[float], decimals: int = 2) -> str:
@@ -177,8 +219,13 @@ def _cell_border(cell, side, sz="8"):
     borders.append(b)
 
 
-def table_rows(readings: Iterable[Reading], items: Sequence[str], decimals: int = 2,
-               every: bool = False, thresholds=None) -> List[List[str]]:
+def table_rows(  # noqa: PLR0913
+    readings: Iterable[Reading],
+    items: Sequence[str],
+    decimals: int = 2,
+    every: bool = False,
+    thresholds=None,
+) -> List[List[str]]:
     names: Dict[str, str] = {}
     by_point: Dict[str, Dict[str, List[Reading]]] = {}
     units = dict(ITEMS)
@@ -193,16 +240,31 @@ def table_rows(readings: Iterable[Reading], items: Sequence[str], decimals: int 
                 found.append(r)
     rows = []
     alarms: List[Tuple[str, str, str, str]] = []
-    for point in sorted(by_point):
+    for point in sorted(by_point):  # noqa: PLR1702
         first = True
-        for label in [i for i in dict.fromkeys(items) if i in by_point[point]] or [""]:
+        for label in [
+            i for i in dict.fromkeys(items) if i in by_point[point]
+        ] or [""]:
             unit = units.get(label, "")
-            found = sorted(by_point[point].get(label, []),
-                           key=lambda r: r.measured_at or datetime.datetime.min, reverse=True)
+            found = sorted(
+                by_point[point].get(label, []),
+                key=lambda r: r.measured_at or datetime.datetime.min,
+                reverse=True,
+            )
             setups = list(dict.fromkeys(r.setup for r in found))
-            groups = [[r for r in found if r.setup == s] for s in setups] if len(setups) > 1 else [found]
-            for r in [r for g in groups for r in (g if every else g[:1])] or [None]:
-                shown_label = f"{label}（{r.setup}）" if r and r.setup and len(setups) > 1 else label
+            groups = (
+                [[r for r in found if r.setup == s] for s in setups]
+                if len(setups) > 1
+                else [found]
+            )
+            for r in [r for g in groups for r in (g if every else g[:1])] or [
+                None
+            ]:
+                shown_label = (
+                    f"{label}（{r.setup}）"
+                    if r and r.setup and len(setups) > 1
+                    else label
+                )
                 if r is None:
                     value = NO_DATA
                 elif r.value is None:
@@ -215,15 +277,28 @@ def table_rows(readings: Iterable[Reading], items: Sequence[str], decimals: int 
                         shown = r.value
                     if over_limit(label, shown, thresholds):
                         value += " " + WARN
-                rows.append([point if first else "", names[point] if first else "", shown_label, unit,
-                             value, fmt_time(r.measured_at if r else None)])
+                rows.append(
+                    [
+                        point if first else "",
+                        names[point] if first else "",
+                        shown_label,
+                        unit,
+                        value,
+                        fmt_time(r.measured_at if r else None),
+                    ]
+                )
                 first = False
-                if value.endswith(WARN) and (point, shown_label) not in [a[:2] for a in alarms]:
+                if value.endswith(WARN) and (point, shown_label) not in [
+                    a[:2] for a in alarms
+                ]:
                     alarms.append((point, shown_label, unit, value))
     if alarms:
         rows.append([""] * len(COLS))
         rows.append([ALARM_TITLE, f"共 {len(alarms)} 项", "", "", "", ""])
-        rows += [[point, names[point], label, unit, value, ALARM_WORD] for point, label, unit, value in alarms]
+        rows += [
+            [point, names[point], label, unit, value, ALARM_WORD]
+            for point, label, unit, value in alarms
+        ]
     return rows
 
 
@@ -249,13 +324,22 @@ def _picture_file(path: Path):
     if height >= 0 or compression not in (0, 3):
         return str(path)
     row = ((bpp * width + 31) // 32) * 4
-    rows = [data[offset + i * row: offset + (i + 1) * row] for i in range(-height)]
+    rows = [
+        data[offset + i * row : offset + (i + 1) * row] for i in range(-height)
+    ]
     fixed = bytearray(data[:offset]) + b"".join(reversed(rows))
     struct.pack_into("<i", fixed, 22, -height)
     return io.BytesIO(bytes(fixed))
 
 
-def _device_page(doc, machine: Machine, rows: List[List[str]], cfg: ReportConfig, now, first: bool):
+def _device_page(  # noqa: PLR0913
+    doc,
+    machine: Machine,
+    rows: List[List[str]],
+    cfg: ReportConfig,
+    now,
+    first: bool,
+):
     t = doc.add_paragraph()
     # 另起一页用“段前分页”，不用单独的分页符：上一台刚好排满一页时，分页符会掉到下一页，多出一张白页
     t.paragraph_format.page_break_before = not first
@@ -290,8 +374,13 @@ def _device_page(doc, machine: Machine, rows: List[List[str]], cfg: ReportConfig
                 shape.width = int(shape.width * Cm(BOX_H) / shape.height)
                 shape.height = Cm(BOX_H)
             height = shape.height / Cm(1)
-        except Exception:
-            small(p, f"［测点图 {pic.name} 无法读取，请重新上传］", size=10, color=LIGHT)
+        except Exception:  # noqa: BLE001
+            small(
+                p,
+                f"［测点图 {pic.name} 无法读取，请重新上传］",
+                size=10,
+                color=LIGHT,
+            )
     else:
         small(p, "［测点图位置］", size=10, color=LIGHT)
     pad = Cm(max(0.0, (BOX_H - height) / 2))
@@ -310,7 +399,9 @@ def _device_page(doc, machine: Machine, rows: List[List[str]], cfg: ReportConfig
     _no_borders(tb)
     tb.alignment = WD_TABLE_ALIGNMENT.CENTER
     for column, width in zip(tb.columns, WIDTHS):
-        column.width = Cm(width)  # WPS reads tblGrid too; match cell widths and preview wrapping.
+        column.width = Cm(
+            width
+        )  # WPS reads tblGrid too; match cell widths and preview wrapping.
     for j, (c, w) in enumerate(zip(COLS, WIDTHS)):
         hc = tb.rows[0].cells[j]
         hc.width = Cm(w)
@@ -325,7 +416,12 @@ def _device_page(doc, machine: Machine, rows: List[List[str]], cfg: ReportConfig
             new.cells[j].width = Cm(WIDTHS[j])
             size = ROW_SIZE[dense] - (1 if j == 1 else 0)
             warn = j == 4 and v.endswith(WARN)
-            cp = setcell(new.cells[j], v[:-1].rstrip() if warn else v, size=size, align="left")
+            cp = setcell(
+                new.cells[j],
+                v[:-1].rstrip() if warn else v,
+                size=size,
+                align="left",
+            )
             if warn:
                 wr = cp.add_run(" " + WARN)
                 wr.font.size = Pt(size)
@@ -338,9 +434,11 @@ def _device_page(doc, machine: Machine, rows: List[List[str]], cfg: ReportConfig
         setcell(merged, "（这台设备没有测量结果）", size=9.5, color=LIGHT)
 
 
-END_LINES = ["工　　况：____________________________　　结　　论：____________________________",
-             "工作负责人（签字及日期）：________________　　专业审核人（签字及日期）：________________",
-             "当班值长（签字及日期）：________________"]
+END_LINES = [
+    "工　　况：____________________________　　结　　论：____________________________",
+    "工作负责人（签字及日期）：________________　　专业审核人（签字及日期）：________________",
+    "当班值长（签字及日期）：________________",
+]
 
 
 def _end_block(doc, alone: bool = False):
@@ -350,11 +448,20 @@ def _end_block(doc, alone: bool = False):
             lp.paragraph_format.page_break_before = True
         lp.paragraph_format.space_after = Pt(8 if i < len(END_LINES) - 1 else 0)
         frame = OxmlElement("w:framePr")
-        for k, v in (("w:w", str(round(17.4 / 2.54 * 1440))), ("w:hSpace", "0"), ("w:wrap", "notBeside"),
-                     ("w:hAnchor", "margin"), ("w:vAnchor", "margin"), ("w:xAlign", "left"), ("w:yAlign", "bottom")):
+        for k, v in (
+            ("w:w", str(round(17.4 / 2.54 * 1440))),
+            ("w:hSpace", "0"),
+            ("w:wrap", "notBeside"),
+            ("w:hAnchor", "margin"),
+            ("w:vAnchor", "margin"),
+            ("w:xAlign", "left"),
+            ("w:yAlign", "bottom"),
+        ):
             frame.set(qn(k), v)
         ppr = lp._p.get_or_add_pPr()
-        brk = ppr.find(qn("w:pageBreakBefore"))  # 顺序：pageBreakBefore 在前，framePr 在后
+        brk = ppr.find(
+            qn("w:pageBreakBefore")
+        )  # 顺序：pageBreakBefore 在前，framePr 在后
         (brk.addnext(frame) if brk is not None else ppr.insert(0, frame))
         lr = lp.add_run(line)
         lr.font.size = Pt(10.5)
@@ -368,12 +475,19 @@ def th_of(thresholds, no: str):
     return thresholds(no) if callable(thresholds) else thresholds
 
 
-def limit_lines(thresholds: Dict[str, Dict[str, float]], decimals: Optional[int] = None) -> List[str]:
+def limit_lines(
+    thresholds: Dict[str, Dict[str, float]], decimals: Optional[int] = None
+) -> List[str]:
     lines = []
     for label, _ in ITEMS:
         th = thresholds.get(label) or {}
-        parts = [f"{lv} {th[lv]:g}" if decimals is None else f"{lv} {fmt2(th[lv], decimals)}"
-                 for lv in ("正常", "预警", "停机") if th.get(lv) is not None]
+        parts = [
+            f"{lv} {th[lv]:g}"
+            if decimals is None
+            else f"{lv} {fmt2(th[lv], decimals)}"
+            for lv in ("正常", "预警", "停机")
+            if th.get(lv) is not None
+        ]
         if parts:
             lines.append(f"{label}（{UNITS[label]}）：" + "　".join(parts))
     return lines
@@ -390,7 +504,10 @@ def _page_header(sec, now, trial: bool = False):
     small(p, "第 ")
     add_field(p, "PAGE")
     small(p, " 页")
-    for line in ("打印时间：" + now.strftime("%Y-%m-%d %H:%M"), "数据来源：SPM Condmaster Ruby" + (TRIAL_MARK if trial else "")):
+    for line in (
+        "打印时间：" + now.strftime("%Y-%m-%d %H:%M"),
+        "数据来源：SPM Condmaster Ruby" + (TRIAL_MARK if trial else ""),
+    ):
         p = hd.add_paragraph()
         p.paragraph_format.space_after = Pt(0)
         small(p, line)
@@ -416,8 +533,13 @@ _GEOM = {
 _NOBOX_FIRST = {True: 5.270, False: 5.286}
 
 
-def paginate_device(n_rows: int, n_limit_lines: int, last: bool = False, box: bool = True,
-                    heights: Optional[Sequence[float]] = None) -> Tuple[List[int], bool]:
+def paginate_device(  # noqa: PLR0913
+    n_rows: int,
+    n_limit_lines: int,
+    last: bool = False,
+    box: bool = True,
+    heights: Optional[Sequence[float]] = None,
+) -> Tuple[List[int], bool]:
     dense = n_rows > 30
     pitch, y_first, y_next, tail = _GEOM[dense]
     bottom = _PAGE_BOTTOM - _SAFETY
@@ -448,23 +570,44 @@ def row_heights(rows: Sequence[Sequence[str]]) -> List[float]:
     return [row_twips(r, dense) / 567 for r in rows]
 
 
-def estimate_device_pages(n_rows: int, n_limit_lines: int, last: bool = False, box: bool = True,
-                          heights: Optional[Sequence[float]] = None) -> int:
-    counts, tail_alone = paginate_device(n_rows, n_limit_lines, last, box, heights)
+def estimate_device_pages(  # noqa: PLR0913
+    n_rows: int,
+    n_limit_lines: int,
+    last: bool = False,
+    box: bool = True,
+    heights: Optional[Sequence[float]] = None,
+) -> int:
+    counts, tail_alone = paginate_device(
+        n_rows, n_limit_lines, last, box, heights
+    )
     return len(counts) + (1 if tail_alone else 0)
 
 
-def estimate_report_pages(devices: List[Tuple[Machine, List[Reading]]], cfg: ReportConfig,
-                          items: Sequence[str] = tuple(DEFAULT_ITEMS), decimals: int = 2,
-                          thresholds: Optional[Dict[str, Dict[str, float]]] = None,
-                          every: bool = False) -> List[Tuple[str, int]]:
+def estimate_report_pages(  # noqa: PLR0913
+    devices: List[Tuple[Machine, List[Reading]]],
+    cfg: ReportConfig,
+    items: Sequence[str] = tuple(DEFAULT_ITEMS),
+    decimals: int = 2,
+    thresholds: Optional[Dict[str, Dict[str, float]]] = None,
+    every: bool = False,
+) -> List[Tuple[str, int]]:
     out = []
     for i, (m, readings) in enumerate(devices):
         th = th_of(thresholds, m.no)
         n_limits = len(limit_lines(th)) if th is not None else len(cfg.limits)
         rows = table_rows(readings, items, decimals, every, th)
-        out.append((m.no, estimate_device_pages(len(rows), n_limits, last=(i == len(devices) - 1), box=True,
-                                                heights=row_heights(rows))))
+        out.append(
+            (
+                m.no,
+                estimate_device_pages(
+                    len(rows),
+                    n_limits,
+                    last=(i == len(devices) - 1),
+                    box=True,
+                    heights=row_heights(rows),
+                ),
+            )
+        )
     return out
 
 
@@ -484,27 +627,47 @@ def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
     sec.bottom_margin = Cm(BOTTOM_MARGIN)
     sec.header_distance = Cm(0.8)
     sec.footer_distance = Cm(0.9)
-    _page_header(sec, now or datetime.datetime.now(), trial)
+    _page_header(sec, now or datetime.datetime.now(), trial)  # noqa: TID251
     return doc
 
 
-def build_report(devices: List[Tuple[Machine, List[Reading]]], cfg: ReportConfig, out_path: Path,
-                 items: Sequence[str] = tuple(DEFAULT_ITEMS),
-                 now: Optional[datetime.datetime] = None, decimals: int = 2,
-                 title: Optional[str] = None,
-                 thresholds: Optional[Dict[str, Dict[str, float]]] = None,
-                 every: bool = False, trial: bool = False) -> Path:
-    now = now or datetime.datetime.now()
+def build_report(  # noqa: PLR0913
+    devices: List[Tuple[Machine, List[Reading]]],
+    cfg: ReportConfig,
+    out_path: Path,
+    items: Sequence[str] = tuple(DEFAULT_ITEMS),
+    now: Optional[datetime.datetime] = None,
+    decimals: int = 2,
+    title: Optional[str] = None,
+    thresholds: Optional[Dict[str, Dict[str, float]]] = None,
+    every: bool = False,
+    trial: bool = False,
+) -> Path:
+    now = now or datetime.datetime.now()  # noqa: TID251
     doc = new_document(now, trial)
     if title is not None:
         cfg = dataclasses.replace(cfg, title=title)
     base = cfg
     for i, (m, readings) in enumerate(devices):
         th = th_of(thresholds, m.no)
-        cfg = dataclasses.replace(base, limits=limit_lines(th, decimals)) if th is not None else base
+        cfg = (
+            dataclasses.replace(base, limits=limit_lines(th, decimals))
+            if th is not None
+            else base
+        )
         rows = table_rows(readings, items, decimals, every, th)
         _device_page(doc, m, rows, cfg, now, first=(i == 0))
-    alone = paginate_device(len(rows), len(cfg.limits), last=True, box=True, heights=row_heights(rows))[1] if devices else False
+    alone = (
+        paginate_device(
+            len(rows),
+            len(cfg.limits),
+            last=True,
+            box=True,
+            heights=row_heights(rows),
+        )[1]
+        if devices
+        else False
+    )
     _end_block(doc, alone)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

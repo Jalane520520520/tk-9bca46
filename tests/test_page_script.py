@@ -1,5 +1,4 @@
 import datetime
-import json
 import sys
 import tempfile
 import threading
@@ -9,9 +8,9 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, quick, ui_settings, web  # noqa: E402
-from spm_report.model import Machine  # noqa: E402
-from tests import test_web_boundaries as wb  # noqa: E402
+from spm_report import auth, quick, ui_settings, web
+from spm_report.model import Machine
+from tests import test_web_boundaries as wb
 
 try:
     from playwright.sync_api import sync_playwright
@@ -29,15 +28,21 @@ class PageScript(unittest.TestCase):
         cls.pw = sync_playwright().start()
         cls.addClassCleanup(cls.pw.stop)
         try:
-            cls.browser = cls.pw.chromium.launch(channel="chrome", headless=True)
-        except Exception as e:
-            raise unittest.SkipTest(f"没有 Chrome：{e}")
+            cls.browser = cls.pw.chromium.launch(
+                channel="chrome", headless=True
+            )
+        except Exception as e:  # noqa: BLE001
+            raise unittest.SkipTest(f"没有 Chrome：{e}")  # noqa: B904
         cls.addClassCleanup(cls.browser.close)
 
     def setUp(self):
         self.d = Path(tempfile.mkdtemp())
-        for target, name, value in ((auth, "USERS_PATH", self.d / "users.json"), (ui_settings, "PATH", self.d / "ui.json"),
-                                    (web.Handler, "open_after", False), (web.Handler, "print_after", False)):
+        for target, name, value in (
+            (auth, "USERS_PATH", self.d / "users.json"),
+            (ui_settings, "PATH", self.d / "ui.json"),
+            (web.Handler, "open_after", False),
+            (web.Handler, "print_after", False),
+        ):
             p = mock.patch.object(target, name, value)
             p.start()
             self.addCleanup(p.stop)
@@ -46,9 +51,15 @@ class PageScript(unittest.TestCase):
         self.addCleanup(lambda: (web.STATE.clear(), web.STATE.update(old)))
         httpd = web.serve("mock", port=0, open_browser=False)
         self.addCleanup(httpd.shutdown)
-        web.STATE["source"] = wb.Src(readings={
-            "M-1": [wb.vel(v, NOW + datetime.timedelta(minutes=i)) for i, v in enumerate((6.1, 5.2, 4.8))],
-            "M-2": [wb.vel(1.0, NOW)]})
+        web.STATE["source"] = wb.Src(
+            readings={
+                "M-1": [
+                    wb.vel(v, NOW + datetime.timedelta(minutes=i))
+                    for i, v in enumerate((6.1, 5.2, 4.8))
+                ],
+                "M-2": [wb.vel(1.0, NOW)],
+            }
+        )
         web.STATE["settings"].output_dir = self.d
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         self.p = self.browser.new_page()
@@ -63,7 +74,9 @@ class PageScript(unittest.TestCase):
 
     def ready(self):
         self.p.wait_for_selector(".sheet")
-        self.p.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
+        self.p.evaluate(
+            "document.querySelectorAll('details').forEach(d => d.open = true)"
+        )
 
     def previewed(self, act):
         with self.p.expect_response("**/preview"):
@@ -75,14 +88,20 @@ class PageScript(unittest.TestCase):
 
     def saved(self, no=None):
         ui = ui_settings.load()
-        return (ui["thresholds"] if no is None else ui_settings.device_map(ui, "db1")[no])["速度 RMS"].get("预警")
+        return (
+            ui["thresholds"]
+            if no is None
+            else ui_settings.device_map(ui, "db1")[no]
+        )["速度 RMS"].get("预警")
 
 
 class TypedLimits(PageScript):
     def message(self):
         return self.p.inner_text("table.th")
 
-    def test_a_number_typed_the_chinese_or_decimal_comma_way_is_that_number(self):
+    def test_a_number_typed_the_chinese_or_decimal_comma_way_is_that_number(
+        self,
+    ):
         for text in ("4,6", "4，6", "４.６", "4．6", "4。6", " 4.6 "):
             with self.subTest(text):
                 self.type_limit("9")
@@ -98,7 +117,10 @@ class TypedLimits(PageScript):
                 self.type_limit(text)
                 self.assertEqual(self.saved(), 4.6)
                 self.assertIn("⚠", self.p.inner_text("#preview"))
-                self.assertIn("请填数字", self.p.locator("td", has=self.p.locator(WARN)).inner_text())
+                self.assertIn(
+                    "请填数字",
+                    self.p.locator("td", has=self.p.locator(WARN)).inner_text(),
+                )
                 self.assertIn("仍用 4.6", self.message())
         self.p.reload()
         self.ready()
@@ -109,8 +131,12 @@ class TypedLimits(PageScript):
         box.focus()
         box.evaluate("e => e.scrollIntoView({block: 'end'})")
         self.type_limit("x")
-        bar = self.p.evaluate("document.getElementById('gobtn').getBoundingClientRect().top")
-        low = self.p.evaluate("document.querySelector('.thbad').getBoundingClientRect().bottom")
+        bar = self.p.evaluate(
+            "document.getElementById('gobtn').getBoundingClientRect().top"
+        )
+        low = self.p.evaluate(
+            "document.querySelector('.thbad').getBoundingClientRect().bottom"
+        )
         self.assertLess(low, bar)
 
     def test_digits_typed_before_the_wrong_key_do_not_become_the_limit(self):
@@ -160,7 +186,12 @@ class LimitsPerDatabase(PageScript):
     def test_switching_the_database_does_not_carry_limits_over(self):
         self.switch("db2")
         self.assertFalse(self.limits("db2"))
-        self.assertEqual(self.p.evaluate("Object.keys(JSON.parse(document.getElementById('thall').value))"), [""])
+        self.assertEqual(
+            self.p.evaluate(
+                "Object.keys(JSON.parse(document.getElementById('thall').value))"
+            ),
+            [""],
+        )
 
     def test_a_slow_database_does_not_get_the_old_limits_either(self):
         real = web._db_section
@@ -168,6 +199,7 @@ class LimitsPerDatabase(PageScript):
         def slow(*a, **k):
             time.sleep(1)
             return real(*a, **k)
+
         with mock.patch.object(web, "_db_section", slow):
             self.switch("db2")
         self.assertFalse(self.limits("db2"))
@@ -186,14 +218,33 @@ class LimitsPerDatabase(PageScript):
         self.switch("db1")
         self.p.select_option("#thfor", "M-1")
         self.assertEqual(self.p.input_value(WARN), "3")
-        self.assertEqual((self.limits("db1")["M-1"]["速度 RMS"]["预警"], self.limits("db2")["M-1"]["速度 RMS"]["预警"]), (3, 9))
+        self.assertEqual(
+            (
+                self.limits("db1")["M-1"]["速度 RMS"]["预警"],
+                self.limits("db2")["M-1"]["速度 RMS"]["预警"],
+            ),
+            (3, 9),
+        )
 
 
 class QuickReport(PageScript):
     ALL = ["6.10", "5.20", "4.80"]
 
     def click_card(self, **card):
-        quick.save([dict({"name": "日报", "db": "db1", "m": ["M-1"], "items": ["速度 RMS"], "period": "range"}, **card)])
+        quick.save(
+            [
+                dict(
+                    {
+                        "name": "日报",
+                        "db": "db1",
+                        "m": ["M-1"],
+                        "items": ["速度 RMS"],
+                        "period": "range",
+                    },
+                    **card,
+                )
+            ]
+        )
         self.p.reload()
         self.ready()
         with self.p.expect_response("**/quick/print") as got:
@@ -203,19 +254,34 @@ class QuickReport(PageScript):
 
     def rows(self):
         import pymupdf
+
         pdf = max(self.d.glob("*.pdf"), key=lambda f: f.stat().st_mtime)
         printed = "\n".join(page.get_text() for page in pymupdf.open(str(pdf)))
         shown = self.p.inner_text("#preview")
-        return [v for v in self.ALL if v in shown], [v for v in self.ALL if v in printed]
+        return [v for v in self.ALL if v in shown], [
+            v for v in self.ALL if v in printed
+        ]
 
     def test_the_screen_shows_the_days_that_were_printed(self):
         today, old = NOW.date(), NOW.date() - datetime.timedelta(days=30)
-        for a, b, start in ((today, today, today), (old, old + datetime.timedelta(days=2), today - datetime.timedelta(days=2))):
+        for a, b, start in (
+            (today, today, today),
+            (
+                old,
+                old + datetime.timedelta(days=2),
+                today - datetime.timedelta(days=2),
+            ),
+        ):
             with self.subTest(a.isoformat()):
                 self.click_card(**{"from": a.isoformat(), "to": b.isoformat()})
                 self.assertEqual(self.rows(), (self.ALL, self.ALL))
-                self.assertEqual((self.p.input_value("[name=date_from]"), self.p.input_value("[name=date_to]")),
-                                 (f"{start:%Y/%m/%d}", f"{today:%Y/%m/%d}"))
+                self.assertEqual(
+                    (
+                        self.p.input_value("[name=date_from]"),
+                        self.p.input_value("[name=date_to]"),
+                    ),
+                    (f"{start:%Y/%m/%d}", f"{today:%Y/%m/%d}"),
+                )
 
     def test_a_report_saved_on_the_page_for_seven_days_prints_seven_days(self):
         today, old = NOW.date(), NOW.date() - datetime.timedelta(days=30)
@@ -225,7 +291,9 @@ class QuickReport(PageScript):
         self.p.check("input[name=period][value=range]")
         self.p.uncheck("input[name=machine][value='M-2']")
         self.p.fill("[name=date_from]", f"{old:%Y/%m/%d}")
-        self.p.fill("[name=date_to]", f"{old + datetime.timedelta(days=6):%Y/%m/%d}")
+        self.p.fill(
+            "[name=date_to]", f"{old + datetime.timedelta(days=6):%Y/%m/%d}"
+        )
         self.p.click("#qadd")
         with self.p.expect_response("**/quick/save"):
             self.p.press("#qs .q.new input", "Enter")
@@ -234,14 +302,27 @@ class QuickReport(PageScript):
             self.p.click("#qs .q .nm")
         self.assertTrue(got.value.json()["ok"], got.value.json())
         self.p.wait_for_timeout(900)
-        self.assertEqual((self.p.input_value("[name=date_from]"), self.p.input_value("[name=date_to]")),
-                         (f"{today - datetime.timedelta(days=6):%Y/%m/%d}", f"{today:%Y/%m/%d}"))
+        self.assertEqual(
+            (
+                self.p.input_value("[name=date_from]"),
+                self.p.input_value("[name=date_to]"),
+            ),
+            (
+                f"{today - datetime.timedelta(days=6):%Y/%m/%d}",
+                f"{today:%Y/%m/%d}",
+            ),
+        )
 
     def set_decimals(self, value):
-        self.p.evaluate("""v => { var s = document.querySelector('[name=decimals]'); s.value = v;
-            s.dispatchEvent(new Event('change', {bubbles: true})); }""", value)
+        self.p.evaluate(
+            """v => { var s = document.querySelector('[name=decimals]'); s.value = v;
+            s.dispatchEvent(new Event('change', {bubbles: true})); }""",
+            value,
+        )
 
-    def test_a_report_saved_on_the_page_with_whole_numbers_prints_whole_numbers(self):
+    def test_a_report_saved_on_the_page_with_whole_numbers_prints_whole_numbers(
+        self,
+    ):
         quick.save([])
         self.p.reload()
         self.ready()
@@ -275,11 +356,21 @@ class QuickReport(PageScript):
 
     def test_the_screen_shows_the_times_that_were_printed(self):
         day = NOW.date().isoformat()
-        self.click_card(**{"from": day, "to": day, "with_time": True, "time_from": "00:01", "time_to": "00:01"})
+        self.click_card(
+            **{
+                "from": day,
+                "to": day,
+                "with_time": True,
+                "time_from": "00:01",
+                "time_to": "00:01",
+            }
+        )
         self.assertEqual(self.rows(), (["5.20"], ["5.20"]))
         self.assertTrue(self.p.is_checked("[name=with_time]"))
 
-    def test_times_left_on_the_screen_do_not_stay_for_a_card_without_times(self):
+    def test_times_left_on_the_screen_do_not_stay_for_a_card_without_times(
+        self,
+    ):
         self.p.evaluate("""() => { var f = document.querySelector('form.side'); f.with_time.checked = true;
             f.time_from.value = '00:02'; f.time_to.value = '00:02'; f.dispatchEvent(new Event('change')); }""")
         self.p.wait_for_timeout(600)
@@ -308,13 +399,22 @@ class NewestPreview(PageScript):
         self.p.evaluate(js, [list(x) for x in plan])
 
     def tick(self, no):
-        self.p.evaluate("""no => { document.querySelectorAll('input[name=machine]').forEach(b => b.checked = b.value === no);
-            document.querySelector('form.side').dispatchEvent(new Event('change')); }""", no)
+        self.p.evaluate(
+            """no => { document.querySelectorAll('input[name=machine]').forEach(b => b.checked = b.value === no);
+            document.querySelector('form.side').dispatchEvent(new Event('change')); }""",
+            no,
+        )
         self.p.wait_for_timeout(400)
 
     def on_screen(self):
-        counts = self.p.eval_on_selector_all("span[data-m]", "e => e.map(x => [x.dataset.m, x.textContent])")
-        return "泵二" in self.p.inner_text("#preview"), dict(counts), self.p.inner_text("#pages")
+        counts = self.p.eval_on_selector_all(
+            "span[data-m]", "e => e.map(x => [x.dataset.m, x.textContent])"
+        )
+        return (
+            "泵二" in self.p.inner_text("#preview"),
+            dict(counts),
+            self.p.inner_text("#pages"),
+        )
 
     def test_a_late_answer_to_an_older_request_draws_nothing(self):
         self.answer((2, "ok"), (0, "ok"))
@@ -330,15 +430,21 @@ class NewestPreview(PageScript):
         self.tick("M-1")
         self.tick("M-2")
         self.p.wait_for_timeout(2500)
-        self.assertEqual(self.on_screen(), (True, {"M-1": "", "M-2": "1 页"}, "共 1 页"))
+        self.assertEqual(
+            self.on_screen(), (True, {"M-1": "", "M-2": "1 页"}, "共 1 页")
+        )
 
     def test_an_error_of_the_newest_request_is_shown_and_stays(self):
         self.answer((2, "ok"), (0, "fail"))
         self.tick("M-1")
         self.tick("M-2")
-        self.assertEqual(self.p.inner_text("#pages"), "预览加载失败，请稍后重试")
+        self.assertEqual(
+            self.p.inner_text("#pages"), "预览加载失败，请稍后重试"
+        )
         self.p.wait_for_timeout(2500)
-        self.assertEqual(self.p.inner_text("#pages"), "预览加载失败，请稍后重试")
+        self.assertEqual(
+            self.p.inner_text("#pages"), "预览加载失败，请稍后重试"
+        )
 
 
 class PeriodLabel(PageScript):
@@ -346,7 +452,9 @@ class PeriodLabel(PageScript):
 
     def seen(self):
         shown = self.p.inner_text("#preview")
-        return self.p.inner_text("#s_t"), [v for v in ("6.10", "5.20", "4.80") if v in shown]
+        return self.p.inner_text("#s_t"), [
+            v for v in ("6.10", "5.20", "4.80") if v in shown
+        ]
 
     def setUp(self):
         super().setUp()
@@ -360,11 +468,17 @@ class PeriodLabel(PageScript):
         self.previewed(lambda: self.p.fill("[name=date_from]", "  "))
         self.assertEqual(self.seen(), (self.NEWEST, ["4.80"]))
 
-    def test_with_one_date_it_says_every_reading_until_the_date_is_cleared(self):
+    def test_with_one_date_it_says_every_reading_until_the_date_is_cleared(
+        self,
+    ):
         for name in ("date_from", "date_to"):
             with self.subTest(name):
-                self.previewed(lambda: self.p.fill(f"[name={name}]", f"{NOW:%Y/%m/%d}"))
-                self.assertEqual(self.seen(), (self.EVERY, ["6.10", "5.20", "4.80"]))
+                self.previewed(
+                    lambda: self.p.fill(f"[name={name}]", f"{NOW:%Y/%m/%d}")
+                )
+                self.assertEqual(
+                    self.seen(), (self.EVERY, ["6.10", "5.20", "4.80"])
+                )
                 self.previewed(lambda: self.p.fill(f"[name={name}]", ""))
                 self.assertEqual(self.seen(), (self.NEWEST, ["4.80"]))
 

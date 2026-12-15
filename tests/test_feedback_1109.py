@@ -15,13 +15,30 @@ LONG = "主齿轮箱输入轴远电机端轴承座水平方向（MP：A1）补�
 
 def readings(n, name="短名"):
     t = datetime.datetime(2026, 8, 11, 14, 35)
-    return [Reading(f"P-{i:02d}", name, "HDm", -18.7, "HDn", t) for i in range(n)]
+    return [
+        Reading(f"P-{i:02d}", name, "HDm", -18.7, "HDn", t) for i in range(n)
+    ]
 
 
 class WrapTest(unittest.TestCase):
     def test_short_text_stays_one_line(self):
-        self.assertEqual(rr.wrap_text("YM-7001A-01", rr.WIDTHS[0], 9), ["YM-7001A-01"])
-        self.assertEqual(rr.row_lines(["YM-7001-01", "主齿轮箱输入轴远电机端（MP：A1）", "HDm", "HDn", "-18.70", "2026-08-11 14:35"], False), 1)
+        self.assertEqual(
+            rr.wrap_text("YM-7001A-01", rr.WIDTHS[0], 9), ["YM-7001A-01"]
+        )
+        self.assertEqual(
+            rr.row_lines(
+                [
+                    "YM-7001-01",
+                    "主齿轮箱输入轴远电机端（MP：A1）",
+                    "HDm",
+                    "HDn",
+                    "-18.70",
+                    "2026-08-11 14:35",
+                ],
+                False,
+            ),
+            1,
+        )
 
     def test_long_name_wraps_without_losing_text(self):
         lines = rr.wrap_text(LONG, rr.WIDTHS[1], 8)
@@ -32,26 +49,50 @@ class WrapTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             m = Machine("M1", "M1", "设备")
             out = Path(d) / "r.docx"
-            rr.build_report([(m, readings(1, LONG))], load_report(), out, items=["HDm"])
+            rr.build_report(
+                [(m, readings(1, LONG))], load_report(), out, items=["HDm"]
+            )
             row = Document(str(out)).tables[-1].rows[1]
-            h = row._tr.trPr.find("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}trHeight")
-            self.assertGreater(int(h.get("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}val")), rr.ROW_TW[False])
-            self.assertIsNotNone(row._tr.trPr.find("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}cantSplit"))
+            h = row._tr.trPr.find(
+                "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}trHeight"
+            )
+            self.assertGreater(
+                int(
+                    h.get(
+                        "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}val"
+                    )
+                ),
+                rr.ROW_TW[False],
+            )
+            self.assertIsNotNone(
+                row._tr.trPr.find(
+                    "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}cantSplit"
+                )
+            )
             self.assertIn(LONG, row.cells[1].text)
 
     def test_word_grid_matches_wrap_widths(self):
         """Windows WPS uses tblGrid: cell widths alone left names in equal narrow columns."""
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "r.docx"
-            rr.build_report([(Machine("M1", "M1", "设备"), readings(1, LONG))], load_report(), out, items=["HDm"])
+            rr.build_report(
+                [(Machine("M1", "M1", "设备"), readings(1, LONG))],
+                load_report(),
+                out,
+                items=["HDm"],
+            )
             table = Document(str(out)).tables[-1]
             for column, expected in zip(table.columns, rr.WIDTHS):
                 self.assertAlmostEqual(column.width.cm, expected, places=2)
 
     def test_long_names_take_more_pages(self):
-        short = rr.estimate_device_pages(24, 1, heights=rr.row_heights(rr.table_rows(readings(24), ["HDm"])))
+        short = rr.estimate_device_pages(
+            24, 1, heights=rr.row_heights(rr.table_rows(readings(24), ["HDm"]))
+        )
         long_rows = rr.table_rows(readings(24, LONG), ["HDm"])
-        long = rr.estimate_device_pages(len(long_rows), 1, heights=rr.row_heights(long_rows))
+        long = rr.estimate_device_pages(
+            len(long_rows), 1, heights=rr.row_heights(long_rows)
+        )
         self.assertEqual(short, 1)
         self.assertGreater(long, short)
 
@@ -61,6 +102,7 @@ class FeedbackWebTest(unittest.TestCase):
         from spm_report import ui_settings, web
         from spm_report.config import load_settings
         from spm_report.sources import make_source
+
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.old = ui_settings.PATH
@@ -69,13 +111,24 @@ class FeedbackWebTest(unittest.TestCase):
         web.STATE["settings"] = load_settings()
         web.STATE["source"] = make_source(web.STATE["settings"], "csv")
         self.web, self.ui = web, ui_settings
-        self.form = {"db": ["BONM"], "machine": ["YM-7001"], "item": ["HDm", "速度 RMS"], "period": ["latest"]}
+        self.form = {
+            "db": ["BONM"],
+            "machine": ["YM-7001"],
+            "item": ["HDm", "速度 RMS"],
+            "period": ["latest"],
+        }
 
     def test_labels_and_hint(self):
         page = self.web.main_page(("admin", "admin")).decode("utf-8")
-        for text in ("<b>时间间隔</b>", ">只一条最新值<", ">时间段<", "<b>测量值（可勾选）</b>",
-                     "请确保软件内测量结果有数据，如果测点异常、无数据，报告会显示为“...”。",
-                     ">整数</option>", ">两位小数</option>"):
+        for text in (
+            "<b>时间间隔</b>",
+            ">只一条最新值<",
+            ">时间段<",
+            "<b>测量值（可勾选）</b>",
+            "请确保软件内测量结果有数据，如果测点异常、无数据，报告会显示为“...”。",
+            ">整数</option>",
+            ">两位小数</option>",
+        ):
             self.assertIn(text, page)
         for old in ("只出最新一次", "一段时间", "和 SPM 一样"):
             self.assertNotIn(old, page)
@@ -89,12 +142,21 @@ class FeedbackWebTest(unittest.TestCase):
         d = self.web.preview_data(dict(self.form, title=[""]))
         self.assertNotIn("旋转机械振动测量报告", d["html"])
         self.web.save_admin_settings(dict(self.form, title=["我的表头"]))
-        self.assertIn("id=titlewarn hidden>", self.web.main_page(("admin", "admin")).decode("utf-8"))
+        self.assertIn(
+            "id=titlewarn hidden>",
+            self.web.main_page(("admin", "admin")).decode("utf-8"),
+        )
 
     def test_integer_rounds_every_value(self):
         t = datetime.datetime(2026, 8, 11)
-        rows = rr.table_rows([Reading("P", "n", "速度 RMS", 0.02, "mm/sec", t), Reading("P", "n", "HDm", -18.7, "HDn", t)],
-                             ["HDm", "速度 RMS"], decimals=0)
+        rows = rr.table_rows(
+            [
+                Reading("P", "n", "速度 RMS", 0.02, "mm/sec", t),
+                Reading("P", "n", "HDm", -18.7, "HDn", t),
+            ],
+            ["HDm", "速度 RMS"],
+            decimals=0,
+        )
         self.assertEqual([r[4] for r in rows], ["-19", "0"])
 
 
@@ -107,51 +169,82 @@ class OutputChoicesTest(unittest.TestCase):
         from spm_report import output, web
         from spm_report.config import load_settings
         from spm_report.sources import make_source
+
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.d = Path(self.tmp.name)
-        web.STATE["settings"] = dataclasses.replace(load_settings(), output_dir=self.d / "default")
+        web.STATE["settings"] = dataclasses.replace(
+            load_settings(), output_dir=self.d / "default"
+        )
         web.STATE["settings"].output_dir.mkdir()
         web.STATE["source"] = make_source(web.STATE["settings"], "csv")
         web.STATE["made"] = {}
         self.web, self.output = web, output
-        self.form = {"db": ["BONM"], "machine": ["YM-7001"], "item": ["HDm"], "period": ["latest"]}
+        self.form = {
+            "db": ["BONM"],
+            "machine": ["YM-7001"],
+            "item": ["HDm"],
+            "period": ["latest"],
+        }
 
     def test_name_cleaning_and_no_overwrite(self):
-        self.assertEqual(self.output.clean_name(' 1号:机组*报告?.docx '), "1号机组报告")
+        self.assertEqual(
+            self.output.clean_name(" 1号:机组*报告?.docx "), "1号机组报告"
+        )
         now = datetime.datetime(2026, 11, 9, 8, 0)
         (self.d / "月报.docx").write_text("old")
-        self.assertEqual(self.output.target_path(self.d, "月报", ".docx", now).name, "月报_2.docx")
-        self.assertEqual(self.output.target_path(self.d, "", ".pdf", now).name, "报告_20261109-080000.pdf")
+        self.assertEqual(
+            self.output.target_path(self.d, "月报", ".docx", now).name,
+            "月报_2.docx",
+        )
+        self.assertEqual(
+            self.output.target_path(self.d, "", ".pdf", now).name,
+            "报告_20261109-080000.pdf",
+        )
 
     def test_chosen_folder_and_name(self):
         mine = self.d / "我的报告"
         mine.mkdir()
-        got, why = self.web.make_report(("admin", "admin"), dict(self.form, outdir=[str(mine)], fname=["三号机月报"]))
+        got, why = self.web.make_report(
+            ("admin", "admin"),
+            dict(self.form, outdir=[str(mine)], fname=["三号机月报"]),
+        )
         self.assertEqual(why, "")
         self.assertEqual(got[0], mine / "三号机月报.docx")
         self.assertTrue(got[0].exists())
         self.assertEqual(self.web.made_file("三号机月报.docx"), got[0])
 
     def test_missing_folder_is_refused_not_redirected(self):
-        got, why = self.web.make_report(("admin", "admin"), dict(self.form, outdir=[str(self.d / "没有这个")]))
+        got, why = self.web.make_report(
+            ("admin", "admin"),
+            dict(self.form, outdir=[str(self.d / "没有这个")]),
+        )
         self.assertIsNone(got)
         self.assertIn("不存在", why)
         self.assertEqual(list((self.d / "default").iterdir()), [])
 
     def test_pdf_never_invokes_office(self):
         from unittest.mock import patch
-        with patch.object(self.output, "to_pdf", side_effect=AssertionError('Office invoked')):
-            got, why = self.web.make_report(("admin", "admin"), dict(self.form, fmt=["pdf"]))
-        self.assertEqual(why, '')
-        self.assertTrue(got[0].read_bytes().startswith(b'%PDF-'))
-        self.assertFalse(list((self.d / 'default').glob('*.docx')))
+
+        with patch.object(
+            self.output, "to_pdf", side_effect=AssertionError("Office invoked")
+        ):
+            got, why = self.web.make_report(
+                ("admin", "admin"), dict(self.form, fmt=["pdf"])
+            )
+        self.assertEqual(why, "")
+        self.assertTrue(got[0].read_bytes().startswith(b"%PDF-"))
+        self.assertFalse(list((self.d / "default").glob("*.docx")))
 
     def test_pdf_success_keeps_only_pdf(self):
-        got, why = self.web.make_report(("admin", "admin"), dict(self.form, fmt=["pdf"], fname=["周报"]))
-        self.assertEqual(why, '')
+        got, why = self.web.make_report(
+            ("admin", "admin"), dict(self.form, fmt=["pdf"], fname=["周报"])
+        )
+        self.assertEqual(why, "")
         self.assertEqual(got[0].name, "周报.pdf")
-        self.assertEqual([p.name for p in (self.d / "default").iterdir()], ["周报.pdf"])
+        self.assertEqual(
+            [p.name for p in (self.d / "default").iterdir()], ["周报.pdf"]
+        )
 
     def test_made_file_rejects_other_files(self):
         (self.d / "default" / "users.json").write_text("{}")
@@ -160,13 +253,21 @@ class OutputChoicesTest(unittest.TestCase):
 
     def test_printer_passed_through(self):
         from unittest.mock import patch
-        with patch.object(self.web.sys, "platform", "win32"), \
-             patch.object(self.output, "print_to", return_value=(True, "")) as pt:
-            self.assertEqual(self.web.print_file("r.docx", "办公室打印机"), (True, ""))
+
+        with (
+            patch.object(self.web.sys, "platform", "win32"),
+            patch.object(
+                self.output, "print_to", return_value=(True, "")
+            ) as pt,
+        ):
+            self.assertEqual(
+                self.web.print_file("r.docx", "办公室打印机"), (True, "")
+            )
         pt.assert_called_once_with("r.docx", "办公室打印机")
 
     def test_unknown_printer_refused(self):
         from unittest.mock import patch
+
         with patch.object(self.output, "printers", return_value=["A"]):
             ok, why = self.output.print_to("r.docx", "不存在的打印机")
         self.assertFalse(ok)
@@ -176,38 +277,74 @@ class OutputChoicesTest(unittest.TestCase):
         """11-11 无影：WPS 的 .docx 没有「打印到」，要改用 WPS 自己打到选的那台。"""
         import ctypes
         from unittest.mock import MagicMock, patch
-        dll = MagicMock(); dll.shell32.ShellExecuteW.return_value = 31  # SE_ERR_NOASSOC
-        with patch.object(self.output, "printers", return_value=["Microsoft Print to PDF"]), \
-             patch.object(ctypes, "windll", dll, create=True), \
-             patch.object(self.output, "_com_print", return_value=(True, "")) as cp:
-            self.assertEqual(self.output.print_to("r.docx", "Microsoft Print to PDF"), (True, ""))
+
+        dll = MagicMock()
+        dll.shell32.ShellExecuteW.return_value = 31  # SE_ERR_NOASSOC
+        with (
+            patch.object(
+                self.output, "printers", return_value=["Microsoft Print to PDF"]
+            ),
+            patch.object(ctypes, "windll", dll, create=True),
+            patch.object(
+                self.output, "_com_print", return_value=(True, "")
+            ) as cp,
+        ):
+            self.assertEqual(
+                self.output.print_to("r.docx", "Microsoft Print to PDF"),
+                (True, ""),
+            )
         cp.assert_called_once_with("r.docx", "Microsoft Print to PDF")
 
     def test_printto_ok_skips_fallback(self):
         import ctypes
         from unittest.mock import MagicMock, patch
-        dll = MagicMock(); dll.shell32.ShellExecuteW.return_value = 42
-        with patch.object(self.output, "printers", return_value=["A"]), \
-             patch.object(ctypes, "windll", dll, create=True), \
-             patch.object(self.output, "_com_print") as cp:
+
+        dll = MagicMock()
+        dll.shell32.ShellExecuteW.return_value = 42
+        with (
+            patch.object(self.output, "printers", return_value=["A"]),
+            patch.object(ctypes, "windll", dll, create=True),
+            patch.object(self.output, "_com_print") as cp,
+        ):
             self.assertEqual(self.output.print_to("r.docx", "A"), (True, ""))
         cp.assert_not_called()
 
     def test_com_print_restores_printer_and_passes_name_by_env(self):
         from unittest.mock import MagicMock, patch
+
         self.assertIn("$app.ActivePrinter = $was", self.output._PRINT_PS)
-        with patch.object(self.output.subprocess, "run", return_value=MagicMock(returncode=0)) as run:
-            self.assertEqual(self.output._com_print("C:/报告 1.docx", "办公室 打印机"), (True, ""))
+        with patch.object(
+            self.output.subprocess, "run", return_value=MagicMock(returncode=0)
+        ) as run:
+            self.assertEqual(
+                self.output._com_print("C:/报告 1.docx", "办公室 打印机"),
+                (True, ""),
+            )
         env = run.call_args.kwargs["env"]
-        self.assertEqual((env["SPM_SRC"], env["SPM_PRN"]), ("C:/报告 1.docx", "办公室 打印机"))
-        with patch.object(self.output.subprocess, "run", return_value=MagicMock(returncode=1)):
+        self.assertEqual(
+            (env["SPM_SRC"], env["SPM_PRN"]),
+            ("C:/报告 1.docx", "办公室 打印机"),
+        )
+        with patch.object(
+            self.output.subprocess, "run", return_value=MagicMock(returncode=1)
+        ):
             ok, why = self.output._com_print("r.docx", "A")
         self.assertFalse(ok)
         self.assertIn("设为系统默认打印机", why)
 
     def test_output_section_on_page(self):
         page = self.web.main_page(("admin", "admin")).decode("utf-8")
-        for text in ("<b>输出</b>", "name=fmt value=pdf", "name=fname", "id=pickdir", "name=printer", ">默认打印机<", "id=prbtn", "id=printstatus", "aria-live=polite"):
+        for text in (
+            "<b>输出</b>",
+            "name=fmt value=pdf",
+            "name=fname",
+            "id=pickdir",
+            "name=printer",
+            ">默认打印机<",
+            "id=prbtn",
+            "id=printstatus",
+            "aria-live=polite",
+        ):
             self.assertIn(text, page)
 
 
@@ -216,24 +353,51 @@ class BlankTitleOverHttpTest(unittest.TestCase):
         import http.client
         import threading
         import urllib.parse
+
         from spm_report import auth, ui_settings, web
+
         with tempfile.TemporaryDirectory() as d:
             old = (auth.USERS_PATH, ui_settings.PATH)
-            auth.USERS_PATH, ui_settings.PATH = Path(d) / "u.json", Path(d) / "ui.json"
+            auth.USERS_PATH, ui_settings.PATH = (
+                Path(d) / "u.json",
+                Path(d) / "ui.json",
+            )
             try:
                 auth.set_password("admin", "pw-123456", role="admin")
                 httpd = web.serve("csv", port=0, open_browser=False)
-                threading.Thread(target=httpd.serve_forever, daemon=True).start()
+                threading.Thread(
+                    target=httpd.serve_forever, daemon=True
+                ).start()
                 port = httpd.server_address[1]
 
                 def req(path, form, ck=""):
-                    c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
-                    c.request("POST", path, urllib.parse.urlencode(form, doseq=True),
-                              {"Content-Type": "application/x-www-form-urlencoded", "Cookie": ck})
+                    c = http.client.HTTPConnection(
+                        "127.0.0.1", port, timeout=20
+                    )
+                    c.request(
+                        "POST",
+                        path,
+                        urllib.parse.urlencode(form, doseq=True),
+                        {
+                            "Content-Type": "application/x-www-form-urlencoded",
+                            "Cookie": ck,
+                        },
+                    )
                     r = c.getresponse()
-                    return (r.getheader("Set-Cookie") or "").split(";")[0], r.read().decode("utf-8")
-                ck, _ = req("/login", {"user": "admin", "password": "pw-123456"})
-                form = {"db": "BONM", "machine": "YM-7001", "item": "HDm", "period": "latest", "title": ""}
+                    return (r.getheader("Set-Cookie") or "").split(";")[
+                        0
+                    ], r.read().decode("utf-8")
+
+                ck, _ = req(
+                    "/login", {"user": "admin", "password": "pw-123456"}
+                )
+                form = {
+                    "db": "BONM",
+                    "machine": "YM-7001",
+                    "item": "HDm",
+                    "period": "latest",
+                    "title": "",
+                }
                 _, body = req("/preview", form, ck)
                 self.assertNotIn("旋转机械振动测量报告", body)
                 self.assertEqual(ui_settings.load()["title"], "")

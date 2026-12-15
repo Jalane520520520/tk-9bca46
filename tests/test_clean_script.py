@@ -25,8 +25,10 @@ def clean_text():
 class CoversEveryPlaceTheAppStoresData(unittest.TestCase):
     def test_account_copies(self):
         src = (ROOT / "spm_report" / "auth.py").read_text("utf-8")
-        names = re.search(r'for k in \((.+?)\)\]', src).group(1)
-        envs = [n for n in re.findall(r'"(\w+)"', names) if n != "SPM_STATE_DIR"]
+        names = re.search(r"for k in \((.+?)\)\]", src).group(1)
+        envs = [
+            n for n in re.findall(r'"(\w+)"', names) if n != "SPM_STATE_DIR"
+        ]
         self.assertTrue(envs)
         for env in envs:
             self.assertIn("$env:%s\\SPMReport" % env, clean_text())
@@ -35,7 +37,9 @@ class CoversEveryPlaceTheAppStoresData(unittest.TestCase):
         src = (ROOT / "spm_report" / "license.py").read_text("utf-8")
         self.assertIn('os.environ.get("ProgramData")', src)
         self.assertIn("$env:ProgramData\\SPMReport", clean_text())
-        key = re.search(r'CreateKey\(winreg\.HKEY_CURRENT_USER, r"(.+?)"\)', src).group(1)
+        key = re.search(
+            r'CreateKey\(winreg\.HKEY_CURRENT_USER, r"(.+?)"\)', src
+        ).group(1)
         self.assertIn("HKCU:\\" + key, clean_text())
 
     def test_install_folder_and_uninstaller_match_the_installer(self):
@@ -75,7 +79,9 @@ class KeyIsNeverLost(unittest.TestCase):
     def test_no_key_fails_before_anything_is_moved(self):
         s = self.publish_text()
         self.assertNotIn("PUBLISH-WARN", s)
-        self.assertLess(s.index("PUBLISH-FAIL no key"), s.index("spm_clean.ps1"))
+        self.assertLess(
+            s.index("PUBLISH-FAIL no key"), s.index("spm_clean.ps1")
+        )
 
     def test_also_looks_in_the_backup(self):
         self.assertIn("C:\\SPM_已清除", self.publish_text())
@@ -108,29 +114,52 @@ class NeverInTheClientPackage(unittest.TestCase):
 
     def test_source_zip_keeps_it_outside_the_app(self):
         import build_on_wuying as b
+
         with tempfile.TemporaryDirectory() as d:
             with mock.patch.object(b, "SRC", Path(d) / "src.zip"):
                 b.pack()
             names = zipfile.ZipFile(Path(d) / "src.zip").namelist()
         for n in ("spm_clean.ps1", "spm_clean.bat", "spm_publish.ps1"):
             self.assertIn("win_test/" + n, names)
-        self.assertEqual([n for n in names if "spm_clean" in n and not n.startswith("win_test/")], [])
+        self.assertEqual(
+            [
+                n
+                for n in names
+                if "spm_clean" in n and not n.startswith("win_test/")
+            ],
+            [],
+        )
 
 
 class BuildCleansUpAfterItself(unittest.TestCase):
-    GOOD = {"run_id": "RID", "ok": True, "no_license_msg": "证书", "release": True, "installer": True,
-            "install_ok": True, "upgrade_keeps_users": True, "spmreport_exe": True, "tool_exe": True}
+    GOOD = {
+        "run_id": "RID",
+        "ok": True,
+        "no_license_msg": "证书",
+        "release": True,
+        "installer": True,
+        "install_ok": True,
+        "upgrade_keeps_users": True,
+        "spmreport_exe": True,
+        "tool_exe": True,
+    }
 
     def run_main(self, result):
         import build_on_wuying as b
+
         calls = []
 
         def fake_ps(cmd, timeout=900):
             calls.append(cmd)
             return 0, "1"
+
         remote = mock.Mock(**{"put_big.return_value": 0})
-        with mock.patch.object(b, "pack", return_value=(1, "RID")), mock.patch.object(b, "remote", return_value=remote), \
-                mock.patch.object(b, "ps", fake_ps), mock.patch.object(b, "result", return_value=result):
+        with (
+            mock.patch.object(b, "pack", return_value=(1, "RID")),
+            mock.patch.object(b, "remote", return_value=remote),
+            mock.patch.object(b, "ps", fake_ps),
+            mock.patch.object(b, "result", return_value=result),
+        ):
             code = b.main([])
         return code, calls
 
@@ -141,6 +170,7 @@ class BuildCleansUpAfterItself(unittest.TestCase):
 
     def test_failed_publish_fails_the_build(self):
         import build_on_wuying as b
+
         with mock.patch.object(b, "publish", return_value=1):
             code, _ = self.run_main(self.GOOD)
         self.assertEqual(code, 1)

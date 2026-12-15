@@ -34,7 +34,9 @@ def out_folder(text: str, default: Path) -> Tuple[Optional[Path], str]:
     return p, ""
 
 
-def target_path(folder: Path, name: str, ext: str, now: datetime.datetime) -> Path:
+def target_path(  # noqa: PLR0913
+    folder: Path, name: str, ext: str, now: datetime.datetime
+) -> Path:
     base = clean_name(name) or f"报告_{now.strftime('%Y%m%d-%H%M%S')}"
     out, k = folder / f"{base}{ext}", 2
     while out.exists():
@@ -68,8 +70,19 @@ def to_pdf(docx: Path, pdf: Path, timeout: int = 180) -> Tuple[bool, str]:
     enc = base64.b64encode(_PDF_PS.encode("utf-16-le")).decode()
     env = dict(os.environ, SPM_SRC=str(docx), SPM_DST=str(pdf))
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", enc],
-                           env=env, capture_output=True, timeout=timeout, creationflags=NO_WINDOW)
+        r = subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-NonInteractive",
+                "-EncodedCommand",
+                enc,
+            ],
+            env=env,
+            capture_output=True,
+            timeout=timeout,
+            creationflags=NO_WINDOW,
+        )
     except subprocess.TimeoutExpired:
         return False, "PDF 转换超时：请关闭 Word / WPS 中的弹出窗口后重试"
     except OSError:
@@ -89,15 +102,24 @@ def printers(max_age: float = 60) -> List[str]:
         return list(_PRINTERS["list"])
     names: List[str] = []
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                            "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Printer | "
-                            "Select-Object Name,Default | ConvertTo-Json -Compress"],
-                           capture_output=True, timeout=20, creationflags=NO_WINDOW)
+        r = subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Printer | "
+                "Select-Object Name,Default | ConvertTo-Json -Compress",
+            ],
+            capture_output=True,
+            timeout=20,
+            creationflags=NO_WINDOW,
+        )
         got = json.loads(r.stdout.decode("utf-8", "replace") or "[]")
         got = [got] if isinstance(got, dict) else got
         got.sort(key=lambda p: not p.get("Default"))
         names = [str(p["Name"]) for p in got if p.get("Name")]
-    except Exception:
+    except Exception:  # noqa: BLE001
         names = []
     _PRINTERS.update(at=time.monotonic(), list=names)
     return names
@@ -132,25 +154,47 @@ def _com_print(path: str, printer: str, timeout: int = 180) -> Tuple[bool, str]:
     enc = base64.b64encode(_PRINT_PS.encode("utf-16-le")).decode()
     env = dict(os.environ, SPM_SRC=str(path), SPM_PRN=printer)
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", enc],
-                           env=env, capture_output=True, timeout=timeout, creationflags=NO_WINDOW)
+        r = subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-NonInteractive",
+                "-EncodedCommand",
+                enc,
+            ],
+            env=env,
+            capture_output=True,
+            timeout=timeout,
+            creationflags=NO_WINDOW,
+        )
     except subprocess.TimeoutExpired:
-        return False, "打印状态未确认：请检查 Word / WPS 或打印机是否有弹出窗口，请勿重复点击"
+        return (
+            False,
+            "打印状态未确认：请检查 Word / WPS 或打印机是否有弹出窗口，请勿重复点击",
+        )
     except OSError:
         return False, "打印失败：无法启动 PowerShell"
     if r.returncode == 0:
         return True, ""
-    return False, f"无法发送到打印机「{printer}」：请将其设为系统默认打印机，并在打印机中选择「默认打印机」后重试"
+    return (
+        False,
+        f"无法发送到打印机「{printer}」：请将其设为系统默认打印机，并在打印机中选择「默认打印机」后重试",
+    )
 
 
 def print_to(path: str, printer: str) -> Tuple[bool, str]:
     import ctypes
+
     if printer not in printers():
         return False, f"未找到打印机「{printer}」，请重新选择"
     got = []
 
     def run():
-        got.append(ctypes.windll.shell32.ShellExecuteW(None, "printto", str(path), f'"{printer}"', None, 0))
+        got.append(
+            ctypes.windll.shell32.ShellExecuteW(
+                None, "printto", str(path), f'"{printer}"', None, 0
+            )
+        )
 
     th = threading.Thread(target=run, daemon=True)
     th.start()
@@ -173,13 +217,21 @@ def pick_folder(initial: str = "") -> Tuple[Optional[str], str]:
         try:
             import tkinter as tk
             from tkinter import filedialog
+
             root = tk.Tk()
             root.withdraw()
             root.attributes("-topmost", True)
-            got.append(filedialog.askdirectory(parent=root, title="选择报告保存的文件夹",
-                                               initialdir=initial if initial and os.path.isdir(initial) else None))
+            got.append(
+                filedialog.askdirectory(
+                    parent=root,
+                    title="选择报告保存的文件夹",
+                    initialdir=initial
+                    if initial and os.path.isdir(initial)
+                    else None,
+                )
+            )
             root.destroy()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             err.append(e)
 
     th = threading.Thread(target=run, daemon=True)

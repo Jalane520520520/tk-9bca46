@@ -1,13 +1,13 @@
 import os
+import sys
 import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spm_report import auth, web  # noqa: E402
+from spm_report import auth, web
 
 
 class WriteLauncherTest(unittest.TestCase):
@@ -33,14 +33,22 @@ class LauncherDirsTest(unittest.TestCase):
 
     def test_off_windows_returns_empty(self):
         import unittest.mock as mock
+
         with mock.patch("spm_report.web.os.name", "posix"):
             self.assertEqual(web.launcher_dirs(), [])
 
-    @unittest.skipUnless(os.name == "nt", "桌面分支造 WindowsPath，只能在真 Windows 上测；非 Windows 返回 [] 已另测")
+    @unittest.skipUnless(
+        os.name == "nt",
+        "桌面分支造 WindowsPath，只能在真 Windows 上测；非 Windows 返回 [] 已另测",
+    )
     def test_windows_returns_desktop(self):
-        with unittest.mock.patch.dict(os.environ, {"USERPROFILE": r"C:\Users\x"}):
+        with unittest.mock.patch.dict(
+            os.environ, {"USERPROFILE": r"C:\Users\x"}
+        ):
             dirs = web.launcher_dirs()
-            self.assertEqual([str(p) for p in dirs], [str(Path(r"C:\Users\x") / "Desktop")])
+            self.assertEqual(
+                [str(p) for p in dirs], [str(Path(r"C:\Users\x") / "Desktop")]
+            )
 
     def test_env_override_wins(self):
         os.environ["SPM_LAUNCHER_DIR"] = "/tmp/xyz"
@@ -57,7 +65,9 @@ class ServeWritesLauncherTest(unittest.TestCase):
 
     def test_serve_records_port_and_removes_old_launcher(self):
         d = Path(tempfile.mkdtemp())
-        (d / "打开报告.url").write_text("[InternetShortcut]\nURL=http://127.0.0.1:1/\n", encoding="utf-8")
+        (d / "打开报告.url").write_text(
+            "[InternetShortcut]\nURL=http://127.0.0.1:1/\n", encoding="utf-8"
+        )
         os.environ["SPM_LAUNCHER_DIR"] = str(d)
         self.addCleanup(lambda: os.environ.pop("SPM_LAUNCHER_DIR", None))
         root = Path(tempfile.mkdtemp())
@@ -65,8 +75,10 @@ class ServeWritesLauncherTest(unittest.TestCase):
             httpd = web.serve("mock", port=0, open_browser=False)
         self.addCleanup(httpd.server_close)
         self.assertFalse((d / "打开报告.url").exists())
-        self.assertEqual((root / web.PORT_FILE).read_text("utf-8"), str(httpd.server_address[1]))
-
+        self.assertEqual(
+            (root / web.PORT_FILE).read_text("utf-8"),
+            str(httpd.server_address[1]),
+        )
 
 
 class SingleInstance(unittest.TestCase):
@@ -75,7 +87,9 @@ class SingleInstance(unittest.TestCase):
         import tempfile
         import threading
         from pathlib import Path
+
         from spm_report import web
+
         d = Path(tempfile.mkdtemp())
         self.assertIsNone(web.running_url(d))
         (d / web.PORT_FILE).write_text("1", "utf-8")
@@ -84,31 +98,47 @@ class SingleInstance(unittest.TestCase):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.shutdown)
         (d / web.PORT_FILE).write_text(str(srv.server_address[1]), "utf-8")
-        self.assertEqual(web.running_url(d), f"http://127.0.0.1:{srv.server_address[1]}/")
+        self.assertEqual(
+            web.running_url(d), f"http://127.0.0.1:{srv.server_address[1]}/"
+        )
 
     def test_main_reuses_running_instance(self):
         from unittest import mock
+
         from spm_report import web
-        with mock.patch.object(web, "running_url", return_value="http://127.0.0.1:9/"), \
-             mock.patch.object(web, "serve") as serve, mock.patch.object(web.webbrowser, "open") as op:
+
+        with (
+            mock.patch.object(
+                web, "running_url", return_value="http://127.0.0.1:9/"
+            ),
+            mock.patch.object(web, "serve") as serve,
+            mock.patch.object(web.webbrowser, "open") as op,
+        ):
             web.main([])
         serve.assert_not_called()
         op.assert_called_once_with("http://127.0.0.1:9/")
 
 
-
 class NoConsoleWindow(unittest.TestCase):
     def test_built_windowed_and_installer_stops_it(self):
         root = Path(__file__).resolve().parents[1]
-        ps = (root / "tools" / "windows" / "build_wuying.ps1").read_text(encoding="utf-8-sig")
+        ps = (root / "tools" / "windows" / "build_wuying.ps1").read_text(
+            encoding="utf-8-sig"
+        )
         self.assertIn("--windowed --icon spm.ico --name 振动测量报告", ps)
-        iss = (root / "ci" / "installer" / "SPMReport.iss").read_text(encoding="utf-8-sig")
+        iss = (root / "ci" / "installer" / "SPMReport.iss").read_text(
+            encoding="utf-8-sig"
+        )
         self.assertIn("CloseApplications=force", iss)
         self.assertIn("taskkill.exe", iss)
 
     def test_safe_console_tolerates_no_stdout(self):
         import sys
-        with unittest.mock.patch.object(sys, "stdout", None), unittest.mock.patch.object(sys, "stderr", None):
+
+        with (
+            unittest.mock.patch.object(sys, "stdout", None),
+            unittest.mock.patch.object(sys, "stderr", None),
+        ):
             web._safe_console()
 
 

@@ -1,4 +1,3 @@
-import re
 import unittest
 from pathlib import Path
 
@@ -34,34 +33,58 @@ class VisibleNames(unittest.TestCase):
                 self.assertNotIn("SPM 报告程序", text)
                 self.assertNotIn("SPM 振动测量报告", text)
                 self.assertNotIn("'SPM report'", text)
-        self.assertIn(f"'{NAME}.exe'", (ROOT / "spm_report" / "selfcheck.py").read_text("utf-8"))
+        self.assertIn(
+            f"'{NAME}.exe'",
+            (ROOT / "spm_report" / "selfcheck.py").read_text("utf-8"),
+        )
 
 
 class CustomerDataStays(unittest.TestCase):
     def test_folder_registry_appid_unchanged(self):
         self.assertIn("DefaultDirName={localappdata}\\Programs\\SPMReport", ISS)
         self.assertIn("AppId={{9AAA5507-6388-429C-A8B9-1B7A05D57C65}", ISS)
-        self.assertIn(r"Software\SPMReport", (ROOT / "spm_report" / "license.py").read_text("utf-8"))
+        self.assertIn(
+            r"Software\SPMReport",
+            (ROOT / "spm_report" / "license.py").read_text("utf-8"),
+        )
 
     def test_upgrade_removes_old_exe_after_closing_it(self):
-        self.assertRegex(ISS, r'\[InstallDelete\]\s*\nType: files; Name: "\{app\}\\SPMReport\.exe"')
-        prep = ISS[ISS.index("function PrepareToInstall"):]
+        self.assertRegex(
+            ISS,
+            r'\[InstallDelete\]\s*\nType: files; Name: "\{app\}\\SPMReport\.exe"',
+        )
+        prep = ISS[ISS.index("function PrepareToInstall") :]
         self.assertIn("/F /IM SPMReport.exe", prep)
-        self.assertLess(prep.index("Result := CheckPrerequisites"), prep.index("if Result = '' then"))
-        self.assertLess(prep.index("if Result = '' then"), prep.index("/F /IM SPMReport.exe"))
-        self.assertIn(f"/F /IM {NAME}.exe", ISS[ISS.index("[UninstallRun]"):])
+        self.assertLess(
+            prep.index("Result := CheckPrerequisites"),
+            prep.index("if Result = '' then"),
+        )
+        self.assertLess(
+            prep.index("if Result = '' then"),
+            prep.index("/F /IM SPMReport.exe"),
+        )
+        self.assertIn(f"/F /IM {NAME}.exe", ISS[ISS.index("[UninstallRun]") :])
 
     def test_upgrade_closes_running_new_name_too(self):
-        prep = ISS[ISS.index("function PrepareToInstall"):ISS.index("end;", ISS.index("function PrepareToInstall"))]
+        prep = ISS[
+            ISS.index("function PrepareToInstall") : ISS.index(
+                "end;", ISS.index("function PrepareToInstall")
+            )
+        ]
         self.assertIn(f"/F /IM {NAME}.exe", prep)
-        self.assertLess(prep.index("if Result = '' then"), prep.index(f"/F /IM {NAME}.exe"))
+        self.assertLess(
+            prep.index("if Result = '' then"), prep.index(f"/F /IM {NAME}.exe")
+        )
 
 
 class CopiesIdentical(unittest.TestCase):
     def test_two_code_copies(self):
         for rel in ("selfcheck.py", "pdf_print.py"):
-            self.assertEqual((ROOT / "spm_report" / rel).read_bytes(),
-                             (ROOT / "ci" / "app" / "spm_report" / rel).read_bytes(), rel)
+            self.assertEqual(
+                (ROOT / "spm_report" / rel).read_bytes(),
+                (ROOT / "ci" / "app" / "spm_report" / rel).read_bytes(),
+                rel,
+            )
 
 
 if __name__ == "__main__":

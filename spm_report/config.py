@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import configparser
 import io
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-import sys
-
-ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
+ROOT = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parent.parent
+)
 
 
 def _read(path: Path) -> configparser.ConfigParser:
@@ -28,9 +31,14 @@ def documents_dir() -> Path:
         try:
             import os
             import winreg
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
-                                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
-                path = Path(os.path.expandvars(winreg.QueryValueEx(k, "Personal")[0]))
+
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
+            ) as k:
+                path = Path(
+                    os.path.expandvars(winreg.QueryValueEx(k, "Personal")[0])
+                )
             if path.is_dir():
                 return path
         except OSError:
@@ -65,7 +73,9 @@ class ReportConfig:
     footer_lines: List[str] = field(default_factory=list)
     limits: List[str] = field(default_factory=list)
     picture_dir: Path = ROOT / "pictures"
-    ending: List[str] = field(default_factory=lambda: ["目的", "测量", "工况", "校核", "评价"])
+    ending: List[str] = field(
+        default_factory=lambda: ["目的", "测量", "工况", "校核", "评价"]
+    )
     signatures: List[str] = field(default_factory=list)
     page2: bool = True
     page2_labels: List[str] = field(default_factory=list)
@@ -75,16 +85,25 @@ class ReportConfig:
 
 def server_string(mode: str, host: str, port: str = "") -> str:
     if mode == "远端":
-        if "\\" in host:  # 电脑名\实例名：端口由主机的 SQL Browser（UDP 1434）告诉我们，这时不能再写端口
+        if (
+            "\\" in host
+        ):  # 电脑名\实例名：端口由主机的 SQL Browser（UDP 1434）告诉我们，这时不能再写端口
             return host
         return f"{host},{port or '1433'}"
     return host
 
 
-def save_db_settings(values: Dict[str, str], path: Optional[Path] = None) -> None:
+def save_db_settings(
+    values: Dict[str, str], path: Optional[Path] = None
+) -> None:
     from spm_report.secret import protect
+
     path = path or ROOT / "settings.ini"
-    cp = _read(path) if path.exists() else configparser.ConfigParser(interpolation=None)
+    cp = (
+        _read(path)
+        if path.exists()
+        else configparser.ConfigParser(interpolation=None)
+    )
     cp.optionxform = str
     if not cp.has_section("数据源"):
         cp.add_section("数据源")
@@ -92,12 +111,19 @@ def save_db_settings(values: Dict[str, str], path: Optional[Path] = None) -> Non
     sec["类型"] = "sql"
     for key in ("模式", "主机", "端口", "登录方式", "账号"):
         sec[key] = values.get(key, "")
-    sec["服务器"] = server_string(values.get("模式", ""), values.get("主机", ""), values.get("端口", ""))
+    sec["服务器"] = server_string(
+        values.get("模式", ""), values.get("主机", ""), values.get("端口", "")
+    )
     sec["密码"] = ""
-    sec["密码密文"] = protect(values.get("密码", ""), path.parent) if values.get("密码") else ""
+    sec["密码密文"] = (
+        protect(values.get("密码", ""), path.parent)
+        if values.get("密码")
+        else ""
+    )
     if "数据库" in values:
         sec["数据库"] = values["数据库"]
     from spm_report.atomic import write_atomic
+
     buf = io.StringIO()
     cp.write(buf)
     write_atomic(path, buf.getvalue())
@@ -117,9 +143,10 @@ def load_settings(path: Optional[Path] = None) -> Settings:
     s.password = sec.get("密码", "")
     if sec.get("密码密文", ""):
         from spm_report.secret import unprotect
+
         try:
             s.password = unprotect(sec.get("密码密文", ""), path.parent)
-        except Exception:
+        except Exception:  # noqa: BLE001
             s.password = ""
     s.mode = sec.get("模式", "").strip()
     s.host = sec.get("主机", "").strip()
@@ -127,10 +154,14 @@ def load_settings(path: Optional[Path] = None) -> Settings:
     if s.mode and s.host:
         s.server = server_string(s.mode, s.host, s.port)
     s.driver = sec.get("驱动", s.driver).strip() or "auto"
-    s.databases = [d.strip() for d in sec.get("数据库", "").split(",") if d.strip()]
+    s.databases = [
+        d.strip() for d in sec.get("数据库", "").split(",") if d.strip()
+    ]
     out = sec.get("输出文件夹", "").strip()
     if out and out != "out":
-        s.output_dir = (ROOT / out) if not Path(out).is_absolute() else Path(out)
+        s.output_dir = (
+            (ROOT / out) if not Path(out).is_absolute() else Path(out)
+        )
     return s
 
 
@@ -155,10 +186,17 @@ def load_report(path: Optional[Path] = None) -> ReportConfig:
     r.signatures = _lines(sec.get("签字栏", ""))
     r.page2 = sec.get("第二页", "是").strip() in ("是", "yes", "true", "1")
     r.page2_labels = _lines(sec.get("第二页图名", "")) or [
-        "振动　频谱", "振动　时域波形", "冲击脉冲　频谱", "冲击脉冲　时域波形"]
+        "振动　频谱",
+        "振动　时域波形",
+        "冲击脉冲　频谱",
+        "冲击脉冲　时域波形",
+    ]
     r.note = sec.get("表下备注", "").strip()
     if cp.has_section("测量技术"):
         for key, val in cp["测量技术"].items():
             name, _, unit = val.partition("|")
-            r.techniques[key.strip()] = (name.strip() or key.strip(), unit.strip())
+            r.techniques[key.strip()] = (
+                name.strip() or key.strip(),
+                unit.strip(),
+            )
     return r

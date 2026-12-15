@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import email.policy
-from email.parser import BytesParser
 import datetime
+import email.policy
 import html
 import json
 import os
@@ -16,21 +15,54 @@ import threading
 import urllib.parse
 import urllib.request
 import webbrowser
+from email.parser import BytesParser
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from spm_report import auth, quick, ui_settings
+from spm_report import auth, output, quick, ui_settings
 from spm_report._version import __version__
-from spm_report.config import ROOT, load_report, load_settings, save_db_settings, server_string
-from spm_report.render_word import PICTURE_EXTS, find_picture, save_picture, upright_picture
-from spm_report.render_report import (BOX_H, BOX_W, COLS, DEFAULT_ITEMS, END_LINES, ITEMS, PAGE_WARN, TECH_ITEMS, WARN,
-                                      WIDTHS, _GEOM, _NOBOX_FIRST, row_heights, wrap_text, _line_tw, TRIAL_MARK, build_report, estimate_report_pages, limit_lines,
-                                      paginate_device, table_rows, th_of, title_lines, info_lines, info_text)
-from spm_report import output
-from spm_report.quick import parse_day
-from spm_report.sortable_js import SORTABLE_JS
+from spm_report.config import (
+    ROOT,
+    load_report,
+    load_settings,
+    save_db_settings,
+    server_string,
+)
 from spm_report.imask_js import IMASK_JS
+from spm_report.quick import parse_day
+from spm_report.render_report import (
+    _GEOM,
+    BOX_H,
+    BOX_W,
+    COLS,
+    DEFAULT_ITEMS,
+    END_LINES,
+    ITEMS,
+    PAGE_WARN,
+    TRIAL_MARK,
+    WARN,
+    WIDTHS,
+    _line_tw,
+    build_report,
+    estimate_report_pages,
+    info_lines,
+    info_text,
+    limit_lines,
+    paginate_device,
+    row_heights,
+    table_rows,
+    th_of,
+    title_lines,
+    wrap_text,
+)
+from spm_report.render_word import (
+    PICTURE_EXTS,
+    find_picture,
+    save_picture,
+    upright_picture,
+)
+from spm_report.sortable_js import SORTABLE_JS
 from spm_report.sources import make_source
 from spm_report.sources.sql import DbError
 
@@ -42,7 +74,12 @@ TRIAL_CHOICES = (3, 7)
 
 
 def _is_trial(user) -> bool:
-    return bool(user) and auth.trial_left(auth.load()["users"].get(user[0], {})) is not None
+    return (
+        bool(user)
+        and auth.trial_left(auth.load()["users"].get(user[0], {})) is not None
+    )
+
+
 STATE = {"source": None, "settings": None}
 LOGO_B64 = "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"
 
@@ -345,16 +382,19 @@ QUICK_JS = r"""
 
 
 def page(body: str, title: str = "振动测量报告", cls: str = "") -> bytes:
-    return (f"<!doctype html><html lang=zh-CN><head><meta charset=utf-8><title>{title}</title>"
-            f"<meta name=viewport content='width=device-width,initial-scale=1'><style>{CSS}{QUICK_CSS if cls == 'app' else ''}</style></head>"
-            f"<body class='{cls}'>{body}</body></html>").encode("utf-8")
+    return (
+        f"<!doctype html><html lang=zh-CN><head><meta charset=utf-8><title>{title}</title>"
+        f"<meta name=viewport content='width=device-width,initial-scale=1'><style>{CSS}{QUICK_CSS if cls == 'app' else ''}</style></head>"
+        f"<body class='{cls}'>{body}</body></html>"
+    ).encode("utf-8")
 
 
 def login_page(error: str = "", ok: str = "") -> bytes:
     err = f"<div class=err>{html.escape(error)}</div>" if error else ""
     if ok:
         err = f"<div class=okmsg>{html.escape(ok)}</div>"
-    return page(f"""<div class=ic><img src='data:image/png;base64,{LOGO_B64}' alt=''></div>
+    return page(
+        f"""<div class=ic><img src='data:image/png;base64,{LOGO_B64}' alt=''></div>
 <h1>振动测量报告</h1>
 <form method=post action=/login><div class=lbox>
 <div class=f><input type=text name=user placeholder=账号 autocomplete=username autofocus></div>
@@ -370,32 +410,41 @@ def login_page(error: str = "", ok: str = "") -> bytes:
     try {{ if (k.checked) localStorage.setItem('spm_user', u.value); else localStorage.removeItem('spm_user'); }} catch (e) {{}}
   }});
 }})();
-</script>""", cls="login")
+</script>""",
+        cls="login",
+    )
 
 
 def forgot_page(error: str = "") -> bytes:
     err = f"<div class=err>{html.escape(error)}</div>" if error else ""
-    return page(f"""<h1>重设管理员密码</h1><div class=tip>请将本机机器码发送给供应商，以获取「重设管理员.lic」证书。<br>机器码：<b>{html.escape(_machine())}</b></div>
+    return page(
+        f"""<h1>重设管理员密码</h1><div class=tip>请将本机机器码发送给供应商，以获取「重设管理员.lic」证书。<br>机器码：<b>{html.escape(_machine())}</b></div>
 <form method=post action=/forgot enctype=multipart/form-data><div class=lbox>
 <label class=f style='cursor:pointer'><input type=file name=cert accept=.lic hidden onchange="this.nextElementSibling.textContent=this.files[0]?this.files[0].name:'选择供应商提供的证书'"><span style='display:block;padding:10px 13px;color:#fff'>选择供应商提供的证书</span></label>
 <div class=f><input type=password name=new placeholder='新密码（至少 6 位）' autocomplete=new-password></div>
 <div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=重设>→</button></div></div>{err}</form>
-<a class=forgot href=/>返回登录</a>""", cls="login")
+<a class=forgot href=/>返回登录</a>""",
+        cls="login",
+    )
 
 
 def _machine() -> str:
     from spm_report import license as lic
+
     return lic.machine_code()
 
 
 def setup_page(error: str = "") -> bytes:
     err = f"<div class=err>{html.escape(error)}</div>" if error else ""
-    return page(f"""<div class=ic><img src='data:image/png;base64,{LOGO_B64}' alt=''></div>
+    return page(
+        f"""<div class=ic><img src='data:image/png;base64,{LOGO_B64}' alt=''></div>
 <h1>设置管理员密码</h1>
 <div class=tip>首次使用，请为管理员账号 admin 设置密码（至少 6 位），之后使用该账号和密码登录。</div>
 <form method=post action=/setup><div class=lbox>
 <div class=f><input type=password name=new placeholder='管理员密码（至少 6 位）' autocomplete=new-password autofocus></div>
-<div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=保存>→</button></div></div>{err}</form>""", cls="login")
+<div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=保存>→</button></div></div>{err}</form>""",
+        cls="login",
+    )
 
 
 def show_day(text):
@@ -410,13 +459,26 @@ def parse_clock(text):
     return datetime.time(int(m.group(1)), int(m.group(2)))
 
 
-def period_limits(d_from, d_to, t_from=None, t_to=None):
-    lo = datetime.datetime.combine(d_from, t_from or datetime.time.min) if d_from else None
-    hi = datetime.datetime.combine(d_to, t_to.replace(second=59, microsecond=999999) if t_to else datetime.time.max) if d_to else None
+def period_limits(d_from, d_to, t_from=None, t_to=None):  # noqa: PLR0913
+    lo = (
+        datetime.datetime.combine(d_from, t_from or datetime.time.min)
+        if d_from
+        else None
+    )
+    hi = (
+        datetime.datetime.combine(
+            d_to,
+            t_to.replace(second=59, microsecond=999999)
+            if t_to
+            else datetime.time.max,
+        )
+        if d_to
+        else None
+    )
     return lo, hi
 
 
-def in_period(readings, d_from, d_to, t_from=None, t_to=None):
+def in_period(readings, d_from, d_to, t_from=None, t_to=None):  # noqa: PLR0913
     lo, hi = period_limits(d_from, d_to, t_from, t_to)
     out = []
     for r in readings:
@@ -425,7 +487,15 @@ def in_period(readings, d_from, d_to, t_from=None, t_to=None):
             continue
         at = r.measured_at.replace(tzinfo=None)
         if (lo and at < lo) or (hi and at > hi):
-            out.append(dataclasses.replace(r, technique="", value=None, measured_at=None, outside=r.technique))
+            out.append(
+                dataclasses.replace(
+                    r,
+                    technique="",
+                    value=None,
+                    measured_at=None,
+                    outside=r.technique,
+                )
+            )
             continue
         out.append(r)
     return out
@@ -438,7 +508,7 @@ def _bad_name(name: str) -> bool:
     return len(name) > 30 or any(ord(c) < 32 for c in name)
 
 
-def stored_readings(src, db, m, lo=None, hi=None):
+def stored_readings(src, db, m, lo=None, hi=None):  # noqa: PLR0913
     get = getattr(src, "readings_in", None)
     return get(db, m, lo, hi) if get else src.readings(db, m)
 
@@ -470,7 +540,11 @@ def selection(f):
     db = f.get("db", [""])[0]
     dbs = src.list_databases()
     if db not in dbs:
-        return None, f.get("db_problem", [""])[0] or (f"数据库「{db}」不存在，请重新选择数据库" if db else "请先选择数据库")
+        return None, f.get("db_problem", [""])[0] or (
+            f"数据库「{db}」不存在，请重新选择数据库"
+            if db
+            else "请先选择数据库"
+        )
     chosen = f.get("machine", [])
     items = f.get("item", [])
     if not chosen or not items:
@@ -478,29 +552,58 @@ def selection(f):
     available = dict(measurement_items(src, db))
     unsupported = [label for label in items if label not in available]
     if unsupported:
-        return None, "以下测量值无数据：" + "、".join(unsupported) + "，请重新选择"
-    d_from, d_to = parse_day(f.get("date_from", [""])[0]), parse_day(f.get("date_to", [""])[0])
-    for raw, day in ((f.get("date_from", [""])[0], d_from), (f.get("date_to", [""])[0], d_to)):
+        return None, "以下测量值无数据：" + "、".join(
+            unsupported
+        ) + "，请重新选择"
+    d_from, d_to = (
+        parse_day(f.get("date_from", [""])[0]),
+        parse_day(f.get("date_to", [""])[0]),
+    )
+    for raw, day in (
+        (f.get("date_from", [""])[0], d_from),
+        (f.get("date_to", [""])[0], d_to),
+    ):
         if raw.strip() and day is None:
             return None, f"日期 {raw} 格式无效，请按 yyyy/mm/dd 输入"
     if f.get("period", [""])[0] == "latest":
         d_from = d_to = None
     t_from = t_to = None
     if f.get("with_time", [""])[0] and (d_from or d_to):
-        t_from, t_to = parse_clock(f.get("time_from", [""])[0]), parse_clock(f.get("time_to", [""])[0])
-        for raw, t in ((f.get("time_from", [""])[0], t_from), (f.get("time_to", [""])[0], t_to)):
+        t_from, t_to = (
+            parse_clock(f.get("time_from", [""])[0]),
+            parse_clock(f.get("time_to", [""])[0]),
+        )
+        for raw, t in (
+            (f.get("time_from", [""])[0], t_from),
+            (f.get("time_to", [""])[0], t_to),
+        ):
             if raw.strip() and t is None:
-                return None, f"时间 {raw.strip()} 格式无效，请按 24 小时制输入，如 15:30"
+                return (
+                    None,
+                    f"时间 {raw.strip()} 格式无效，请按 24 小时制输入，如 15:30",
+                )
     if d_from and d_to and d_from > d_to:
         return None, "开始日期不能晚于结束日期"
     if d_from and d_to and d_from == d_to and t_from and t_to and t_from > t_to:
         return None, "开始时间不能晚于结束时间"
-    ms = [dataclasses.replace(m, db=db) for m in src.list_machines(db) if m.no in chosen]
+    ms = [
+        dataclasses.replace(m, db=db)
+        for m in src.list_machines(db)
+        if m.no in chosen
+    ]
     missing = [no for no in chosen if no not in {m.no for m in ms}]
     if missing:
         return None, f"设备 {'、'.join(missing)} 不在「{db}」里，请刷新页面"
     limits = period_limits(d_from, d_to, t_from, t_to)
-    devices = [(m, in_period(stored_readings(src, db, m, *limits), d_from, d_to, t_from, t_to)) for m in ms]
+    devices = [
+        (
+            m,
+            in_period(
+                stored_readings(src, db, m, *limits), d_from, d_to, t_from, t_to
+            ),
+        )
+        for m in ms
+    ]
     decimals = 0 if f.get("decimals", ["2"])[0] == "0" else 2
     every = bool(d_from or d_to)
     return (devices, items, decimals, every, form_thresholds(f)), ""
@@ -516,7 +619,10 @@ class Thresholds:
 
 def form_thresholds(f) -> Thresholds:
     ui = ui_settings.load()
-    glob, per = ui["thresholds"], dict(ui_settings.device_map(ui, f.get("db", [""])[0]))
+    glob, per = (
+        ui["thresholds"],
+        dict(ui_settings.device_map(ui, f.get("db", [""])[0])),
+    )
     if "th_all" in f:
         try:
             got = json.loads(f.get("th_all", ["{}"])[0] or "{}")
@@ -524,7 +630,11 @@ def form_thresholds(f) -> Thresholds:
             got = None
         if isinstance(got, dict):
             glob = ui_settings.clean_thresholds(got.get("", glob))
-            per = {str(no)[:128]: ui_settings.clean_thresholds(v) for no, v in got.items() if no and isinstance(v, dict)}
+            per = {
+                str(no)[:128]: ui_settings.clean_thresholds(v)
+                for no, v in got.items()
+                if no and isinstance(v, dict)
+            }
     elif "title" in f:
         glob = ui_settings.thresholds_from_form(f, [lb for lb, _ in ITEMS])
     return Thresholds(glob, per)
@@ -535,7 +645,9 @@ def estimate_text(f):
     if sel is None:
         return {"text": "预计页数：" + problem, "warn": False, "total": 0}
     devices, items, decimals, every, thresholds = sel
-    per = estimate_report_pages(devices, load_report(), items, decimals, thresholds, every)
+    per = estimate_report_pages(
+        devices, load_report(), items, decimals, thresholds, every
+    )
     total = sum(n for _, n in per)
     detail = "，".join(f"{no} {n} 页" for no, n in per) if len(per) > 1 else ""
     text = f"预计 {total} 页" + (f"（{detail}）" if detail else "")
@@ -560,6 +672,8 @@ def _has_machine(src, no: str, database: str = "") -> bool:
         except DbError:
             continue
     return False
+
+
 SHOWABLE = (".png", ".jpg", ".jpeg", ".bmp", ".gif")
 
 FALLBACK_TECH = {1: "HDm/HDc", 2: "振动速度", 4: "高清包络值"}
@@ -569,7 +683,7 @@ def technique_names(src, db) -> dict:
     get = getattr(src, "techniques", None)
     try:
         names = get(db) if get and db else {}
-    except Exception:
+    except Exception:  # noqa: BLE001
         names = {}
     return names
 
@@ -580,9 +694,21 @@ def _echoes_group(name: str, tech: str, labels) -> bool:
         return True
     if not t or n == t:
         return True
-    if (n.replace(t, "").strip(" 　、,，/·-") or "") in ("", "值", "技术", "测量值"):
+    if (n.replace(t, "").strip(" 　、,，/·-") or "") in (
+        "",
+        "值",
+        "技术",
+        "测量值",
+    ):
         return True
-    parts = [p.strip() for p in n.replace("/", "、").replace(",", "、").replace("，", "、").split("、") if p.strip()]
+    parts = [
+        p.strip()
+        for p in n.replace("/", "、")
+        .replace(",", "、")
+        .replace("，", "、")
+        .split("、")
+        if p.strip()
+    ]
     return bool(parts) and all(p in labels for p in parts)
 
 
@@ -591,8 +717,14 @@ def measurement_catalog(src, db):
     if get:
         return get(db)
     from spm_report.measurement_catalog import build_catalog
-    return build_catalog([{"assignment": a, "tech_name": name}
-                          for a, name in technique_names(src, db).items()], [])
+
+    return build_catalog(
+        [
+            {"assignment": a, "tech_name": name}
+            for a, name in technique_names(src, db).items()
+        ],
+        [],
+    )
 
 
 def measurement_items(src, db):
@@ -605,19 +737,25 @@ def measurement_items(src, db):
 
 
 def has_data(src, db, m) -> bool:
-    return any(r.value is not None for r in stored_readings(src, db, m)) or any(r.value is not None for r in src.readings(db, m))
+    return any(r.value is not None for r in stored_readings(src, db, m)) or any(
+        r.value is not None for r in src.readings(db, m)
+    )
 
 
 _COL_X = [1.8 + 0.19 + sum(WIDTHS[:i]) for i in range(len(WIDTHS))]
 PREVIEW_MAX_PAGES = 30
 
 
-def _at(top, left, text, cls="", size=None, extra=""):
-    style = f"top:{top:.3f}cm;left:{left:.3f}cm;" + (f"font-size:{size}pt;" if size else "") + extra
+def _at(top, left, text, cls="", size=None, extra=""):  # noqa: PLR0913
+    style = (
+        f"top:{top:.3f}cm;left:{left:.3f}cm;"
+        + (f"font-size:{size}pt;" if size else "")
+        + extra
+    )
     return f"<div class='{cls}' style='{style}'>{html.escape(text)}</div>"
 
 
-def _picture_box(m, cfg, n_limits, db=""):
+def _picture_box(m, cfg, n_limits, db=""):  # noqa: PLR0913
     pic = find_picture(cfg.picture_dir, m.no, m.db)
     if not pic:
         return "<div class=ph style='top:2.33cm'>［测点图位置］</div>"
@@ -625,40 +763,61 @@ def _picture_box(m, cfg, n_limits, db=""):
         return "<div class=ph style='top:2.33cm'>［TIF 图片无法在此预览，不影响报告输出］</div>"
     try:
         from docx.image.image import Image as DocxImage
+
         upright = upright_picture(pic)
-        img = DocxImage.from_blob(upright) if upright else DocxImage.from_file(str(pic))
+        img = (
+            DocxImage.from_blob(upright)
+            if upright
+            else DocxImage.from_file(str(pic))
+        )
         w, h = BOX_W, BOX_W * img.px_height / img.px_width
         if h > BOX_H:
             w, h = w * BOX_H / h, BOX_H
-    except Exception:
+    except Exception:  # noqa: BLE001
         return "<div class=ph style='top:2.33cm'>［测点图无法读取，请重新上传］</div>"
-    return (f"<img src='/picture?m={urllib.parse.quote(m.no)}&db={urllib.parse.quote(db or '')}' style='left:{(17.4 - w) / 2:.3f}cm;"
-            f"top:{(BOX_H - h) / 2:.3f}cm;width:{w:.3f}cm;height:{h:.3f}cm'>")
+    return (
+        f"<img src='/picture?m={urllib.parse.quote(m.no)}&db={urllib.parse.quote(db or '')}' style='left:{(17.4 - w) / 2:.3f}cm;"
+        f"top:{(BOX_H - h) / 2:.3f}cm;width:{w:.3f}cm;height:{h:.3f}cm'>"
+    )
 
 
-WARN_HTML = "<span style='color:#f5a600;font-family:\"Segoe UI Symbol\",\"Apple Symbols\",sans-serif'>\u26a0</span>"
+WARN_HTML = '<span style=\'color:#f5a600;font-family:"Segoe UI Symbol","Apple Symbols",sans-serif\'>\u26a0</span>'
 END_TOP = 25.95
 
 
 def _end_lines(y0):
-    return "".join(_at(y0 + 0.76 * i, 1.8, line, "end") for i, line in enumerate(END_LINES))
+    return "".join(
+        _at(y0 + 0.76 * i, 1.8, line, "end") for i, line in enumerate(END_LINES)
+    )
 
 
 def preview_data(f, now=None, trial: bool = False):
     sel, problem = selection(f)
     if sel is None:
-        return {"html": f"<div class=hint>{html.escape(problem)}</div>", "total": 0, "text": problem, "warn": False, "per": {}}
+        return {
+            "html": f"<div class=hint>{html.escape(problem)}</div>",
+            "total": 0,
+            "text": problem,
+            "warn": False,
+            "per": {},
+        }
     devices, items, decimals, every, thresholds = sel
     cfg = load_report()
-    title = ui_settings.clean_title(f.get("title", [""])[0]) if "title" in f else ui_settings.load()["title"]
-    stamp = (now or datetime.datetime.now()).strftime("%Y-%m-%d %H:%M")
+    title = (
+        ui_settings.clean_title(f.get("title", [""])[0])
+        if "title" in f
+        else ui_settings.load()["title"]
+    )
+    stamp = (now or datetime.datetime.now()).strftime("%Y-%m-%d %H:%M")  # noqa: TID251
     sheets, per = [], {}
-    for i, (m, readings) in enumerate(devices):
+    for i, (m, readings) in enumerate(devices):  # noqa: PLR1702
         th = th_of(thresholds, m.no)
         limits = limit_lines(th, decimals)
         rows = table_rows(readings, items, decimals, every, th)
         hs = row_heights(rows)
-        counts, alone = paginate_device(len(rows), len(limits), i == len(devices) - 1, box=True, heights=hs)
+        counts, alone = paginate_device(
+            len(rows), len(limits), i == len(devices) - 1, box=True, heights=hs
+        )
         per[m.no] = len(counts) + (1 if alone else 0)
         dense = len(rows) > 30
         pitch, y_first, y_next, _ = _GEOM[dense]
@@ -670,18 +829,38 @@ def preview_data(f, now=None, trial: bool = False):
             if pi == 0:
                 y = y_first + 0.504 * len(limits)
                 tsize, tlines = title_lines(title)
-                parts += [f"<div class=ttl style='font-size:{tsize:g}pt{f';top:{2.5 + li * _line_tw(tsize) / 567:.3f}cm' if li else ''}'>{html.escape(line)}</div>"
-                          for li, line in enumerate(tlines)]
+                parts += [
+                    f"<div class=ttl style='font-size:{tsize:g}pt{f';top:{2.5 + li * _line_tw(tsize) / 567:.3f}cm' if li else ''}'>{html.escape(line)}</div>"
+                    for li, line in enumerate(tlines)
+                ]
                 isize, ilines = info_lines(info_text(m))
-                parts += [_at(3.53 + li * _line_tw(isize) / 567, 1.8, line, size=f"{isize:g}") for li, line in enumerate(ilines)]
-                box = _picture_box(m, cfg, len(limits), f.get("db", [""])[0]) + "".join(
-                    f"<div class=lim style='top:{5.07 + 0.504 * j:.3f}cm'>{html.escape(line)}</div>" for j, line in enumerate(limits))
-                parts.append(f"<div class=box style='height:{5.5 + 0.504 * max(len(limits) - 1, 0) if limits else 5.02:.3f}cm'>{box}</div>")
-                parts += [_at(y - 0.66, x, col, "th") for x, col in zip(_COL_X, COLS)]
-                parts.append(f"<div class=rule style='top:{y - 0.27:.3f}cm'></div>")
+                parts += [
+                    _at(
+                        3.53 + li * _line_tw(isize) / 567,
+                        1.8,
+                        line,
+                        size=f"{isize:g}",
+                    )
+                    for li, line in enumerate(ilines)
+                ]
+                box = _picture_box(
+                    m, cfg, len(limits), f.get("db", [""])[0]
+                ) + "".join(
+                    f"<div class=lim style='top:{5.07 + 0.504 * j:.3f}cm'>{html.escape(line)}</div>"
+                    for j, line in enumerate(limits)
+                )
+                parts.append(
+                    f"<div class=box style='height:{5.5 + 0.504 * max(len(limits) - 1, 0) if limits else 5.02:.3f}cm'>{box}</div>"
+                )
+                parts += [
+                    _at(y - 0.66, x, col, "th") for x, col in zip(_COL_X, COLS)
+                ]
+                parts.append(
+                    f"<div class=rule style='top:{y - 0.27:.3f}cm'></div>"
+                )
             else:
                 y = y_next
-            for ri, r in enumerate(shown[k:k + c]):
+            for ri, r in enumerate(shown[k : k + c]):
                 h = hs[k + ri] if rows else pitch
                 mid = y - pitch / 2 + h / 2
                 for j, (x, v) in enumerate(zip(_COL_X, r)):
@@ -691,7 +870,14 @@ def preview_data(f, now=None, trial: bool = False):
                     lines = wrap_text(v, WIDTHS[j], sz) if rows else [v]
                     step = _line_tw(sz) / 567
                     for li, line in enumerate(lines):
-                        parts.append(_at(mid - 0.16 + (li - (len(lines) - 1) / 2) * step, x, line, size=sz).replace(WARN, WARN_HTML))
+                        parts.append(
+                            _at(
+                                mid - 0.16 + (li - (len(lines) - 1) / 2) * step,
+                                x,
+                                line,
+                                size=sz,
+                            ).replace(WARN, WARN_HTML)
+                        )
                 y += h
             k += c
             if i == len(devices) - 1 and pi == len(counts) - 1 and not alone:
@@ -702,20 +888,38 @@ def preview_data(f, now=None, trial: bool = False):
     total = len(sheets)
     out = []
     for n, parts in enumerate(sheets[:PREVIEW_MAX_PAGES], 1):
-        head = (_at(0.93, 1.8, f"第 {n} 页", "hd") + _at(1.32, 1.8, "打印时间：" + stamp, "hd")
-                + _at(1.69, 1.8, "数据来源：SPM Condmaster Ruby" + (TRIAL_MARK if trial else ""), "hd"))
+        head = (
+            _at(0.93, 1.8, f"第 {n} 页", "hd")
+            + _at(1.32, 1.8, "打印时间：" + stamp, "hd")
+            + _at(
+                1.69,
+                1.8,
+                "数据来源：SPM Condmaster Ruby" + (TRIAL_MARK if trial else ""),
+                "hd",
+            )
+        )
         out.append(f"<div class=sheet data-n={n}>{head}{''.join(parts)}</div>")
     if total > PREVIEW_MAX_PAGES:
-        out.append(f"<div class=hint style='margin:20px 0'>预览仅显示前 {PREVIEW_MAX_PAGES} 页，其余 {total - PREVIEW_MAX_PAGES} 页未显示</div>")
+        out.append(
+            f"<div class=hint style='margin:20px 0'>预览仅显示前 {PREVIEW_MAX_PAGES} 页，其余 {total - PREVIEW_MAX_PAGES} 页未显示</div>"
+        )
     warn = total > PAGE_WARN
     text = f"超过 {PAGE_WARN} 页，打印前请确认" if warn else ""
-    return {"html": "".join(out), "total": total, "text": text, "warn": warn, "per": per}
+    return {
+        "html": "".join(out),
+        "total": total,
+        "text": text,
+        "warn": warn,
+        "per": per,
+    }
 
 
-def _db_section(src, db, form, role):
+def _db_section(src, db, form, role):  # noqa: PLR0913
     form = form or {}
     chosen_m = set(form.get("machine", [])) if form.get("machine") else None
-    chosen_i = set(form.get("item", [])) if form.get("item") else set(DEFAULT_ITEMS)
+    chosen_i = (
+        set(form.get("item", [])) if form.get("item") else set(DEFAULT_ITEMS)
+    )
     pic_dir = load_report().picture_dir
     machines = src.list_machines(db) if db else []
 
@@ -727,31 +931,54 @@ def _db_section(src, db, form, role):
         if role != "admin":
             thumb = ""
         elif pic and pic.suffix.lower() in SHOWABLE:
-            thumb = (f"<em class='thumb has' data-no='{no}' title=换测点图 "
-                     f"style=\"background-image:url('/picture?m={urllib.parse.quote(m.no)}&db={urllib.parse.quote(db or '')}')\"></em>")
+            thumb = (
+                f"<em class='thumb has' data-no='{no}' title=换测点图 "
+                f"style=\"background-image:url('/picture?m={urllib.parse.quote(m.no)}&db={urllib.parse.quote(db or '')}')\"></em>"
+            )
         else:
             thumb = f"<em class='thumb{' has' if pic else ''}' data-no='{no}' title={'换测点图' if pic else '选测点图'}>{'图' if pic else '＋'}</em>"
-        return (f"<label class='ck{'' if ok else ' off'}'><input type=checkbox name=machine value='{no}'"
-                f"{' checked' if tick and ok else ''}{'' if ok else ' disabled'}>{no}　{html.escape(m.name)}"
-                f"<span data-m='{no}'>{'' if ok else '无数据'}</span>{thumb}</label>")
+        return (
+            f"<label class='ck{'' if ok else ' off'}'><input type=checkbox name=machine value='{no}'"
+            f"{' checked' if tick and ok else ''}{'' if ok else ' disabled'}>{no}　{html.escape(m.name)}"
+            f"<span data-m='{no}'>{'' if ok else '无数据'}</span>{thumb}</label>"
+        )
 
     groups = {}
     for m in machines:
         groups.setdefault(m.group or "", []).append(m)
     if any(groups):
-        mrows = "".join(f"<div class=grp><em class=tw></em><input type=checkbox class=gck title=整组勾选>"
-                        f"<b>{html.escape(g or '未分组')}</b><span class=gn></span></div>"
-                        f"<div class=gbody>{''.join(device_row(m) for m in ms)}</div>" for g, ms in groups.items())
+        mrows = "".join(
+            f"<div class=grp><em class=tw></em><input type=checkbox class=gck title=整组勾选>"
+            f"<b>{html.escape(g or '未分组')}</b><span class=gn></span></div>"
+            f"<div class=gbody>{''.join(device_row(m) for m in ms)}</div>"
+            for g, ms in groups.items()
+        )
     else:
-        empty = "未连接数据库" if getattr(src, "not_connected", False) else "当前数据库中没有设备"
-        mrows = "".join(device_row(m) for m in machines) or f"<div class=cap>{empty}</div>"
+        empty = (
+            "未连接数据库"
+            if getattr(src, "not_connected", False)
+            else "当前数据库中没有设备"
+        )
+        mrows = (
+            "".join(device_row(m) for m in machines)
+            or f"<div class=cap>{empty}</div>"
+        )
     irows = ""
     from spm_report.measurement_catalog import display_groups
+
     for group in display_groups(measurement_catalog(src, db)):
         tech, values = group["name"], group["values"]
-        count = f'（{len(values)} 项）' if values else f"（{group['reason']}）"
-        setups = "、".join(s for s in group["setups"] if not _echoes_group(s, tech, [v["label"] for v in values]))
-        setups = f" <small style='color:#86868b'>{html.escape(setups)}</small>" if setups else ""
+        count = f"（{len(values)} 项）" if values else f"（{group['reason']}）"
+        setups = "、".join(
+            s
+            for s in group["setups"]
+            if not _echoes_group(s, tech, [v["label"] for v in values])
+        )
+        setups = (
+            f" <small style='color:#86868b'>{html.escape(setups)}</small>"
+            if setups
+            else ""
+        )
         irows += f"<div class=cap><b>{html.escape(tech)}</b> <span>{count}</span>{setups}</div>"
         if not values:
             continue
@@ -759,18 +986,30 @@ def _db_section(src, db, form, role):
         for value in values:
             lb, supported = value["label"], value["supported"]
             why = f"（{value['reason']}）" if not supported else ""
-            boxes.append(f"<label class='ck{'' if supported else ' off'}'><input type=checkbox name=item value='{html.escape(lb)}'"
-                         f"{' checked' if supported and lb in chosen_i else ''}{'' if supported else ' disabled'}>"
-                         f"{html.escape(value.get('short') or lb)}{html.escape(why)}</label>")
+            boxes.append(
+                f"<label class='ck{'' if supported else ' off'}'><input type=checkbox name=item value='{html.escape(lb)}'"
+                f"{' checked' if supported and lb in chosen_i else ''}{'' if supported else ' disabled'}>"
+                f"{html.escape(value.get('short') or lb)}{html.escape(why)}</label>"
+            )
         irows += f"<div class=two>{''.join(boxes)}</div>"
-        if group['reason']:
+        if group["reason"]:
             irows += f"<div class=cap>{html.escape(group['reason'])}</div>"
     if not irows:
-        irows = "<div class=cap>" + ("未连接数据库" if getattr(src, "not_connected", False) else "当前数据库未配置测量技术") + "</div>"
+        irows = (
+            "<div class=cap>"
+            + (
+                "未连接数据库"
+                if getattr(src, "not_connected", False)
+                else "当前数据库未配置测量技术"
+            )
+            + "</div>"
+        )
     return mrows, irows
 
 
-def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None) -> bytes:
+def main_page(  # noqa: PLR0913
+    user, msg: str = "", link: str = "", decimals: int = 2, form=None
+) -> bytes:
     name, role = user
     src = STATE["source"]
     dbs = src.list_databases()
@@ -787,7 +1026,10 @@ def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None)
         if form.get("db", [""])[0] != db:
             form = {}
         msg = msg or why
-    opts = "".join(f"<option value='{html.escape(d)}'{' selected' if d == db else ''}>{html.escape(d)}</option>" for d in dbs)
+    opts = "".join(
+        f"<option value='{html.escape(d)}'{' selected' if d == db else ''}>{html.escape(d)}</option>"
+        for d in dbs
+    )
     d_from, d_to = form.get("date_from", [""])[0], form.get("date_to", [""])[0]
     ranged = bool(d_from or d_to)
     with_time = bool(form.get("with_time", [""])[0])
@@ -797,9 +1039,11 @@ def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None)
     printer = form.get("printer", [""])[0]
     plist = output.printers()
     popts = "<option value=''>默认打印机</option>" + "".join(
-        f"<option value='{html.escape(p)}'{' selected' if p == printer else ''}>{html.escape(p)}</option>" for p in plist)
-    outsec = f"""<details open><summary><b>输出</b><span id=s_o>{'PDF' if fmt_pdf else 'Word'}</span></summary>
-<div class=line><label>格式</label><span class=seg2><label><input type=radio name=fmt value=docx{'' if fmt_pdf else ' checked'}>Word</label><label><input type=radio name=fmt value=pdf{' checked' if fmt_pdf else ''}>PDF</label></span></div>
+        f"<option value='{html.escape(p)}'{' selected' if p == printer else ''}>{html.escape(p)}</option>"
+        for p in plist
+    )
+    outsec = f"""<details open><summary><b>输出</b><span id=s_o>{"PDF" if fmt_pdf else "Word"}</span></summary>
+<div class=line><label>格式</label><span class=seg2><label><input type=radio name=fmt value=docx{"" if fmt_pdf else " checked"}>Word</label><label><input type=radio name=fmt value=pdf{" checked" if fmt_pdf else ""}>PDF</label></span></div>
 <div class=line><label>文件名</label><input type=text name=fname maxlength=80 placeholder='报告_日期时间'></div>
 <div class=line><label>保存到</label><input type=text name=outdir id=outdir value='{html.escape(outdir)}'><button type=button class=b id=pickdir style='flex:none;margin-left:8px'>选择…</button></div>
 <div class=line><label>打印机</label><select name=printer id=printer>{popts}</select></div>
@@ -809,37 +1053,67 @@ def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None)
     th_rows = ""
     for label, unit in ITEMS:
         th = ui["thresholds"].get(label, {})
-        cells = "".join(f"<td><input type=text name='th|{html.escape(label)}|{lv}' "
-                        f"value='{'' if th.get(lv) is None else f'{th[lv]:g}'}'></td>" for lv in ui_settings.LEVELS)
+        cells = "".join(
+            f"<td><input type=text name='th|{html.escape(label)}|{lv}' "
+            f"value='{'' if th.get(lv) is None else f'{th[lv]:g}'}'></td>"
+            for lv in ui_settings.LEVELS
+        )
         th_rows += f"<tr><td>{html.escape(label)}</td>{cells}</tr>"
-    cards_js = json.dumps(quick.load(), ensure_ascii=False).replace("</", "<\\/")
+    cards_js = json.dumps(quick.load(), ensure_ascii=False).replace(
+        "</", "<\\/"
+    )
     th_all = dict(ui_settings.device_map(ui, db), **{"": ui["thresholds"]})
     sel0 = " selected" if decimals == 0 else ""
     admin = " · <a href=/admin>账号管理</a>" if role == "admin" else ""
     note = html.escape(getattr(src, "label", "") or "")
     done = ""
     if msg:
-        dl = f"　<a download href='/download?f={urllib.parse.quote(link)}'>下载报告</a>" if link else ""
-        done = (f"<div id=done class='done {'ok' if link else 'err'}'>{html.escape(msg)}{dl}</div>"
-                "<script>addEventListener('load',()=>document.getElementById('done').scrollIntoView({block:'nearest'}))</script>")
+        dl = (
+            f"　<a download href='/download?f={urllib.parse.quote(link)}'>下载报告</a>"
+            if link
+            else ""
+        )
+        done = (
+            f"<div id=done class='done {'ok' if link else 'err'}'>{html.escape(msg)}{dl}</div>"
+            "<script>addEventListener('load',()=>document.getElementById('done').scrollIntoView({block:'nearest'}))</script>"
+        )
     if role == "admin":
         settings = f"""<details><summary><b>数据库</b><span id=dbname>{html.escape(db)}</span></summary>
 <div class=line><label>数据库</label><select name=db id=dbsel>{opts}</select><button type=button class=b id=dbgo style='flex:none;margin-left:8px'>选定</button></div><div class='cap'>{note}</div>
 <div class=line><label>连接</label><a class=b href=/db>连接设置…</a></div></details>
 <details><summary><b>高级选项</b><span>表头、位数、限值</span></summary>
-<div class=line><label>报告表头</label><span class=tw><input type=text name=title id=title value='{html.escape(ui["title"])}'><span class=inwarn id=titlewarn{'' if not ui["title"].strip() else ' hidden'}>表头为空</span></span></div>
-<div class=line><label>小数位数</label><select name=decimals><option value=0{sel0}>整数</option><option value=2{'' if sel0 else ' selected'}>两位小数</option></select></div>
+<div class=line><label>报告表头</label><span class=tw><input type=text name=title id=title value='{html.escape(ui["title"])}'><span class=inwarn id=titlewarn{"" if not ui["title"].strip() else " hidden"}>表头为空</span></span></div>
+<div class=line><label>小数位数</label><select name=decimals><option value=0{sel0}>整数</option><option value=2{"" if sel0 else " selected"}>两位小数</option></select></div>
 <div class=line><label>限值用于</label><select name=th_for id=thfor><option value=''>全部设备</option></select></div><div class=cap id=thnote></div>
 <input type=hidden name=th_all id=thall value='{html.escape(json.dumps(th_all, ensure_ascii=False))}'>
 <table class=th><tr><th></th><th>正常</th><th>预警</th><th>停机</th></tr>{th_rows}</table></details>"""
     else:
         settings = f"<input type=hidden name=db value='{html.escape(db)}'>"
-    demobar = ("<div id=demobar style='position:fixed;left:0;top:0;z-index:9;padding:6px 14px;background:#b45309;color:#fff;font-size:16px'>"
-               + ("当前显示的是演示数据。<a href=/db style='color:#fff;text-decoration:underline'>连接数据库</a>" if role == "admin" else "当前显示的是演示数据，请联系管理员连接数据库。") + "</div>") if getattr(src, "is_mock", False) else ""
+    demobar = (
+        (
+            "<div id=demobar style='position:fixed;left:0;top:0;z-index:9;padding:6px 14px;background:#b45309;color:#fff;font-size:16px'>"
+            + (
+                "当前显示的是演示数据。<a href=/db style='color:#fff;text-decoration:underline'>连接数据库</a>"
+                if role == "admin"
+                else "当前显示的是演示数据，请联系管理员连接数据库。"
+            )
+            + "</div>"
+        )
+        if getattr(src, "is_mock", False)
+        else ""
+    )
     if getattr(src, "not_connected", False):
-        demobar = ("<div id=demobar style='position:fixed;left:0;top:0;z-index:9;padding:6px 14px;background:#bb2227;color:#fff;font-size:16px'>未连接数据库。"
-                   + ("<a href=/db style='color:#fff;text-decoration:underline'>连接数据库</a>" if role == "admin" else "请联系管理员连接数据库") + "</div>")
-    return page(f"""{demobar}<div class=preview id=preview><div class=hint>预览准备中…</div></div><div class=pager id=pager></div>
+        demobar = (
+            "<div id=demobar style='position:fixed;left:0;top:0;z-index:9;padding:6px 14px;background:#bb2227;color:#fff;font-size:16px'>未连接数据库。"
+            + (
+                "<a href=/db style='color:#fff;text-decoration:underline'>连接数据库</a>"
+                if role == "admin"
+                else "请联系管理员连接数据库"
+            )
+            + "</div>"
+        )
+    return page(
+        rf"""{demobar}<div class=preview id=preview><div class=hint>预览准备中…</div></div><div class=pager id=pager></div>
 <input type=file id=picker accept='{ACCEPT}' hidden>
 <form class=side method=post action=/generate>
 <input type=hidden name=selection_db id=selection_db value='{html.escape(db)}'>
@@ -849,8 +1123,8 @@ def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None)
 <details open><summary><b>设备</b><span id=s_m></span><a href=# id=all>全选</a></summary><div id=devbox>{mrows}</div></details>
 <details open><summary><b>时间间隔</b><span id=s_t></span></summary>
 <div class=cap>请确保软件内测量结果有数据，如果测点异常、无数据，报告会显示为“...”。</div>
-<label class=ck><input type=radio name=period value=latest{'' if ranged else ' checked'}>只一条最新值</label>
-<div class=ck><label><input type=radio name=period value=range{' checked' if ranged else ''}>时间段</label><label class=sw>带时间<input type=checkbox class=swi name=with_time value=1{' checked' if with_time else ''}></label></div>
+<label class=ck><input type=radio name=period value=latest{"" if ranged else " checked"}>只一条最新值</label>
+<div class=ck><label><input type=radio name=period value=range{" checked" if ranged else ""}>时间段</label><label class=sw>带时间<input type=checkbox class=swi name=with_time value=1{" checked" if with_time else ""}></label></div>
 <div class=dates id=dates><input type=text class=dt name=date_from placeholder=yyyy/mm/dd maxlength=10 autocomplete=off value='{html.escape(show_day(d_from))}'><input type=text class=tm name=time_from placeholder=00:00 autocomplete=off value='{html.escape(t_from)}'><span>–</span><input type=text class=dt name=date_to placeholder=yyyy/mm/dd maxlength=10 autocomplete=off value='{html.escape(show_day(d_to))}'><input type=text class=tm name=time_to placeholder=00:00 autocomplete=off value='{html.escape(t_to)}'></div>
 </details>
 <details open><summary><b>测量值（可勾选）</b><span id=s_i></span></summary><div id=itembox>{irows}</div></details>
@@ -894,7 +1168,7 @@ def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None)
   function tickAll(root, on) {{
     root.querySelectorAll((on ? '.ck:not(.off) ' : '') + 'input[name=machine]').forEach(function (b) {{ b.checked = on; }});
   }}
-  var devFail = false, devReason = '', DEV_FAIL = '无法读取设备列表，请检查数据库连接', NO_DEV ='{'未连接数据库' if getattr(src, 'not_connected', False) else '当前数据库中没有设备'}';
+  var devFail = false, devReason = '', DEV_FAIL = '无法读取设备列表，请检查数据库连接', NO_DEV ='{"未连接数据库" if getattr(src, "not_connected", False) else "当前数据库中没有设备"}';
   var showNo = 0;
   function show() {{
     var no = ++showNo;   // 只认最后一次预览
@@ -1028,17 +1302,22 @@ document.querySelectorAll('#dates .tm').forEach(function (element) {{ IMask(elem
     MM: {{ mask: IMask.MaskedRange, placeholderChar: 'MM', from: 0, to: 59, maxLength: 2 }}
   }}
 }}); }});</script><script>var CARDS = {cards_js}, DEF_ITEMS = {json.dumps(DEFAULT_ITEMS, ensure_ascii=False)};</script>
-<script>{QUICK_JS}</script>""", cls="app")
+<script>{QUICK_JS}</script>""",
+        cls="app",
+    )
 
 
 def _topbar(user, title):
-    return (f"<div class=top><a href=/>‹ 返回出报告</a><b>{title}</b>"
-            f"<span>{html.escape(user[0])} · <a href=/logout>退出</a></span></div>")
+    return (
+        f"<div class=top><a href=/>‹ 返回出报告</a><b>{title}</b>"
+        f"<span>{html.escape(user[0])} · <a href=/logout>退出</a></span></div>"
+    )
 
 
 def _notes(msg, error):
-    return ((f"<p class='note ok'>{html.escape(msg)}</p>" if msg else "")
-            + (f"<p class='note err'>{html.escape(error)}</p>" if error else ""))
+    return (f"<p class='note ok'>{html.escape(msg)}</p>" if msg else "") + (
+        f"<p class='note err'>{html.escape(error)}</p>" if error else ""
+    )
 
 
 def pictures_page(user, msg: str = "", error: str = "") -> bytes:
@@ -1049,68 +1328,115 @@ def pictures_page(user, msg: str = "", error: str = "") -> bytes:
     rows = ""
     for m in src.list_machines(db) if db else []:
         has = "已有图片 ✓" if find_picture(folder, m.no, db) else "还没有图片"
-        rows += (f"<div class=row><div class=av>图</div><div class=n><b>{html.escape(m.no)}　{html.escape(m.name)}</b>"
-                 f"<span class=muted>{has}</span></div>"
-                 f"<form method=post action=/pictures/upload enctype=multipart/form-data style='margin-left:auto'>"
-                 f"<input type=hidden name=machine value='{html.escape(m.no)}'><input type=hidden name=db value='{html.escape(db)}'>"
-                 f"<input type=file name=picture accept='{ACCEPT}'> <button>上传</button></form></div>")
-    return page(f"""{_topbar(user, "测点图")}<div class=wrap>{_notes(msg, error)}
+        rows += (
+            f"<div class=row><div class=av>图</div><div class=n><b>{html.escape(m.no)}　{html.escape(m.name)}</b>"
+            f"<span class=muted>{has}</span></div>"
+            f"<form method=post action=/pictures/upload enctype=multipart/form-data style='margin-left:auto'>"
+            f"<input type=hidden name=machine value='{html.escape(m.no)}'><input type=hidden name=db value='{html.escape(db)}'>"
+            f"<input type=file name=picture accept='{ACCEPT}'> <button>上传</button></form></div>"
+        )
+    return page(
+        f"""{_topbar(user, "测点图")}<div class=wrap>{_notes(msg, error)}
 <h2>每台设备一张测点图</h2><div class=card>{rows}</div>
-<p class='note muted'>选择本机图片（PNG、JPG、BMP、GIF、TIF）。图片显示在报告中设备名称下方的固定图框（8 × 5 cm）内，自动缩放。重新上传将替换原图。</p></div>""", "测点图")
+<p class='note muted'>选择本机图片（PNG、JPG、BMP、GIF、TIF）。图片显示在报告中设备名称下方的固定图框（8 × 5 cm）内，自动缩放。重新上传将替换原图。</p></div>""",
+        "测点图",
+    )
 
 
-def admin_page(user, msg: str = "", error: str = "", edit: str = "", sudo: bool = False, ask: bool = False,
-               pending=None, dialog_error: str = "", values=None) -> bytes:
+def admin_page(  # noqa: PLR0913
+    user,
+    msg: str = "",
+    error: str = "",
+    edit: str = "",
+    sudo: bool = False,
+    ask: bool = False,
+    pending=None,
+    dialog_error: str = "",
+    values=None,
+) -> bytes:
     users = auth.load()["users"]
     esc = html.escape
     values = values or {}
     rows = ""
     for n, u in users.items():
         me = n == user[0]
-        role = ("管理员" if u.get("role") == "admin" else "操作员") + (" · 我" if me else "")
+        role = ("管理员" if u.get("role") == "admin" else "操作员") + (
+            " · 我" if me else ""
+        )
         left = auth.trial_left(u)
         if left is not None:
-            role += (f" · 试用 {u['trial_days']} 天，尚未登录" if not u.get("first_login") else
-                     " · 试用期已结束" if left.total_seconds() <= 0 else f" · 试用剩 {left.days} 天 {left.seconds // 3600} 小时")
+            role += (
+                f" · 试用 {u['trial_days']} 天，尚未登录"
+                if not u.get("first_login")
+                else " · 试用期已结束"
+                if left.total_seconds() <= 0
+                else f" · 试用剩 {left.days} 天 {left.seconds // 3600} 小时"
+            )
         link = f"/admin?edit={urllib.parse.quote(n)}"
         if edit == n and ask and not me:
-            rows += (f"<div class='ar ed'><form method=post action=/admin/delete><input type=hidden name=name value='{esc(n)}'>"
-                     f"<span class=q>确定删除“{esc(n)}”？删除后该账号将无法登录。</span>"
-                     f"<a class=b href='{link}'>取消</a><button class=del>删除</button></form></div>")
+            rows += (
+                f"<div class='ar ed'><form method=post action=/admin/delete><input type=hidden name=name value='{esc(n)}'>"
+                f"<span class=q>确定删除“{esc(n)}”？删除后该账号将无法登录。</span>"
+                f"<a class=b href='{link}'>取消</a><button class=del>删除</button></form></div>"
+            )
         elif edit == n:
-            name_box = (f"<b>{esc(n)}</b>" if me else
-                        f"<input type=text name=newname value='{esc(values.get('newname') or n)}' title=账号名>")
+            name_box = (
+                f"<b>{esc(n)}</b>"
+                if me
+                else f"<input type=text name=newname value='{esc(values.get('newname') or n)}' title=账号名>"
+            )
             drop = "" if me else f"<a class=del href='{link}&del=1'>删除</a>"
-            rows += (f"<div class='ar ed'><form method=post action=/admin/save><input type=hidden name=name value='{esc(n)}'>"
-                     f"{name_box}<input type=password name=new placeholder='新密码（留空则不修改）' autocomplete=new-password{'' if pending else ' autofocus'}>"
-                     f"{drop}<a class=b href=/admin>取消</a><button class=go>保存</button></form></div>")
+            rows += (
+                f"<div class='ar ed'><form method=post action=/admin/save><input type=hidden name=name value='{esc(n)}'>"
+                f"{name_box}<input type=password name=new placeholder='新密码（留空则不修改）' autocomplete=new-password{'' if pending else ' autofocus'}>"
+                f"{drop}<a class=b href=/admin>取消</a><button class=go>保存</button></form></div>"
+            )
         else:
-            rows += (f"<div class=ar><b>{esc(n)}</b><span class=role>{role}</span>"
-                     f"<span class=act><a href='{link}'>管理</a></span></div>")
+            rows += (
+                f"<div class=ar><b>{esc(n)}</b><span class=role>{role}</span>"
+                f"<span class=act><a href='{link}'>管理</a></span></div>"
+            )
     if edit == "+":
-        rows += (f"<div class='ar ed'><form method=post action=/admin/adduser>"
-                 f"<input type=text name=name placeholder=账号 value='{esc(values.get('name', ''))}'{'' if pending else ' autofocus'}>"
-                 f"<input type=password name=password placeholder='密码（至少 6 位）' autocomplete=new-password>"
-                 f"<select name=trial title=账号类型><option value=''>正式</option>"
-                 f"{''.join(f'<option value={d}>试用 {d} 天</option>' for d in TRIAL_CHOICES)}</select>"
-                 f"<a class=b href=/admin>取消</a><button class=go>添加</button></form></div>")
+        rows += (
+            f"<div class='ar ed'><form method=post action=/admin/adduser>"
+            f"<input type=text name=name placeholder=账号 value='{esc(values.get('name', ''))}'{'' if pending else ' autofocus'}>"
+            f"<input type=password name=password placeholder='密码（至少 6 位）' autocomplete=new-password>"
+            f"<select name=trial title=账号类型><option value=''>正式</option>"
+            f"{''.join(f'<option value={d}>试用 {d} 天</option>' for d in TRIAL_CHOICES)}</select>"
+            f"<a class=b href=/admin>取消</a><button class=go>添加</button></form></div>"
+        )
     else:
         rows += "<div class='ar new'><span class=act><a class=b href='/admin?edit=%2B'>添加操作员…</a></span></div>"
     dialog = ""
     if pending:
         path, fields = pending
         who = esc(fields.get("name", ""))
-        what = {"/admin/adduser": f"要添加操作员“{who}”", "/admin/delete": f"要删除“{who}”的账号"}.get(path, f"要改“{who}”的账号")
-        hidden = "".join(f"<input type=hidden name='{esc(k)}' value='{esc(v)}'>" for k, v in fields.items())
+        what = {
+            "/admin/adduser": f"要添加操作员“{who}”",
+            "/admin/delete": f"要删除“{who}”的账号",
+        }.get(path, f"要改“{who}”的账号")
+        hidden = "".join(
+            f"<input type=hidden name='{esc(k)}' value='{esc(v)}'>"
+            for k, v in fields.items()
+        )
         derr = f"<p class=err>{esc(dialog_error)}</p>" if dialog_error else ""
-        dialog = (f"<div class=ovl><form class=dlg method=post action='{esc(path)}'><b>身份验证</b>"
-                  f"<p>{what}，请输入您的密码。</p>{derr}{hidden}"
-                  f"<input type=password name=confirm_pw placeholder=你的密码 autocomplete=current-password autofocus>"
-                  f"<div class=bt><a class=b href=/admin>取消</a><button class=go>确认</button></div></form></div>")
-    badge = "<div class=badge>身份已验证 · 2 小时内无需重复验证</div>" if sudo else ""
-    return page(f"""{_topbar(user, "账号管理")}<div class='wrap acc'>{_notes(msg, error)}
+        dialog = (
+            f"<div class=ovl><form class=dlg method=post action='{esc(path)}'><b>身份验证</b>"
+            f"<p>{what}，请输入您的密码。</p>{derr}{hidden}"
+            f"<input type=password name=confirm_pw placeholder=你的密码 autocomplete=current-password autofocus>"
+            f"<div class=bt><a class=b href=/admin>取消</a><button class=go>确认</button></div></form></div>"
+        )
+    badge = (
+        "<div class=badge>身份已验证 · 2 小时内无需重复验证</div>"
+        if sudo
+        else ""
+    )
+    return page(
+        f"""{_topbar(user, "账号管理")}<div class='wrap acc'>{_notes(msg, error)}
 <h2>账号</h2>{badge}<div class=card>{rows}</div>
-<p class='note muted'>管理员：生成报告、修改设置、管理账号。操作员：仅可生成报告。</p></div>{dialog}""", "账号管理")
+<p class='note muted'>管理员：生成报告、修改设置、管理账号。操作员：仅可生成报告。</p></div>{dialog}""",
+        "账号管理",
+    )
 
 
 DB_TESTED = {}
@@ -1120,33 +1446,52 @@ def _db_values(f, keep_password: str = "") -> dict:
     one = lambda k: f.get(k, [""])[0].strip()
     mode = "远端" if one("mode") == "远端" else "本机"
     host = one("host")
-    return {"模式": mode, "主机": host, "端口": (one("port") or "1433") if mode == "远端" else "",
-            "登录方式": "windows" if one("auth") == "windows" else "sql", "账号": one("user"),
-            "密码": f.get("password", [""])[0] or keep_password}
+    return {
+        "模式": mode,
+        "主机": host,
+        "端口": (one("port") or "1433") if mode == "远端" else "",
+        "登录方式": "windows" if one("auth") == "windows" else "sql",
+        "账号": one("user"),
+        "密码": f.get("password", [""])[0] or keep_password,
+    }
 
 
-def db_page(user, values=None, msg: str = "", error: str = "", found=None, tested: bool = False) -> bytes:
+def db_page(  # noqa: PLR0913
+    user,
+    values=None,
+    msg: str = "",
+    error: str = "",
+    found=None,
+    tested: bool = False,
+) -> bytes:
     s = STATE["settings"]
-    v = values or {"模式": s.mode or ("本机" if not s.server or s.server.startswith(".") else "远端"),
-                   "主机": s.host or s.server, "端口": s.port,
-                   "登录方式": s.auth if s.mode else "sql", "账号": s.user, "密码": ""}
+    v = values or {
+        "模式": s.mode
+        or ("本机" if not s.server or s.server.startswith(".") else "远端"),
+        "主机": s.host or s.server,
+        "端口": s.port,
+        "登录方式": s.auth if s.mode else "sql",
+        "账号": s.user,
+        "密码": "",
+    }
     esc = html.escape
     local = v["模式"] != "远端"
     sqlauth = v["登录方式"] != "windows"
     have_pw = bool(s.password) and not values
     ok = "".join(f"<span class=chip>{esc(n)}</span>" for n in (found or []))
-    return page(f"""{_topbar(user, "数据库连接")}<div class='wrap acc'>{_notes(msg, error)}
+    return page(
+        f"""{_topbar(user, "数据库连接")}<div class='wrap acc'>{_notes(msg, error)}
 <h2>SQL 数据库连接</h2><form class=card method=post action=/db/test id=dbf>
-<div class=dbr><label>连接方式</label><span class=seg2><label><input type=radio name=mode value=本机{' checked' if local else ''}>本机</label>
-<label><input type=radio name=mode value=远端{'' if local else ' checked'}>远端主机</label></span></div>
+<div class=dbr><label>连接方式</label><span class=seg2><label><input type=radio name=mode value=本机{" checked" if local else ""}>本机</label>
+<label><input type=radio name=mode value=远端{"" if local else " checked"}>远端主机</label></span></div>
 <div class=dbr><label>服务器 *</label><input type=text name=host value='{esc(v["主机"])}' placeholder='服务器名称或 IP 地址（本机可写 .\\SQLEXPRESS）'></div>
 <div class='dbr rem'><label>端口</label><input type=text name=port value='{esc(v["端口"] or "1433")}' style='width:90px;flex:none'></div>
-<div class=dbr><label>身份验证</label><select name=auth><option value=sql{' selected' if sqlauth else ''}>SQL 身份验证</option>
-<option value=windows{'' if sqlauth else ' selected'}>Windows 身份验证</option></select></div>
+<div class=dbr><label>身份验证</label><select name=auth><option value=sql{" selected" if sqlauth else ""}>SQL 身份验证</option>
+<option value=windows{"" if sqlauth else " selected"}>Windows 身份验证</option></select></div>
 <div class='dbr cred'><label>账号</label><input type=text name=user value='{esc(v["账号"])}' autocomplete=off></div>
 <div class='dbr cred'><label>密码</label><input type=password name=password placeholder='{"已保存（留空则不修改）" if have_pw else ""}' autocomplete=new-password></div>
 <div class=dbr style='justify-content:flex-end;gap:8px'><button>测试数据库连接</button>
-<button class=go formaction=/db/save{'' if tested else ' disabled title="请先测试连接，连接成功后方可保存"'}>保存</button></div>
+<button class=go formaction=/db/save{"" if tested else ' disabled title="请先测试连接，连接成功后方可保存"'}>保存</button></div>
 {f"<div class=dbr><label>能看到的库</label><span>{ok}</span></div>" if ok else ""}</form>
 <p class='note muted'>远端主机：填写 Condmaster 客户端所连接的服务器名称或 IP 地址（默认端口 1433）。</p></div>
 <script>
@@ -1160,7 +1505,9 @@ def db_page(user, values=None, msg: str = "", error: str = "", found=None, teste
   f.addEventListener('change', function (e) {{ show(); }});
   show();
 }})();
-</script>""", "数据库连接")
+</script>""",
+        "数据库连接",
+    )
 
 
 def save_admin_settings(f) -> dict:
@@ -1168,8 +1515,12 @@ def save_admin_settings(f) -> dict:
     th = form_thresholds(f)
     ui["title"] = ui_settings.clean_title(f.get("title", [""])[0])
     ui["thresholds"] = th.glob
-    shown = f.get("selection_db", f.get("db", [""]))[0]  # 换库时表里还是上一个库的限值，存回那个库
-    ui["db_device_thresholds"][shown] = th.per  # device_thresholds 不动：旧版还读它
+    shown = f.get("selection_db", f.get("db", [""]))[
+        0
+    ]  # 换库时表里还是上一个库的限值，存回那个库
+    ui["db_device_thresholds"][shown] = (
+        th.per
+    )  # device_thresholds 不动：旧版还读它
     ui_settings.save(ui)
     return ui
 
@@ -1179,45 +1530,81 @@ def make_report(user, f):
     if sel is None:
         return None, problem
     devices, items, decimals, every, thresholds = sel
-    now = datetime.datetime.now()
+    now = datetime.datetime.now()  # noqa: TID251
     pdf = f.get("fmt", [""])[0] == "pdf"
-    folder, problem = output.out_folder(f.get("outdir", [""])[0], STATE["settings"].output_dir)
+    folder, problem = output.out_folder(
+        f.get("outdir", [""])[0], STATE["settings"].output_dir
+    )
     if folder is None:
         return None, problem
-    out = output.target_path(folder, f.get("fname", [""])[0], ".pdf" if pdf else ".docx", now)
+    out = output.target_path(
+        folder, f.get("fname", [""])[0], ".pdf" if pdf else ".docx", now
+    )
     word = out
     ui = save_admin_settings(f) if "title" in f else ui_settings.load()
     try:
         from spm_report.render_pdf import build_pdf
+
         renderer = build_pdf if pdf else build_report
-        renderer(devices, load_report(), word, items=items, now=now, decimals=decimals,
-                     title=("【演示数据】" if getattr(STATE["source"], "is_mock", False) else "") + ui["title"],
-                     thresholds=thresholds, every=every, trial=_is_trial(user))
+        renderer(
+            devices,
+            load_report(),
+            word,
+            items=items,
+            now=now,
+            decimals=decimals,
+            title=(
+                "【演示数据】"
+                if getattr(STATE["source"], "is_mock", False)
+                else ""
+            )
+            + ui["title"],
+            thresholds=thresholds,
+            every=every,
+            trial=_is_trial(user),
+        )
     except PermissionError:
-        return None, f"无法保存到「{folder}」：同名文件已打开，或文件夹无写入权限"
+        return (
+            None,
+            f"无法保存到「{folder}」：同名文件已打开，或文件夹无写入权限",
+        )
     made, key, k = STATE.setdefault("made", {}), out.name, 2
     while made.get(key, out) != out:
         key = f"{out.stem}~{k}{out.suffix}"
         k += 1
     made[key] = out
-    pages = sum(n for _, n in estimate_report_pages(devices, load_report(), items, decimals, thresholds, every))
+    pages = sum(
+        n
+        for _, n in estimate_report_pages(
+            devices, load_report(), items, decimals, thresholds, every
+        )
+    )
     return (out, len(devices), pages, decimals), ""
 
 
 def made_key(path: Path) -> str:
-    return next((k for k, v in STATE.get("made", {}).items() if v == path), path.name)
+    return next(
+        (k for k, v in STATE.get("made", {}).items() if v == path), path.name
+    )
 
 
 def made_file(name: str):
     if not name or name != os.path.basename(name):
         return None
-    path = STATE.get("made", {}).get(name) or STATE["settings"].output_dir / name
-    return path if path.suffix.lower() in (".docx", ".pdf") and path.is_file() else None
+    path = (
+        STATE.get("made", {}).get(name) or STATE["settings"].output_dir / name
+    )
+    return (
+        path
+        if path.suffix.lower() in (".docx", ".pdf") and path.is_file()
+        else None
+    )
 
 
 def print_file(path: str, printer: str = ""):
-    if Path(path).suffix.lower() == '.pdf':
+    if Path(path).suffix.lower() == ".pdf":
         from spm_report.pdf_print import print_pdf
+
         return print_pdf(path, printer)
     if not sys.platform.startswith("win"):
         return False, "请在 Windows 上打印"
@@ -1228,7 +1615,7 @@ def print_file(path: str, printer: str = ""):
     def run():
         try:
             os.startfile(path, "print")  # noqa: S606
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             err.append(e)
 
     th = threading.Thread(target=run, daemon=True)
@@ -1249,27 +1636,38 @@ def open_file(path: str) -> None:
     try:
         if sys.platform == "darwin":
             subprocess.Popen(["open", path])
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
 
 
 def _startfile(path: str) -> None:
     try:
         os.startfile(path)  # noqa: S606
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
 
 
 FAULT = "程序出错了，这次操作没有完成。请重试；仍然出错，请将本机 desktop.log 交给供应商检查。"
 # Routes the page's own script calls and reads as JSON.
-JSON_ROUTES = ("/devices", "/estimate", "/preview", "/quick/save", "/quick/print", "/print", "/pickdir", "/open")
+JSON_ROUTES = (
+    "/devices",
+    "/estimate",
+    "/preview",
+    "/quick/save",
+    "/quick/print",
+    "/print",
+    "/pickdir",
+    "/open",
+)
 
 
 class Handler(BaseHTTPRequestHandler):
     activity = None
     open_after = True
     print_after = True
-    log_folder = None  # where desktop.log goes; None = the desktop window's folder
+    log_folder = (
+        None  # where desktop.log goes; None = the desktop window's folder
+    )
     _started = False
 
     def log_message(self, *args):
@@ -1287,7 +1685,10 @@ class Handler(BaseHTTPRequestHandler):
         return user
 
     def _sudo(self) -> bool:
-        return SUDO.get(self._tok(), datetime.datetime.min) > datetime.datetime.now()
+        return (
+            SUDO.get(self._tok(), datetime.datetime.min)
+            > datetime.datetime.now()  # noqa: TID251
+        )
 
     def _send(self, body: bytes, status=200, headers=None):
         if self.command == "POST" and body.rstrip().endswith(b"</html>"):
@@ -1310,9 +1711,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _pic_reply(self, user, msg: str = "", error: str = "", show: bool = False):
+    def _pic_reply(  # noqa: PLR0913
+        self, user, msg: str = "", error: str = "", show: bool = False
+    ):
         if self.headers.get("X-Inline"):
-            return self._send(json.dumps({"ok": not error, "text": error or msg, "show": show}).encode("utf-8"))
+            return self._send(
+                json.dumps(
+                    {"ok": not error, "text": error or msg, "show": show}
+                ).encode("utf-8")
+            )
         return self._send(pictures_page(user, msg=msg, error=error))
 
     def _form(self):
@@ -1321,19 +1728,25 @@ class Handler(BaseHTTPRequestHandler):
         ctype = self.headers.get("Content-Type", "")
         if ctype.startswith("multipart/form-data"):
             msg = BytesParser(policy=email.policy.default).parsebytes(
-                b"Content-Type: " + ctype.encode("latin-1") + b"\r\n\r\n" + raw)
+                b"Content-Type: " + ctype.encode("latin-1") + b"\r\n\r\n" + raw
+            )
             form, files = {}, {}
             for part in msg.iter_parts():
                 name = part.get_param("name", header="content-disposition")
                 if part.get_filename():
-                    files[name] = (part.get_filename(), part.get_payload(decode=True) or b"")
+                    files[name] = (
+                        part.get_filename(),
+                        part.get_payload(decode=True) or b"",
+                    )
                 else:
                     form.setdefault(name, []).append(part.get_content().strip())
             self.files = files
             return form
         self.files = {}
         form = urllib.parse.parse_qs(raw.decode("utf-8"))
-        if "title" not in form and "title" in urllib.parse.parse_qs(raw.decode("utf-8"), keep_blank_values=True):
+        if "title" not in form and "title" in urllib.parse.parse_qs(
+            raw.decode("utf-8"), keep_blank_values=True
+        ):
             form["title"] = [""]
         return form
 
@@ -1344,18 +1757,37 @@ class Handler(BaseHTTPRequestHandler):
         route = f"{self.command} {urllib.parse.urlparse(self.path).path}"
         try:
             from spm_report import desktop
-            desktop.log_fault(self.log_folder or desktop.profile_dir(), route, error)
-        except Exception:
+
+            desktop.log_fault(
+                self.log_folder or desktop.profile_dir(), route, error
+            )
+        except Exception:  # noqa: BLE001, S110
             pass
         if self._started:
             return  # the reply has begun; a second one would only corrupt it
         self._headers_buffer = []
         try:
-            if self.headers.get("X-Inline") or (self.command == "POST" and urllib.parse.urlparse(self.path).path in JSON_ROUTES):
-                return self._json({"ok": False, "text": FAULT, "warn": True, "total": 0, "per": {},
-                                   "html": f"<div class=hint>{html.escape(FAULT)}</div>"})
-            return self._send(page(f"<div class='wrap acc'><h2>程序出错</h2><div class=err>{html.escape(FAULT)}</div>"
-                                   "<p><a href=/>返回</a></p></div>"), 500)
+            if self.headers.get("X-Inline") or (
+                self.command == "POST"
+                and urllib.parse.urlparse(self.path).path in JSON_ROUTES
+            ):
+                return self._json(
+                    {
+                        "ok": False,
+                        "text": FAULT,
+                        "warn": True,
+                        "total": 0,
+                        "per": {},
+                        "html": f"<div class=hint>{html.escape(FAULT)}</div>",
+                    }
+                )
+            return self._send(
+                page(
+                    f"<div class='wrap acc'><h2>程序出错</h2><div class=err>{html.escape(FAULT)}</div>"
+                    "<p><a href=/>返回</a></p></div>"
+                ),
+                500,
+            )
         except OSError:
             pass
 
@@ -1363,18 +1795,20 @@ class Handler(BaseHTTPRequestHandler):
         activity = self.activity
         self._started = False
         if activity is not None and not activity.enter():
-            if self.command == 'POST':
-                self.rfile.read(int(self.headers.get('Content-Length', 0)))
-            return self._send(page('程序正在关闭，请稍候再打开。'), 503)
+            if self.command == "POST":
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            return self._send(page("程序正在关闭，请稍候再打开。"), 503)
         try:
             return fn()
         except DbError as e:
             if self.headers.get("X-Inline"):
-                return self._json({"ok": False, "text": f"无法连接到数据库：{e}"})
+                return self._json(
+                    {"ok": False, "text": f"无法连接到数据库：{e}"}
+                )
             return self._send(_db_down_page(self._user(), str(e)), 503)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return  # the browser closed the connection: nothing to answer, not a fault of the app
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             return self._fault(e)
         finally:
             try:
@@ -1393,7 +1827,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/logout":
             SESSIONS.pop(self._tok(), None)
             SUDO.pop(self._tok(), None)
-            return self._send(login_page(), headers={"Set-Cookie": "s=; Max-Age=0; Path=/"})
+            return self._send(
+                login_page(), headers={"Set-Cookie": "s=; Max-Age=0; Path=/"}
+            )
         if auth.needs_setup():
             return self._send(setup_page())
         if u.path == "/forgot":
@@ -1401,33 +1837,55 @@ class Handler(BaseHTTPRequestHandler):
         if not user:
             return self._send(login_page())
         if u.path == "/download":
-            name = os.path.basename(urllib.parse.parse_qs(u.query).get("f", [""])[0])
+            name = os.path.basename(
+                urllib.parse.parse_qs(u.query).get("f", [""])[0]
+            )
             path = made_file(name)
             if not path:
                 return self._send(page("找不到文件"), 404)
             data = path.read_bytes()
             self.send_response(200)
-            self.send_header("Content-Type", "application/pdf" if name.lower().endswith(".pdf") else
-                             "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-            self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(path.name))
+            self.send_header(
+                "Content-Type",
+                "application/pdf"
+                if name.lower().endswith(".pdf")
+                else "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+            self.send_header(
+                "Content-Disposition",
+                "attachment; filename*=UTF-8''" + urllib.parse.quote(path.name),
+            )
             self.end_headers()
             self.wfile.write(data)
             return
         if u.path == "/pictures":
             if user[1] != "admin":
-                return self._send(page("仅管理员可更换测点图。<a href=/>返回</a>"), 403)
+                return self._send(
+                    page("仅管理员可更换测点图。<a href=/>返回</a>"), 403
+                )
             return self._send(pictures_page(user))
         if u.path == "/picture":
             qs = urllib.parse.parse_qs(u.query)
             no = qs.get("m", [""])[0]
-            db = qs.get("db", [""])[0] if user[1] == "admin" else operator_db()[0]
-            if not (db or user[1] == "admin") or not _has_machine(STATE["source"], no, db):
+            db = (
+                qs.get("db", [""])[0]
+                if user[1] == "admin"
+                else operator_db()[0]
+            )
+            if not (db or user[1] == "admin") or not _has_machine(
+                STATE["source"], no, db
+            ):
                 return self._send(page("没有这张图"), 404)
             pic = find_picture(load_report().picture_dir, no, db)
             if not pic:
                 return self._send(page("没有这张图"), 404)
-            kind = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".bmp": "image/bmp",
-                    ".gif": "image/gif"}.get(pic.suffix.lower(), "application/octet-stream")
+            kind = {
+                ".png": "image/png",
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".bmp": "image/bmp",
+                ".gif": "image/gif",
+            }.get(pic.suffix.lower(), "application/octet-stream")
             self.send_response(200)
             self.send_header("Content-Type", kind)
             self.send_header("Cache-Control", "no-store")
@@ -1436,20 +1894,34 @@ class Handler(BaseHTTPRequestHandler):
             return
         if u.path == "/db":
             if user[1] != "admin":
-                return self._send(page("仅管理员可修改数据库连接。<a href=/>返回</a>"), 403)
+                return self._send(
+                    page("仅管理员可修改数据库连接。<a href=/>返回</a>"), 403
+                )
             return self._send(db_page(user))
         if u.path == "/admin":
             if user[1] != "admin":
-                return self._send(page("仅管理员可管理账号。<a href=/>返回</a>"), 403)
+                return self._send(
+                    page("仅管理员可管理账号。<a href=/>返回</a>"), 403
+                )
             q = urllib.parse.parse_qs(u.query)
-            return self._send(admin_page(user, edit=q.get("edit", [""])[0], sudo=self._sudo(), ask="del" in q))
+            return self._send(
+                admin_page(
+                    user,
+                    edit=q.get("edit", [""])[0],
+                    sudo=self._sudo(),
+                    ask="del" in q,
+                )
+            )
         if u.path == "/demo":
             from spm_report.demo import build_demo
-            now = datetime.datetime.now()
+
+            now = datetime.datetime.now()  # noqa: TID251
             name = f"演示报告_测试文字行_{now.strftime('%Y%m%d-%H%M%S')}.docx"
             build_demo(STATE["settings"].output_dir / name, now)
             self.send_response(302)
-            self.send_header("Location", "/download?f=" + urllib.parse.quote(name))
+            self.send_header(
+                "Location", "/download?f=" + urllib.parse.quote(name)
+            )
             self.end_headers()
             return
         return self._send(main_page(user))
@@ -1462,7 +1934,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             f = self._form()
         except UnicodeDecodeError:
-            return self._send(page("提交的内容无法识别，请刷新页面后重试。"), 400)
+            return self._send(
+                page("提交的内容无法识别，请刷新页面后重试。"), 400
+            )
         if u.path == "/setup":
             if not auth.needs_setup():
                 return self._send(login_page(ok="管理员密码已设置，请直接登录"))
@@ -1470,26 +1944,44 @@ class Handler(BaseHTTPRequestHandler):
             if len(new) < 6:
                 return self._send(setup_page("密码长度至少 6 位"), 400)
             if new != confirm:
-                return self._send(setup_page("两次输入的密码不一致，请重新输入"), 400)
+                return self._send(
+                    setup_page("两次输入的密码不一致，请重新输入"), 400
+                )
             auth.setup_admin(new)
-            return self._send(login_page(ok="设置完成，请使用 admin 和新密码登录"))
+            return self._send(
+                login_page(ok="设置完成，请使用 admin 和新密码登录")
+            )
         if u.path == "/forgot":
             new, confirm = f.get("new", [""])[0], f.get("confirm", [""])[0]
             cert = self.files.get("cert", ("", b""))[1]
             if not cert:
-                return self._send(forgot_page("请先选择供应商提供的重设证书"), 400)
+                return self._send(
+                    forgot_page("请先选择供应商提供的重设证书"), 400
+                )
             if new != confirm:
-                return self._send(forgot_page("两次输入的密码不一致，请重新输入"), 400)
+                return self._send(
+                    forgot_page("两次输入的密码不一致，请重新输入"), 400
+                )
             try:
                 name = auth.reset_with_certificate(cert, new)
             except ValueError as e:
                 return self._send(forgot_page(str(e)), 403)
-            return self._send(login_page(ok=f"已重设，请用 {name} 和新密码登录"))
+            return self._send(
+                login_page(ok=f"已重设，请用 {name} 和新密码登录")
+            )
         if u.path == "/login":
-            name, pw = f.get("user", [""])[0].strip(), f.get("password", [""])[0]
+            name, pw = (
+                f.get("user", [""])[0].strip(),
+                f.get("password", [""])[0],
+            )
             role = auth.verify(name, pw)
             if not role:
-                return self._send(login_page("账号或密码错误。如浏览器自动填入了旧密码，请清空后重新输入。"), 401)  # 浏览器会自动填已存的旧密码，网页关不掉（MDN），只能提示（真机 11-02）
+                return self._send(
+                    login_page(
+                        "账号或密码错误。如浏览器自动填入了旧密码，请清空后重新输入。"
+                    ),
+                    401,
+                )  # 浏览器会自动填已存的旧密码，网页关不掉（MDN），只能提示（真机 11-02）
             why = auth.check_access(name, first=True)
             if why:
                 return self._send(login_page(why), 403)
@@ -1499,34 +1991,67 @@ class Handler(BaseHTTPRequestHandler):
                 body = main_page((name, role))
             except DbError as e:
                 body = _db_down_page((name, role), str(e))
-            return self._send(body, headers={"Set-Cookie": f"s={tok}; HttpOnly; Path=/; Max-Age={KEEP_LOGIN_SECONDS}; SameSite=Strict"})
+            return self._send(
+                body,
+                headers={
+                    "Set-Cookie": f"s={tok}; HttpOnly; Path=/; Max-Age={KEEP_LOGIN_SECONDS}; SameSite=Strict"
+                },
+            )
         user = self._user()
         if not user:
             return self._send(login_page("请先登录"), 401)
         f.pop("db_problem", None)
         if user[1] != "admin":
-            f = {k: v for k, v in f.items() if k not in ("title", "decimals", "th_all", "th_for") and not k.startswith("th|")}
+            f = {
+                k: v
+                for k, v in f.items()
+                if k not in ("title", "decimals", "th_all", "th_for")
+                and not k.startswith("th|")
+            }
             db, why = operator_db()
             f["db"] = [db]
             if why:
                 f["db_problem"] = [why]
             if u.path.startswith("/pictures"):
-                return self._send(page("仅管理员可更换测点图。<a href=/>返回</a>"), 403)
+                return self._send(
+                    page("仅管理员可更换测点图。<a href=/>返回</a>"), 403
+                )
         if u.path == "/devices":
             if f.get("db_problem"):
-                return self._json({"devices": "", "items": "", "text": f["db_problem"][0]})
+                return self._json(
+                    {"devices": "", "items": "", "text": f["db_problem"][0]}
+                )
             db = f.get("db", [""])[0]
-            selection_db = f.get('selection_db', [db])[0]
-            choices = f if selection_db == db else {k: v for k, v in f.items() if k not in ('machine', 'item')}
+            selection_db = f.get("selection_db", [db])[0]
+            choices = (
+                f
+                if selection_db == db
+                else {
+                    k: v for k, v in f.items() if k not in ("machine", "item")
+                }
+            )
             try:
-                devices, items = _db_section(STATE["source"], db, choices, user[1])
+                devices, items = _db_section(
+                    STATE["source"], db, choices, user[1]
+                )
             except DbError as e:
-                return self._json({"devices": "", "items": "", "text": f"无法读取设备列表：{e}"})
+                return self._json(
+                    {
+                        "devices": "",
+                        "items": "",
+                        "text": f"无法读取设备列表：{e}",
+                    }
+                )
             choose_db(user, db)
             out = {"devices": devices, "items": items}
             if user[1] == "admin":
                 ui = ui_settings.load()
-                out["th_all"] = json.dumps(dict(ui_settings.device_map(ui, db), **{"": ui["thresholds"]}), ensure_ascii=False)
+                out["th_all"] = json.dumps(
+                    dict(
+                        ui_settings.device_map(ui, db), **{"": ui["thresholds"]}
+                    ),
+                    ensure_ascii=False,
+                )
             body = json.dumps(out, ensure_ascii=False).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -1534,7 +2059,11 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         if u.path in ("/estimate", "/preview"):
-            data = estimate_text(f) if u.path == "/estimate" else preview_data(f, trial=_is_trial(user))
+            data = (
+                estimate_text(f)
+                if u.path == "/estimate"
+                else preview_data(f, trial=_is_trial(user))
+            )
             if u.path == "/preview":
                 choose_db(user, f.get("db", [""])[0])
                 quick.remember(user[0], f)
@@ -1554,8 +2083,15 @@ class Handler(BaseHTTPRequestHandler):
             out, n_dev, pages, decimals = got
             if self.open_after:
                 open_file(str(out))
-            return self._send(main_page(
-                user, f"已生成 {n_dev} 台设备的报告：{out.name}（预计 {pages} 页）", made_key(out), decimals, form=f))
+            return self._send(
+                main_page(
+                    user,
+                    f"已生成 {n_dev} 台设备的报告：{out.name}（预计 {pages} 页）",
+                    made_key(out),
+                    decimals,
+                    form=f,
+                )
+            )
         if u.path == "/quick/save":
             try:
                 cards = json.loads(f.get("cards", ["[]"])[0] or "[]")
@@ -1568,44 +2104,113 @@ class Handler(BaseHTTPRequestHandler):
             cards = quick.load()
             i = f.get("i", [""])[0]
             if not i.isdigit() or int(i) >= len(cards):
-                return self._json({"ok": False, "text": "该常用报告已删除，请刷新页面"})
+                return self._json(
+                    {"ok": False, "text": "该常用报告已删除，请刷新页面"}
+                )
             card = cards[int(i)]
             cf = quick.card_form(card)
             if user[1] != "admin":
                 db, why = operator_db()
                 if not db:
-                    return self._json({"ok": False, "text": f"「{card['name']}」未打印：{why}"})
+                    return self._json(
+                        {
+                            "ok": False,
+                            "text": f"「{card['name']}」未打印：{why}",
+                        }
+                    )
                 cf["db"] = [db]
             db = cf["db"][0] if cf["db"] else ""
-            here = {m.no for m in STATE["source"].list_machines(db)} if db in STATE["source"].list_databases() else set()
+            here = (
+                {m.no for m in STATE["source"].list_machines(db)}
+                if db in STATE["source"].list_databases()
+                else set()
+            )
             gone = [no for no in cf["machine"] if no not in here]
-            cf["machine"] = [no for no in cf["machine"] if no in here] if here else cf["machine"]
+            cf["machine"] = (
+                [no for no in cf["machine"] if no in here]
+                if here
+                else cf["machine"]
+            )
             if not cf["machine"]:
-                return self._json({"ok": False, "text": f"「{card['name']}」中的设备在数据库「{db}」中均不存在"})
-            cf['fmt'] = ['pdf']
+                return self._json(
+                    {
+                        "ok": False,
+                        "text": f"「{card['name']}」中的设备在数据库「{db}」中均不存在",
+                    }
+                )
+            cf["fmt"] = ["pdf"]
             shown = {}
             if card["period"] == "range":
-                shown["range"] = {k: show_day(cf[k][0]) for k in ("date_from", "date_to")}
-                shown["range"].update({k: cf.get(k, [""])[0] for k in ("with_time", "time_from", "time_to")})
+                shown["range"] = {
+                    k: show_day(cf[k][0]) for k in ("date_from", "date_to")
+                }
+                shown["range"].update(
+                    {
+                        k: cf.get(k, [""])[0]
+                        for k in ("with_time", "time_from", "time_to")
+                    }
+                )
             got, problem = make_report(user, cf)
             if got is None:
-                return self._json({"ok": False, "text": f"「{card['name']}」未打印：{problem}", **shown})
+                return self._json(
+                    {
+                        "ok": False,
+                        "text": f"「{card['name']}」未打印：{problem}",
+                        **shown,
+                    }
+                )
             out, n_dev, pages, _ = got
-            ok, why = print_file(str(out), f.get("printer", [""])[0]) if self.print_after else (True, "")
-            note = f"（{'、'.join(gone)} 已从数据库中移除，未打印）" if gone else ""
-            text = (f"已打印 {pages} 页 · {card['name']}" if ok else f"已生成 {pages} 页，没打印：{why}") + note
-            return self._json({"ok": ok, "text": text, "file": made_key(out), "pages": pages, **shown})
+            ok, why = (
+                print_file(str(out), f.get("printer", [""])[0])
+                if self.print_after
+                else (True, "")
+            )
+            note = (
+                f"（{'、'.join(gone)} 已从数据库中移除，未打印）"
+                if gone
+                else ""
+            )
+            text = (
+                f"已打印 {pages} 页 · {card['name']}"
+                if ok
+                else f"已生成 {pages} 页，没打印：{why}"
+            ) + note
+            return self._json(
+                {
+                    "ok": ok,
+                    "text": text,
+                    "file": made_key(out),
+                    "pages": pages,
+                    **shown,
+                }
+            )
         if u.path == "/print":
             choose_db(user, f.get("db", [""])[0])
-            pf = {k: v for k, v in f.items() if k not in ("fmt", "fname", "outdir")}
-            pf['fmt'] = ['pdf']
+            pf = {
+                k: v
+                for k, v in f.items()
+                if k not in ("fmt", "fname", "outdir")
+            }
+            pf["fmt"] = ["pdf"]
             got, problem = make_report(user, pf)
             if got is None:
                 return self._json({"ok": False, "text": f"没打印：{problem}"})
             out, n_dev, pages, _ = got
-            ok, why = print_file(str(out), f.get("printer", [""])[0]) if self.print_after else (True, "")
-            return self._json({"ok": ok, "file": made_key(out), "pages": pages,
-                               "text": f"已打印 {pages} 页（{n_dev} 台设备）" if ok else f"已生成 {pages} 页，没打印：{why}"})
+            ok, why = (
+                print_file(str(out), f.get("printer", [""])[0])
+                if self.print_after
+                else (True, "")
+            )
+            return self._json(
+                {
+                    "ok": ok,
+                    "file": made_key(out),
+                    "pages": pages,
+                    "text": f"已打印 {pages} 页（{n_dev} 台设备）"
+                    if ok
+                    else f"已生成 {pages} 页，没打印：{why}",
+                }
+            )
         if u.path == "/pickdir":
             got, why = output.pick_folder(f.get("dir", [""])[0])
             return self._json({"ok": bool(got), "dir": got or "", "text": why})
@@ -1624,63 +2229,131 @@ class Handler(BaseHTTPRequestHandler):
             if not _has_machine(STATE["source"], no, f.get("db", [""])[0]):
                 return self._pic_reply(user, error="未找到该设备")
             if ext not in PICTURE_EXTS or not data:
-                return self._pic_reply(user, error="请选择图片文件（PNG、JPG、BMP、GIF、TIF）")
+                return self._pic_reply(
+                    user, error="请选择图片文件（PNG、JPG、BMP、GIF、TIF）"
+                )
             try:
                 from docx.image.image import Image as DocxImage
+
                 DocxImage.from_blob(data)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 return self._pic_reply(user, error="该文件不是有效的图片")
             if len(data) > 15 * 1024 * 1024:
-                return self._pic_reply(user, error="图片超过 15 MB，请压缩后重试")
+                return self._pic_reply(
+                    user, error="图片超过 15 MB，请压缩后重试"
+                )
             folder = load_report().picture_dir
             save_picture(folder, f.get("db", [""])[0], no, ext, data)
-            return self._pic_reply(user, msg=f"{no} 的测点图已保存", show=ext in SHOWABLE)
+            return self._pic_reply(
+                user, msg=f"{no} 的测点图已保存", show=ext in SHOWABLE
+            )
         if u.path in ("/db/test", "/db/save"):
             if user[1] != "admin":
-                return self._send(page("仅管理员可修改数据库连接。<a href=/>返回</a>"), 403)
+                return self._send(
+                    page("仅管理员可修改数据库连接。<a href=/>返回</a>"), 403
+                )
             from spm_report.sources import sql as sqlmod
+
             tested = DB_TESTED.get(self._tok())
-            vals = _db_values(f, keep_password=(tested or {}).get("密码") if u.path == "/db/save" and tested else STATE["settings"].password)
+            vals = _db_values(
+                f,
+                keep_password=(tested or {}).get("密码")
+                if u.path == "/db/save" and tested
+                else STATE["settings"].password,
+            )
             if not vals["主机"]:
-                return self._send(db_page(user, vals, error="请输入服务器名称或 IP 地址"))
+                return self._send(
+                    db_page(user, vals, error="请输入服务器名称或 IP 地址")
+                )
             if u.path == "/db/test":
-                trial = dataclasses.replace(STATE["settings"], source="sql", mode=vals["模式"], host=vals["主机"], port=vals["端口"],
-                                            auth=vals["登录方式"], user=vals["账号"], password=vals["密码"], databases=[],
-                                            server=server_string(vals["模式"], vals["主机"], vals["端口"]))
+                trial = dataclasses.replace(
+                    STATE["settings"],
+                    source="sql",
+                    mode=vals["模式"],
+                    host=vals["主机"],
+                    port=vals["端口"],
+                    auth=vals["登录方式"],
+                    user=vals["账号"],
+                    password=vals["密码"],
+                    databases=[],
+                    server=server_string(
+                        vals["模式"], vals["主机"], vals["端口"]
+                    ),
+                )
                 try:
                     found = sqlmod.test_connection(trial)
                 except RuntimeError as e:
                     DB_TESTED.pop(self._tok(), None)
                     return self._send(db_page(user, vals, error=str(e)))
                 DB_TESTED[self._tok()] = dict(vals, 数据库=", ".join(found))
-                return self._send(db_page(user, vals, msg=f"连接成功，{len(found)} 个库", found=found, tested=True))
+                return self._send(
+                    db_page(
+                        user,
+                        vals,
+                        msg=f"连接成功，{len(found)} 个库",
+                        found=found,
+                        tested=True,
+                    )
+                )
             done_vals = DB_TESTED.get(self._tok())
             if not done_vals or {k: done_vals[k] for k in vals} != vals:
-                return self._send(db_page(user, vals, error="请先测试连接，连接成功后方可保存。修改设置后需重新测试。"), 409)
+                return self._send(
+                    db_page(
+                        user,
+                        vals,
+                        error="请先测试连接，连接成功后方可保存。修改设置后需重新测试。",
+                    ),
+                    409,
+                )
             save_db_settings(done_vals)
             DB_TESTED.pop(self._tok(), None)
             STATE["settings"] = load_settings()
             STATE["source"] = make_source(STATE["settings"])
-            return self._send(db_page(user, msg="已保存。生成报告将使用此数据库连接。"))
-        if u.path.startswith("/admin/"):
+            return self._send(
+                db_page(user, msg="已保存。生成报告将使用此数据库连接。")
+            )
+        if u.path.startswith("/admin/"):  # noqa: PLR1702
             if user[1] != "admin":
-                return self._send(page("仅管理员可管理账号。<a href=/>返回</a>"), 403)
+                return self._send(
+                    page("仅管理员可管理账号。<a href=/>返回</a>"), 403
+                )
             one = lambda k: f.get(k, [""])[0]
             if u.path not in ("/admin/save", "/admin/delete", "/admin/adduser"):
                 return self._send(page("没有这个页面"), 404)
             if not self._sudo():
                 pw = one("confirm_pw")
                 if pw and auth.verify(user[0], pw):
-                    SUDO[self._tok()] = datetime.datetime.now() + datetime.timedelta(seconds=SUDO_SECONDS)
+                    SUDO[self._tok()] = (
+                        datetime.datetime.now()  # noqa: TID251
+                        + datetime.timedelta(seconds=SUDO_SECONDS)
+                    )
                 else:
-                    fields = {k: one(k) for k in ("name", "newname", "new", "password", "trial") if k in f}
-                    return self._send(admin_page(
-                        user, edit="+" if u.path == "/admin/adduser" else one("name"), ask=u.path == "/admin/delete",
-                        pending=(u.path, fields), dialog_error="密码不对" if pw else "", values=fields), 403)
+                    fields = {
+                        k: one(k)
+                        for k in ("name", "newname", "new", "password", "trial")
+                        if k in f
+                    }
+                    return self._send(
+                        admin_page(
+                            user,
+                            edit="+"
+                            if u.path == "/admin/adduser"
+                            else one("name"),
+                            ask=u.path == "/admin/delete",
+                            pending=(u.path, fields),
+                            dialog_error="密码不对" if pw else "",
+                            values=fields,
+                        ),
+                        403,
+                    )
             done = lambda **kw: self._send(admin_page(user, sudo=True, **kw))
             users = auth.load()["users"]
             if u.path == "/admin/save":
-                name, newname, new = one("name").strip(), one("newname").strip(), one("new")
+                name, newname, new = (
+                    one("name").strip(),
+                    one("newname").strip(),
+                    one("new"),
+                )
                 if name not in users:
                     return done(error="账号不存在")
                 if name == user[0]:
@@ -1701,7 +2374,11 @@ class Handler(BaseHTTPRequestHandler):
                         del SESSIONS[t]
                     changed.append(f"账号名改成 {newname}")
                     name = newname
-                return done(msg=f"{name}：{'、'.join(changed)}已保存" if changed else "没有改动")
+                return done(
+                    msg=f"{name}：{'、'.join(changed)}已保存"
+                    if changed
+                    else "没有改动"
+                )
             if u.path == "/admin/delete":
                 name = one("name").strip()
                 if name not in users or name == user[0]:
@@ -1721,7 +2398,9 @@ class Handler(BaseHTTPRequestHandler):
                 days = one("trial")
                 if days.isdigit() and int(days) in TRIAL_CHOICES:
                     auth.add_trial(name, pw, int(days))
-                    return done(msg=f"已添加试用账号 {name}（有效期 {days} 天，自首次登录起计算）")
+                    return done(
+                        msg=f"已添加试用账号 {name}（有效期 {days} 天，自首次登录起计算）"
+                    )
                 auth.set_password(name, pw, role="operator")
                 return done(msg=f"已添加操作员 {name}")
         return self._send(page("没有这个页面"), 404)
@@ -1729,15 +2408,32 @@ class Handler(BaseHTTPRequestHandler):
 
 def _back_to_get(path: str, body: bytes) -> bytes:
     p = urllib.parse.urlparse(path).path
-    home = next((h for h in ("/admin", "/db", "/pictures") if p == h or p.startswith(h + "/")), "/")
+    home = next(
+        (
+            h
+            for h in ("/admin", "/db", "/pictures")
+            if p == h or p.startswith(h + "/")
+        ),
+        "/",
+    )
     js = f"<script>history.replaceState(null,'','{home}')</script>".encode()
     i = body.rfind(b"</body>")
-    return body[:i] + js + body[i:] if i >= 0 else body.rstrip()[:-7] + js + b"</html>"
+    return (
+        body[:i] + js + body[i:]
+        if i >= 0
+        else body.rstrip()[:-7] + js + b"</html>"
+    )
 
 
 def _db_down_page(user, why: str) -> bytes:
-    fix = " · <a href=/db>修改数据库连接</a>" if user and user[1] == "admin" else "（请联系管理员检查数据库连接）"
-    return page(f"<div class='wrap acc'><h2>无法连接到数据库</h2><div class=err>{html.escape(why)}</div><p><a href=/>重试</a>{fix}</p></div>")
+    fix = (
+        " · <a href=/db>修改数据库连接</a>"
+        if user and user[1] == "admin"
+        else "（请联系管理员检查数据库连接）"
+    )
+    return page(
+        f"<div class='wrap acc'><h2>无法连接到数据库</h2><div class=err>{html.escape(why)}</div><p><a href=/>重试</a>{fix}</p></div>"
+    )
 
 
 class NoLicense(SystemExit):
@@ -1757,7 +2453,7 @@ def running_url(folder=None):
         url = f"http://127.0.0.1:{int(f.read_text('utf-8').strip())}/"
         with urllib.request.urlopen(url + "ping", timeout=1.5) as r:
             return url if r.read() == PING else None
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
 
 
@@ -1776,43 +2472,46 @@ def launcher_dirs():
 def write_launcher(url, dirs=None):
     written = []
     content = "[InternetShortcut]\nURL=%s\n" % url
-    for d in (dirs if dirs is not None else launcher_dirs()):
+    for d in dirs if dirs is not None else launcher_dirs():
         try:
             f = Path(d) / LAUNCHER_NAME
+            # nosemgrep: state-file-written-in-place
             f.write_text(content, encoding="utf-8")
             written.append(f)
-        except Exception:
+        except Exception:  # noqa: BLE001, S112
             continue
     return written
 
 
 def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
     from spm_report import license as lic
+
     ok, why = lic.check()
-    print(why, flush=True)
+    print(why, flush=True)  # noqa: T201
     if not ok:
         raise NoLicense(why)
     STATE["settings"] = load_settings()
     STATE["source"] = make_source(STATE["settings"], source_kind)
     STATE["settings"].output_dir.mkdir(parents=True, exist_ok=True)
     if auth.needs_setup():
-        print("第一次运行：请在浏览器里给管理员设一个密码", flush=True)
+        print("第一次运行：请在浏览器里给管理员设一个密码", flush=True)  # noqa: T201
     try:
         httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     except OSError:
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     port = httpd.server_address[1]
     url = f"http://127.0.0.1:{port}/"
-    print("打开浏览器：" + url, flush=True)
+    print("打开浏览器：" + url, flush=True)  # noqa: T201
     try:
         from spm_report.atomic import write_atomic
+
         write_atomic(ROOT / PORT_FILE, str(port))
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
     for d in launcher_dirs():
         try:
             (Path(d) / LAUNCHER_NAME).unlink(missing_ok=True)
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
     if open_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
@@ -1828,8 +2527,10 @@ def _safe_console():
             "测".encode(st.encoding or "ascii")
         except (UnicodeEncodeError, LookupError):
             try:
-                st.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
-            except Exception:
+                st.reconfigure(
+                    encoding="utf-8", errors="replace", line_buffering=True
+                )
+            except Exception:  # noqa: BLE001, S110
                 pass
 
 
@@ -1842,7 +2543,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     url = running_url()
     if url:
-        print("已经在运行，打开：" + url, flush=True)
+        print("已经在运行，打开：" + url, flush=True)  # noqa: T201
         if not a.no_browser:
             webbrowser.open(url)
         return
@@ -1850,6 +2551,7 @@ def main(argv=None):
         httpd = serve(a.source, a.port, not a.no_browser)
     except NoLicense as e:
         from spm_report import license as lic
+
         if not lic.notify(e.why):
             raise
         httpd = serve(a.source, a.port, not a.no_browser)

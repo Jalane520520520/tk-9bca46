@@ -9,14 +9,22 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from spm_report.config import ROOT, Settings
+from spm_report.measurement_catalog import (
+    build_catalog,
+    items_missing,
+    read_record,
+    user_unit,
+)
 from spm_report.model import Machine, Reading
-from spm_report.measurement_catalog import build_catalog, items_missing, read_record, user_unit
 
 QUERIES_PATH = ROOT / "queries.sql"
 CACHE_SECONDS = 20
 SEARCH_AGAIN_SECONDS = 600
 BATCH = 1000
-FIRST_DAY, LAST_DAY = datetime.datetime(1753, 1, 1), datetime.datetime(9999, 12, 31)  # SQL Server datetime 的范围
+FIRST_DAY, LAST_DAY = (
+    datetime.datetime(1753, 1, 1),
+    datetime.datetime(9999, 12, 31),
+)  # SQL Server datetime 的范围
 NO_NAME = "无设备名"
 
 _FORBIDDEN = re.compile(
@@ -43,16 +51,32 @@ def _port_hint(server: str) -> str:
 
 def _not_spm(e: Exception) -> tuple:
     text = str(e)
-    return ("invalid object name" in text.lower() or "对象名" in text,
-            "cannot open database" in text.lower() or "4060" in text)
+    return (
+        "invalid object name" in text.lower() or "对象名" in text,
+        "cannot open database" in text.lower() or "4060" in text,
+    )
 
 
-def friendly_error(e: Exception, server: str, remote: bool, midway: bool = False, no_local: bool = False,
-                   auth: str = "") -> str:
+def friendly_error(  # noqa: PLR0913
+    e: Exception,
+    server: str,
+    remote: bool,
+    midway: bool = False,
+    no_local: bool = False,
+    auth: str = "",
+) -> str:
     text = str(e)
     low = text.lower()
-    if "18452" in low or "不受信任的域" in text or "untrusted domain" in low or (
-            remote and auth == "windows" and ("18456" in low or "登录失败" in text or "login failed" in low)):
+    if (
+        "18452" in low
+        or "不受信任的域" in text
+        or "untrusted domain" in low
+        or (
+            remote
+            and auth == "windows"
+            and ("18456" in low or "登录失败" in text or "login failed" in low)
+        )
+    ):
         return "连接远端主机时，请使用「SQL 身份验证」"
     if "login failed" in low or "18456" in low or "登录失败" in text:
         return "登录失败：账号或密码错误"
@@ -60,20 +84,39 @@ def friendly_error(e: Exception, server: str, remote: bool, midway: bool = False
         return "本机未安装 SQL Server，请选择「远端主机」"
     if midway:
         return "连接已中断，请重试"
-    if "\\" in server and ("08001" in low or "instance" in low or "timeout" in low or "unable to complete" in low
-                            or "could not open a connection" in low or "named pipes" in low or "error locating" in low):
+    if "\\" in server and (
+        "08001" in low
+        or "instance" in low
+        or "timeout" in low
+        or "unable to complete" in low
+        or "could not open a connection" in low
+        or "named pipes" in low
+        or "error locating" in low
+    ):
         return f"未找到 {server}，请改为填写服务器 IP 地址和端口（如 192.168.1.10,1433）"
     if "im002" in low or "data source name not found" in low:
         return "未安装数据库驱动（ODBC Driver 18 for SQL Server），请联系供应商"
     # 10054 / 08S01 = 连接被对方断开（主机重启、网络掉线；两台真测 11-03 曾显示成「检查账号和密码」）
-    if ("08001" in low or "timeout" in low or "hyt00" in low or "10060" in low or "10061" in low or "could not open" in low
-            or "10054" in low or "08s01" in low or "communication link failure" in low or "forcibly closed" in low
-            or "强迫关闭" in text):
+    if (
+        "08001" in low
+        or "timeout" in low
+        or "hyt00" in low
+        or "10060" in low
+        or "10061" in low
+        or "could not open" in low
+        or "10054" in low
+        or "08s01" in low
+        or "communication link failure" in low
+        or "forcibly closed" in low
+        or "强迫关闭" in text
+    ):
         if remote:
             return f"无法连接到主机 {server}：{_port_hint(server)}"
         return f"无法连接到本机数据库 {server}，请启动 SQL Server 服务"
     code = re.findall(r"\((\d{3,5})\)", text)
-    return "连接失败，请检查服务器地址、账号和密码" + (f"（错误号 {code[-1]}）" if code else "")
+    return "连接失败，请检查服务器地址、账号和密码" + (
+        f"（错误号 {code[-1]}）" if code else ""
+    )
 
 
 def _strip_comments(sql: str) -> str:
@@ -121,10 +164,16 @@ def load_queries(path: Path = QUERIES_PATH) -> Dict[str, str]:
 
 def _pick_driver(pyodbc) -> str:
     have = set(pyodbc.drivers())
-    for d in ("ODBC Driver 18 for SQL Server", "ODBC Driver 17 for SQL Server", "SQL Server"):
+    for d in (
+        "ODBC Driver 18 for SQL Server",
+        "ODBC Driver 17 for SQL Server",
+        "SQL Server",
+    ):
         if d in have:
             return d
-    raise DbError("未安装数据库驱动（ODBC Driver 18 for SQL Server），请联系供应商")
+    raise DbError(
+        "未安装数据库驱动（ODBC Driver 18 for SQL Server），请联系供应商"
+    )
 
 
 def _odbc_value(v: str) -> str:
@@ -136,7 +185,9 @@ def _odbc_value(v: str) -> str:
 class SqlSource:
     is_mock = False
 
-    def __init__(self, settings: Settings, queries: Optional[Dict[str, str]] = None):
+    def __init__(
+        self, settings: Settings, queries: Optional[Dict[str, str]] = None
+    ):
         self.settings = settings
         self.queries = queries if queries is not None else load_queries()
         self._conns: Dict[str, object] = {}
@@ -152,55 +203,86 @@ class SqlSource:
 
         s = self.settings
         driver = _pick_driver(pyodbc) if s.driver in ("", "auto") else s.driver
-        parts = [f"DRIVER={{{driver}}}", f"SERVER={s.server}", f"DATABASE={database}",
-                 "ApplicationIntent=ReadOnly"]
+        parts = [
+            f"DRIVER={{{driver}}}",
+            f"SERVER={s.server}",
+            f"DATABASE={database}",
+            "ApplicationIntent=ReadOnly",
+        ]
         if s.auth == "sql":
-            parts += [f"UID={_odbc_value(s.user)}", f"PWD={_odbc_value(s.password)}"]
+            parts += [
+                f"UID={_odbc_value(s.user)}",
+                f"PWD={_odbc_value(s.password)}",
+            ]
         else:
             parts.append("Trusted_Connection=yes")
         if driver.startswith("ODBC Driver 18"):
             parts.append("TrustServerCertificate=yes")
         try:
             conn = pyodbc.connect(";".join(parts), autocommit=True, timeout=10)
-        except Exception as e:
-            remote = s.mode == "远端" or "," in s.server or (s.mode != "本机" and not s.server.startswith("."))
-            err = DbError(friendly_error(e, s.server, remote, no_local=(not remote and not scan_local()), auth=s.auth))
+        except Exception as e:  # noqa: BLE001
+            remote = (
+                s.mode == "远端"
+                or "," in s.server
+                or (s.mode != "本机" and not s.server.startswith("."))
+            )
+            err = DbError(
+                friendly_error(
+                    e,
+                    s.server,
+                    remote,
+                    no_local=(not remote and not scan_local()),
+                    auth=s.auth,
+                )
+            )
             err.no_table, err.no_access = _not_spm(e)
             raise err from None
         self._conns[database] = conn
         return conn
 
-    def _run(self, database: str, name: str, params: tuple = (), enough=None) -> List[dict]:
+    def _run(  # noqa: PLR0913
+        self, database: str, name: str, params: tuple = (), enough=None
+    ) -> List[dict]:
         sql = self.queries.get(name, "")
         check_read_only(sql)
         with self._lock:
             if "MR_OLD3" in sql and not self._has_old_table(database):
-                sql = "\n".join(line for line in sql.splitlines() if "MR_OLD3" not in line)
+                sql = "\n".join(
+                    line for line in sql.splitlines() if "MR_OLD3" not in line
+                )
             return self._run_locked(database, sql, params, enough)
 
     def _has_old_table(self, database: str) -> bool:
         key = ("old_table", database)
         hit = self._fresh(key)
         if hit is None:
-            rows = self._run_locked(database, check_read_only(self.queries["old_table"]), ())
+            rows = self._run_locked(
+                database, check_read_only(self.queries["old_table"]), ()
+            )
             hit = self._keep(key, rows[0]["id"] is not None)
         return hit
 
     def _fresh(self, key: tuple):
         hit = self._cache.get(key)
-        return hit[1] if hit and time.time() - hit[0] < CACHE_SECONDS else None
+        return hit[1] if hit and time.time() - hit[0] < CACHE_SECONDS else None  # noqa: TID251
 
     def _keep(self, key: tuple, value):
-        now = time.time()
-        for old in [k for k, v in list(self._cache.items()) if now - v[0] >= CACHE_SECONDS]:
+        now = time.time()  # noqa: TID251
+        for old in [
+            k
+            for k, v in list(self._cache.items())
+            if now - v[0] >= CACHE_SECONDS
+        ]:
             self._cache.pop(old, None)
         self._cache[key] = (now, value)
         return value
 
-    def _run_locked(self, database: str, sql: str, params: tuple, enough=None) -> List[dict]:
+    def _run_locked(  # noqa: PLR0913
+        self, database: str, sql: str, params: tuple, enough=None
+    ) -> List[dict]:
         """enough：一批一批读，够了就停，返回空。"""
         conn = self._connect(database)
-        try:
+        try:  # noqa: PLR1702
             cur = conn.cursor()
             try:
                 cur.execute(sql, params)
@@ -208,21 +290,25 @@ class SqlSource:
                 if enough:
                     while True:
                         batch = cur.fetchmany(BATCH)
-                        if not batch or enough([dict(zip(cols, row)) for row in batch]):
+                        if not batch or enough(
+                            [dict(zip(cols, row)) for row in batch]
+                        ):
                             return []
                 return [dict(zip(cols, row)) for row in cur.fetchall()]
             finally:
                 cur.close()
         except DbError:
             raise
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             self._conns.pop(database, None)
             try:
                 conn.close()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
             self._cache.clear()
-            err = DbError(friendly_error(e, self.settings.server, True, midway=True))
+            err = DbError(
+                friendly_error(e, self.settings.server, True, midway=True)
+            )
             err.no_table, err.no_access = _not_spm(e)
             raise err from None
 
@@ -235,7 +321,9 @@ class SqlSource:
     def techniques(self, database: str) -> Dict[int, str]:
         seen: Dict[int, Counter] = {}
         for r in self._run(database, "techniques"):
-            seen.setdefault(int(r["assignment"]), Counter())[str(r["tech_name"]).strip()] += 1
+            seen.setdefault(int(r["assignment"]), Counter())[
+                str(r["tech_name"]).strip()
+            ] += 1
         return {a: c.most_common(1)[0][0] for a, c in sorted(seen.items())}
 
     def _user_values(self, database: str) -> Dict[int, tuple]:
@@ -257,20 +345,31 @@ class SqlSource:
         groups: Dict[tuple, list] = {}
         for r in records:
             if r.get("symcache"):
-                groups.setdefault((int(r["assignment"]), str(r["tech_name"] or "").strip()), []).append(bytes(r["symcache"]))
+                groups.setdefault(
+                    (int(r["assignment"]), str(r["tech_name"] or "").strip()),
+                    [],
+                ).append(bytes(r["symcache"]))
         out = []
         for (assignment, title), blobs in groups.items():
             if not items_missing(title, blobs):
                 continue
             key = (database, assignment, title)
             searched, useful = self._older.get(key, (0, []))
-            if items_missing(title, blobs + useful) and time.time() - searched >= SEARCH_AGAIN_SECONDS:
+            if (
+                items_missing(title, blobs + useful)
+                and time.time() - searched >= SEARCH_AGAIN_SECONDS  # noqa: TID251
+            ):
                 useful = self._search_older(database, assignment, title, blobs)
-                self._older[key] = (time.time(), useful)
-            out += [{"assignment": assignment, "tech_name": title, "symcache": b} for b in useful]
+                self._older[key] = (time.time(), useful)  # noqa: TID251
+            out += [
+                {"assignment": assignment, "tech_name": title, "symcache": b}
+                for b in useful
+            ]
         return out
 
-    def _search_older(self, database: str, assignment: int, title: str, blobs: List[bytes]) -> List[bytes]:
+    def _search_older(  # noqa: PLR0913
+        self, database: str, assignment: int, title: str, blobs: List[bytes]
+    ) -> List[bytes]:
         useful: List[bytes] = []
         found: set = set()
 
@@ -296,8 +395,10 @@ class SqlSource:
             records = list(self._run(database, "measurement_catalog"))
             if "older_records" in self.queries:
                 records += self._older_records(database, records)
-            records += [{"assignment": 0, "tech_name": name, "user_unit": unit}
-                        for name, unit in self._user_values(database).values()]
+            records += [
+                {"assignment": 0, "tech_name": name, "user_unit": unit}
+                for name, unit in self._user_values(database).values()
+            ]
             catalog = build_catalog(techniques, records)
         except DbError as e:
             if e.no_table or e.no_access:
@@ -309,26 +410,55 @@ class SqlSource:
         try:
             rows = self._run(database, "machines")
             if "unnamed_machines" in self.queries:
-                rows += [dict(r, machine_name=NO_NAME) for r in self._run(database, "unnamed_machines")]
+                rows += [
+                    dict(r, machine_name=NO_NAME)
+                    for r in self._run(database, "unnamed_machines")
+                ]
         except DbError as e:
             if e.no_table or e.no_access:
                 return []
             raise
-        return [Machine(str(r["machine_no"]), str(r["machine_no"]), str(r["machine_name"] or ""),
-                        str(r.get("machine_group") or "")) for r in rows]
+        return [
+            Machine(
+                str(r["machine_no"]),
+                str(r["machine_no"]),
+                str(r["machine_name"] or ""),
+                str(r.get("machine_group") or ""),
+            )
+            for r in rows
+        ]
 
     def readings(self, database: str, machine: Machine) -> List[Reading]:
         return self._readings(database, machine, "all", ["measurements"])
 
-    def readings_in(self, database: str, machine: Machine, start=None, end=None) -> List[Reading]:
+    def readings_in(  # noqa: PLR0913
+        self, database: str, machine: Machine, start=None, end=None
+    ) -> List[Reading]:
         """每项技术最新的一条；给了开始或结束时间，再加上这段时间里的全部记录。"""
         if start is None and end is None:
-            return self._readings(database, machine, "newest", ["measurements_newest"])
+            return self._readings(
+                database, machine, "newest", ["measurements_newest"]
+            )
         lo = min(max(start or FIRST_DAY, FIRST_DAY), LAST_DAY)
-        hi = min(max(end or LAST_DAY, FIRST_DAY), LAST_DAY).replace(microsecond=0) + datetime.timedelta(seconds=1)
-        return self._readings(database, machine, "period", ["measurements_newest", "measurements_between"], (lo, hi))
+        hi = min(max(end or LAST_DAY, FIRST_DAY), LAST_DAY).replace(
+            microsecond=0
+        ) + datetime.timedelta(seconds=1)
+        return self._readings(
+            database,
+            machine,
+            "period",
+            ["measurements_newest", "measurements_between"],
+            (lo, hi),
+        )
 
-    def _readings(self, database: str, machine: Machine, kind: str, names: List[str], limits: tuple = ()) -> List[Reading]:
+    def _readings(  # noqa: PLR0913
+        self,
+        database: str,
+        machine: Machine,
+        kind: str,
+        names: List[str],
+        limits: tuple = (),
+    ) -> List[Reading]:
         key = (database, machine.no, kind)
         hit = self._fresh(key)
         if hit is not None and hit[0] == limits:
@@ -336,9 +466,16 @@ class SqlSource:
         points = self._run(database, "points", (machine.no,))
         meas: Dict[int, dict] = {}
         for name in names:
-            for r in self._run(database, name, (machine.no,) + (limits if name == "measurements_between" else ())):
+            for r in self._run(
+                database,
+                name,
+                (machine.no,)
+                + (limits if name == "measurements_between" else ()),
+            ):
                 meas.setdefault(int(r["point_id"]), {}).setdefault(
-                    (r.get("assignment"), r.get("tech_name"), r["measured_at"]), r)
+                    (r.get("assignment"), r.get("tech_name"), r["measured_at"]),
+                    r,
+                )
         user = self._user_values(database)
         extra: Dict[int, list] = {}
         if any(int(p["point_id"]) in user for p in points):
@@ -350,30 +487,68 @@ class SqlSource:
             if int(p["point_id"]) in user:
                 label, unit = user[int(p["point_id"])]
                 for r in extra.get(int(p["point_id"]), []):
-                    rows.append(Reading(str(p["point_no"]), str(p["point_name"] or ""), label,
-                                        float(r["value"]), unit, r["measured_at"]))
+                    rows.append(
+                        Reading(
+                            str(p["point_no"]),
+                            str(p["point_name"] or ""),
+                            label,
+                            float(r["value"]),
+                            unit,
+                            r["measured_at"],
+                        )
+                    )
                     got = True
             for r in meas.get(int(p["point_id"]), {}).values():
-                fields, vals = read_record(r["symcache"], str(r.get("tech_name") or ""))
-                setup = str(r.get("tech_name") or "").strip() or f"测量技术 {r['assignment']}"
+                fields, vals = read_record(
+                    r["symcache"], str(r.get("tech_name") or "")
+                )
+                setup = (
+                    str(r.get("tech_name") or "").strip()
+                    or f"测量技术 {r['assignment']}"
+                )
                 for vkey, label, unit in fields:
-                    rows.append(Reading(str(p["point_no"]), str(p["point_name"] or ""), label,
-                                        vals.get(vkey), unit, r["measured_at"], setup=setup))
+                    rows.append(
+                        Reading(
+                            str(p["point_no"]),
+                            str(p["point_name"] or ""),
+                            label,
+                            vals.get(vkey),
+                            unit,
+                            r["measured_at"],
+                            setup=setup,
+                        )
+                    )
                     got = True
             if not got:
-                rows.append(Reading(str(p["point_no"]), str(p["point_name"] or ""), "", None, "", None))
+                rows.append(
+                    Reading(
+                        str(p["point_no"]),
+                        str(p["point_name"] or ""),
+                        "",
+                        None,
+                        "",
+                        None,
+                    )
+                )
         self._keep(key, (limits, rows))
         return list(rows)
 
     def check(self, database: str) -> List[str]:
         lines = []
-        ver = self._connect(database).cursor().execute("SELECT @@VERSION").fetchone()[0]
+        ver = (
+            self._connect(database)
+            .cursor()
+            .execute("SELECT @@VERSION")
+            .fetchone()[0]
+        )
         lines.append("连接成功：" + ver.splitlines()[0])
         for name in ("databases", "machines"):
             try:
-                rows = self._run("master" if name == "databases" else database, name)
+                rows = self._run(
+                    "master" if name == "databases" else database, name
+                )
                 lines.append(f"{name}：{len(rows)} 行")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 lines.append(f"{name}：出错 {e}")
         return lines
 
@@ -382,17 +557,24 @@ class SqlSource:
             for c in self._conns.values():
                 try:
                     c.close()
-                except Exception:
+                except Exception:  # noqa: BLE001, S110
                     pass
             self._conns.clear()
 
 
 def test_connection(settings: Settings) -> List[str]:
     try:
-        import pyodbc
+        import pyodbc  # noqa: F401
     except ImportError:
-        raise RuntimeError("本机缺少数据库组件（pyodbc），请重新安装软件") from None
-    src = SqlSource(settings, {"databases": "SELECT name FROM sys.databases WHERE database_id > 4 ORDER BY name"})
+        raise RuntimeError(
+            "本机缺少数据库组件（pyodbc），请重新安装软件"
+        ) from None
+    src = SqlSource(
+        settings,
+        {
+            "databases": "SELECT name FROM sys.databases WHERE database_id > 4 ORDER BY name"
+        },
+    )
     try:
         return [r["name"] for r in src._run("master", "databases")]
     except DbError as e:
@@ -412,8 +594,12 @@ def scan_local() -> List[str]:
     out = []
     for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
         try:
-            k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Microsoft SQL Server\Instance Names\SQL",
-                               0, winreg.KEY_READ | view)
+            k = winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"SOFTWARE\Microsoft\Microsoft SQL Server\Instance Names\SQL",
+                0,
+                winreg.KEY_READ | view,
+            )
         except OSError:
             continue
         i = 0

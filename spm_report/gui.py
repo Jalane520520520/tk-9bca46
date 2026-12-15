@@ -34,7 +34,9 @@ class App:
         btns.grid(row=2, column=0, columnspan=2, pady=(10, 4))
         self.go = ttk.Button(btns, text="生成报告", command=self.make)
         self.go.grid(row=0, column=0, padx=4)
-        ttk.Button(btns, text="打开文件夹", command=self.open_folder).grid(row=0, column=1, padx=4)
+        ttk.Button(btns, text="打开文件夹", command=self.open_folder).grid(
+            row=0, column=1, padx=4
+        )
         self.status = ttk.Label(frm, text="", width=46, wraplength=340)
         self.status.grid(row=3, column=0, columnspan=2, sticky="w")
         if getattr(self.source, "is_mock", False):
@@ -47,7 +49,7 @@ class App:
     def load_databases(self):
         try:
             dbs = self.source.list_databases()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             self.say(f"连不上数据库：{e}")
             return
         self.db["values"] = dbs
@@ -58,7 +60,7 @@ class App:
     def load_machines(self):
         try:
             self.machines = self.source.list_machines(self.db.get())
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             self.say(f"读设备列表出错：{e}")
             return
         self.machine["values"] = [f"{m.no}  {m.name}" for m in self.machines]
@@ -73,8 +75,13 @@ class App:
             self.say("先选一台设备")
             return
         try:
-            path = generate(self.source, self.db.get(), self.machines[i].no, self.settings.output_dir)
-        except Exception as e:
+            path = generate(
+                self.source,
+                self.db.get(),
+                self.machines[i].no,
+                self.settings.output_dir,
+            )
+        except Exception as e:  # noqa: BLE001
             self.say(f"生成失败：{e}")
             return
         self.last_file = path
@@ -95,7 +102,7 @@ def main(argv=None):
     app = App(root)
     if "--selftest" in argv:
         app.make()
-        print("selftest:", app.status.cget("text"))
+        print("selftest:", app.status.cget("text"))  # noqa: T201
         root.after(300, root.destroy)
     root.mainloop()
     app.source.close()

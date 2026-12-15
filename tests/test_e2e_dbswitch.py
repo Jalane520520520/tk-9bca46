@@ -7,8 +7,8 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, ui_settings, web  # noqa: E402
-from spm_report.sources import mock as mock_source  # noqa: E402
+from spm_report import auth, ui_settings, web
+from spm_report.sources import mock as mock_source
 
 try:
     from playwright.sync_api import sync_playwright
@@ -38,8 +38,10 @@ class DbSwitchE2E(unittest.TestCase):
         self.pw = sync_playwright().start()
         self.addCleanup(self.pw.stop)
         try:
-            self.browser = self.pw.chromium.launch(channel="chrome", headless=True)
-        except Exception as e:
+            self.browser = self.pw.chromium.launch(
+                channel="chrome", headless=True
+            )
+        except Exception as e:  # noqa: BLE001
             self.skipTest(f"没有 Chrome：{e}")
         self.addCleanup(self.browser.close)
         self.p = self.browser.new_page()
@@ -49,8 +51,12 @@ class DbSwitchE2E(unittest.TestCase):
         self.p.fill("input[name=password]", "pw-123456")
         self.p.keyboard.press("Enter")
         self.p.wait_for_selector("#gobtn")
-        self.p.wait_for_function("document.getElementById('pages').textContent.includes('共 2 页')")
-        self.p.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
+        self.p.wait_for_function(
+            "document.getElementById('pages').textContent.includes('共 2 页')"
+        )
+        self.p.evaluate(
+            "document.querySelectorAll('details').forEach(d => d.open = true)"
+        )
 
     def _docx(self):
         return list(self.d.glob("*.docx"))
@@ -62,22 +68,29 @@ class DbSwitchE2E(unittest.TestCase):
         def slow(src, db, form, role):
             time.sleep(2)
             return self.real_section(src, db, form, role)
+
         web._db_section = slow
         self.p.select_option("#dbsel", "BONM")
         self.p.wait_for_timeout(800)
         self.assertTrue(self._disabled())
         self.p.evaluate("document.getElementById('gobtn').click()")
-        self.p.wait_for_function("document.getElementById('pages').textContent.includes('没有设备')")
+        self.p.wait_for_function(
+            "document.getElementById('pages').textContent.includes('没有设备')"
+        )
         self.assertEqual(self._docx(), [])
 
     def _fail_refresh(self):
         self.p.route("**/devices", lambda r: r.abort())
         self.p.select_option("#dbsel", "BONM")
-        self.p.wait_for_function("document.getElementById('pages').textContent.includes('无法读取设备列表')")
+        self.p.wait_for_function(
+            "document.getElementById('pages').textContent.includes('无法读取设备列表')"
+        )
 
     def test_failed_refresh_cannot_generate(self):
         self._fail_refresh()
-        self.assertEqual(self.p.locator("input[name=machine]:checked").count(), 0)
+        self.assertEqual(
+            self.p.locator("input[name=machine]:checked").count(), 0
+        )
         self.assertTrue(self._disabled())
         self.p.wait_for_timeout(1000)
         self.assertIn("无法读取设备列表", self.p.inner_text("#pages"))
@@ -88,13 +101,17 @@ class DbSwitchE2E(unittest.TestCase):
         self.p.unroute("**/devices")
         self.p.select_option("#dbsel", "CNTV")
         self.p.wait_for_function("!document.getElementById('gobtn').disabled")
-        self.p.wait_for_function("document.getElementById('pages').textContent.includes('共 2 页')")
+        self.p.wait_for_function(
+            "document.getElementById('pages').textContent.includes('共 2 页')"
+        )
 
     def test_confirm_button_retries_same_db_after_failure(self):
         self._fail_refresh()
         self.p.unroute("**/devices")
         self.p.click("#dbgo")
-        self.p.wait_for_function("document.getElementById('pages').textContent.includes('没有设备')")
+        self.p.wait_for_function(
+            "document.getElementById('pages').textContent.includes('没有设备')"
+        )
         self.assertNotIn("无法读取设备列表", self.p.inner_text("#pages"))
 
     def test_restored_page_does_not_keep_button_disabled(self):
@@ -107,20 +124,28 @@ class DbSwitchE2E(unittest.TestCase):
 
     def test_header_follows_selected_db(self):
         self.p.select_option("#dbsel", "BONM")
-        self.p.wait_for_function("document.querySelectorAll('input[name=machine]').length === 0")
+        self.p.wait_for_function(
+            "document.querySelectorAll('input[name=machine]').length === 0"
+        )
         self.assertEqual(self.p.inner_text("#dbname"), "BONM")
 
     def test_empty_db_explains_itself_and_cannot_generate(self):
         self.p.select_option("#dbsel", "BONM")
-        self.p.wait_for_function("document.getElementById('pages').textContent.includes('没有设备')")
+        self.p.wait_for_function(
+            "document.getElementById('pages').textContent.includes('没有设备')"
+        )
         self.assertTrue(self._disabled())
         self.assertIn("没有设备", self.p.inner_text("#preview"))
 
     def test_switch_back_still_generates(self):
         self.p.select_option("#dbsel", "BONM")
-        self.p.wait_for_function("document.querySelectorAll('input[name=machine]').length === 0")
+        self.p.wait_for_function(
+            "document.querySelectorAll('input[name=machine]').length === 0"
+        )
         self.p.select_option("#dbsel", "CNTV")
-        self.p.wait_for_function("document.getElementById('pages').textContent.includes('共 2 页')")
+        self.p.wait_for_function(
+            "document.getElementById('pages').textContent.includes('共 2 页')"
+        )
         self.p.click("#gobtn")
         self.p.wait_for_selector(".done")
         self.assertIn("已生成 2 台", self.p.inner_text(".done"))

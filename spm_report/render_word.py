@@ -40,11 +40,16 @@ def shade(cell, color):
     tcPr.append(sh)
 
 
-def setcell(cell, text, bold=False, size=9, align="center", font="宋体", color=None):
+def setcell(  # noqa: PLR0913
+    cell, text, bold=False, size=9, align="center", font="宋体", color=None
+):
     cell.text = ""
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
     p = cell.paragraphs[0]
-    p.alignment = {"left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER}[align]
+    p.alignment = {
+        "left": WD_ALIGN_PARAGRAPH.LEFT,
+        "center": WD_ALIGN_PARAGRAPH.CENTER,
+    }[align]
     if text:
         r = p.add_run(text)
         r.bold = bold
@@ -120,7 +125,7 @@ def grid(table, widths_cm):
             cell.width = Cm(w)
 
 
-def small(p, text, size=8, color=GREY, font="宋体"):
+def small(p, text, size=8, color=GREY, font="宋体"):  # noqa: PLR0913
     r = p.add_run(text)
     r.font.size = Pt(size)
     r.font.color.rgb = color
@@ -145,7 +150,10 @@ def picture_folder(folder: Path, db: str) -> Path:
 
 def find_picture(folder: Path, machine_no: str, db: str = "") -> Optional[Path]:
     # 先找本库自己的图；没有就用原来放在图片文件夹里的那张（旧版也读它），所以各库一开始都有今天的图
-    for where, name in [(picture_folder(folder, db), _safe(machine_no)), (folder, machine_no)]:
+    for where, name in [
+        (picture_folder(folder, db), _safe(machine_no)),
+        (folder, machine_no),
+    ]:
         for ext in PICTURE_EXTS:
             f = where / f"{name}{ext}"
             if f.exists():
@@ -156,31 +164,43 @@ def find_picture(folder: Path, machine_no: str, db: str = "") -> Optional[Path]:
 def upright_picture(path: Path) -> Optional[bytes]:
     try:
         from PIL import Image, ImageOps
+
         with Image.open(path) as im:
             if im.getexif().get(0x0112, 1) in (0, 1):
                 return None
             kind = im.format if im.format in ("JPEG", "PNG") else "PNG"
             out = io.BytesIO()
-            ImageOps.exif_transpose(im).save(out, kind, **({"quality": 95} if kind == "JPEG" else {}))
+            ImageOps.exif_transpose(im).save(
+                out, kind, **({"quality": 95} if kind == "JPEG" else {})
+            )
             return out.getvalue()
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
 
 
-def save_picture(folder: Path, db: str, machine_no: str, ext: str, data: bytes) -> Path:
+def save_picture(  # noqa: PLR0913
+    folder: Path, db: str, machine_no: str, ext: str, data: bytes
+) -> Path:
     where = picture_folder(folder, db)
     where.mkdir(parents=True, exist_ok=True)
     for old_ext in PICTURE_EXTS:
         (where / f"{_safe(machine_no)}{old_ext}").unlink(missing_ok=True)
     out = where / f"{_safe(machine_no)}{ext}"
+    # nosemgrep: state-file-written-in-place
     out.write_bytes(data)
     return out
 
 
-def build(machine: Machine, rows: List[Reading], cfg: ReportConfig, out_path: Path,
-          demo: bool = False, page2_images: Optional[List[Optional[Path]]] = None,
-          now: Optional[datetime.datetime] = None) -> Path:
-    now = now or datetime.datetime.now()
+def build(  # noqa: PLR0913
+    machine: Machine,
+    rows: List[Reading],
+    cfg: ReportConfig,
+    out_path: Path,
+    demo: bool = False,
+    page2_images: Optional[List[Optional[Path]]] = None,
+    now: Optional[datetime.datetime] = None,
+) -> Path:
+    now = now or datetime.datetime.now()  # noqa: TID251
     doc = Document()
     n = doc.styles["Normal"]
     n.font.name = "宋体"
@@ -220,8 +240,13 @@ def build(machine: Machine, rows: List[Reading], cfg: ReportConfig, out_path: Pa
 
     info = doc.add_paragraph()
     info.paragraph_format.space_after = Pt(2)
-    for i, t in enumerate([f"设备编号：{machine.no}", f"设备名称：{machine.name}",
-                           "打印时间：" + now.strftime("%Y-%m-%d %H:%M")]):
+    for i, t in enumerate(
+        [
+            f"设备编号：{machine.no}",
+            f"设备名称：{machine.name}",
+            "打印时间：" + now.strftime("%Y-%m-%d %H:%M"),
+        ]
+    ):
         r = info.add_run(t + ("\n" if i < 2 else ""))
         r.font.size = Pt(9)
         ea(r, "宋体")
@@ -243,8 +268,12 @@ def build(machine: Machine, rows: List[Reading], cfg: ReportConfig, out_path: Pa
     if pic:
         p.add_run().add_picture(str(pic), width=Cm(16))
     else:
-        small(p, f"［测点示意图：把 {machine.no}.png 放进 pictures 文件夹，或在 Word 里直接插入］",
-              size=10, color=LIGHT)
+        small(
+            p,
+            f"［测点示意图：把 {machine.no}.png 放进 pictures 文件夹，或在 Word 里直接插入］",
+            size=10,
+            color=LIGHT,
+        )
         row_height(box.rows[0], 2600)
     grid(box, [17.4])
     c1 = box.rows[1].cells[0]
@@ -266,7 +295,14 @@ def build(machine: Machine, rows: List[Reading], cfg: ReportConfig, out_path: Pa
     start = None
     for i, r in enumerate(rows):
         cells = tb.add_row().cells
-        vals = [r.point_no, r.point_name, r.technique, fmt_value(r.value), r.unit, fmt_time(r.measured_at)]
+        vals = [
+            r.point_no,
+            r.point_name,
+            r.technique,
+            fmt_value(r.value),
+            r.unit,
+            fmt_time(r.measured_at),
+        ]
         for j, v in enumerate(vals):
             setcell(cells[j], v, size=9)
             cells[j].width = Cm(widths[j])
@@ -280,20 +316,28 @@ def build(machine: Machine, rows: List[Reading], cfg: ReportConfig, out_path: Pa
     if not rows:
         cells = tb.add_row().cells
         merged = cells[0].merge(cells[-1])
-        setcell(merged, "（数据库里没有这台设备的测量结果）", size=9, color=LIGHT)
+        setcell(
+            merged, "（数据库里没有这台设备的测量结果）", size=9, color=LIGHT
+        )
 
     grid(tb, widths)
 
     note = doc.add_paragraph()
     note.paragraph_format.space_before = Pt(3)
-    text = cfg.note or "注：表中为每个测点每种测量技术的最新一次测量结果，由程序自动读取数据库生成。"
+    text = (
+        cfg.note
+        or "注：表中为每个测点每种测量技术的最新一次测量结果，由程序自动读取数据库生成。"
+    )
     if demo:
         text = "【演示数据】" + text
     small(note, text, color=LIGHT)
 
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
     labels = [x + "：" for x in cfg.ending]
-    pairs = [(labels[i], labels[i + 1] if i + 1 < len(labels) else "") for i in range(0, len(labels), 2)]
+    pairs = [
+        (labels[i], labels[i + 1] if i + 1 < len(labels) else "")
+        for i in range(0, len(labels), 2)
+    ]
     cb = doc.add_table(rows=len(pairs), cols=2)
     cb.style = "Table Grid"
     cb.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -307,11 +351,13 @@ def build(machine: Machine, rows: List[Reading], cfg: ReportConfig, out_path: Pa
         sig = doc.add_paragraph()
         sig.paragraph_format.space_before = Pt(8)
         for i, line in enumerate(cfg.signatures):
-            r = sig.add_run(line + "：__________________" + ("\n" if i % 2 else "　　"))
+            r = sig.add_run(
+                line + "：__________________" + ("\n" if i % 2 else "　　")
+            )
             r.font.size = Pt(9.5)
             ea(r, "宋体")
 
-    if cfg.page2:
+    if cfg.page2:  # noqa: PLR1702
         doc.add_page_break()
         p2 = doc.add_paragraph()
         r2 = p2.add_run("频谱与时域波形（最新一次）")
@@ -331,7 +377,14 @@ def build(machine: Machine, rows: List[Reading], cfg: ReportConfig, out_path: Pa
                 if img and Path(img).exists():
                     p.add_run().add_picture(str(img), width=Cm(8.2))
                 else:
-                    small(p, "［" + cfg.page2_labels[k % len(cfg.page2_labels)] + "］", size=9, color=LIGHT)
+                    small(
+                        p,
+                        "［"
+                        + cfg.page2_labels[k % len(cfg.page2_labels)]
+                        + "］",
+                        size=9,
+                        color=LIGHT,
+                    )
                 k += 1
             row_height(g.rows[i], 3600)
         grid(g, [8.7, 8.7])
@@ -341,7 +394,9 @@ def build(machine: Machine, rows: List[Reading], cfg: ReportConfig, out_path: Pa
     return out_path
 
 
-def default_name(machine: Machine, now: Optional[datetime.datetime] = None) -> str:
-    now = now or datetime.datetime.now()
+def default_name(
+    machine: Machine, now: Optional[datetime.datetime] = None
+) -> str:
+    now = now or datetime.datetime.now()  # noqa: TID251
     safe = "".join(ch if ch not in '\\/:*?"<>|' else "_" for ch in machine.no)
     return f"报告_{safe}_{now.strftime('%Y%m%d-%H%M')}.docx"

@@ -1,43 +1,55 @@
-from pathlib import Path
 import sys
 
 HORZRES, VERTRES = 8, 10
 
 
-def print_pdf(path, printer='', output_file=None):
-    if not sys.platform.startswith('win'):
-        return False, '请在 Windows 上打印'
+def print_pdf(path, printer="", output_file=None):
+    if not sys.platform.startswith("win"):
+        return False, "请在 Windows 上打印"
     import pypdfium2 as pdfium
     import win32print
     import win32ui
     from PIL import ImageWin
+
     dc = None
     started = False
-    try:
+    try:  # noqa: PLR1702
         printer = printer or win32print.GetDefaultPrinter()
-        dc = win32ui.CreateDC();dc.CreatePrinterDC(printer)
+        dc = win32ui.CreateDC()
+        dc.CreatePrinterDC(printer)
         width, height = dc.GetDeviceCaps(HORZRES), dc.GetDeviceCaps(VERTRES)
-        dc.StartDoc('振动测量报告', str(output_file) if output_file else None);started=True
+        dc.StartDoc("振动测量报告", str(output_file) if output_file else None)
+        started = True
         with pdfium.PdfDocument(str(path)) as pdf:
             for page in pdf:
-                bitmap = page.render(scale=200/72)
+                bitmap = page.render(scale=200 / 72)
                 try:
-                    image = bitmap.to_pil().convert('RGB')
+                    image = bitmap.to_pil().convert("RGB")
                     try:
-                        w,h=image.size;scale=min(width/w,height/h)
-                        pw,ph=round(w*scale),round(h*scale)
-                        x,y=(width-pw)//2,(height-ph)//2
-                        dc.StartPage();ImageWin.Dib(image).draw(dc.GetHandleOutput(),(x,y,x+pw,y+ph));dc.EndPage()
-                    finally:image.close()
+                        w, h = image.size
+                        scale = min(width / w, height / h)
+                        pw, ph = round(w * scale), round(h * scale)
+                        x, y = (width - pw) // 2, (height - ph) // 2
+                        dc.StartPage()
+                        ImageWin.Dib(image).draw(
+                            dc.GetHandleOutput(), (x, y, x + pw, y + ph)
+                        )
+                        dc.EndPage()
+                    finally:
+                        image.close()
                 finally:
                     bitmap.close()
                     page.close()
-        dc.EndDoc();started=False
-        return True,''
-    except Exception:
+        dc.EndDoc()
+        started = False
+        return True, ""
+    except Exception:  # noqa: BLE001
         if dc and started:
-            try:dc.AbortDoc()
-            except Exception:pass
-        return False,'打印未完成，请检查打印机'
+            try:
+                dc.AbortDoc()
+            except Exception:  # noqa: BLE001, S110
+                pass
+        return False, "打印未完成，请检查打印机"
     finally:
-        if dc:dc.DeleteDC()
+        if dc:
+            dc.DeleteDC()

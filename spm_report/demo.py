@@ -12,9 +12,19 @@ DEMO_ITEMS = ["HDm", "HDc", "速度 RMS", "HDrp"]
 DEMO_LIMITS = {"速度 RMS": {"正常": 2.8, "预警": 4.5, "停机": 7.1}}
 DEMO_TITLE = "演示报告（测试文字，非真实数据）"
 _VALUES = {
-    "A": [(12, 8, 1.62, 18), (15, 9, 4.80, 21), (11, 7, 2.15, 17), (14, 10, 5.20, 24)],
+    "A": [
+        (12, 8, 1.62, 18),
+        (15, 9, 4.80, 21),
+        (11, 7, 2.15, 17),
+        (14, 10, 5.20, 24),
+    ],
     "B": [(10, 6, 1.10, 15), (13, 8, 6.30, 20), None, (12, 9, 2.40, 19)],
-    "C": [(9, 5, 0.95, 14), (11, 7, 1.88, 16), (16, 11, 2.60, 22), (10, 6, 1.40, 15)],
+    "C": [
+        (9, 5, 0.95, 14),
+        (11, 7, 1.88, 16),
+        (16, 11, 2.60, 22),
+        (10, 6, 1.40, 15),
+    ],
 }
 
 
@@ -29,13 +39,28 @@ def demo_devices(now: datetime.datetime) -> List[Tuple[Machine, List[Reading]]]:
             if vals is None:
                 rd.append(Reading(no, name, "", None, "", None))
                 continue
-            for (label, unit), v in zip((("HDm", "HDn"), ("HDc", "HDn"), ("速度 RMS", "mm/sec"), ("HDrp", "dB")), vals):
+            for (label, unit), v in zip(
+                (
+                    ("HDm", "HDn"),
+                    ("HDc", "HDn"),
+                    ("速度 RMS", "mm/sec"),
+                    ("HDrp", "dB"),
+                ),
+                vals,
+            ):
                 rd.append(Reading(no, name, label, float(v), unit, t))
         out.append((m, rd))
     return out
 
 
 def build_demo(out_path: Path, now: datetime.datetime = None) -> Path:
-    now = now or datetime.datetime.now()
-    return build_report(demo_devices(now), load_report(), out_path, items=DEMO_ITEMS, now=now,
-                        title=DEMO_TITLE, thresholds=DEMO_LIMITS)
+    now = now or datetime.datetime.now()  # noqa: TID251
+    return build_report(
+        demo_devices(now),
+        load_report(),
+        out_path,
+        items=DEMO_ITEMS,
+        now=now,
+        title=DEMO_TITLE,
+        thresholds=DEMO_LIMITS,
+    )

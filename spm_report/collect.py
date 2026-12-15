@@ -15,7 +15,9 @@ def latest_only(readings: List[Reading]) -> List[Reading]:
         if key not in best:
             order.append(key)
             best[key] = r
-        elif (r.measured_at or datetime.min) > (best[key].measured_at or datetime.min):
+        elif (r.measured_at or datetime.min) > (
+            best[key].measured_at or datetime.min
+        ):
             best[key] = r
     return [best[k] for k in order]
 
@@ -25,12 +27,23 @@ def table_rows(readings: List[Reading], cfg: ReportConfig) -> List[Reading]:
     if not cfg.techniques:
         return sorted(rows, key=lambda r: r.point_no)
     rank = {name: i for i, name in enumerate(cfg.techniques)}
-    picked = sorted((r for r in rows if r.technique in rank),
-                    key=lambda r: (r.point_no, rank[r.technique]))
+    picked = sorted(
+        (r for r in rows if r.technique in rank),
+        key=lambda r: (r.point_no, rank[r.technique]),
+    )
     out = []
     for r in picked:
         label, unit = cfg.techniques[r.technique]
-        out.append(Reading(r.point_no, r.point_name, label, r.value, unit or r.unit, r.measured_at))
+        out.append(
+            Reading(
+                r.point_no,
+                r.point_name,
+                label,
+                r.value,
+                unit or r.unit,
+                r.measured_at,
+            )
+        )
     return out
 
 

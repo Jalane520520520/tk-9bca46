@@ -7,14 +7,18 @@ from typing import Union
 _LOCK = threading.Lock()
 
 
-def write_atomic(path: Union[str, Path], data: Union[str, bytes], encoding: str = "utf-8") -> None:
+def write_atomic(
+    path: Union[str, Path], data: Union[str, bytes], encoding: str = "utf-8"
+) -> None:
     path = Path(path)
     tmp = path.with_name(path.name + ".tmp")
-    with _LOCK:
+    with _LOCK:  # noqa: PLR1702
         try:
             if isinstance(data, bytes):
+                # nosemgrep: state-file-written-in-place
                 f = open(tmp, "wb")
             else:
+                # nosemgrep: state-file-written-in-place
                 f = open(tmp, "w", encoding=encoding)
             with f:
                 f.write(data)

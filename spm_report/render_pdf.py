@@ -1,125 +1,240 @@
 from __future__ import annotations
+
 import datetime
 import io
 import os
 from pathlib import Path
-from reportlab.pdfgen import canvas
+
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen import canvas
+
 from spm_report import render_report as rr
 from spm_report.render_word import find_picture, upright_picture
 
 CM = 72 / 2.54
-FONT = 'SPM-CJK'
+FONT = "SPM-CJK"
 
 
 def register_font():
     if FONT in pdfmetrics.getRegisteredFontNames():
         return FONT
-    win = Path(os.environ.get('WINDIR', r'C:\Windows')) / 'Fonts'
-    candidates = [win/'simsun.ttc', win/'msyh.ttc',
-                  Path('/System/Library/Fonts/Supplemental/Arial Unicode.ttf'),
-                  Path('/Library/Fonts/Arial Unicode.ttf')]
+    win = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+    candidates = [
+        win / "simsun.ttc",
+        win / "msyh.ttc",
+        Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),
+        Path("/Library/Fonts/Arial Unicode.ttf"),
+    ]
     for path in candidates:
         if path.is_file():
             try:
                 pdfmetrics.registerFont(TTFont(FONT, str(path), subfontIndex=0))
                 return FONT
-            except Exception:
+            except Exception:  # noqa: BLE001, S112
                 continue
-    raise RuntimeError('找不到可用的中文字体')
+    raise RuntimeError("找不到可用的中文字体")
 
 
-def build_pdf(devices, cfg, out_path, items=tuple(rr.DEFAULT_ITEMS), now=None,
-              decimals=2, title=None, thresholds=None, every=False, trial=False):
+def build_pdf(  # noqa: PLR0913
+    devices,
+    cfg,
+    out_path,
+    items=tuple(rr.DEFAULT_ITEMS),
+    now=None,
+    decimals=2,
+    title=None,
+    thresholds=None,
+    every=False,
+    trial=False,
+):
     font = register_font()
-    now = now or datetime.datetime.now()
+    now = now or datetime.datetime.now()  # noqa: TID251
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out_path.with_name(out_path.name + '.partial')
-    c = canvas.Canvas(str(tmp), pagesize=(21*CM, 29.7*CM))
+    tmp = out_path.with_name(out_path.name + ".partial")
+    c = canvas.Canvas(str(tmp), pagesize=(21 * CM, 29.7 * CM))
     c.setTitle(cfg.title if title is None else title)
     page_no = 0
 
-    def text(top, left, value, size=9, center=False, color=None):
+    def text(top, left, value, size=9, center=False, color=None):  # noqa: PLR0913
         c.setFont(font, size)
         c.setFillColorRGB(*(color or (0, 0, 0)))
         draw = c.drawCentredString if center else c.drawString
-        draw(left*CM, (29.7-top)*CM-size*.82, value)
+        draw(left * CM, (29.7 - top) * CM - size * 0.82, value)
 
     def header():
         nonlocal page_no
         page_no += 1
-        for y, value in [(0.93, f'第 {page_no} 页'), (1.32, '打印时间：'+now.strftime('%Y-%m-%d %H:%M')),
-                         (1.69, '数据来源：SPM Condmaster Ruby'+(rr.TRIAL_MARK if trial else ''))]:
-            text(y, 1.8, value, 8, color=(.5,.5,.5))
+        for y, value in [
+            (0.93, f"第 {page_no} 页"),
+            (1.32, "打印时间：" + now.strftime("%Y-%m-%d %H:%M")),
+            (
+                1.69,
+                "数据来源：SPM Condmaster Ruby"
+                + (rr.TRIAL_MARK if trial else ""),
+            ),
+        ]:
+            text(y, 1.8, value, 8, color=(0.5, 0.5, 0.5))
 
     def ending():
         for i, line in enumerate(rr.END_LINES):
-            text(25.95+.76*i, 1.8, line, 10.5)
+            text(25.95 + 0.76 * i, 1.8, line, 10.5)
 
-    try:
+    try:  # noqa: PLR1702
         for di, (machine, readings) in enumerate(devices):
             th = rr.th_of(thresholds, machine.no)
-            limits = rr.limit_lines(th, decimals) if th is not None else cfg.limits
+            limits = (
+                rr.limit_lines(th, decimals) if th is not None else cfg.limits
+            )
             rows = rr.table_rows(readings, items, decimals, every, th)
             hs = rr.row_heights(rows)
-            counts, alone = rr.paginate_device(len(rows), len(limits), di==len(devices)-1, heights=hs)
-            dense = len(rows)>30
+            counts, alone = rr.paginate_device(
+                len(rows), len(limits), di == len(devices) - 1, heights=hs
+            )
+            dense = len(rows) > 30
             pitch, first, next_y, _ = rr._GEOM[dense]
-            shown = rows or [['（这台设备没有测量结果）','','','','','']]
+            shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
             k = 0
             for pi, count in enumerate(counts):
                 header()
                 y = next_y
                 if pi == 0:
-                    tsize, tlines = rr.title_lines(cfg.title if title is None else title)
-                    for li, line in enumerate(tlines):text(2.5+li*rr._line_tw(tsize)/567, 10.5, line, tsize, center=True)
+                    tsize, tlines = rr.title_lines(
+                        cfg.title if title is None else title
+                    )
+                    for li, line in enumerate(tlines):
+                        text(
+                            2.5 + li * rr._line_tw(tsize) / 567,
+                            10.5,
+                            line,
+                            tsize,
+                            center=True,
+                        )
                     isize, ilines = rr.info_lines(rr.info_text(machine))
-                    for li, line in enumerate(ilines):text(3.53+li*rr._line_tw(isize)/567, 1.8, line, isize)
-                    box_h = 5.5+.504*max(len(limits)-1,0) if limits else 5.02
-                    c.setStrokeColorRGB(0,0,0);c.setLineWidth(.5)
-                    c.rect(1.8*CM,(29.7-4.1-box_h)*CM,17.4*CM,box_h*CM)
-                    picture = find_picture(cfg.picture_dir, machine.no, machine.db)
+                    for li, line in enumerate(ilines):
+                        text(
+                            3.53 + li * rr._line_tw(isize) / 567,
+                            1.8,
+                            line,
+                            isize,
+                        )
+                    box_h = (
+                        5.5 + 0.504 * max(len(limits) - 1, 0)
+                        if limits
+                        else 5.02
+                    )
+                    c.setStrokeColorRGB(0, 0, 0)
+                    c.setLineWidth(0.5)
+                    c.rect(
+                        1.8 * CM,
+                        (29.7 - 4.1 - box_h) * CM,
+                        17.4 * CM,
+                        box_h * CM,
+                    )
+                    picture = find_picture(
+                        cfg.picture_dir, machine.no, machine.db
+                    )
                     if picture:
                         try:
                             upright = upright_picture(picture)
-                            image = ImageReader(io.BytesIO(upright) if upright else str(picture));iw,ih = image.getSize()
-                            w = min(rr.BOX_W, rr.BOX_H*iw/ih);h=w*ih/iw
-                            c.drawImage(image,(1.8+(17.4-w)/2)*CM,(29.7-4.1-(rr.BOX_H+h)/2)*CM,
-                                        width=w*CM,height=h*CM,mask='auto')
-                        except Exception:
-                            text(4.1+2.33,10.5,f'［测点图 {picture.name} 无法读取，请重新上传］',10,True,(.65,.65,.65))
+                            image = ImageReader(
+                                io.BytesIO(upright) if upright else str(picture)
+                            )
+                            iw, ih = image.getSize()
+                            w = min(rr.BOX_W, rr.BOX_H * iw / ih)
+                            h = w * ih / iw
+                            c.drawImage(
+                                image,
+                                (1.8 + (17.4 - w) / 2) * CM,
+                                (29.7 - 4.1 - (rr.BOX_H + h) / 2) * CM,
+                                width=w * CM,
+                                height=h * CM,
+                                mask="auto",
+                            )
+                        except Exception:  # noqa: BLE001
+                            text(
+                                4.1 + 2.33,
+                                10.5,
+                                f"［测点图 {picture.name} 无法读取，请重新上传］",
+                                10,
+                                True,
+                                (0.65, 0.65, 0.65),
+                            )
                     else:
-                        text(4.1+2.33,10.5,'［测点图位置］',10,True,(.65,.65,.65))
-                    for li, line in enumerate(limits):text(4.1+5.07+.504*li,10.5,line,11,True)
-                    y = first+.504*len(limits)
-                    for j,col in enumerate(rr.COLS):text(y-.66,1.8+.19+sum(rr.WIDTHS[:j]),col,10)
-                    c.line(1.8*CM,(29.7-y+.27)*CM,19.2*CM,(29.7-y+.27)*CM)
-                for ri,row in enumerate(shown[k:k+count]):
-                    h = hs[k+ri] if rows else pitch
-                    mid = y-pitch/2+h/2
-                    for j,value in enumerate(row):
-                        size = rr.ROW_SIZE[dense]-(1 if j==1 else 0)
-                        lines = rr.wrap_text(value,rr.WIDTHS[j],size) if rows else [value]
-                        step = rr._line_tw(size)/567
-                        for li,line in enumerate(lines):
-                            top=mid-.16+(li-(len(lines)-1)/2)*step
-                            left=1.8+.19+sum(rr.WIDTHS[:j])
+                        text(
+                            4.1 + 2.33,
+                            10.5,
+                            "［测点图位置］",
+                            10,
+                            True,
+                            (0.65, 0.65, 0.65),
+                        )
+                    for li, line in enumerate(limits):
+                        text(4.1 + 5.07 + 0.504 * li, 10.5, line, 11, True)
+                    y = first + 0.504 * len(limits)
+                    for j, col in enumerate(rr.COLS):
+                        text(y - 0.66, 1.8 + 0.19 + sum(rr.WIDTHS[:j]), col, 10)
+                    c.line(
+                        1.8 * CM,
+                        (29.7 - y + 0.27) * CM,
+                        19.2 * CM,
+                        (29.7 - y + 0.27) * CM,
+                    )
+                for ri, row in enumerate(shown[k : k + count]):
+                    h = hs[k + ri] if rows else pitch
+                    mid = y - pitch / 2 + h / 2
+                    for j, value in enumerate(row):
+                        size = rr.ROW_SIZE[dense] - (1 if j == 1 else 0)
+                        lines = (
+                            rr.wrap_text(value, rr.WIDTHS[j], size)
+                            if rows
+                            else [value]
+                        )
+                        step = rr._line_tw(size) / 567
+                        for li, line in enumerate(lines):
+                            top = (
+                                mid - 0.16 + (li - (len(lines) - 1) / 2) * step
+                            )
+                            left = 1.8 + 0.19 + sum(rr.WIDTHS[:j])
                             if rr.WARN in line:
-                                normal=line.replace(rr.WARN,'').rstrip();text(top,left,normal,size)
-                                x=left*CM+pdfmetrics.stringWidth(normal,font,size)+3;ypt=(29.7-top)*CM
-                                p=c.beginPath();p.moveTo(x,ypt-6);p.lineTo(x+7,ypt-6);p.lineTo(x+3.5,ypt+1);p.close()
-                                c.setFillColorRGB(.96,.65,0);c.drawPath(p,fill=1,stroke=0)
-                            else:text(top,left,line,size)
+                                normal = line.replace(rr.WARN, "").rstrip()
+                                text(top, left, normal, size)
+                                x = (
+                                    left * CM
+                                    + pdfmetrics.stringWidth(normal, font, size)
+                                    + 3
+                                )
+                                ypt = (29.7 - top) * CM
+                                p = c.beginPath()
+                                p.moveTo(x, ypt - 6)
+                                p.lineTo(x + 7, ypt - 6)
+                                p.lineTo(x + 3.5, ypt + 1)
+                                p.close()
+                                c.setFillColorRGB(0.96, 0.65, 0)
+                                c.drawPath(p, fill=1, stroke=0)
+                            else:
+                                text(top, left, line, size)
                     y += h
                 k += count
-                if di==len(devices)-1 and pi==len(counts)-1 and not alone:ending()
+                if (
+                    di == len(devices) - 1
+                    and pi == len(counts) - 1
+                    and not alone
+                ):
+                    ending()
                 c.showPage()
-            if alone:header();ending();c.showPage()
-        if not devices:header();ending();c.showPage()
-        c.save();tmp.replace(out_path)
+            if alone:
+                header()
+                ending()
+                c.showPage()
+        if not devices:
+            header()
+            ending()
+            c.showPage()
+        c.save()
+        tmp.replace(out_path)
     except Exception:
         tmp.unlink(missing_ok=True)
         raise

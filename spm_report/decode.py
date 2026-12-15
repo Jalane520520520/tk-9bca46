@@ -10,6 +10,7 @@
 版本 07（Condmaster 2022.7.2）时间在名称后 106 字节，版本 08（SITEDB 现场）在 115 字节。
 测量类别 = MPKT_TECH.AssType：4 冲击脉冲，0 振动，7 高清包络。技术序号只是测点里的顺序，不代表类别。
 """
+
 from __future__ import annotations
 
 import math
@@ -26,7 +27,14 @@ RPM_AFTER_DATE = 13  # 8 字节时间 + 5 字节标记
 # 按位号从小到大连续排。所以一个数的位置 = 它前面有几个位是 1。
 BITS = {
     SHOCK: {"RPM": 0, "HDm": 19, "HDc": 20},
-    VIBRATION: {"RPM": 0, "位移Rms": 2, "速度Rms": 3, "加速度Rms": 4, "速度峰值": 12, "速度峰峰值": 13},
+    VIBRATION: {
+        "RPM": 0,
+        "位移Rms": 2,
+        "速度Rms": 3,
+        "加速度Rms": 4,
+        "速度峰值": 12,
+        "速度峰峰值": 13,
+    },
     ENVELOPE: {"RPM": 0, "HDrp": 24},
 }
 # 现场记录里见过的位。出现没见过的位时，不能保证它也只占 4 字节，整条不读，不猜。
@@ -44,7 +52,11 @@ def offsets(family: int, marker: bytes) -> Dict[str, int]:
     stored = [bit for bit in range(32) if mask >> bit & 1]
     if not set(stored) <= SEEN.get(family, set()):
         return {}
-    return {name: 4 * stored.index(bit) for name, bit in BITS[family].items() if bit in stored}
+    return {
+        name: 4 * stored.index(bit)
+        for name, bit in BITS[family].items()
+        if bit in stored
+    }
 
 
 class Record(NamedTuple):
@@ -60,11 +72,11 @@ def parse_record(data: bytes) -> Optional[Record]:
     try:
         after_title = DATE_AFTER_TITLE[data[0]]
         p = 6 if data[5] & 0x80 else 10
-        if data[p:p + 2] != AFTER_POINT[data[0]]:
+        if data[p : p + 2] != AFTER_POINT[data[0]]:
             return None
         assignment = struct.unpack_from("<i", data, p + 2)[0]
         family, length = data[p + 6], data[p + 9]
-        if data[p + 7:p + 9] != b"\x01\x01" or not length & 0x80:
+        if data[p + 7 : p + 9] != b"\x01\x01" or not length & 0x80:
             return None
         start = p + 10
         end = start + 2 * (length & 0x7F)
@@ -73,11 +85,20 @@ def parse_record(data: bytes) -> Optional[Record]:
         days = struct.unpack_from("<d", data, date_at)[0]
         if not 30000 < days < 80000:
             return None
-        measured_at = datetime(1899, 12, 30) + timedelta(seconds=round(days * 86400))
+        measured_at = datetime(1899, 12, 30) + timedelta(
+            seconds=round(days * 86400)
+        )
     except (IndexError, KeyError, struct.error, UnicodeDecodeError):
         return None
     rpm_at = date_at + RPM_AFTER_DATE
-    return Record(assignment, family, title, measured_at, data[date_at + 8:rpm_at], rpm_at)
+    return Record(
+        assignment,
+        family,
+        title,
+        measured_at,
+        data[date_at + 8 : rpm_at],
+        rpm_at,
+    )
 
 
 def _f32(b: bytes, offset: int):
@@ -86,14 +107,18 @@ def _f32(b: bytes, offset: int):
     return struct.unpack_from("<f", b, offset)[0]
 
 
-def decode_symcache(data: Union[bytes, str], assignment: Optional[int] = None) -> Dict[str, float]:
+def decode_symcache(
+    data: Union[bytes, str], assignment: Optional[int] = None
+) -> Dict[str, float]:
     if isinstance(data, str):
         try:
             data = bytes.fromhex(data)
         except ValueError:
             return {}
     rec = parse_record(data)
-    if rec is None or (assignment is not None and rec.assignment != int(assignment)):
+    if rec is None or (
+        assignment is not None and rec.assignment != int(assignment)
+    ):
         return {}
     out = {}
     for name, offset in offsets(rec.family, rec.marker).items():

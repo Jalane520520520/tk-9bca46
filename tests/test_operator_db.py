@@ -1,4 +1,5 @@
 """Ticket 30: every operator route works in the database an admin chose, never the first one by name."""
+
 import http.client
 import json
 import tempfile
@@ -14,7 +15,10 @@ from spm_report.model import Machine, Reading
 from spm_report.sources.mock import MockSource
 
 T = datetime(2026, 9, 22, 8, 42, 8)
-VALUE = {"ALPHA": 11, "BRAVO": 77}  # the same machine number M-100 reads differently in each database
+VALUE = {
+    "ALPHA": 11,
+    "BRAVO": 77,
+}  # the same machine number M-100 reads differently in each database
 
 
 class TwoDbSource(MockSource):
@@ -29,10 +33,17 @@ class TwoDbSource(MockSource):
     def list_machines(self, database):
         if database not in self.names:
             return []
-        return [Machine(database[0] + "1", "M-100", "shared number"), Machine(database[0] + "2", database[0] + "-ONLY", "only here")]
+        return [
+            Machine(database[0] + "1", "M-100", "shared number"),
+            Machine(database[0] + "2", database[0] + "-ONLY", "only here"),
+        ]
 
     def readings(self, database, machine):
-        return [Reading(machine.no + "-01", "point", "HDm", VALUE[database], "HDn", T)]
+        return [
+            Reading(
+                machine.no + "-01", "point", "HDm", VALUE[database], "HDn", T
+            )
+        ]
 
 
 class OperatorDbTest(unittest.TestCase):
@@ -41,8 +52,10 @@ class OperatorDbTest(unittest.TestCase):
         auth.USERS_PATH = d / "users.json"
         auth.set_password("admin", "pw-123456", role="admin")
         auth.set_password("op", "pw-123456", role="operator")
-        for obj, name, value in ((ui_settings, "PATH", d / "ui_settings.json"),
-                                 (ui_settings, "REPORT_DB_PATH", d / "report_db.json")):
+        for obj, name, value in (
+            (ui_settings, "PATH", d / "ui_settings.json"),
+            (ui_settings, "REPORT_DB_PATH", d / "report_db.json"),
+        ):
             p = mock.patch.object(obj, name, value, create=True)
             p.start()
             self.addCleanup(p.stop)
@@ -65,29 +78,54 @@ class OperatorDbTest(unittest.TestCase):
         self.addCleanup(self.httpd.shutdown)
 
     def login(self, who):
-        return self.req("POST", "/login", {"user": who, "password": "pw-123456"})[1]
+        return self.req(
+            "POST", "/login", {"user": who, "password": "pw-123456"}
+        )[1]
 
     def req(self, method, path, form=None, cookie=""):
         c = http.client.HTTPConnection("127.0.0.1", self.port)
         body = urllib.parse.urlencode(form or {}, doseq=True)
-        c.request(method, path, body if form is not None else None,
-                  {"Content-Type": "application/x-www-form-urlencoded", "Cookie": cookie})
+        c.request(
+            method,
+            path,
+            body if form is not None else None,
+            {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": cookie,
+            },
+        )
         r = c.getresponse()
-        return r.status, (r.getheader("Set-Cookie") or "").split(";")[0], r.read().decode("utf-8", "replace")
+        return (
+            r.status,
+            (r.getheader("Set-Cookie") or "").split(";")[0],
+            r.read().decode("utf-8", "replace"),
+        )
 
     def admin_picks(self, db):
         self.req("POST", "/devices", {"db": db}, self.admin)
 
     def form(self, db="ALPHA", **kw):
         """What an operator's browser sends. The db is deliberately the wrong one."""
-        return {"db": db, "machine": "M-100", "item": "HDm", "period": "latest", **kw}
+        return {
+            "db": db,
+            "machine": "M-100",
+            "item": "HDm",
+            "period": "latest",
+            **kw,
+        }
 
     def spy_reports(self):
         seen = []
 
         def spy(devices, cfg, out_path, *a, **k):
-            seen.append({m.no: (m.db, [r.value for r in rs]) for m, rs in devices})
-        for target in ("spm_report.render_pdf.build_pdf", "spm_report.web.build_report"):
+            seen.append(
+                {m.no: (m.db, [r.value for r in rs]) for m, rs in devices}
+            )
+
+        for target in (
+            "spm_report.render_pdf.build_pdf",
+            "spm_report.web.build_report",
+        ):
             p = mock.patch(target, spy)
             p.start()
             self.addCleanup(p.stop)
@@ -101,7 +139,9 @@ class OperatorDbTest(unittest.TestCase):
         self.assertIn("name=db value='BRAVO'", page)
         self.assertIn("B-ONLY", page)
         self.assertNotIn("A-ONLY", page)
-        devices = json.loads(self.req("POST", "/devices", {"db": "ALPHA"}, self.op)[2])["devices"]
+        devices = json.loads(
+            self.req("POST", "/devices", {"db": "ALPHA"}, self.op)[2]
+        )["devices"]
         self.assertIn("B-ONLY", devices)
         self.assertNotIn("A-ONLY", devices)
 
@@ -126,22 +166,34 @@ class OperatorDbTest(unittest.TestCase):
         self.admin_picks("BRAVO")
         seen = self.spy_reports()
         self.req("POST", "/generate", self.form(fmt="pdf"), self.op)
-        printed = json.loads(self.req("POST", "/print", self.form(), self.op)[2])
+        printed = json.loads(
+            self.req("POST", "/print", self.form(), self.op)[2]
+        )
         self.assertNotIn("没打印：设备", printed["text"])
         self.assertEqual(seen, [{"M-100": ("BRAVO", [77])}] * 2)
 
     def test_saved_quick_report_uses_the_chosen_database(self):
         self.admin_picks("BRAVO")
         seen = self.spy_reports()
-        card = {"name": "card", "db": "ALPHA", "m": ["M-100"], "items": ["HDm"], "period": "latest"}
+        card = {
+            "name": "card",
+            "db": "ALPHA",
+            "m": ["M-100"],
+            "items": ["HDm"],
+            "period": "latest",
+        }
         self.req("POST", "/quick/save", {"cards": json.dumps([card])}, self.op)
-        got = json.loads(self.req("POST", "/quick/print", {"i": "0"}, self.op)[2])
+        got = json.loads(
+            self.req("POST", "/quick/print", {"i": "0"}, self.op)[2]
+        )
         self.assertTrue(got["ok"], got)
         self.assertEqual(seen, [{"M-100": ("BRAVO", [77])}])
 
     def test_an_old_remembered_form_does_not_pull_the_page_back(self):
         self.admin_picks("ALPHA")
-        self.req("POST", "/preview", self.form(), self.op)  # the operator's last form now says ALPHA
+        self.req(
+            "POST", "/preview", self.form(), self.op
+        )  # the operator's last form now says ALPHA
         self.admin_picks("BRAVO")
         page = self.req("GET", "/", cookie=self.op)[2]
         self.assertIn("name=db value='BRAVO'", page)
@@ -151,14 +203,24 @@ class OperatorDbTest(unittest.TestCase):
         from spm_report.config import ReportConfig
         from spm_report.render_word import save_picture
         from tests.test_per_database import PIXEL
+
         folder = Path(tempfile.mkdtemp())
-        p = mock.patch.object(web, "load_report", lambda *a: ReportConfig(picture_dir=folder, limits=[]))
+        p = mock.patch.object(
+            web,
+            "load_report",
+            lambda *a: ReportConfig(picture_dir=folder, limits=[]),
+        )
         p.start()
         self.addCleanup(p.stop)
         save_picture(folder, "ALPHA", "M-100", ".png", PIXEL)
         self.admin_picks("BRAVO")
-        self.assertEqual(self.req("GET", "/picture?m=M-100&db=ALPHA", cookie=self.op)[0], 404)
-        self.assertEqual(self.req("GET", "/picture?m=M-100&db=ALPHA", cookie=self.admin)[0], 200)
+        self.assertEqual(
+            self.req("GET", "/picture?m=M-100&db=ALPHA", cookie=self.op)[0], 404
+        )
+        self.assertEqual(
+            self.req("GET", "/picture?m=M-100&db=ALPHA", cookie=self.admin)[0],
+            200,
+        )
 
     # --- the choice belongs to the admin and survives a restart ---
 
@@ -169,7 +231,9 @@ class OperatorDbTest(unittest.TestCase):
         self.req("POST", "/generate", self.form(), self.op)
         self.req("POST", "/print", self.form(), self.op)
         self.req("POST", "/preview", self.form(), self.op)
-        self.assertIn("name=db value='BRAVO'", self.req("GET", "/", cookie=self.op)[2])
+        self.assertIn(
+            "name=db value='BRAVO'", self.req("GET", "/", cookie=self.op)[2]
+        )
 
     def test_the_choice_survives_a_restart(self):
         self.admin_picks("BRAVO")
@@ -183,14 +247,20 @@ class OperatorDbTest(unittest.TestCase):
     def test_the_admins_generate_and_preview_also_set_the_choice(self):
         self.spy_reports()
         self.req("POST", "/generate", self.form("BRAVO"), self.admin)
-        self.assertIn("name=db value='BRAVO'", self.req("GET", "/", cookie=self.op)[2])
+        self.assertIn(
+            "name=db value='BRAVO'", self.req("GET", "/", cookie=self.op)[2]
+        )
         self.req("POST", "/preview", self.form("ALPHA"), self.admin)
-        self.assertIn("name=db value='ALPHA'", self.req("GET", "/", cookie=self.op)[2])
+        self.assertIn(
+            "name=db value='ALPHA'", self.req("GET", "/", cookie=self.op)[2]
+        )
 
     def test_the_admin_can_not_choose_a_database_that_does_not_exist(self):
         self.admin_picks("BRAVO")
         self.admin_picks("NOPE")
-        self.assertIn("name=db value='BRAVO'", self.req("GET", "/", cookie=self.op)[2])
+        self.assertIn(
+            "name=db value='BRAVO'", self.req("GET", "/", cookie=self.op)[2]
+        )
 
     # --- missing or never chosen: say so, never show another database ---
 
@@ -214,9 +284,17 @@ class OperatorDbTest(unittest.TestCase):
         seen = self.spy_reports()
         self.req("POST", "/generate", self.form(), self.op)
         self.req("POST", "/print", self.form(), self.op)
-        card = {"name": "card", "db": "ALPHA", "m": ["M-100"], "items": ["HDm"], "period": "latest"}
+        card = {
+            "name": "card",
+            "db": "ALPHA",
+            "m": ["M-100"],
+            "items": ["HDm"],
+            "period": "latest",
+        }
         self.req("POST", "/quick/save", {"cards": json.dumps([card])}, self.op)
-        got = json.loads(self.req("POST", "/quick/print", {"i": "0"}, self.op)[2])
+        got = json.loads(
+            self.req("POST", "/quick/print", {"i": "0"}, self.op)[2]
+        )
         self.assertFalse(got["ok"])
         self.assertIn("管理员还没有选定数据库", got["text"])
         self.assertEqual(seen, [])

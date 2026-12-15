@@ -9,12 +9,15 @@ def make_source(settings: Settings, kind: str = ""):
         return NoDatabase()
     if kind == "mock":
         from spm_report.sources.mock import MockSource
+
         return MockSource()
     if kind == "csv":
         from spm_report.sources.csvdump import CsvSource
+
         return CsvSource()
     if kind == "sql":
         from spm_report.sources.sql import SqlSource
+
         return SqlSource(settings)
     raise ValueError(f"未知的数据源类型：{kind}（应为 none、sql、csv 或 mock）")
 

@@ -1,18 +1,23 @@
 import importlib.util
-import re
 import unittest
 from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("build_on_mac", ROOT / "tools" / "build_on_mac.py")
+spec = importlib.util.spec_from_file_location(
+    "build_on_mac", ROOT / "tools" / "build_on_mac.py"
+)
 bom = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bom)
 PS1 = (ROOT / "tools" / "windows" / "build_wuying.ps1").read_text("utf-8-sig")
 
 
 def ps1_flags(name):
-    line = next(l for l in PS1.splitlines() if "-m PyInstaller" in l and f"--name {name}" in l)
+    line = next(
+        l
+        for l in PS1.splitlines()  # noqa: E741
+        if "-m PyInstaller" in l and f"--name {name}" in l
+    )
     return line.split("-m PyInstaller", 1)[1].split("|")[0].split()
 
 
@@ -29,18 +34,30 @@ class SameStepsAsWuying(unittest.TestCase):
                 app = Path(cwd)
                 if "--onedir" in args:
                     (app / "dist" / bom.NAME).mkdir(parents=True, exist_ok=True)
-                    (app / "dist" / bom.NAME / f"{bom.NAME}.exe").write_bytes(b"exe")
+                    (app / "dist" / bom.NAME / f"{bom.NAME}.exe").write_bytes(
+                        b"exe"
+                    )
                 else:
                     (app / "dist" / "发证工具.exe").write_bytes(b"tool")
             return 0
+
         import tempfile
+
         tmp = Path(tempfile.mkdtemp())
-        with mock.patch.object(bom, "wine", side_effect=fake_wine), mock.patch.object(bom, "WORK", tmp), \
-                mock.patch.object(bom, "WINE", tmp), mock.patch.object(bom, "ISCC", tmp / "ISCC.exe"), \
-                mock.patch.object(bom, "PREFIX", tmp / "p"):
+        with (
+            mock.patch.object(bom, "wine", side_effect=fake_wine),
+            mock.patch.object(bom, "WORK", tmp),
+            mock.patch.object(bom, "WINE", tmp),
+            mock.patch.object(bom, "ISCC", tmp / "ISCC.exe"),
+            mock.patch.object(bom, "PREFIX", tmp / "p"),
+        ):
             (tmp / "p" / "drive_c" / "Python312").mkdir(parents=True)
-            (tmp / "p" / "drive_c" / "Python312" / "python.exe").write_bytes(b"")
-            (tmp / "p" / "drive_c" / "Python312" / f"py{bom.PY_VER}.txt").write_text(bom.PY_VER)
+            (tmp / "p" / "drive_c" / "Python312" / "python.exe").write_bytes(
+                b""
+            )
+            (
+                tmp / "p" / "drive_c" / "Python312" / f"py{bom.PY_VER}.txt"
+            ).write_text(bom.PY_VER)
             (tmp / "ISCC.exe").write_bytes(b"")
             code = bom.build(no_runtimes=True)
         return code, calls
@@ -50,12 +67,15 @@ class SameStepsAsWuying(unittest.TestCase):
         self.assertEqual(code, 0)
         for name in (bom.NAME, "发证工具"):
             mac = next(c for c in calls if "PyInstaller" in c and name in c)
-            mac = mac[mac.index("PyInstaller") + 1:]
-            want = [f.strip('"').replace("tools/", "tools\\") for f in ps1_flags(name)]
+            mac = mac[mac.index("PyInstaller") + 1 :]
+            want = [
+                f.strip('"').replace("tools/", "tools\\")
+                for f in ps1_flags(name)
+            ]
             self.assertEqual(mac, want, name)
 
     def test_pip_same_mirror_and_packages(self):
-        line = next(l for l in PS1.splitlines() if "-m pip install" in l)
+        line = next(l for l in PS1.splitlines() if "-m pip install" in l)  # noqa: E741
         want = line.split("-m pip install", 1)[1].split()
         want = [w for w in want if w != "-q"]
         self.assertEqual(bom.PIP[3:], want)
@@ -72,12 +92,16 @@ class SameStepsAsWuying(unittest.TestCase):
 class RefusesWhatItCannotDo(unittest.TestCase):
     def test_wrong_python_refused(self):
         import tempfile
+
         tmp = Path(tempfile.mkdtemp())
         (tmp / "drive_c" / "Python312").mkdir(parents=True)
         (tmp / "drive_c" / "Python312" / "python.exe").write_bytes(b"")
         (tmp / "ISCC.exe").write_bytes(b"")
-        with mock.patch.object(bom, "WINE", tmp), mock.patch.object(bom, "PREFIX", tmp), \
-                mock.patch.object(bom, "ISCC", tmp / "ISCC.exe"):
+        with (
+            mock.patch.object(bom, "WINE", tmp),
+            mock.patch.object(bom, "PREFIX", tmp),
+            mock.patch.object(bom, "ISCC", tmp / "ISCC.exe"),
+        ):
             with self.assertRaisesRegex(bom.Stop, bom.PY_VER):
                 bom.build(no_runtimes=True)
 

@@ -1,4 +1,5 @@
 """12-15 抚顺现场：换数据库时预览还没做完，连接在读数途中被关，整个程序闪退（0xc0000005）。"""
+
 import threading
 import unittest
 
@@ -43,12 +44,14 @@ class CloseWhileReadingTest(unittest.TestCase):
         source = SqlSource(Settings(), {"databases": "SELECT name FROM d"})
         conn = source._conns["master"] = SlowConnection()
         rows = []
-        reader = threading.Thread(target=lambda: rows.extend(source._run("master", "databases")))
+        reader = threading.Thread(
+            target=lambda: rows.extend(source._run("master", "databases"))
+        )
         reader.start()
         self.assertTrue(conn.reading.wait(5))
         closer = threading.Thread(target=source.close)
         closer.start()
-        closer.join(.2)
+        closer.join(0.2)
         conn.go_on.set()
         reader.join(5)
         closer.join(5)

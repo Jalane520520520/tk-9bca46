@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import base64
-import os
 import secrets
 import sys
 from pathlib import Path
@@ -16,15 +15,37 @@ def _dpapi(data: bytes, protect: bool) -> bytes:
     from ctypes import wintypes
 
     class BLOB(ctypes.Structure):
-        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+        _fields_ = [
+            ("cbData", wintypes.DWORD),
+            ("pbData", ctypes.POINTER(ctypes.c_char)),
+        ]
 
     buf = ctypes.create_string_buffer(data, len(data))
     src, out = BLOB(len(data), buf), BLOB()
-    fn = ctypes.windll.crypt32.CryptProtectData if protect else ctypes.windll.crypt32.CryptUnprotectData
-    ok = (fn(ctypes.byref(src), "SPM报告" if protect else None, None, None, None, 0x01, ctypes.byref(out)) if protect
-          else fn(ctypes.byref(src), None, None, None, None, 0x01, ctypes.byref(out)))
+    fn = (
+        ctypes.windll.crypt32.CryptProtectData
+        if protect
+        else ctypes.windll.crypt32.CryptUnprotectData
+    )
+    ok = (
+        fn(
+            ctypes.byref(src),
+            "SPM报告" if protect else None,
+            None,
+            None,
+            None,
+            0x01,
+            ctypes.byref(out),
+        )
+        if protect
+        else fn(
+            ctypes.byref(src), None, None, None, None, 0x01, ctypes.byref(out)
+        )
+    )
     if not ok:
-        raise OSError("Windows 加密/解密失败（密文可能来自别的电脑或别的 Windows 用户）")
+        raise OSError(
+            "Windows 加密/解密失败（密文可能来自别的电脑或别的 Windows 用户）"
+        )
     try:
         return ctypes.string_at(out.pbData, out.cbData)
     finally:
@@ -43,7 +64,12 @@ def protect(text: str, folder: Path) -> str:
     if sys.platform == "win32":
         return "dpapi:" + base64.b64encode(_dpapi(data, True)).decode()
     key = _dev_key(folder)
-    return "dev:" + base64.b64encode(bytes(b ^ key[i % len(key)] for i, b in enumerate(data))).decode()
+    return (
+        "dev:"
+        + base64.b64encode(
+            bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
+        ).decode()
+    )
 
 
 def unprotect(blob: str, folder: Path) -> str:
@@ -55,5 +81,7 @@ def unprotect(blob: str, folder: Path) -> str:
         return _dpapi(raw, False).decode("utf-8")
     if kind == "dev":
         key = _dev_key(folder)
-        return bytes(b ^ key[i % len(key)] for i, b in enumerate(raw)).decode("utf-8")
+        return bytes(b ^ key[i % len(key)] for i, b in enumerate(raw)).decode(
+            "utf-8"
+        )
     raise ValueError("看不懂的密码格式")

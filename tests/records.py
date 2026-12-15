@@ -3,23 +3,49 @@ import struct
 
 from spm_report import decode
 
-MARKER = {decode.SHOCK: bytes.fromhex("0001001902"), decode.VIBRATION: bytes.fromhex("00fd3f0002"),
-          decode.ENVELOPE: bytes.fromhex("0001000103")}
+MARKER = {
+    decode.SHOCK: bytes.fromhex("0001001902"),
+    decode.VIBRATION: bytes.fromhex("00fd3f0002"),
+    decode.ENVELOPE: bytes.fromhex("0001000103"),
+}
 
 
-def record(family, title, values, assignment=1, version=7, point=1, marker=None,
-           measured_at=datetime.datetime(2026, 1, 1)):
-    point_id = bytes([0x80 | point]) if point < 64 else b"\0" + struct.pack("<i", point)
-    b = bytearray(bytes([version]) + struct.pack("<i", 7) + point_id
-                  + decode.AFTER_POINT[version] + struct.pack("<i", assignment)
-                  + bytes([family, 1, 1, 0x80 | len(title)]) + title.encode("utf-16le"))
+def record(
+    family,
+    title,
+    values,
+    assignment=1,
+    version=7,
+    point=1,
+    marker=None,
+    measured_at=datetime.datetime(2026, 1, 1),
+):
+    point_id = (
+        bytes([0x80 | point])
+        if point < 64
+        else b"\0" + struct.pack("<i", point)
+    )
+    b = bytearray(
+        bytes([version])
+        + struct.pack("<i", 7)
+        + point_id
+        + decode.AFTER_POINT[version]
+        + struct.pack("<i", assignment)
+        + bytes([family, 1, 1, 0x80 | len(title)])
+        + title.encode("utf-16le")
+    )
     b += bytes(decode.DATE_AFTER_TITLE[version])
-    b += struct.pack("<d", (measured_at - datetime.datetime(1899, 12, 30)).total_seconds() / 86400)
+    b += struct.pack(
+        "<d",
+        (measured_at - datetime.datetime(1899, 12, 30)).total_seconds() / 86400,
+    )
     marker = MARKER[family] if marker is None else marker
     b += marker
     rpm_at = len(b)
     b += bytes(60)
-    at = decode.offsets(family, marker) or decode.offsets(family, MARKER[family])
+    at = decode.offsets(family, marker) or decode.offsets(
+        family, MARKER[family]
+    )
     for key, value in values.items():
         struct.pack_into("<f", b, rpm_at + at[key], value)
     return bytes(b)

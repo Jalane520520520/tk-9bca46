@@ -28,7 +28,12 @@ def sideways_photo(path, orientation=6, size=(40, 30)):
 
 def one_device():
     t = datetime.datetime(2026, 12, 1, 9, 0)
-    return [(Machine("M1", "M1", "风机"), [Reading("01", "前", "速度 RMS", 1.0, "mm/sec", t)])]
+    return [
+        (
+            Machine("M1", "M1", "风机"),
+            [Reading("01", "前", "速度 RMS", 1.0, "mm/sec", t)],
+        )
+    ]
 
 
 class PhotoWithRotationFlag(unittest.TestCase):
@@ -40,12 +45,24 @@ class PhotoWithRotationFlag(unittest.TestCase):
         self.cfg = dataclasses.replace(load_report(), picture_dir=self.dir)
 
     def test_preview_box_is_portrait(self):
-        html = web._picture_box(Machine("1", "M1", "风机"), ReportConfig(picture_dir=self.dir), 0, "db1")
-        w, h = (float(v) for v in re.search(r"width:([\d.]+)cm;height:([\d.]+)cm", html).groups())
+        html = web._picture_box(
+            Machine("1", "M1", "风机"),
+            ReportConfig(picture_dir=self.dir),
+            0,
+            "db1",
+        )
+        w, h = (
+            float(v)
+            for v in re.search(
+                r"width:([\d.]+)cm;height:([\d.]+)cm", html
+            ).groups()
+        )
         self.assertAlmostEqual(w / h, 30 / 40, places=2)
 
     def test_pdf_picture_is_portrait(self):
-        out = build_pdf(one_device(), self.cfg, self.dir / "r.pdf", items=["速度 RMS"])
+        out = build_pdf(
+            one_device(), self.cfg, self.dir / "r.pdf", items=["速度 RMS"]
+        )
         info = pymupdf.open(str(out))[0].get_image_info()
         self.assertEqual(len(info), 1)
         x0, y0, x1, y1 = info[0]["bbox"]
@@ -60,11 +77,17 @@ class PhotoWithRotationFlag(unittest.TestCase):
             self.assertEqual(len(media), 1)
             with Image.open(io.BytesIO(z.read(media[0]))) as im:
                 self.assertLess(im.width, im.height)
-        cx, cy = (int(v) for v in re.search(r'<wp:extent cx="(\d+)" cy="(\d+)"', xml).groups())
+        cx, cy = (
+            int(v)
+            for v in re.search(
+                r'<wp:extent cx="(\d+)" cy="(\d+)"', xml
+            ).groups()
+        )
         self.assertAlmostEqual(cx / cy, 30 / 40, places=2)
 
     def test_upright_copy_has_no_flag_and_normal_photos_are_left_alone(self):
         from spm_report.render_word import upright_picture
+
         with Image.open(io.BytesIO(upright_picture(self.dir / "M1.jpg"))) as im:
             self.assertEqual(im.size, (30, 40))
             self.assertEqual(im.getexif().get(0x0112, 1), 1)
@@ -84,7 +107,10 @@ class UnreadablePicture(unittest.TestCase):
             self.assertIn(f"［测点图 M1.png {PLACEHOLDER}］", text)
             docx = rr.build_report(one_device(), cfg, d / "r.docx")
             with zipfile.ZipFile(docx) as z:
-                self.assertIn(f"［测点图 M1.png {PLACEHOLDER}］", z.read("word/document.xml").decode("utf-8"))
+                self.assertIn(
+                    f"［测点图 M1.png {PLACEHOLDER}］",
+                    z.read("word/document.xml").decode("utf-8"),
+                )
 
 
 if __name__ == "__main__":

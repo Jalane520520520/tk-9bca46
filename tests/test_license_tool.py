@@ -22,7 +22,9 @@ class ToolTest(unittest.TestCase):
         self.key = self.d / "key.pem"
 
     def _issue(self, expires=""):
-        return lt.do_issue(None, "客户", CODE, expires, self.d / "out", self.d / "led")
+        return lt.do_issue(
+            None, "客户", CODE, expires, self.d / "out", self.d / "led"
+        )
 
     def test_key_added_while_open_is_found_on_next_click(self):
         with mock.patch.dict(os.environ, {"SPM_LICENSE_KEY": str(self.key)}):
@@ -32,13 +34,27 @@ class ToolTest(unittest.TestCase):
             self.assertTrue(self._issue()["ok"])
 
     def test_gui_does_not_freeze_key_path_at_startup(self):
-        tree = ast.parse((ROOT / "tools" / "license_tool.py").read_text("utf-8"))
-        gui = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "gui")
-        names = [t.id for n in ast.walk(gui) if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)]
+        tree = ast.parse(
+            (ROOT / "tools" / "license_tool.py").read_text("utf-8")
+        )
+        gui = next(
+            n
+            for n in ast.walk(tree)
+            if isinstance(n, ast.FunctionDef) and n.name == "gui"
+        )
+        names = [
+            t.id
+            for n in ast.walk(gui)
+            if isinstance(n, ast.Assign)
+            for t in n.targets
+            if isinstance(t, ast.Name)
+        ]
         self.assertNotIn("key", names)
 
     def test_impossible_date_rejected(self):
-        r = lt.do_issue(None, "客户", CODE, "2026-10-90", self.d / "out", self.d / "led")
+        r = lt.do_issue(
+            None, "客户", CODE, "2026-10-90", self.d / "out", self.d / "led"
+        )
         self.assertFalse(r["ok"])
         self.assertIn("到期日", r["msg"])
         self.assertFalse((self.d / "out" / "license.lic").exists())
@@ -63,14 +79,25 @@ class BadDateLicenseTest(unittest.TestCase):
     def setUp(self):
         import base64
         import json
+
         from cryptography.hazmat.primitives import serialization as s
+
         from spm_report import license as lic
-        self.lic, self.m, self.w = lic, "8B50-263B-6811-3347", Path(tempfile.mkdtemp())
+
+        self.lic, self.m, self.w = (
+            lic,
+            "8B50-263B-6811-3347",
+            Path(tempfile.mkdtemp()),
+        )
         ml.new_key(self.w / "k.pem")
         k = ml.load_key(self.w / "k.pem")
-        self.pub = base64.b64encode(k.public_key().public_bytes(s.Encoding.Raw, s.PublicFormat.Raw)).decode()
+        self.pub = base64.b64encode(
+            k.public_key().public_bytes(s.Encoding.Raw, s.PublicFormat.Raw)
+        ).decode()
         self.f = self.w / "in.lic"
-        self.f.write_text(json.dumps(ml.issue(k, "J", self.m, "2028-00-00")), "utf-8")
+        self.f.write_text(
+            json.dumps(ml.issue(k, "J", self.m, "2028-00-00")), "utf-8"
+        )
 
     def test_import_says_date_is_wrong(self):
         ok, why = self.lic.import_license(self.f, self.w, self.pub, self.m)
@@ -89,7 +116,10 @@ class EdgeSweepTest(unittest.TestCase):
     def setUp(self):
         self.d = Path(tempfile.mkdtemp())
         ml.new_key(self.d / "k.pem")
-        env = {"SPM_LICENSE_KEY": str(self.d / "k.pem"), "SPM_ISSUED_DIR": str(self.d / "发证")}
+        env = {
+            "SPM_LICENSE_KEY": str(self.d / "k.pem"),
+            "SPM_ISSUED_DIR": str(self.d / "发证"),
+        }
         p = mock.patch.dict(os.environ, env)
         p.start()
         self.addCleanup(p.stop)
@@ -98,7 +128,11 @@ class EdgeSweepTest(unittest.TestCase):
         return lt.do_issue(None, c, m, e)
 
     def test_broken_key_says_chinese(self):
-        for write in (lambda p: p.write_bytes(b""), lambda p: p.write_text("hello"), lambda p: p.mkdir()):
+        for write in (
+            lambda p: p.write_bytes(b""),
+            lambda p: p.write_text("hello"),
+            lambda p: p.mkdir(),
+        ):
             p = Path(tempfile.mkdtemp()) / "key.pem"
             write(p)
             with mock.patch.dict(os.environ, {"SPM_LICENSE_KEY": str(p)}):
@@ -114,10 +148,15 @@ class EdgeSweepTest(unittest.TestCase):
         self.assertFalse(list(self.d.rglob("license.lic")))
 
     def test_machine_found_inside_pasted_sentence(self):
-        for said in ("没有安装证书。请把这串机器码发给供应商：", "未找到安装证书。请将以下机器码发送给供应商："):
+        for said in (
+            "没有安装证书。请把这串机器码发给供应商：",
+            "未找到安装证书。请将以下机器码发送给供应商：",
+        ):
             r = self._issue(m=said + CODE, c=said[:2])
             self.assertTrue(r["ok"], said)
-            self.assertIn(f'"machine": "{CODE}"', Path(r["path"]).read_text("utf-8"))
+            self.assertIn(
+                f'"machine": "{CODE}"', Path(r["path"]).read_text("utf-8")
+            )
 
     def test_date_spaces_are_trimmed(self):
         self.assertTrue(self._issue(e=" 2099-12-31\n")["ok"])
@@ -129,7 +168,9 @@ class EdgeSweepTest(unittest.TestCase):
             r = self._issue()
             self.assertFalse(r["ok"], bad)
             self.assertIn("台账", r["msg"])
-            self.assertEqual((self.d / "发证" / "台账.json").read_text("utf-8"), bad)
+            self.assertEqual(
+                (self.d / "发证" / "台账.json").read_text("utf-8"), bad
+            )
         self.assertFalse(list(self.d.rglob("license.lic")))
 
 
@@ -137,15 +178,24 @@ class SignedWeirdFieldsTest(BadDateLicenseTest):
     def _signed(self, **kw):
         import base64
         import json
+
         k = ml.load_key(self.w / "k.pem")
         data = ml.issue(k, "J", self.m, None)
         data.update(kw)
-        data["signature"] = base64.b64encode(k.sign(self.lic.payload_bytes(data))).decode()
+        data["signature"] = base64.b64encode(
+            k.sign(self.lic.payload_bytes(data))
+        ).decode()
         return json.dumps(data).encode()
 
     def test_weird_fields_never_crash(self):
-        for kw in ({"expires": 20271231}, {"expires": ["x"]}, {"expires": {"a": 1}}, {"expires": "20271231"},
-                   {"expires": "2027-W01-1"}, {"serial": ["x"]}):
+        for kw in (
+            {"expires": 20271231},
+            {"expires": ["x"]},
+            {"expires": {"a": 1}},
+            {"expires": "20271231"},
+            {"expires": "2027-W01-1"},
+            {"serial": ["x"]},
+        ):
             self.f.write_bytes(self._signed(**kw))
             ok, _ = self.lic.import_license(self.f, self.w, self.pub, self.m)
             self.assertFalse(ok, kw)
@@ -154,21 +204,28 @@ class SignedWeirdFieldsTest(BadDateLicenseTest):
 class FormValuesTest(unittest.TestCase):
     def test_threshold_rejects_nan_and_infinity(self):
         from spm_report import ui_settings as u
+
         for t in ("nan", "inf", "-inf", "1e999", "abc"):
             self.assertIsNone(u.parse_number(t), t)
         self.assertEqual(u.parse_number("-5"), -5)
 
     def test_title_control_chars_removed(self):
         from spm_report import ui_settings as u
+
         self.assertEqual(u.clean_title("a\x01b\x0bc\n"), "abc")
 
 
 class DateForms(unittest.TestCase):
     def test_common_date_forms(self):
-        for raw in ("2029·12·12", "2029.12.12", "2029/12/12", "2029年12月12日", " 2029-12-12 ", "2029。12。12"):
+        for raw in (
+            "2029·12·12",
+            "2029.12.12",
+            "2029/12/12",
+            "2029年12月12日",
+            " 2029-12-12 ",
+            "2029。12。12",
+        ):
             self.assertEqual(lt._norm_date(raw), "2029-12-12", raw)
         self.assertEqual(lt._norm_date("2029-1-5"), "2029-01-05")
         for bad in ("明年", "20291212", "2029-13"):
             self.assertEqual(lt._norm_date(bad), bad)
-
-

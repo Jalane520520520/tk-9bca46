@@ -18,7 +18,10 @@ class NoDemoDataTest(unittest.TestCase):
     def test_fresh_install_page_says_connect_database_not_demo(self):
         web.STATE["settings"] = load_settings()
         web.STATE["source"] = make_source(Settings())
-        for role, words in (("admin", "连接数据库"), ("operator", "请联系管理员连接数据库")):
+        for role, words in (
+            ("admin", "连接数据库"),
+            ("operator", "请联系管理员连接数据库"),
+        ):
             html = web.main_page(("u", role)).decode("utf-8")
             self.assertNotIn("演示数据", html)
             self.assertIn("未连接数据库", html)
@@ -29,7 +32,10 @@ class NoDemoDataTest(unittest.TestCase):
     def test_cannot_generate_without_database(self):
         web.STATE["settings"] = load_settings()
         web.STATE["source"] = make_source(Settings())
-        got, why = web.make_report(("u", "admin"), {"machine": ["YM-7001"], "item": ["HDm"], "period": ["latest"]})
+        got, why = web.make_report(
+            ("u", "admin"),
+            {"machine": ["YM-7001"], "item": ["HDm"], "period": ["latest"]},
+        )
         self.assertIsNone(got)
         self.assertIn("数据库", why)
 
