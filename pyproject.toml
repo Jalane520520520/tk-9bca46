@@ -86,7 +86,7 @@ max-args = 3
 max-nested-blocks = 3
 
 [tool.ruff.lint.isort]
-known-first-party = ["spm_report"]
+known-first-party = ["spm_report", "tools"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "datetime.datetime.now" = { msg = "Take the clock as a parameter (R64)." }
