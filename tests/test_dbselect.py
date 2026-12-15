@@ -151,6 +151,7 @@ class GenerateGuardHttpTest(DbSelectTest):
         self.assertEqual(self._docx(), [])
 
     def test_operator_generate_still_works(self):
+        self.req("POST", "/devices", {"db": "CNTV"}, self.ck)  # the admin has chosen the report database
         auth.set_password("op", "pw-123456", role="operator")
         ck = self.req("POST", "/login", {"user": "op", "password": "pw-123456"})[1]
         form = {"db": "CNTV", "machine": self._machines(), "item": "HDm", "period": "latest"}
@@ -165,6 +166,7 @@ class GenerateGuardHttpTest(DbSelectTest):
         self.assertNotIn("<option value='CNTV' selected>", body)
 
     def test_operator_uses_current_db_not_stale_page(self):
+        self.req("POST", "/devices", {"db": "CNTV"}, self.ck)  # the admin has chosen the report database
         auth.set_password("op", "pw-123456", role="operator")
         ck = self.req("POST", "/login", {"user": "op", "password": "pw-123456"})[1]
         form = {"db": "旧连接的库", "machine": self._machines(), "item": "HDm", "period": "latest"}

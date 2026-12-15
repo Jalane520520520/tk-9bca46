@@ -1669,15 +1669,13 @@ class Startup(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp())
         settings = Settings(output_dir=tmp / "out")
         source = object()
-        with mock.patch.dict(web.STATE, {"last_db": "old"}), \
-                mock.patch.object(lic, "check", lambda: (True, "ok")), mock.patch.object(web, "load_settings", lambda: settings), \
+        with mock.patch.object(lic, "check", lambda: (True, "ok")), mock.patch.object(web, "load_settings", lambda: settings), \
                 mock.patch.object(web, "make_source", lambda s, k: source), mock.patch.object(web.auth, "needs_setup", lambda: False), \
                 mock.patch.object(web, "ThreadingHTTPServer", FakeServer), mock.patch.object(web, "ROOT", tmp), \
                 mock.patch.object(web, "launcher_dirs", lambda: []), mock.patch.object(web.threading, "Timer", FakeTimer):
             self.real_serve("", 9123, True)
             self.assertIs(web.STATE["settings"], settings)
             self.assertIs(web.STATE["source"], source)
-            self.assertNotIn("last_db", web.STATE)
         self.assertTrue((tmp / "out").is_dir())
         self.assertEqual(timers[1], "started")
         self.assertEqual(timers[0][0], 0.5)

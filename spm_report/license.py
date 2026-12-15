@@ -23,29 +23,83 @@ PUBLIC_KEY_B64 = "cEOPnXLXPwZn44+/rUA4MVAK/27FrBn5QotEYdvJtdw="
 M_NO = "未找到安装证书。请将以下机器码发送给供应商："
 M_BAD = "安装证书无效（文件已被修改），请联系供应商"
 M_OTHER = "该证书与本机不匹配，请联系供应商"
+M_UNREADABLE = "无法读取本机信息，请重新打开软件，仍不行请联系供应商"
+ID_NAME = "machine_id.json"
+# A saved "latest date seen" more than this past the certificate's end date is a wrong clock, not a real expiry
+MAX_PAST_END = datetime.timedelta(days=366)
 
 
 def _fmt(h: str, groups: int = 4) -> str:
     return "-".join(h[i * 4:i * 4 + 4] for i in range(groups)).upper()
 
 
+_UUID_RE = re.compile(r"[0-9a-f-]{32,36}")
+
+
+def _id_key(guid: str) -> bytes:
+    return hashlib.sha256(("spmid|" + guid).encode()).digest()
+
+
+def _id_mac(guid: str, uuid: str) -> str:
+    return hmac.new(_id_key(guid), json.dumps(uuid).encode(), "sha256").hexdigest()
+
+
+def _id_paths():
+    ps = [Path(ROOT) / ID_NAME]
+    pd = os.environ.get("ProgramData")
+    if pd:
+        ps.append(Path(pd) / "SPMReport" / ID_NAME)
+    return ps
+
+
+def _recall_uuid(guid: str) -> Optional[str]:
+    """The hardware UUID read earlier on this PC. Counts only if it is sealed with this PC's MachineGuid,
+    so a copy from another PC or a hand-edited file is ignored."""
+    for p in _id_paths():
+        try:
+            d = json.loads(p.read_text("utf-8"))
+            if hmac.compare_digest(d["mac"], _id_mac(guid, d["uuid"])) and _UUID_RE.fullmatch(d["uuid"]):
+                return d["uuid"]
+        except Exception:
+            continue
+    return None
+
+
+def _remember_uuid(guid: str, uuid: str) -> None:
+    if _recall_uuid(guid) == uuid:
+        return
+    body = json.dumps({"uuid": uuid, "mac": _id_mac(guid, uuid)})
+    for p in _id_paths():
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            write_atomic(p, body)
+        except Exception:
+            pass
+
+
 def _raw_machine_id() -> str:
     parts = []
     if sys.platform == "win32":
+        guid = hw = ""
         try:
             import winreg
             k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0,
                                winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
-            parts.append(str(winreg.QueryValueEx(k, "MachineGuid")[0]).lower())
+            guid = str(winreg.QueryValueEx(k, "MachineGuid")[0]).lower()
         except Exception:
             pass
         try:
             out = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_ComputerSystemProduct).UUID"],
                                  capture_output=True, text=True, timeout=20, creationflags=0x08000000).stdout.strip()
             if re.fullmatch(r"[0-9A-Fa-f-]{32,36}", out) and set(out.replace("-", "").lower()) - {"f", "0"}:
-                parts.append(out.lower())
+                hw = out.lower()
         except Exception:
             pass
+        if guid and hw:
+            _remember_uuid(guid, hw)
+        elif guid:  # PowerShell slow, blocked or empty: use the UUID this PC gave last time, so the code does not change
+            hw = _recall_uuid(guid) or ""
+        parts = [p for p in (guid, hw) if p]
     elif sys.platform == "darwin":  # 开发机：硬件 UUID；uuid.getnode() 是会变的私有网卡地址（10-31 三天换 3 次码）
         try:
             out = subprocess.run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True, text=True, timeout=10).stdout
@@ -63,7 +117,7 @@ def _raw_machine_id() -> str:
         if not parts:
             import uuid
             parts.append(str(uuid.getnode()))
-    return "|".join(parts) or "unknown"
+    return "|".join(parts)
 
 
 _CODE: Optional[str] = None
@@ -72,7 +126,8 @@ _CODE: Optional[str] = None
 def machine_code() -> str:
     global _CODE
     if _CODE is None:
-        _CODE = _fmt(hashlib.sha256(("SPM-v1|" + _raw_machine_id()).encode()).hexdigest())
+        raw = _raw_machine_id()
+        _CODE = _fmt(hashlib.sha256(("SPM-v1|" + raw).encode()).hexdigest()) if raw else ""  # nothing readable: no shared code
     return _CODE
 
 
@@ -126,7 +181,16 @@ def _reg_write(text: str) -> None:
         pass
 
 
-def _read_state(folder: Path, machine: str) -> str:
+def _state_limit(exp: Optional[str]) -> Optional[datetime.date]:
+    if not exp:
+        return None
+    try:
+        return datetime.date.fromisoformat(exp) + MAX_PAST_END
+    except OverflowError:  # an end date in the last year the calendar has
+        return datetime.date.max
+
+
+def _read_state(folder: Path, machine: str, limit: Optional[datetime.date] = None) -> str:
     last = ""
     texts = []
     for p in _state_paths(folder):
@@ -140,7 +204,8 @@ def _read_state(folder: Path, machine: str) -> str:
     for t in texts:
         try:
             d = json.loads(t)
-            if hmac.compare_digest(d["mac"], _mac(machine, d["last_seen"])):
+            if hmac.compare_digest(d["mac"], _mac(machine, d["last_seen"])) \
+                    and (limit is None or datetime.date.fromisoformat(d["last_seen"]) <= limit):
                 last = max(last, d["last_seen"])
         except Exception:
             continue
@@ -170,6 +235,8 @@ def check(folder: Optional[Path] = None, today: Optional[datetime.date] = None,
     folder = Path(folder or ROOT)
     machine = machine or machine_code()
     today = today or datetime.date.today()
+    if not machine:
+        return False, M_UNREADABLE
     path = folder / LICENSE_NAME
     if not path.exists():
         msg = M_NO + machine
@@ -180,9 +247,11 @@ def check(folder: Optional[Path] = None, today: Optional[datetime.date] = None,
         _write_code_file(folder, M_NO + machine)
         return False, M_OTHER + "\n这台电脑的机器码：" + machine
     if data is not None:
-        last = _read_state(folder, machine)
+        limit = _state_limit(data.get("expires"))
+        last = _read_state(folder, machine, limit)
         seen = max(today, datetime.date.fromisoformat(last)) if last else today
-        _write_state(folder, machine, seen.isoformat())
+        if limit is None or seen <= limit:  # a far-off date is not saved: it would expire the certificate for good
+            _write_state(folder, machine, seen.isoformat())
     return ok, why
 
 
@@ -202,8 +271,6 @@ def _judge(raw: bytes, folder: Path, machine: str, today: datetime.date,
         return False, M_OTHER_FULL, None
     if not isinstance(data.get("serial"), (str, type(None))):
         return False, M_BAD, None
-    last = _read_state(folder, machine)
-    seen = max(today, datetime.date.fromisoformat(last)) if last else today
     exp = data.get("expires")
     try:
         if exp and not (isinstance(exp, str) and len(exp) == 10 and exp[4] == "-" and exp[7] == "-"):
@@ -212,6 +279,8 @@ def _judge(raw: bytes, folder: Path, machine: str, today: datetime.date,
             datetime.date.fromisoformat(exp)
     except ValueError:
         return False, f"证书到期日 {exp} 无效，请联系供应商重新签发", None
+    last = _read_state(folder, machine, _state_limit(exp))
+    seen = max(today, datetime.date.fromisoformat(last)) if last else today
     if exp and seen > datetime.date.fromisoformat(exp):
         return False, f"安装证书已过期（到期日 {exp}），请联系供应商续期", data
     return True, f"安装证书有效：{data.get('customer')}" + (f"，到期日 {exp}" if exp else "，长期有效"), data
@@ -224,6 +293,8 @@ def import_license(src: Path, folder: Optional[Path] = None, public_key_b64: Opt
                    machine: Optional[str] = None) -> Tuple[bool, str]:
     folder = Path(folder or ROOT)
     machine = machine or machine_code()
+    if not machine:
+        return False, M_UNREADABLE
     target = folder / LICENSE_NAME
     try:
         raw = Path(src).read_bytes()
@@ -345,7 +416,10 @@ def check_reset(raw: bytes, machine: Optional[str] = None, public_key_b64: Optio
         raise ValueError("证书无效（已被修改或非供应商签发）") from None
     if not good:
         raise ValueError("证书无效（已被修改或非供应商签发）")
-    if data.get("machine") != (machine or machine_code()):
+    machine = machine or machine_code()
+    if not machine:
+        raise ValueError(M_UNREADABLE)
+    if data.get("machine") != machine:
         raise ValueError("该证书与本机不匹配，请将机器码发送给供应商重新签发")
     if not data.get("reset_admin"):
         raise ValueError("该文件不是重设证书，请联系供应商重新签发")

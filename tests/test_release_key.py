@@ -64,7 +64,7 @@ class InstallerTest(unittest.TestCase):
         self.assertIn(r"DefaultDirName={localappdata}\Programs\SPMReport", t)
         self.assertIn("AppId={{9AAA5507-6388-429C-A8B9-1B7A05D57C65}", t)
         self.assertIn("OutputBaseFilename=振动测量报告_安装", t)
-        for f in ("license.lic", "users.json", "settings.ini", "license_state.json"):
+        for f in ("license.lic", "users.json", "settings.ini", "license_state.json", "report_db.json", "machine_id.json"):
             self.assertIn(f, t.split("Excludes:")[1].split("\n")[0], f)
 
     def test_upgrade_keeps_customer_ui_settings(self):

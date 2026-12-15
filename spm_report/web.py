@@ -443,12 +443,34 @@ def stored_readings(src, db, m, lo=None, hi=None):
     return get(db, m, lo, hi) if get else src.readings(db, m)
 
 
+def operator_db():
+    """操作员用哪个库，只在这里定：管理员最后选定的那个（存在 report_db.json，重启后还在）。
+    从没选过：库只有一个就用它，有几个就不替他挑（返回空库和原因）。选定的库已不存在：同样不换别的库。"""
+    dbs = STATE["source"].list_databases()
+    chosen = ui_settings.report_db()
+    if not dbs:
+        return "", ""  # 没连上数据库：页面已有提示，这里不再加一条
+    if chosen in dbs:
+        return chosen, ""
+    if chosen:
+        return "", f"数据库「{chosen}」不存在，请联系管理员重新选定"
+    if len(dbs) == 1:
+        return dbs[0], ""
+    return "", "管理员还没有选定数据库，请联系管理员"
+
+
+def choose_db(user, db):
+    """管理员在哪个库里做事，就记下哪个库给操作员用。操作员和不存在的库不记。"""
+    if user[1] == "admin" and db and db in STATE["source"].list_databases():
+        ui_settings.set_report_db(db)
+
+
 def selection(f):
     src = STATE["source"]
     db = f.get("db", [""])[0]
     dbs = src.list_databases()
     if db not in dbs:
-        return None, f"数据库「{db}」不存在，请重新选择数据库" if db else "请先选择数据库"
+        return None, f.get("db_problem", [""])[0] or (f"数据库「{db}」不存在，请重新选择数据库" if db else "请先选择数据库")
     chosen = f.get("machine", [])
     items = f.get("item", [])
     if not chosen or not items:
@@ -756,9 +778,15 @@ def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None)
         form = quick.last(name)
         if form.get("db", [""])[0] not in dbs:
             form = {}
-    db = form.get("db", [""])[0] or STATE.get("last_db", "")
-    if db not in dbs:
-        db = dbs[0] if dbs else ""
+    if role == "admin":
+        db = form.get("db", [""])[0] or ui_settings.report_db()
+        if db not in dbs:
+            db = dbs[0] if dbs else ""
+    else:
+        db, why = operator_db()
+        if form.get("db", [""])[0] != db:
+            form = {}
+        msg = msg or why
     opts = "".join(f"<option value='{html.escape(d)}'{' selected' if d == db else ''}>{html.escape(d)}</option>" for d in dbs)
     d_from, d_to = form.get("date_from", [""])[0], form.get("date_to", [""])[0]
     ranged = bool(d_from or d_to)
@@ -1232,10 +1260,17 @@ def _startfile(path: str) -> None:
         pass
 
 
+FAULT = "程序出错了，这次操作没有完成。请重试；仍然出错，请将本机 desktop.log 交给供应商检查。"
+# Routes the page's own script calls and reads as JSON.
+JSON_ROUTES = ("/devices", "/estimate", "/preview", "/quick/save", "/quick/print", "/print", "/pickdir", "/open")
+
+
 class Handler(BaseHTTPRequestHandler):
     activity = None
     open_after = True
     print_after = True
+    log_folder = None  # where desktop.log goes; None = the desktop window's folder
+    _started = False
 
     def log_message(self, *args):
         pass
@@ -1263,6 +1298,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
+
+    def end_headers(self):
+        self._started = True
+        super().end_headers()
 
     def _json(self, data):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -1301,8 +1340,28 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self._guard(self._do_GET)
 
+    def _fault(self, error):
+        route = f"{self.command} {urllib.parse.urlparse(self.path).path}"
+        try:
+            from spm_report import desktop
+            desktop.log_fault(self.log_folder or desktop.profile_dir(), route, error)
+        except Exception:
+            pass
+        if self._started:
+            return  # the reply has begun; a second one would only corrupt it
+        self._headers_buffer = []
+        try:
+            if self.headers.get("X-Inline") or (self.command == "POST" and urllib.parse.urlparse(self.path).path in JSON_ROUTES):
+                return self._json({"ok": False, "text": FAULT, "warn": True, "total": 0, "per": {},
+                                   "html": f"<div class=hint>{html.escape(FAULT)}</div>"})
+            return self._send(page(f"<div class='wrap acc'><h2>程序出错</h2><div class=err>{html.escape(FAULT)}</div>"
+                                   "<p><a href=/>返回</a></p></div>"), 500)
+        except OSError:
+            pass
+
     def _guard(self, fn):
         activity = self.activity
+        self._started = False
         if activity is not None and not activity.enter():
             if self.command == 'POST':
                 self.rfile.read(int(self.headers.get('Content-Length', 0)))
@@ -1313,6 +1372,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-Inline"):
                 return self._json({"ok": False, "text": f"无法连接到数据库：{e}"})
             return self._send(_db_down_page(self._user(), str(e)), 503)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return  # the browser closed the connection: nothing to answer, not a fault of the app
+        except Exception as e:
+            return self._fault(e)
         finally:
             try:
                 close = getattr(STATE.get("source"), "close", None)
@@ -1357,9 +1420,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/picture":
             qs = urllib.parse.parse_qs(u.query)
             no = qs.get("m", [""])[0]
-            if not _has_machine(STATE["source"], no, qs.get("db", [""])[0]):
+            db = qs.get("db", [""])[0] if user[1] == "admin" else operator_db()[0]
+            if not (db or user[1] == "admin") or not _has_machine(STATE["source"], no, db):
                 return self._send(page("没有这张图"), 404)
-            pic = find_picture(load_report().picture_dir, no, qs.get("db", [""])[0])
+            pic = find_picture(load_report().picture_dir, no, db)
             if not pic:
                 return self._send(page("没有这张图"), 404)
             kind = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".bmp": "image/bmp",
@@ -1439,14 +1503,18 @@ class Handler(BaseHTTPRequestHandler):
         user = self._user()
         if not user:
             return self._send(login_page("请先登录"), 401)
+        f.pop("db_problem", None)
         if user[1] != "admin":
             f = {k: v for k, v in f.items() if k not in ("title", "decimals", "th_all", "th_for") and not k.startswith("th|")}
-            if u.path in ("/estimate", "/preview", "/generate"):
-                dbs = STATE["source"].list_databases()
-                f["db"] = dbs[:1]
+            db, why = operator_db()
+            f["db"] = [db]
+            if why:
+                f["db_problem"] = [why]
             if u.path.startswith("/pictures"):
                 return self._send(page("仅管理员可更换测点图。<a href=/>返回</a>"), 403)
         if u.path == "/devices":
+            if f.get("db_problem"):
+                return self._json({"devices": "", "items": "", "text": f["db_problem"][0]})
             db = f.get("db", [""])[0]
             selection_db = f.get('selection_db', [db])[0]
             choices = f if selection_db == db else {k: v for k, v in f.items() if k not in ('machine', 'item')}
@@ -1454,7 +1522,7 @@ class Handler(BaseHTTPRequestHandler):
                 devices, items = _db_section(STATE["source"], db, choices, user[1])
             except DbError as e:
                 return self._json({"devices": "", "items": "", "text": f"无法读取设备列表：{e}"})
-            STATE["last_db"] = db
+            choose_db(user, db)
             out = {"devices": devices, "items": items}
             if user[1] == "admin":
                 ui = ui_settings.load()
@@ -1468,6 +1536,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path in ("/estimate", "/preview"):
             data = estimate_text(f) if u.path == "/estimate" else preview_data(f, trial=_is_trial(user))
             if u.path == "/preview":
+                choose_db(user, f.get("db", [""])[0])
                 quick.remember(user[0], f)
                 if user[1] == "admin" and "title" in f:
                     save_admin_settings(f)
@@ -1478,8 +1547,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         if u.path == "/generate":
-            if f.get("db", [""])[0]:
-                STATE["last_db"] = f.get("db", [""])[0]
+            choose_db(user, f.get("db", [""])[0])
             got, problem = make_report(user, f)
             if got is None:
                 return self._send(main_page(user, problem, form=f))
@@ -1504,7 +1572,10 @@ class Handler(BaseHTTPRequestHandler):
             card = cards[int(i)]
             cf = quick.card_form(card)
             if user[1] != "admin":
-                cf["db"] = STATE["source"].list_databases()[:1]
+                db, why = operator_db()
+                if not db:
+                    return self._json({"ok": False, "text": f"「{card['name']}」未打印：{why}"})
+                cf["db"] = [db]
             db = cf["db"][0] if cf["db"] else ""
             here = {m.no for m in STATE["source"].list_machines(db)} if db in STATE["source"].list_databases() else set()
             gone = [no for no in cf["machine"] if no not in here]
@@ -1525,8 +1596,7 @@ class Handler(BaseHTTPRequestHandler):
             text = (f"已打印 {pages} 页 · {card['name']}" if ok else f"已生成 {pages} 页，没打印：{why}") + note
             return self._json({"ok": ok, "text": text, "file": made_key(out), "pages": pages, **shown})
         if u.path == "/print":
-            if f.get("db", [""])[0]:
-                STATE["last_db"] = f.get("db", [""])[0]
+            choose_db(user, f.get("db", [""])[0])
             pf = {k: v for k, v in f.items() if k not in ("fmt", "fname", "outdir")}
             pf['fmt'] = ['pdf']
             got, problem = make_report(user, pf)
@@ -1724,7 +1794,6 @@ def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
         raise NoLicense(why)
     STATE["settings"] = load_settings()
     STATE["source"] = make_source(STATE["settings"], source_kind)
-    STATE.pop("last_db", None)
     STATE["settings"].output_dir.mkdir(parents=True, exist_ok=True)
     if auth.needs_setup():
         print("第一次运行：请在浏览器里给管理员设一个密码", flush=True)

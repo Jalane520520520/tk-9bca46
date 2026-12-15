@@ -5,6 +5,8 @@ notes/*.csv
 __pycache__/
 users.json
 ui_settings.json
+report_db.json
+machine_id.json
 运行端口.txt
 quick_reports.json
 last_selection.json

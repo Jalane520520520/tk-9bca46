@@ -244,11 +244,12 @@ class DesktopServerTest(unittest.TestCase):
         gate = desktop.Activity()
         self.web.Handler.activity = gate
         handler = object.__new__(self.web.Handler)
-        handler.command = 'GET'
+        handler.command, handler.path, handler.headers = 'GET', '/', {}
+        handler.log_folder = tempfile.mkdtemp()
         handler._send = mock.Mock()
         self.web.STATE['source'] = mock.Mock()
-        with self.assertRaises(ValueError):
-            handler._guard(mock.Mock(side_effect=ValueError('failed')))
+        handler._guard(mock.Mock(side_effect=ValueError('failed')))  # answered and logged, not raised (ticket 33)
+        self.assertEqual(handler._send.call_args.args[1], 500)
         self.assertEqual(gate.active, 0)
         gate.begin_close()
         operation = mock.Mock()

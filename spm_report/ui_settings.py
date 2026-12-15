@@ -37,6 +37,24 @@ def load(path: Optional[Path] = None) -> dict:
     return data
 
 
+REPORT_DB_PATH = ROOT / "report_db.json"
+
+
+def report_db() -> str:
+    """管理员最后选定的数据库，操作员都用它；存在文件里，重启后还在。没选过就是空串。"""
+    try:
+        got = json.loads(REPORT_DB_PATH.read_text(encoding="utf-8")).get("db", "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return got if isinstance(got, str) else ""
+
+
+def set_report_db(db: str) -> None:
+    if db and db != report_db():
+        with _FILE_LOCK:
+            write_atomic(REPORT_DB_PATH, json.dumps({"db": db}, ensure_ascii=False))
+
+
 def device_map(ui: dict, db: str) -> dict:
     """某个库里各设备的限值。这个库还没存过，就是原来那份（device_thresholds，旧版也读它）；存过之后只认自己的。"""
     return ui["db_device_thresholds"][db] if db in ui.get("db_device_thresholds", {}) else ui.get("device_thresholds", {})

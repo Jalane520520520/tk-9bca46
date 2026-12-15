@@ -496,14 +496,15 @@ class MachineCode(unittest.TestCase):
         self.assertEqual(run.call_args.args[0], ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"])
         self.assertEqual(run.call_args.kwargs["timeout"], 10)
 
-    def test_on_a_mac_without_a_uuid_or_with_a_failing_tool_it_is_unknown(self):
+    def test_on_a_mac_without_a_uuid_or_with_a_failing_tool_there_is_no_id(self):
+        # ticket 31: no shared "unknown" id any more; an empty id means no machine code
         with mock.patch.object(sys, "platform", "darwin"):
             with mock.patch.object(lic.subprocess, "run", return_value=types.SimpleNamespace(stdout="nothing")):
-                self.assertEqual(lic._raw_machine_id(), "unknown")
+                self.assertEqual(lic._raw_machine_id(), "")
             with mock.patch.object(lic.subprocess, "run", side_effect=OSError):
-                self.assertEqual(lic._raw_machine_id(), "unknown")
+                self.assertEqual(lic._raw_machine_id(), "")
             with mock.patch.object(lic.subprocess, "run", return_value=types.SimpleNamespace(stdout='"IOPlatformUUID" = "short"')):
-                self.assertEqual(lic._raw_machine_id(), "unknown")
+                self.assertEqual(lic._raw_machine_id(), "")
 
     def test_on_linux_the_first_readable_machine_id_file_wins(self):
         seen = []
@@ -563,10 +564,10 @@ class MachineCode(unittest.TestCase):
                 mock.patch.object(lic.subprocess, "run", return_value=types.SimpleNamespace(stdout="a" * 32)):
             self.assertEqual(lic._raw_machine_id(), "a" * 32)
 
-    def test_on_windows_when_both_fail_it_is_unknown(self):
+    def test_on_windows_when_both_fail_there_is_no_id(self):
         with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(sys.modules, {"winreg": self.fake_winreg(fail=True)}), \
                 mock.patch.object(lic.subprocess, "run", side_effect=OSError):
-            self.assertEqual(lic._raw_machine_id(), "unknown")
+            self.assertEqual(lic._raw_machine_id(), "")
 
 
 class Signing(unittest.TestCase):
