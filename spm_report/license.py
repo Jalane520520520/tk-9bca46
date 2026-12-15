@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from typing import Optional, Tuple
 
+from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 
 LICENSE_NAME = "license.lic"
@@ -152,14 +153,14 @@ def _write_state(folder: Path, machine: str, last_seen: str) -> None:
     for p in _state_paths(folder):
         try:
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(json.dumps(body), "utf-8")
+            write_atomic(p, json.dumps(body))
         except Exception:
             pass
 
 
 def _write_code_file(folder: Path, text: str) -> None:
     try:
-        (folder / CODE_NAME).write_text(text + "\n", "utf-8")
+        write_atomic(folder / CODE_NAME, text + "\n")
     except Exception:
         pass
 

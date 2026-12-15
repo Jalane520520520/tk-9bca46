@@ -6,6 +6,7 @@ import threading
 from pathlib import Path
 from typing import Dict, Optional
 
+from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_report
 
 PATH = ROOT / "ui_settings.json"
@@ -51,10 +52,8 @@ def clean_thresholds(th) -> dict:
 def save(data: dict, path: Optional[Path] = None) -> None:
     path = path or PATH
     text = json.dumps(data, ensure_ascii=False, indent=2)
-    tmp = path.with_suffix(".tmp")
     with _FILE_LOCK:
-        tmp.write_text(text, encoding="utf-8")
-        tmp.replace(path)
+        write_atomic(path, text)
 
 
 def parse_number(text: str) -> Optional[float]:

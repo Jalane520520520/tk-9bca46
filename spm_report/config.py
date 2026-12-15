@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import configparser
+import io
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -96,8 +97,10 @@ def save_db_settings(values: Dict[str, str], path: Optional[Path] = None) -> Non
     sec["密码密文"] = protect(values.get("密码", ""), path.parent) if values.get("密码") else ""
     if "数据库" in values:
         sec["数据库"] = values["数据库"]
-    with open(path, "w", encoding="utf-8") as f:
-        cp.write(f)
+    from spm_report.atomic import write_atomic
+    buf = io.StringIO()
+    cp.write(buf)
+    write_atomic(path, buf.getvalue())
 
 
 def load_settings(path: Optional[Path] = None) -> Settings:

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Optional
 
 from spm_report import secret
+from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 
 USERS_PATH = ROOT / "users.json"
@@ -74,11 +75,11 @@ def load(path: Optional[Path] = None) -> dict:
 def save(data: dict, path: Optional[Path] = None) -> None:
     path = path or USERS_PATH
     text = json.dumps(data, ensure_ascii=False)
-    path.write_text(json.dumps({"sealed": secret.protect(text, path.parent)}), encoding="utf-8")
+    write_atomic(path, json.dumps({"sealed": secret.protect(text, path.parent)}))
     for m in _mirrors(path):
         try:
             m.parent.mkdir(parents=True, exist_ok=True)
-            m.write_text(json.dumps({"sealed": secret.protect(text, m.parent)}), encoding="utf-8")
+            write_atomic(m, json.dumps({"sealed": secret.protect(text, m.parent)}))
         except OSError:
             pass
 

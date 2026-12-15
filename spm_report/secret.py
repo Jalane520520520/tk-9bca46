@@ -6,6 +6,8 @@ import secrets
 import sys
 from pathlib import Path
 
+from spm_report.atomic import write_atomic
+
 _KEY_FILE = ".dev_key"
 
 
@@ -32,7 +34,7 @@ def _dpapi(data: bytes, protect: bool) -> bytes:
 def _dev_key(folder: Path) -> bytes:
     f = folder / _KEY_FILE
     if not f.exists():
-        f.write_bytes(secrets.token_bytes(32))
+        write_atomic(f, secrets.token_bytes(32))
     return f.read_bytes()
 
 

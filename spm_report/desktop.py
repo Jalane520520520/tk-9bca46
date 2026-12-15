@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 
+from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 
 TITLE = '振动测量报告'
@@ -141,7 +142,7 @@ class Instance:
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(('127.0.0.1', 0))
         self.token = secrets.token_hex(24)
-        self.record.write_text(json.dumps({'port': self.sock.getsockname()[1], 'token': self.token}), encoding='utf-8')
+        write_atomic(self.record, json.dumps({'port': self.sock.getsockname()[1], 'token': self.token}))
         self.record.chmod(0o600)
         return True
 

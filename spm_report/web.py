@@ -1731,7 +1731,8 @@ def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
     url = f"http://127.0.0.1:{port}/"
     print("打开浏览器：" + url, flush=True)
     try:
-        (ROOT / PORT_FILE).write_text(str(port), "utf-8")
+        from spm_report.atomic import write_atomic
+        write_atomic(ROOT / PORT_FILE, str(port))
     except Exception:
         pass
     for d in launcher_dirs():
