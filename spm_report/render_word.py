@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import io
 from pathlib import Path
 from typing import List, Optional
 
@@ -134,6 +135,20 @@ def find_picture(folder: Path, machine_no: str) -> Optional[Path]:
         if f.exists():
             return f
     return None
+
+
+def upright_picture(path: Path) -> Optional[bytes]:
+    try:
+        from PIL import Image, ImageOps
+        with Image.open(path) as im:
+            if im.getexif().get(0x0112, 1) in (0, 1):
+                return None
+            kind = im.format if im.format in ("JPEG", "PNG") else "PNG"
+            out = io.BytesIO()
+            ImageOps.exif_transpose(im).save(out, kind, **({"quality": 95} if kind == "JPEG" else {}))
+            return out.getvalue()
+    except Exception:
+        return None
 
 
 def build(machine: Machine, rows: List[Reading], cfg: ReportConfig, out_path: Path,

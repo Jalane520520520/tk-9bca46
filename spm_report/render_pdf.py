@@ -1,5 +1,6 @@
 from __future__ import annotations
 import datetime
+import io
 import os
 from pathlib import Path
 from reportlab.pdfgen import canvas
@@ -7,7 +8,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.utils import ImageReader
 from spm_report import render_report as rr
-from spm_report.render_word import find_picture
+from spm_report.render_word import find_picture, upright_picture
 
 CM = 72 / 2.54
 FONT = 'SPM-CJK'
@@ -82,10 +83,14 @@ def build_pdf(devices, cfg, out_path, items=tuple(rr.DEFAULT_ITEMS), now=None,
                     c.rect(1.8*CM,(29.7-4.1-box_h)*CM,17.4*CM,box_h*CM)
                     picture = find_picture(cfg.picture_dir, machine.no)
                     if picture:
-                        image = ImageReader(str(picture));iw,ih = image.getSize()
-                        w = min(rr.BOX_W, rr.BOX_H*iw/ih);h=w*ih/iw
-                        c.drawImage(image,(1.8+(17.4-w)/2)*CM,(29.7-4.1-(rr.BOX_H+h)/2)*CM,
-                                    width=w*CM,height=h*CM,mask='auto')
+                        try:
+                            upright = upright_picture(picture)
+                            image = ImageReader(io.BytesIO(upright) if upright else str(picture));iw,ih = image.getSize()
+                            w = min(rr.BOX_W, rr.BOX_H*iw/ih);h=w*ih/iw
+                            c.drawImage(image,(1.8+(17.4-w)/2)*CM,(29.7-4.1-(rr.BOX_H+h)/2)*CM,
+                                        width=w*CM,height=h*CM,mask='auto')
+                        except Exception:
+                            text(4.1+2.33,10.5,f'［测点图 {picture.name} 无法读取，请重新上传］',10,True,(.65,.65,.65))
                     else:
                         text(4.1+2.33,10.5,'［测点图位置］',10,True,(.65,.65,.65))
                     for li, line in enumerate(limits):text(4.1+5.07+.504*li,10.5,line,11,True)

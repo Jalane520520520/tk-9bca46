@@ -23,7 +23,7 @@ from pathlib import Path
 from spm_report import auth, quick, ui_settings
 from spm_report._version import __version__
 from spm_report.config import ROOT, load_report, load_settings, save_db_settings, server_string
-from spm_report.render_word import PICTURE_EXTS, find_picture
+from spm_report.render_word import PICTURE_EXTS, find_picture, upright_picture
 from spm_report.render_report import (BOX_H, BOX_W, COLS, DEFAULT_ITEMS, END_LINES, ITEMS, PAGE_WARN, TECH_ITEMS, WARN,
                                       WIDTHS, _GEOM, _NOBOX_FIRST, row_heights, wrap_text, _line_tw, TRIAL_MARK, build_report, estimate_report_pages, limit_lines,
                                       paginate_device, table_rows, th_of, title_lines, info_lines, info_text)
@@ -609,7 +609,8 @@ def _picture_box(m, cfg, n_limits, db=""):
         return "<div class=ph style='top:2.33cm'>［TIF 图片无法在此预览，不影响报告输出］</div>"
     try:
         from docx.image.image import Image as DocxImage
-        img = DocxImage.from_file(str(pic))
+        upright = upright_picture(pic)
+        img = DocxImage.from_blob(upright) if upright else DocxImage.from_file(str(pic))
         w, h = BOX_W, BOX_W * img.px_height / img.px_width
         if h > BOX_H:
             w, h = w * BOX_H / h, BOX_H
@@ -1370,7 +1371,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", kind)
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(pic.read_bytes())
+            self.wfile.write(upright_picture(pic) or pic.read_bytes())
             return
         if u.path == "/db":
             if user[1] != "admin":

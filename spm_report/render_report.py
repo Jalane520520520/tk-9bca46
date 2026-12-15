@@ -18,7 +18,7 @@ from docx.shared import Cm, Pt, RGBColor
 
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
-from spm_report.render_word import (GREY, LIGHT, add_field, ea, find_picture, para_border,
+from spm_report.render_word import (GREY, LIGHT, add_field, ea, find_picture, para_border, upright_picture,
                                     row_height, setcell, small)
 
 ITEMS: List[Tuple[str, str]] = [
@@ -232,6 +232,9 @@ def _cant_split(row):
 def _picture_file(path: Path):
     """给 add_picture 用的图片。bmp 有一种“从上往下存”的写法（高度是负数，Windows 截图常见），
     Word 库读不了，这里在内存里翻成普通写法；原文件不动。其他图片原样返回。"""
+    upright = upright_picture(path)
+    if upright:
+        return io.BytesIO(upright)
     if path.suffix.lower() != ".bmp":
         return str(path)
     data = path.read_bytes()
