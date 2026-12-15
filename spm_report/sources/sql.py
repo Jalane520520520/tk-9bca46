@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import datetime
-import re
 import threading
 import time
 from collections import Counter
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from spm_report.config import ROOT, Settings
+from spm_report.config import Settings
 from spm_report.measurement_catalog import (
     build_catalog,
     items_missing,
@@ -16,8 +14,20 @@ from spm_report.measurement_catalog import (
     user_unit,
 )
 from spm_report.model import Machine, Reading
+from spm_report.sources.sql_errors import (
+    DbError,
+    _not_spm,
+    _port_hint,
+    friendly_error,
+)
+from spm_report.sources.sql_queries import (
+    QUERIES_PATH,  # noqa: F401, V104
+    ReadOnlyViolation,  # noqa: F401, V104
+    check_read_only,
+    load_queries,
+    parse_queries,  # noqa: F401, V104
+)
 
-QUERIES_PATH = ROOT / "queries.sql"
 CACHE_SECONDS = 20
 SEARCH_AGAIN_SECONDS = 600
 BATCH = 1000
@@ -26,140 +36,6 @@ FIRST_DAY, LAST_DAY = (
     datetime.datetime(9999, 12, 31),
 )  # SQL Server datetime 的范围
 NO_NAME = "无设备名"
-
-_FORBIDDEN = re.compile(
-    r"\b(INSERT|UPDATE|DELETE|MERGE|ALTER|DROP|CREATE|EXEC|EXECUTE|TRUNCATE|GRANT|REVOKE|DENY|"
-    r"BACKUP|RESTORE|DBCC|SHUTDOWN|KILL|INTO|OPENROWSET|OPENQUERY|SP_\w+|XP_\w+)\b",
-    re.IGNORECASE,
-)
-
-
-class ReadOnlyViolation(ValueError):
-    pass
-
-
-class DbError(RuntimeError):
-    no_table = False
-    no_access = False
-
-
-def _port_hint(server: str) -> str:
-    port = server.rsplit(",", 1)[1].strip() if "," in server else "1433"
-    tail = "" if port == "1433" else "（默认 1433）"
-    return f"请检查服务器地址、端口 {port}{tail} 和防火墙设置"
-
-
-def _not_spm(e: Exception) -> tuple:
-    text = str(e)
-    return (
-        "invalid object name" in text.lower() or "对象名" in text,
-        "cannot open database" in text.lower() or "4060" in text,
-    )
-
-
-def friendly_error(  # noqa: PLR0913
-    e: Exception,
-    server: str,
-    remote: bool,
-    midway: bool = False,
-    no_local: bool = False,
-    auth: str = "",
-) -> str:
-    text = str(e)
-    low = text.lower()
-    if (
-        "18452" in low
-        or "不受信任的域" in text
-        or "untrusted domain" in low
-        or (
-            remote
-            and auth == "windows"
-            and ("18456" in low or "登录失败" in text or "login failed" in low)
-        )
-    ):
-        return "连接远端主机时，请使用「SQL 身份验证」"
-    if "login failed" in low or "18456" in low or "登录失败" in text:
-        return "登录失败：账号或密码错误"
-    if no_local:
-        return "本机未安装 SQL Server，请选择「远端主机」"
-    if midway:
-        return "连接已中断，请重试"
-    if "\\" in server and (
-        "08001" in low
-        or "instance" in low
-        or "timeout" in low
-        or "unable to complete" in low
-        or "could not open a connection" in low
-        or "named pipes" in low
-        or "error locating" in low
-    ):
-        return f"未找到 {server}，请改为填写服务器 IP 地址和端口（如 192.168.1.10,1433）"
-    if "im002" in low or "data source name not found" in low:
-        return "未安装数据库驱动（ODBC Driver 18 for SQL Server），请联系供应商"
-    # 10054 / 08S01 = 连接被对方断开（主机重启、网络掉线；两台真测 11-03 曾显示成「检查账号和密码」）
-    if (
-        "08001" in low
-        or "timeout" in low
-        or "hyt00" in low
-        or "10060" in low
-        or "10061" in low
-        or "could not open" in low
-        or "10054" in low
-        or "08s01" in low
-        or "communication link failure" in low
-        or "forcibly closed" in low
-        or "强迫关闭" in text
-    ):
-        if remote:
-            return f"无法连接到主机 {server}：{_port_hint(server)}"
-        return f"无法连接到本机数据库 {server}，请启动 SQL Server 服务"
-    code = re.findall(r"\((\d{3,5})\)", text)
-    return "连接失败，请检查服务器地址、账号和密码" + (
-        f"（错误号 {code[-1]}）" if code else ""
-    )
-
-
-def _strip_comments(sql: str) -> str:
-    sql = re.sub(r"/\*.*?\*/", " ", sql, flags=re.S)
-    sql = re.sub(r"--[^\n]*", " ", sql)
-    sql = re.sub(r"'(?:[^']|'')*'", "''", sql)
-    return sql.strip()
-
-
-def check_read_only(sql: str) -> str:
-    body = _strip_comments(sql).rstrip(";").strip()
-    if not body:
-        raise ReadOnlyViolation("查询是空的")
-    if ";" in body:
-        raise ReadOnlyViolation("一次只能有一条语句")
-    if not re.match(r"^(SELECT|WITH)\b", body, re.IGNORECASE):
-        raise ReadOnlyViolation("只允许 SELECT / WITH 查询")
-    m = _FORBIDDEN.search(body)
-    if m:
-        raise ReadOnlyViolation(f"查询里有不允许的关键字：{m.group(0)}")
-    return sql
-
-
-def parse_queries(text: str) -> Dict[str, str]:
-    out: Dict[str, str] = {}
-    name: Optional[str] = None
-    buf: List[str] = []
-    for line in text.splitlines():
-        m = re.match(r"^\s*--\s*name:\s*(\w+)\s*$", line)
-        if m:
-            if name:
-                out[name] = "\n".join(buf).strip()
-            name, buf = m.group(1), []
-        elif name:
-            buf.append(line)
-    if name:
-        out[name] = "\n".join(buf).strip()
-    return out
-
-
-def load_queries(path: Path = QUERIES_PATH) -> Dict[str, str]:
-    with open(path, encoding="utf-8-sig") as f:
-        return parse_queries(f.read())
 
 
 def _pick_driver(pyodbc) -> str:
