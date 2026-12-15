@@ -47,7 +47,9 @@ def main(argv=None) -> int:
         elif a.check:
             if not hasattr(source, "check"):
                 ap.error("--check 只能用于 SQL 数据源，当前数据源不支持")
-            for line in source.check(a.database or "master"):
+            for line in source.check(  # pyright: ignore[reportAttributeAccessIssue]
+                a.database or "master"
+            ):
                 print(line)  # noqa: T201
         elif a.list_machines:
             for m in source.list_machines(a.database):

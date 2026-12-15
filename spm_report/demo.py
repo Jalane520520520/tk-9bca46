@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from spm_report.config import load_report
 from spm_report.model import Machine, Reading
@@ -53,7 +53,7 @@ def demo_devices(now: datetime.datetime) -> List[Tuple[Machine, List[Reading]]]:
     return out
 
 
-def build_demo(out_path: Path, now: datetime.datetime = None) -> Path:
+def build_demo(out_path: Path, now: Optional[datetime.datetime] = None) -> Path:
     now = now or datetime.datetime.now()  # noqa: TID251
     return build_report(
         demo_devices(now),

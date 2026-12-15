@@ -21,7 +21,7 @@ def write_atomic(
                 # nosemgrep: state-file-written-in-place
                 f = open(tmp, "w", encoding=encoding)
             with f:
-                f.write(data)
+                f.write(data)  # pyright: ignore[reportArgumentType]
                 f.flush()
                 os.fsync(f.fileno())
             for attempt in range(8):

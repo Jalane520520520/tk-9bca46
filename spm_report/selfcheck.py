@@ -222,7 +222,7 @@ def check_computer() -> Result:
         )
     except OSError:
         ips = []
-    return OK, f"{host}；IP {'、'.join(ips) or '读不到'}"
+    return OK, f"{host}；IP {'、'.join(ips) or '读不到'}"  # pyright: ignore[reportArgumentType, reportCallIssue]
 
 
 LOCAL = {".", "(local)", "localhost", "127.0.0.1"}

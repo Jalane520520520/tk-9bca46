@@ -41,7 +41,13 @@ def shade(cell, color):
 
 
 def setcell(  # noqa: PLR0913
-    cell, text, bold=False, size=9, align="center", font="宋体", color=None
+    cell,
+    text,
+    bold=False,
+    size: float = 9,
+    align="center",
+    font="宋体",
+    color=None,
 ):
     cell.text = ""
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
@@ -125,7 +131,9 @@ def grid(table, widths_cm):
             cell.width = Cm(w)
 
 
-def small(p, text, size=8, color=GREY, font="宋体"):  # noqa: PLR0913
+def small(  # noqa: PLR0913
+    p, text, size: float = 8, color: Optional[RGBColor] = GREY, font="宋体"
+):
     r = p.add_run(text)
     r.font.size = Pt(size)
     r.font.color.rgb = color
@@ -203,9 +211,9 @@ def build(  # noqa: PLR0913
     now = now or datetime.datetime.now()  # noqa: TID251
     doc = Document()
     n = doc.styles["Normal"]
-    n.font.name = "宋体"
-    n.font.size = Pt(10.5)
-    n._element.rPr.rFonts.set(qn("w:eastAsia"), "宋体")
+    n.font.name = "宋体"  # pyright: ignore[reportAttributeAccessIssue]
+    n.font.size = Pt(10.5)  # pyright: ignore[reportAttributeAccessIssue]
+    n._element.rPr.rFonts.set(qn("w:eastAsia"), "宋体")  # pyright: ignore[reportAttributeAccessIssue]
 
     sec = doc.sections[0]
     sec.page_height, sec.page_width = Cm(29.7), Cm(21)

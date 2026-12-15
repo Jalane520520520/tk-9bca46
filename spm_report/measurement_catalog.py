@@ -120,7 +120,7 @@ def kind_of(title="", family=None):
         }.get(category(0, title))
     if family == VIBRATION:
         return 3 if category(0, title) == "振动加速度" else 2
-    return {SHOCK: 1, ENVELOPE: 4}.get(family)
+    return {SHOCK: 1, ENVELOPE: 4}.get(family)  # pyright: ignore[reportArgumentType]
 
 
 def _bytes(raw):
@@ -141,7 +141,7 @@ def read_record(raw, title=""):
     values = decode_symcache(raw) if kind else {}
     if not looks_valid(values):
         values = {}
-    fields = list(VERIFIED.get(kind, []))
+    fields = list(VERIFIED.get(kind, []))  # pyright: ignore[reportArgumentType, reportCallIssue]
     known = {"RPM"} | {key for key, _, _ in fields}
     return fields, {key: v for key, v in values.items() if key in known}
 

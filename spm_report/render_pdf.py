@@ -58,7 +58,7 @@ def build_pdf(  # noqa: PLR0913
     c.setTitle(cfg.title if title is None else title)
     page_no = 0
 
-    def text(top, left, value, size=9, center=False, color=None):  # noqa: PLR0913
+    def text(top, left, value, size: float = 9, center=False, color=None):  # noqa: PLR0913
         c.setFont(font, size)
         c.setFillColorRGB(*(color or (0, 0, 0)))
         draw = c.drawCentredString if center else c.drawString
@@ -86,7 +86,7 @@ def build_pdf(  # noqa: PLR0913
         for di, (machine, readings) in enumerate(devices):
             th = rr.th_of(thresholds, machine.no)
             limits = (
-                rr.limit_lines(th, decimals) if th is not None else cfg.limits
+                rr.limit_lines(th, decimals) if th is not None else cfg.limits  # pyright: ignore[reportArgumentType]
             )
             rows = rr.table_rows(readings, items, decimals, every, th)
             hs = rr.row_heights(rows)

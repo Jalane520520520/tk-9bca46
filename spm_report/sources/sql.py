@@ -6,7 +6,7 @@ import threading
 import time
 from collections import Counter
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from spm_report.config import ROOT, Settings
 from spm_report.measurement_catalog import (
@@ -190,9 +190,9 @@ class SqlSource:
     ):
         self.settings = settings
         self.queries = queries if queries is not None else load_queries()
-        self._conns: Dict[str, object] = {}
+        self._conns: Dict[str, Any] = {}
         self._cache: Dict[tuple, tuple] = {}
-        self._older: Dict[tuple, list] = {}
+        self._older: Dict[tuple, tuple] = {}
         # 网页一打开会同时发几个请求，共用一条连接：同时查会撞（两台真测 11-03，设备/预览随机 503），排队查
         self._lock = threading.RLock()
 
@@ -536,7 +536,7 @@ class SqlSource:
     def check(self, database: str) -> List[str]:
         lines = []
         ver = (
-            self._connect(database)
+            self._connect(database)  # pyright: ignore[reportOptionalSubscript]
             .cursor()
             .execute("SELECT @@VERSION")
             .fetchone()[0]

@@ -16,7 +16,7 @@ ROOT = (
 
 def _read(path: Path) -> configparser.ConfigParser:
     cp = configparser.ConfigParser(interpolation=None)
-    cp.optionxform = str
+    cp.optionxform = str  # pyright: ignore[reportAttributeAccessIssue]
     with open(path, encoding="utf-8-sig") as f:
         cp.read_file(f)
     return cp
@@ -104,7 +104,7 @@ def save_db_settings(
         if path.exists()
         else configparser.ConfigParser(interpolation=None)
     )
-    cp.optionxform = str
+    cp.optionxform = str  # pyright: ignore[reportAttributeAccessIssue]
     if not cp.has_section("数据源"):
         cp.add_section("数据源")
     sec = cp["数据源"]

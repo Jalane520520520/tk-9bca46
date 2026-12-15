@@ -397,7 +397,7 @@ def import_license(  # noqa: PLR0913
         datetime.date.today(),  # noqa: TID251
         public_key_b64,  # noqa: RUF100, TID251
     )
-    if ok and data.get("reset_admin"):
+    if ok and data.get("reset_admin"):  # pyright: ignore[reportOptionalMemberAccess]
         return False, "此文件为重设管理员证书，请在登录页点击「忘记密码」导入"
     if not ok:
         return False, (

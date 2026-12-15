@@ -1,4 +1,5 @@
 import sys
+from typing import Any
 
 HORZRES, VERTRES = 8, 10
 
@@ -11,7 +12,7 @@ def print_pdf(path, printer="", output_file=None):
     import win32ui
     from PIL import ImageWin
 
-    dc = None
+    dc: Any = None
     started = False
     try:  # noqa: PLR1702
         printer = printer or win32print.GetDefaultPrinter()
@@ -22,7 +23,7 @@ def print_pdf(path, printer="", output_file=None):
         started = True
         with pdfium.PdfDocument(str(path)) as pdf:
             for page in pdf:
-                bitmap = page.render(scale=200 / 72)
+                bitmap = page.render(scale=200 / 72)  # pyright: ignore[reportArgumentType]
                 try:
                     image = bitmap.to_pil().convert("RGB")
                     try:

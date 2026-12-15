@@ -7,7 +7,16 @@ import re
 import struct
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import (
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -471,6 +480,14 @@ def _end_block(doc, alone: bool = False):
 UNITS = dict(ITEMS)
 
 
+# One set of limits for every device, or a callable giving each device its own.
+ThresholdsArg = Union[
+    Dict[str, Dict[str, float]],
+    Callable[[str], Dict[str, Dict[str, float]]],
+    None,
+]
+
+
 def th_of(thresholds, no: str):
     return thresholds(no) if callable(thresholds) else thresholds
 
@@ -588,7 +605,7 @@ def estimate_report_pages(  # noqa: PLR0913
     cfg: ReportConfig,
     items: Sequence[str] = tuple(DEFAULT_ITEMS),
     decimals: int = 2,
-    thresholds: Optional[Dict[str, Dict[str, float]]] = None,
+    thresholds: ThresholdsArg = None,
     every: bool = False,
 ) -> List[Tuple[str, int]]:
     out = []
@@ -614,12 +631,12 @@ def estimate_report_pages(  # noqa: PLR0913
 def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
     doc = Document()
     n = doc.styles["Normal"]
-    n.font.name = "宋体"
-    n.font.size = Pt(10.5)
-    n._element.rPr.rFonts.set(qn("w:eastAsia"), "宋体")
-    n.paragraph_format.space_after = Pt(0)
-    n.paragraph_format.space_before = Pt(0)
-    n.paragraph_format.line_spacing = 1.0
+    n.font.name = "宋体"  # pyright: ignore[reportAttributeAccessIssue]
+    n.font.size = Pt(10.5)  # pyright: ignore[reportAttributeAccessIssue]
+    n._element.rPr.rFonts.set(qn("w:eastAsia"), "宋体")  # pyright: ignore[reportAttributeAccessIssue]
+    n.paragraph_format.space_after = Pt(0)  # pyright: ignore[reportAttributeAccessIssue]
+    n.paragraph_format.space_before = Pt(0)  # pyright: ignore[reportAttributeAccessIssue]
+    n.paragraph_format.line_spacing = 1.0  # pyright: ignore[reportAttributeAccessIssue]
     sec = doc.sections[0]
     sec.page_height, sec.page_width = Cm(29.7), Cm(21)
     sec.top_margin = Cm(TOP_MARGIN)
@@ -639,7 +656,7 @@ def build_report(  # noqa: PLR0913
     now: Optional[datetime.datetime] = None,
     decimals: int = 2,
     title: Optional[str] = None,
-    thresholds: Optional[Dict[str, Dict[str, float]]] = None,
+    thresholds: ThresholdsArg = None,
     every: bool = False,
     trial: bool = False,
 ) -> Path:
