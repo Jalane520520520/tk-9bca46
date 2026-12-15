@@ -108,7 +108,7 @@ class UploadHttpTest(unittest.TestCase):
         st, raw = self._upload("YM-7001", "BONM")
         self.assertEqual(st, 200)
         self.assertEqual(json.loads(raw)["ok"], True)
-        self.assertEqual((self.pics / "YM-7001.png").read_bytes(), PNG)
+        self.assertEqual((self.pics / "db-BONM" / "YM-7001.png").read_bytes(), PNG)
 
     def test_unknown_machine_gets_json_reason(self):
         st, raw = self._upload("NOPE", "BONM")
