@@ -392,10 +392,10 @@ class InstallerChinese(unittest.TestCase):
 
 class ResultVisible(unittest.TestCase):
     def test_result_scrolls_into_view(self):
-        src = open(
-            Path(__file__).resolve().parents[1] / "spm_report" / "web.py",
-            encoding="utf-8",
-        ).read()
+        pkg = Path(__file__).resolve().parents[1] / "spm_report"
+        src = "".join(  # web.py is split into web_*.py pieces
+            p.read_text("utf-8") for p in sorted(pkg.glob("web*.py"))
+        )
         self.assertIn("getElementById('done').scrollIntoView", src)
 
 
@@ -440,7 +440,8 @@ class AppIcon(unittest.TestCase):
 
 class StaleAutofillHint(unittest.TestCase):
     def test_wrong_login_mentions_browser_autofill(self):
-        src = (
-            Path(__file__).resolve().parents[1] / "spm_report" / "web.py"
-        ).read_text("utf-8")
+        pkg = Path(__file__).resolve().parents[1] / "spm_report"
+        src = "".join(  # web.py is split into web_*.py pieces
+            p.read_text("utf-8") for p in sorted(pkg.glob("web*.py"))
+        )
         self.assertIn("如浏览器自动填入了旧密码", src)

@@ -126,7 +126,13 @@ class ResetAdmin(unittest.TestCase):
 
     def test_no_windows_admin_route_left(self):
         for w in ("reset_admin_cli", "is_windows_admin", "--reset-admin"):
-            for f in ("spm_report/auth.py", "spm_report/web.py"):
+            for f in [
+                "spm_report/auth.py",
+                *sorted(
+                    p.relative_to(ROOT).as_posix()
+                    for p in (ROOT / "spm_report").glob("web*.py")
+                ),
+            ]:
                 self.assertNotIn(w, (ROOT / f).read_text("utf-8"), f)
 
 

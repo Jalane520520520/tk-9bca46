@@ -1,0 +1,74 @@
+"""POST routes: set up, forgotten password, log in."""
+
+from __future__ import annotations
+
+import secrets
+
+from spm_report import auth, web
+from spm_report.sources.sql import DbError
+from spm_report.web_handler import HandlerBase
+from spm_report.web_login import (
+    _db_down_page,
+    forgot_page,
+    login_page,
+    setup_page,
+)
+
+
+class PostLoginMixin(HandlerBase):
+    def _post_setup(self, f):
+        if not auth.needs_setup():
+            return self._send(login_page(ok="管理员密码已设置，请直接登录"))
+        new, confirm = f.get("new", [""])[0], f.get("confirm", [""])[0]
+        if len(new) < 6:
+            return self._send(setup_page("密码长度至少 6 位"), 400)
+        if new != confirm:
+            return self._send(
+                setup_page("两次输入的密码不一致，请重新输入"), 400
+            )
+        auth.setup_admin(new)
+        return self._send(login_page(ok="设置完成，请使用 admin 和新密码登录"))
+
+    def _post_forgot(self, f):
+        new, confirm = f.get("new", [""])[0], f.get("confirm", [""])[0]
+        cert = self.files.get("cert", ("", b""))[1]
+        if not cert:
+            return self._send(forgot_page("请先选择供应商提供的重设证书"), 400)
+        if new != confirm:
+            return self._send(
+                forgot_page("两次输入的密码不一致，请重新输入"), 400
+            )
+        try:
+            name = auth.reset_with_certificate(cert, new)
+        except ValueError as e:
+            return self._send(forgot_page(str(e)), 403)
+        return self._send(login_page(ok=f"已重设，请用 {name} 和新密码登录"))
+
+    def _post_login(self, f):
+        name, pw = (
+            f.get("user", [""])[0].strip(),
+            f.get("password", [""])[0],
+        )
+        role = auth.verify(name, pw)
+        if not role:
+            return self._send(
+                login_page(
+                    "账号或密码错误。如浏览器自动填入了旧密码，请清空后重新输入。"
+                ),
+                401,
+            )  # 浏览器会自动填已存的旧密码，网页关不掉（MDN），只能提示（真机 11-02）
+        why = auth.check_access(name, first=True)
+        if why:
+            return self._send(login_page(why), 403)
+        tok = secrets.token_urlsafe(16)
+        web.SESSIONS[tok] = (name, role)
+        try:
+            body = web.main_page((name, role))
+        except DbError as e:
+            body = _db_down_page((name, role), str(e))
+        return self._send(
+            body,
+            headers={
+                "Set-Cookie": f"s={tok}; HttpOnly; Path=/; Max-Age={web.KEEP_LOGIN_SECONDS}; SameSite=Strict"
+            },
+        )
