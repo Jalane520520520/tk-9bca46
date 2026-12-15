@@ -869,13 +869,16 @@ def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None)
     root.querySelectorAll((on ? '.ck:not(.off) ' : '') + 'input[name=machine]').forEach(function (b) {{ b.checked = on; }});
   }}
   var devFail = false, devReason = '', DEV_FAIL = '无法读取设备列表，请检查数据库连接', NO_DEV ='{'未连接数据库' if getattr(src, 'not_connected', False) else '当前数据库中没有设备'}';
+  var showNo = 0;
   function show() {{
+    var no = ++showNo;   // 只认最后一次预览
     period(); groups();
     $('s_m').textContent = '已选 ' + form.querySelectorAll('input[name=machine]:checked').length + ' 台';
     $('s_i').textContent = '已选 ' + form.querySelectorAll('input[name=item]:checked').length + ' 个';
     fetch('/preview', {{method: 'POST', body: new URLSearchParams(new FormData(form))}})
       .then(function (r) {{ return r.json(); }})
       .then(function (d) {{
+        if (no !== showNo) return;
         var none = !devFail && !form.querySelector('input[name=machine]');   // 这个库是空的：说清楚，不让点生成（用户 11-01）
         if (none) $('gobtn').disabled = true;
         total = d.total;
@@ -888,7 +891,7 @@ def main_page(user, msg: str = "", link: str = "", decimals: int = 2, form=None)
         }});
         fit(); where();
       }})
-      .catch(function () {{ $('pages').textContent = '预览加载失败，请稍后重试'; }});
+      .catch(function () {{ if (no === showNo) $('pages').textContent = '预览加载失败，请稍后重试'; }});
   }}
   function later() {{ clearTimeout(timer); timer = setTimeout(show, 250); }}
   var picker = $('picker'), picNo = '';

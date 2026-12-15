@@ -189,5 +189,49 @@ class QuickReport(PageScript):
         self.assertEqual(self.p.inner_text(".snack a"), "打开 PDF")
 
 
+class NewestPreview(PageScript):
+    def answer(self, *plan):
+        """Hold every /preview; each item is (delay in seconds, "ok" or "fail") for that request."""
+        js = """plan => { var real = window.fetch; window.fetch = function (url, o) {
+            if (url !== '/preview' || !plan.length) return real.apply(this, arguments);
+            var step = plan.shift(), got = real.apply(this, arguments);
+            return new Promise(function (ok, no) { setTimeout(function () {
+                step[1] === 'fail' ? no(new TypeError('offline')) : got.then(ok, no); }, step[0] * 1000); }); }; }"""
+        self.p.evaluate(js, [list(x) for x in plan])
+
+    def tick(self, no):
+        self.p.evaluate("""no => { document.querySelectorAll('input[name=machine]').forEach(b => b.checked = b.value === no);
+            document.querySelector('form.side').dispatchEvent(new Event('change')); }""", no)
+        self.p.wait_for_timeout(400)
+
+    def on_screen(self):
+        counts = self.p.eval_on_selector_all("span[data-m]", "e => e.map(x => [x.dataset.m, x.textContent])")
+        return "泵二" in self.p.inner_text("#preview"), dict(counts), self.p.inner_text("#pages")
+
+    def test_a_late_answer_to_an_older_request_draws_nothing(self):
+        self.answer((2, "ok"), (0, "ok"))
+        self.tick("M-1")
+        self.tick("M-2")
+        now = self.on_screen()
+        self.assertEqual(now, (True, {"M-1": "", "M-2": "1 页"}, "共 1 页"))
+        self.p.wait_for_timeout(2500)
+        self.assertEqual(self.on_screen(), now)
+
+    def test_a_late_error_of_an_older_request_is_not_shown(self):
+        self.answer((2, "fail"), (0, "ok"))
+        self.tick("M-1")
+        self.tick("M-2")
+        self.p.wait_for_timeout(2500)
+        self.assertEqual(self.on_screen(), (True, {"M-1": "", "M-2": "1 页"}, "共 1 页"))
+
+    def test_an_error_of_the_newest_request_is_shown_and_stays(self):
+        self.answer((2, "ok"), (0, "fail"))
+        self.tick("M-1")
+        self.tick("M-2")
+        self.assertEqual(self.p.inner_text("#pages"), "预览加载失败，请稍后重试")
+        self.p.wait_for_timeout(2500)
+        self.assertEqual(self.p.inner_text("#pages"), "预览加载失败，请稍后重试")
+
+
 if __name__ == "__main__":
     unittest.main()
