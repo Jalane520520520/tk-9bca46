@@ -1166,9 +1166,17 @@ def make_report(user, f):
                      thresholds=thresholds, every=every, trial=_is_trial(user))
     except PermissionError:
         return None, f"无法保存到「{folder}」：同名文件已打开，或文件夹无写入权限"
-    STATE.setdefault("made", {})[out.name] = out
+    made, key, k = STATE.setdefault("made", {}), out.name, 2
+    while made.get(key, out) != out:
+        key = f"{out.stem}~{k}{out.suffix}"
+        k += 1
+    made[key] = out
     pages = sum(n for _, n in estimate_report_pages(devices, load_report(), items, decimals, thresholds, every))
     return (out, len(devices), pages, decimals), ""
+
+
+def made_key(path: Path) -> str:
+    return next((k for k, v in STATE.get("made", {}).items() if v == path), path.name)
 
 
 def made_file(name: str):
@@ -1337,7 +1345,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/pdf" if name.lower().endswith(".pdf") else
                              "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-            self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(name))
+            self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(path.name))
             self.end_headers()
             self.wfile.write(data)
             return
@@ -1471,7 +1479,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.open_after:
                 open_file(str(out))
             return self._send(main_page(
-                user, f"已生成 {n_dev} 台设备的报告：{out.name}（预计 {pages} 页）", out.name, decimals, form=f))
+                user, f"已生成 {n_dev} 台设备的报告：{out.name}（预计 {pages} 页）", made_key(out), decimals, form=f))
         if u.path == "/quick/save":
             try:
                 cards = json.loads(f.get("cards", ["[]"])[0] or "[]")
@@ -1507,7 +1515,7 @@ class Handler(BaseHTTPRequestHandler):
             ok, why = print_file(str(out), f.get("printer", [""])[0]) if self.print_after else (True, "")
             note = f"（{'、'.join(gone)} 已从数据库中移除，未打印）" if gone else ""
             text = (f"已打印 {pages} 页 · {card['name']}" if ok else f"已生成 {pages} 页，没打印：{why}") + note
-            return self._json({"ok": ok, "text": text, "file": out.name, "pages": pages, **shown})
+            return self._json({"ok": ok, "text": text, "file": made_key(out), "pages": pages, **shown})
         if u.path == "/print":
             if f.get("db", [""])[0]:
                 STATE["last_db"] = f.get("db", [""])[0]
@@ -1518,7 +1526,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "text": f"没打印：{problem}"})
             out, n_dev, pages, _ = got
             ok, why = print_file(str(out), f.get("printer", [""])[0]) if self.print_after else (True, "")
-            return self._json({"ok": ok, "file": out.name, "pages": pages,
+            return self._json({"ok": ok, "file": made_key(out), "pages": pages,
                                "text": f"已打印 {pages} 页（{n_dev} 台设备）" if ok else f"已生成 {pages} 页，没打印：{why}"})
         if u.path == "/pickdir":
             got, why = output.pick_folder(f.get("dir", [""])[0])

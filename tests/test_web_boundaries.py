@@ -1497,6 +1497,25 @@ class Routes(Web):
         self.assertIn("找不到文件", body.decode("utf-8"))
         self.assertEqual(self.get("/download")[0], 404)
 
+    def test_two_reports_with_one_file_name_each_keep_their_own_link(self):
+        def fake(devices, cfg, out, **kw):
+            Path(out).write_bytes(b"IN-" + Path(out).parent.name.encode())
+        links = []
+        with mock.patch.object(web, "build_report", fake):
+            for folder in ("a", "b"):
+                (self.tmp / folder).mkdir()
+                c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1])
+                c.request("POST", "/generate", web.urllib.parse.urlencode(
+                    {"db": "db1", "machine": "M-1", "item": "速度 RMS", "fname": "日报", "outdir": str(self.tmp / folder)}),
+                    {"Content-Type": "application/x-www-form-urlencoded"})
+                page = c.getresponse().read().decode("utf-8")
+                links.append(page.split("<a download href='")[1].split("'")[0])
+        for link, folder in zip(links, ("a", "b")):
+            status, headers, body = self.get(link)
+            self.assertEqual((status, body), (200, b"IN-" + folder.encode()), link)
+            self.assertIn(web.urllib.parse.quote("日报.docx"), headers["Content-Disposition"])
+        self.assertEqual(self.get("/download?f=" + web.urllib.parse.quote("日报_9.docx"))[0], 404)
+
     def test_a_picture_is_sent_with_the_type_of_its_file(self):
         for ext, kind in ((".png", "image/png"), (".jpg", "image/jpeg"), (".jpeg", "image/jpeg"), (".bmp", "image/bmp"),
                           (".gif", "image/gif")):
