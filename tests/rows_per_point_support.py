@@ -79,7 +79,7 @@ def source(site=SITE, temperature=(4, OLD), broken=(), old_table=True):
         CREATE TABLE MPKT (MpIntno INT, MpNumber TEXT, MpCompno TEXT, MpName TEXT, MpData BLOB);
         CREATE TABLE MPKT_TECH (MpktInt INT, AssInt INT, TechType INT, TechName TEXT);
         CREATE TABLE measva (MpktInt INT, AssignmentInt INT, DateTime STAMP, SymCache BLOB);
-        CREATE TABLE MEASRES (MrMpIntno INT, MrDateTime STAMP, Alt1 REAL);
+        CREATE TABLE MEASRES (MrMpIntno INT, MrDateTime STAMP, Alt1 REAL, dBm_dBc INT);
         INSERT INTO COMPREG VALUES ('   A-0001', '试验台');
     """)
     if old_table:
@@ -129,7 +129,8 @@ def source(site=SITE, temperature=(4, OLD), broken=(), old_table=True):
         point, at = temperature
         db.execute("INSERT INTO MPKT_TECH VALUES (?,0,9,'轴承温度')", (point,))
         db.execute(
-            "INSERT INTO MEASRES VALUES (?,?,30.9)", (point, at.isoformat(" "))
+            "INSERT INTO MEASRES (MrMpIntno, MrDateTime, Alt1) VALUES (?,?,30.9)",
+            (point, at.isoformat(" ")),
         )
     src = SqlSource(Settings(databases=["SITEDB"]), load_queries())
     src._conns["SITEDB"] = db
@@ -162,7 +163,7 @@ def add_point(
     if temperature:
         db.execute("INSERT INTO MPKT_TECH VALUES (?,0,9,'轴承温度')", (point,))
         db.execute(
-            "INSERT INTO MEASRES VALUES (?,?,?)",
+            "INSERT INTO MEASRES (MrMpIntno, MrDateTime, Alt1) VALUES (?,?,?)",
             (point, NEW.isoformat(" "), temperature),
         )
 

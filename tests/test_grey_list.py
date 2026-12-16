@@ -150,9 +150,9 @@ class UserDefinedValueTest(unittest.TestCase):
             CREATE TABLE COMPREG (CompNumber TEXT, CompName TEXT);
             CREATE TABLE MPKT (MpIntno INT, MpNumber TEXT, MpCompno TEXT, MpName TEXT, MpData BLOB);
             CREATE TABLE MPKT_TECH (MpktInt INT, AssInt INT, TechType INT, TechName TEXT);
-            CREATE TABLE MEASRES (MrMpIntno INT, MrDateTime TEXT, Alt1 REAL);
+            CREATE TABLE MEASRES (MrMpIntno INT, MrDateTime TEXT, Alt1 REAL, dBm_dBc INT);
             INSERT INTO COMPREG VALUES ('   A-0001', '不平衡试验台');
-            INSERT INTO MEASRES VALUES (11, '2024-07-17', 30.9), (11, '2024-07-16', NULL), (12, '2024-07-17', 5);
+            INSERT INTO MEASRES (MrMpIntno, MrDateTime, Alt1) VALUES (11, '2024-07-17', 30.9), (11, '2024-07-16', NULL), (12, '2024-07-17', 5);
         """)
         for no, comp in ((11, " A-0001"), (12, " B-0003")):
             db.execute(
@@ -236,7 +236,7 @@ class ListedMachinesOnlyTest(unittest.TestCase):
             CREATE TABLE MPKT_TECH (MpktInt INT, AssInt INT, TechName TEXT);
             CREATE TABLE measva (MpktInt INT);
             CREATE TABLE MR_OLD3 (MpktInt INT);
-            CREATE TABLE MEASRES (MrMpIntno INT, Alt1 REAL);
+            CREATE TABLE MEASRES (MrMpIntno INT, Alt1 REAL, dBm_dBc INT);
             INSERT INTO COMPREG VALUES ('   A-0001', '不平衡试验台');
             INSERT INTO MPKT VALUES (1, 'A-0001-01', ' A-0001'), (2, 'B-0003-01', '   B-0003'), (3, 'TJ-01', '    TJ');
             INSERT INTO MPKT_TECH VALUES (1, 1, '高清冲击脉冲'), (2, 1, '08v1通道'), (3, 1, '振动速度');

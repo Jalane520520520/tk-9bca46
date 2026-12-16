@@ -4,11 +4,13 @@ import re
 
 from spm_report.decode import (
     ENVELOPE,
+    LR_HR,
     SHOCK,
     VIBRATION,
     decode_symcache,
     looks_valid,
     parse_record,
+    unpack_dbm_dbc,
 )
 
 VERIFIED = {
@@ -29,6 +31,8 @@ VERIFIED = {
         ("速度峰峰值", "峰峰值（加速度）", "m/s²"),
     ],
     4: [("HDrp", "HDrp", "dB")],
+    # 单位：项目资料里没有写 LR、HR 的单位，和 dBm、dBc 一样空着，不猜
+    5: [("LR", "LR", ""), ("HR", "HR", "")],
 }
 VALUE_NAMES = re.compile(
     r"(?<![A-Za-z])(HDm|HDc|HDrp|LR|HR|dBm|dBc)(?![A-Za-z])", re.I
@@ -39,7 +43,13 @@ CANONICAL = {
 SHOCK_PULSE = ("HDm", "HDc", "LR", "HR", "dBm", "dBc")
 NEED_SAMPLE = "不支持"
 NO_RECORDS = "无记录"
-KIND_NAMES = {1: "冲击脉冲", 2: "振动速度", 3: "振动加速度", 4: "高清包络"}
+KIND_NAMES = {
+    1: "冲击脉冲",
+    2: "振动速度",
+    3: "振动加速度",
+    4: "高清包络",
+    5: "冲击脉冲",
+}
 
 
 def category(assignment, title=""):
@@ -107,6 +117,8 @@ def _rank(value):
 
 
 def kind_of(title="", family=None):
+    if family == LR_HR:  # 类别 5 已用真实记录核对，标题里有 LR/HR 也照读
+        return 5
     title = title or ""
     tokens = {CANONICAL[m.lower()] for m in VALUE_NAMES.findall(title)}
     if tokens & {"LR", "HR", "dBm", "dBc"}:
@@ -144,6 +156,52 @@ def read_record(raw, title=""):
     fields = list(VERIFIED.get(kind, []))  # pyright: ignore[reportArgumentType, reportCallIssue]
     known = {"RPM"} | {key for key, _, _ in fields}
     return fields, {key: v for key, v in values.items() if key in known}
+
+
+def untitled_records(rows):
+    """MPKT_TECH 里没有的技术只收能读的类别 5（LR/HR），别的照旧不列。
+    名称和报告里一样用「测量技术 序号」，不和同序号、有名称的技术并在一起。"""
+    out = []
+    for r in rows:
+        raw = _bytes(r["symcache"])
+        rec = parse_record(raw)
+        if rec and rec.family == LR_HR:
+            a = int(r["assignment"])
+            out.append(
+                {"assignment": a, "tech_name": f"测量技术 {a}", "symcache": raw}
+            )
+    return out
+
+
+# 手持读数（MEASRES.dBm_dBc）：单位项目资料里没写，空着，不猜
+HANDHELD = [("dBm", "dBm", ""), ("dBc", "dBc", "")]
+
+
+def handheld_groups(rows):
+    """库里至少有一个能读的 dBm_dBc，冲击脉冲下的 dBm、dBc 才可以勾。
+    单元日志也给 dBm、dBc 时，display_groups 按名称并成一个，不会出两个勾。"""
+    if not any(unpack_dbm_dbc(r["packed"]) for r in rows):
+        return []
+    values = [
+        {
+            "key": key,
+            "label": label,
+            "unit": unit,
+            "supported": True,
+            "short": label,
+            "reason": "",
+        }
+        for key, label, unit in HANDHELD
+    ]
+    return [
+        {
+            "assignment": 0,
+            "name": "dBm/dBc",
+            "kind": 1,
+            "values": values,
+            "reason": "",
+        }
+    ]
 
 
 def items_missing(title, blobs):

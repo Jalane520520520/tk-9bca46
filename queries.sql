@@ -21,7 +21,7 @@ WHERE REPLACE(p.MpCompno, ' ', '') <> ''
   AND NOT EXISTS (SELECT 1 FROM COMPREG c WHERE REPLACE(c.CompNumber, ' ', '') = REPLACE(p.MpCompno, ' ', ''))
   AND p.MpIntno IN (SELECT MpktInt FROM measva
     UNION ALL SELECT MpktInt FROM MR_OLD3
-    UNION ALL SELECT MrMpIntno FROM MEASRES WHERE Alt1 IS NOT NULL)
+    UNION ALL SELECT MrMpIntno FROM MEASRES WHERE Alt1 IS NOT NULL OR dBm_dBc IS NOT NULL)
 ORDER BY machine_no
 
 -- name: points
@@ -75,7 +75,7 @@ WHERE t.MpktInt IN (SELECT p.MpIntno FROM MPKT p WHERE REPLACE(p.MpCompno, ' ', 
     SELECT REPLACE(q.MpCompno, ' ', '') FROM MPKT q WHERE REPLACE(q.MpCompno, ' ', '') <> '' AND q.MpIntno IN (
         SELECT MpktInt FROM measva
         UNION ALL SELECT MpktInt FROM MR_OLD3
-        UNION ALL SELECT MrMpIntno FROM MEASRES WHERE Alt1 IS NOT NULL)))
+        UNION ALL SELECT MrMpIntno FROM MEASRES WHERE Alt1 IS NOT NULL OR dBm_dBc IS NOT NULL)))
 
 -- name: measurement_catalog
 -- 每个测点、每个技术序号最新的一条；里面缺的值再用 older_records 找。
@@ -99,7 +99,26 @@ WHERE t.MpktInt IN (SELECT p.MpIntno FROM MPKT p WHERE REPLACE(p.MpCompno, ' ', 
     SELECT REPLACE(q.MpCompno, ' ', '') FROM MPKT q WHERE REPLACE(q.MpCompno, ' ', '') <> '' AND q.MpIntno IN (
         SELECT MpktInt FROM measva
         UNION ALL SELECT MpktInt FROM MR_OLD3
-        UNION ALL SELECT MrMpIntno FROM MEASRES WHERE Alt1 IS NOT NULL)))
+        UNION ALL SELECT MrMpIntno FROM MEASRES WHERE Alt1 IS NOT NULL OR dBm_dBc IS NOT NULL)))
+
+-- name: untitled_records
+-- 每个测点、每个技术序号最新的一条，MPKT_TECH 里没有这一行的（LR/HR 这类 Condmaster 只写在 ONLINE_MPKT，12-16 FSTG）。
+-- 程序只用其中能读的类别 5 记录。
+WITH readings AS (SELECT MpktInt, AssignmentInt, DateTime, SymCache FROM measva
+UNION ALL SELECT MpktInt, AssInt, StartDT, SymCache FROM MR_OLD3
+)
+SELECT r.AssignmentInt AS assignment, r.SymCache AS symcache
+FROM readings r
+JOIN (SELECT MpktInt, AssignmentInt, MAX(DateTime) AS newest FROM readings GROUP BY MpktInt, AssignmentInt) n
+  ON n.MpktInt = r.MpktInt AND n.AssignmentInt = r.AssignmentInt AND n.newest = r.DateTime
+WHERE NOT EXISTS (SELECT 1 FROM MPKT_TECH t WHERE t.MpktInt = r.MpktInt AND t.AssInt = r.AssignmentInt)
+  AND r.MpktInt IN (SELECT p.MpIntno FROM MPKT p WHERE REPLACE(p.MpCompno, ' ', '') IN (
+    SELECT REPLACE(CompNumber, ' ', '') FROM COMPREG
+    UNION ALL
+    SELECT REPLACE(q.MpCompno, ' ', '') FROM MPKT q WHERE REPLACE(q.MpCompno, ' ', '') <> '' AND q.MpIntno IN (
+        SELECT MpktInt FROM measva
+        UNION ALL SELECT MpktInt FROM MR_OLD3
+        UNION ALL SELECT MrMpIntno FROM MEASRES WHERE Alt1 IS NOT NULL OR dBm_dBc IS NOT NULL)))
 
 -- name: older_records
 WITH readings AS (SELECT MpktInt, AssignmentInt, DateTime, SymCache FROM measva
@@ -110,6 +129,17 @@ FROM readings m
 JOIN MPKT_TECH t ON t.MpktInt = m.MpktInt AND t.AssInt = m.AssignmentInt
 WHERE t.AssInt = ? AND LTRIM(RTRIM(t.TechName)) = ?
   AND m.MpktInt IN (SELECT MpIntno FROM MPKT WHERE REPLACE(MpCompno, ' ', '') <> '')
+
+-- name: records_on_day
+-- 一天里所有测点的记录，用来看采集单元日志里的结果是不是这个库的（spm_report/sources/unit_log.py）。
+WITH readings AS (SELECT MpktInt, AssignmentInt, DateTime, SymCache FROM measva
+UNION ALL SELECT MpktInt, AssInt, StartDT, SymCache FROM MR_OLD3
+)
+SELECT m.MpktInt AS point_id, m.AssignmentInt AS assignment, m.DateTime AS measured_at, m.SymCache AS symcache,
+       t.TechName AS tech_name
+FROM readings m
+JOIN MPKT_TECH t ON t.MpktInt = m.MpktInt AND t.AssInt = m.AssignmentInt
+WHERE m.DateTime >= ? AND m.DateTime < ?
 
 -- name: user_techniques
 -- 用户自定义的值（TechType 9，如 轴承温度）：名称和单位在测点设置 MpData 里，数值在 MEASRES.Alt1。
@@ -125,3 +155,16 @@ WHERE t.AssInt = 0 AND t.TechType = 9
 SELECT r.MrMpIntno AS point_id, r.MrDateTime AS measured_at, r.Alt1 AS value
 FROM MEASRES r
 WHERE r.Alt1 IS NOT NULL AND r.MrMpIntno IN (SELECT MpIntno FROM MPKT WHERE REPLACE(MpCompno, ' ', '') = ?)
+
+-- name: handheld_values
+-- 手持仪器（或手输）测的冲击脉冲：dBm、dBc 打包存在 MEASRES.dBm_dBc（dBc * 256 + dBm），不在 measva，没有 SymCache。
+-- 没测是 NULL，不是 0（两个客户库 390 条都是 NULL）。程序里解，解不了的行不用（spm_report/decode.py unpack_dbm_dbc）。
+SELECT r.MrMpIntno AS point_id, r.MrDateTime AS measured_at, r.dBm_dBc AS packed
+FROM MEASRES r
+WHERE r.dBm_dBc IS NOT NULL AND r.MrMpIntno IN (SELECT MpIntno FROM MPKT WHERE REPLACE(MpCompno, ' ', '') = ?)
+
+-- name: handheld_catalog
+-- 库里存过哪些 dBm_dBc（不重复），只看有设备编号的测点；有一个能解的，dBm、dBc 才可以勾。
+SELECT DISTINCT r.dBm_dBc AS packed FROM MEASRES r
+WHERE r.dBm_dBc IS NOT NULL
+  AND r.MrMpIntno IN (SELECT MpIntno FROM MPKT WHERE REPLACE(MpCompno, ' ', '') <> '')

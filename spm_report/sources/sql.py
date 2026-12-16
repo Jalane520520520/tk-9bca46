@@ -9,11 +9,14 @@ from typing import Any, Dict, List, Optional
 from spm_report.config import Settings
 from spm_report.measurement_catalog import (
     build_catalog,
+    handheld_groups,
     items_missing,
     read_record,
+    untitled_records,
     user_unit,
 )
 from spm_report.model import Machine, Reading
+from spm_report.sources.measres import measres_values
 from spm_report.sources.sql_errors import (
     DbError,
     _not_spm,
@@ -27,6 +30,7 @@ from spm_report.sources.sql_queries import (
     load_queries,
     parse_queries,  # noqa: F401, V104
 )
+from spm_report.sources.unit_log import UnitLog, add_to_catalog, with_logged
 
 CACHE_SECONDS = 20
 SEARCH_AGAIN_SECONDS = 600
@@ -69,6 +73,7 @@ class SqlSource:
         self._conns: Dict[str, Any] = {}
         self._cache: Dict[tuple, tuple] = {}
         self._older: Dict[tuple, tuple] = {}
+        self.unit_log = UnitLog(getattr(settings, "unit_logs", []))
         # 网页一打开会同时发几个请求，共用一条连接：同时查会撞（两台真测 11-03，设备/预览随机 503），排队查
         self._lock = threading.RLock()
 
@@ -275,7 +280,17 @@ class SqlSource:
                 {"assignment": 0, "tech_name": name, "user_unit": unit}
                 for name, unit in self._user_values(database).values()
             ]
+            if "untitled_records" in self.queries:
+                rows = self._run(database, "untitled_records")
+                records += untitled_records(rows)
             catalog = build_catalog(techniques, records)
+            if "records_on_day" in self.queries:
+                found = self.unit_log.techniques(database, self._run)
+                add_to_catalog(catalog, found)
+            if "handheld_catalog" in self.queries:
+                catalog += handheld_groups(
+                    self._run(database, "handheld_catalog")
+                )
         except DbError as e:
             if e.no_table or e.no_access:
                 return []
@@ -352,32 +367,23 @@ class SqlSource:
                     (r.get("assignment"), r.get("tech_name"), r["measured_at"]),
                     r,
                 )
+        logged = self.unit_log.index()
+        here = {int(p["point_id"]) for p in points}
         user = self._user_values(database)
-        extra: Dict[int, list] = {}
-        if any(int(p["point_id"]) in user for p in points):
-            for r in self._run(database, "user_values", (machine.no,)):
-                extra.setdefault(int(r["point_id"]), []).append(r)
+        typed = measres_values(
+            self.queries,
+            lambda name: self._run(database, name, (machine.no,)),
+            {point: v for point, v in user.items() if point in here},
+        )
         rows: List[Reading] = []
         for p in points:
             got = False
-            if int(p["point_id"]) in user:
-                label, unit = user[int(p["point_id"])]
-                for r in extra.get(int(p["point_id"]), []):
-                    rows.append(
-                        Reading(
-                            str(p["point_no"]),
-                            str(p["point_name"] or ""),
-                            label,
-                            float(r["value"]),
-                            unit,
-                            r["measured_at"],
-                        )
-                    )
-                    got = True
+            for value in typed.get(int(p["point_id"]), []):
+                name = str(p["point_name"] or "")
+                rows.append(Reading(str(p["point_no"]), name, *value))
+                got = True
             for r in meas.get(int(p["point_id"]), {}).values():
-                fields, vals = read_record(
-                    r["symcache"], str(r.get("tech_name") or "")
-                )
+                fields, vals = with_logged(logged, r)
                 setup = (
                     str(r.get("tech_name") or "").strip()
                     or f"测量技术 {r['assignment']}"

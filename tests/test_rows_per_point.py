@@ -19,6 +19,7 @@ from spm_report.render_report import (
     table_rows,
 )
 from spm_report.sources import sql
+from tests.records import as_version_7, lr_hr_samples
 from tests.rows_per_point_support import (
     ENVELOPE,
     ITEMS,
@@ -347,6 +348,69 @@ class RowsPerPointTest(unittest.TestCase):
             for g in src.measurement_catalog("SITEDB")
             for v in g["values"]
         }
+
+    def lr_hr_site(self, *saved):
+        """和工厂那个测点一样：冲击脉冲是技术序号 1，LR/HR 是 5。
+        Condmaster 不给类别 5 写 MPKT_TECH（只写 ONLINE_MPKT）：只放 measva，技术名称是空的。"""
+        src = source({1: [(SHOCK, NEW)]}, temperature=None)
+        db = src._conns["SITEDB"]
+        db.execute("UPDATE MPKT_TECH SET AssInt = 1")
+        db.execute("UPDATE measva SET AssignmentInt = 1")
+        for data, at in saved:
+            db.execute(
+                "INSERT INTO measva VALUES (1, 5, ?, ?)",
+                (at.isoformat(" "), data),
+            )
+        return src
+
+    def tickable(self, src):
+        page = web._db_section(src, "SITEDB", {}, "admin")[1]
+        return [
+            lb
+            for lb in ("HDm", "HDc", "LR", "HR", "dBm", "dBc")
+            if f"value='{lb}'" in page and f"value='{lb}' disabled" not in page
+        ]
+
+    def test_lr_and_hr_of_category_5_without_a_technique_row_are_ticked_and_reported(
+        self,
+    ):
+        first, _, second = lr_hr_samples()
+        self.assertEqual(self.tickable(self.lr_hr_site()), ["HDm", "HDc"])
+        src = self.lr_hr_site(
+            (first, datetime.datetime(2026, 12, 16, 15, 51, 22)),
+            (second, datetime.datetime(2026, 12, 16, 16, 21, 22)),
+        )
+        self.assertEqual(self.tickable(src), ["HDm", "HDc", "LR", "HR"])
+        self.assertEqual(
+            self.seen(self.report(form(["HDm", "LR", "HR"]), src)),
+            [
+                ("01", "HDm", "35.00", NEW_T),
+                ("01", "LR", "-10.00", "2026-12-16 16:21"),
+                ("01", "HR", "-16.60", "2026-12-16 16:21"),
+            ],
+        )
+        self.assertEqual(
+            self.seen(
+                self.report(form(["LR", "HR"], "2026/12/16", "2026/12/16"), src)
+            ),
+            [
+                ("01", "LR", "-10.00", "2026-12-16 16:21"),
+                ("01", "LR", "-14.60", "2026-12-16 15:51"),
+                ("01", "HR", "-16.60", "2026-12-16 16:21"),
+                ("01", "HR", "-18.40", "2026-12-16 15:51"),
+            ],
+        )
+
+    def test_version_7_category_5_record_stays_unread(self):
+        second = lr_hr_samples()[2]
+        src = self.lr_hr_site(
+            (as_version_7(second), datetime.datetime(2026, 12, 16, 16, 21, 22))
+        )
+        self.assertEqual(self.tickable(src), ["HDm", "HDc"])
+        self.assertEqual(
+            self.seen(self.report(form(["HDm"]), src)),
+            [("01", "HDm", "35.00", NEW_T)],
+        )
 
     def test_tick_list_counts_older_records(self):
         src = source(
