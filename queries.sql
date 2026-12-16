@@ -130,17 +130,6 @@ JOIN MPKT_TECH t ON t.MpktInt = m.MpktInt AND t.AssInt = m.AssignmentInt
 WHERE t.AssInt = ? AND LTRIM(RTRIM(t.TechName)) = ?
   AND m.MpktInt IN (SELECT MpIntno FROM MPKT WHERE REPLACE(MpCompno, ' ', '') <> '')
 
--- name: records_on_day
--- 一天里所有测点的记录，用来看采集单元日志里的结果是不是这个库的（spm_report/sources/unit_log.py）。
-WITH readings AS (SELECT MpktInt, AssignmentInt, DateTime, SymCache FROM measva
-UNION ALL SELECT MpktInt, AssInt, StartDT, SymCache FROM MR_OLD3
-)
-SELECT m.MpktInt AS point_id, m.AssignmentInt AS assignment, m.DateTime AS measured_at, m.SymCache AS symcache,
-       t.TechName AS tech_name
-FROM readings m
-JOIN MPKT_TECH t ON t.MpktInt = m.MpktInt AND t.AssInt = m.AssignmentInt
-WHERE m.DateTime >= ? AND m.DateTime < ?
-
 -- name: user_techniques
 -- 用户自定义的值（TechType 9，如 轴承温度）：名称和单位在测点设置 MpData 里，数值在 MEASRES.Alt1。
 -- 一个测点配了两个自定义值时分不清 Alt1 是哪一个，不列。

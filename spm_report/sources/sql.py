@@ -30,7 +30,6 @@ from spm_report.sources.sql_queries import (
     load_queries,
     parse_queries,  # noqa: F401, V104
 )
-from spm_report.sources.unit_log import UnitLog, add_to_catalog, with_logged
 
 CACHE_SECONDS = 20
 SEARCH_AGAIN_SECONDS = 600
@@ -73,7 +72,6 @@ class SqlSource:
         self._conns: Dict[str, Any] = {}
         self._cache: Dict[tuple, tuple] = {}
         self._older: Dict[tuple, tuple] = {}
-        self.unit_log = UnitLog(getattr(settings, "unit_logs", []))
         # 网页一打开会同时发几个请求，共用一条连接：同时查会撞（两台真测 11-03，设备/预览随机 503），排队查
         self._lock = threading.RLock()
 
@@ -284,9 +282,6 @@ class SqlSource:
                 rows = self._run(database, "untitled_records")
                 records += untitled_records(rows)
             catalog = build_catalog(techniques, records)
-            if "records_on_day" in self.queries:
-                found = self.unit_log.techniques(database, self._run)
-                add_to_catalog(catalog, found)
             if "handheld_catalog" in self.queries:
                 catalog += handheld_groups(
                     self._run(database, "handheld_catalog")
@@ -367,7 +362,6 @@ class SqlSource:
                     (r.get("assignment"), r.get("tech_name"), r["measured_at"]),
                     r,
                 )
-        logged = self.unit_log.index()
         here = {int(p["point_id"]) for p in points}
         user = self._user_values(database)
         typed = measres_values(
@@ -383,7 +377,9 @@ class SqlSource:
                 rows.append(Reading(str(p["point_no"]), name, *value))
                 got = True
             for r in meas.get(int(p["point_id"]), {}).values():
-                fields, vals = with_logged(logged, r)
+                fields, vals = read_record(
+                    r["symcache"], str(r.get("tech_name") or "")
+                )
                 setup = (
                     str(r.get("tech_name") or "").strip()
                     or f"测量技术 {r['assignment']}"

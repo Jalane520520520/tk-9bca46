@@ -178,8 +178,7 @@ HANDHELD = [("dBm", "dBm", ""), ("dBc", "dBc", "")]
 
 
 def handheld_groups(rows):
-    """库里至少有一个能读的 dBm_dBc，冲击脉冲下的 dBm、dBc 才可以勾。
-    单元日志也给 dBm、dBc 时，display_groups 按名称并成一个，不会出两个勾。"""
+    """库里至少有一个能读的 dBm_dBc，冲击脉冲下的 dBm、dBc 才可以勾。"""
     if not any(unpack_dbm_dbc(r["packed"]) for r in rows):
         return []
     values = [

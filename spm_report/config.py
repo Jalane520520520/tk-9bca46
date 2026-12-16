@@ -51,11 +51,6 @@ def default_output_dir() -> Path:
     return documents_dir() / "振动测量报告"
 
 
-def default_unit_logs() -> List[str]:
-    """采集单元日志的文件夹：CES 和本程序装在同一台电脑上时才有。"""
-    return [rf"{disk}:\SPM Instrument\CES *\AppData\Log\CU" for disk in "CD"]
-
-
 @dataclass
 class Settings:
     source: str = "none"
@@ -69,7 +64,6 @@ class Settings:
     host: str = ""
     port: str = ""
     output_dir: Path = field(default_factory=default_output_dir)
-    unit_logs: List[str] = field(default_factory=default_unit_logs)
 
 
 @dataclass
@@ -163,9 +157,6 @@ def load_settings(path: Optional[Path] = None) -> Settings:
     s.databases = [
         d.strip() for d in sec.get("数据库", "").split(",") if d.strip()
     ]
-    s.unit_logs = [
-        d.strip() for d in sec.get("采集单元日志", "").split(",") if d.strip()
-    ] or s.unit_logs
     out = sec.get("输出文件夹", "").strip()
     if out and out != "out":
         s.output_dir = (

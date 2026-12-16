@@ -88,7 +88,6 @@ class ReadOnlyTest(unittest.TestCase):
                 "old_table",
                 "measurements_between",
                 "measurements_newest",
-                "records_on_day",
                 "older_records",
                 "untitled_records",
                 "handheld_values",

@@ -11,11 +11,8 @@ from docx import Document
 
 from spm_report import decode, web
 from spm_report.config import load_report
-from spm_report.measurement_catalog import display_groups
 from spm_report.render_report import build_report, table_rows
-from spm_report.sources.unit_log import UnitLog
 from tests.rows_per_point_support import form, preview_rows, source
-from tests.test_unit_log import line
 
 NEW_T = "2024-07-23 09:53"
 FIRST, FIRST_T = datetime.datetime(2024, 8, 1, 14, 5), "2024-08-01 14:05"
@@ -193,53 +190,3 @@ class HandheldReportTest(unittest.TestCase):
                 ("01", "dBc", "", "7.00", FIRST_T),
             ],
         )
-
-    def test_both_sources_give_one_tick_box_each(self):
-        """测点 01 在线记录（NEW，HDm 35、HDc 7）在单元日志里对得上，另有一条手持读数。"""
-        src = self.site()
-        handheld(src, 1, FIRST, 1804)
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        utc = datetime.datetime(2024, 7, 23, 1, 53)
-        Path(folder.name, "CU_1.json").write_text(
-            line(utc, (35, 7, 40.5, 20.25), point=1) + "\n", encoding="utf-8"
-        )
-        src.unit_log = UnitLog([folder.name])
-        shock = next(
-            g
-            for g in display_groups(src.measurement_catalog("SITEDB"))
-            if g["name"] == "冲击脉冲"
-        )
-        self.assertEqual(
-            [(v["label"], v["supported"]) for v in shock["values"]],
-            [
-                ("HDm", True),
-                ("HDc", True),
-                ("LR", False),
-                ("HR", False),
-                ("dBm", True),
-                ("dBc", True),
-            ],
-        )
-        page = self.page(src)
-        self.assertEqual(page.count("value='dBm'"), 1)
-        self.assertEqual(page.count("value='dBc'"), 1)
-        # 同一测点两处来的 dBm：报告和两个测量设置测同一项时一样分开列，较新的在前
-        self.assertEqual(
-            self.report(
-                form(["dBm", "dBc"], "2024/07/01", "2024/08/31"),
-                src,
-                preview=False,
-            ),
-            [
-                ("01", "dBm", "", "12.00", FIRST_T),
-                ("01", "dBm（高清冲击脉冲）", "", "40.50", NEW_T),
-                ("01", "dBc", "", "7.00", FIRST_T),
-                ("01", "dBc（高清冲击脉冲）", "", "20.25", NEW_T),
-                ("04", "", "", "...", "—"),
-            ],
-        )
-
-
-if __name__ == "__main__":
-    unittest.main()
