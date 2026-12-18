@@ -115,7 +115,10 @@ class GreyWordingTest(unittest.TestCase):
 
 def settings_blob(name, unit):
     """测点设置里自定义值那一段的真实排列（SITEDB 测点 A-0001-04，12-15 读到）。"""
-    part = lambda s: len(s).to_bytes(2, "little") + s.encode("utf-16le")
+
+    def part(s):
+        return len(s).to_bytes(2, "little") + s.encode("utf-16le")
+
     return (
         b"\x74\x06"
         + bytes(30)

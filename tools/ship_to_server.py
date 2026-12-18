@@ -140,7 +140,10 @@ def swap(say):
         raise Stop("no app in " + target)
     if os.path.exists(backup):
         raise Stop("backup folder already exists: " + backup)
-    path = lambda base, k: os.path.join(base, *k.split("/"))
+
+    def path(base, k):
+        return os.path.join(base, *k.split("/"))
+
     fresh = backup + ".new"
     shutil.rmtree(fresh, ignore_errors=True)
     for k in send:
