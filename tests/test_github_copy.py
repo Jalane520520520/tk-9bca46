@@ -26,7 +26,7 @@ def test_the_shared_files_include_the_check_files_and_the_recorded_rows():
     shared = check_github_copy.shared_files(DEAL)
     for rel in (
         "scripts/check-commit.sh",
-        "scripts/check_state_writes.py",
+        "semgrep-rules.yml",
         ".importlinter",
         "requirements-check.txt",
         ".github/workflows/checks.yml",
@@ -43,10 +43,10 @@ def test_an_equal_copy_passes(tmp_path):
 def test_a_changed_or_missing_file_is_named(tmp_path):
     clone = _clone_of(tmp_path)
     (clone / ".importlinter").write_bytes(b"[importlinter]\n")
-    (clone / "scripts" / "check_state_writes.py").unlink()
+    (clone / "semgrep-rules.yml").unlink()
     assert check_github_copy.differences(DEAL, clone) == [
         "differs: .importlinter",
-        "missing in GitHub copy: scripts/check_state_writes.py",
+        "missing in GitHub copy: semgrep-rules.yml",
     ]
 
 

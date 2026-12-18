@@ -25,7 +25,6 @@ SHARED = (
     "scripts/check-push.sh",
     "scripts/check_github_copy.py",
     "scripts/check_sizes.py",
-    "scripts/check_state_writes.py",
     "scripts/run-suite.sh",
     "scripts/sizes_baseline.json",
     "scripts/pytest_plugins",
