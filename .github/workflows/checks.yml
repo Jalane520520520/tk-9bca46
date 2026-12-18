@@ -8,10 +8,11 @@
 #     Python, among them the project-is-the-repo-top case this repo depends on.
 #   Push-hook checks: pyright and import rules on Linux; the full suite (scripts/run-suite.sh,
 #     the push hook's third step) on Windows only, with tkinter required.
-#   The browser tests (Playwright driving the installed Google Chrome, headless) in their own
-#     Linux job; REQUIRE_UI=playwright turns a missing browser into a failure, not a skip. The PDF code finds
-#     its Chinese font only at Windows or macOS paths (render_pdf.register_font), so on Linux
-#     every PDF test would fail; Windows has SimSun, the font the client's Reports use.
+#     The PDF code finds its Chinese font only at Windows or macOS paths (render_pdf.register_font),
+#     so on Linux every PDF test would fail; Windows has SimSun, the font the client's Reports use.
+#   The browser tests (ticket 52) are part of that Windows run: Playwright drives the Microsoft Edge
+#     the runner already has (headless), because the client's app window is Edge WebView2. No Chrome,
+#     no browser download. REQUIRE_UI=playwright turns a missing browser into a failure, not a skip.
 # Two virtual environments, as on the Mac: the app's (requirements.txt plus the test pins
 # of requirements-check.txt) and the checking tools' (requirements-check.txt), TOOLS_BIN.
 # No channel to the factory exists here: SPM_TEST_DATABASE=local makes the tests use the
@@ -83,27 +84,6 @@ jobs:
           PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$TOOLS_BIN/pyright"
           "$TOOLS_BIN/lint-imports"
 
-  # Ticket 52: the typed boxes (time, date, Alarm values) in a real browser, headless.
-  browser:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version-file: .python-version
-      - name: App environment with the pinned Playwright
-        run: |
-          python -m venv "$RUNNER_TEMP/app"
-          "$RUNNER_TEMP/app/bin/pip" install --require-hashes -r requirements.txt
-          grep -E '^(pytest|pytest-cov|hypothesis|coverage|playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
-          "$RUNNER_TEMP/app/bin/pip" install -r "$RUNNER_TEMP/test-pins.txt"
-          echo "PYTHON=$RUNNER_TEMP/app/bin/python" >> "$GITHUB_ENV"
-      - name: Browser tests (ubuntu-24.04 ships Google Chrome; no browser download)
-        env:
-          REQUIRE_UI: playwright
-        run: bash scripts/run-suite.sh tests/test_e2e_widgets.py tests/test_page_script.py tests/test_e2e_dbswitch.py
-
   windows:
     runs-on: windows-2022
     timeout-minutes: 30
@@ -117,11 +97,11 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/app"
           "$RUNNER_TEMP/app/Scripts/pip" install --require-hashes -r requirements.txt
-          grep -E '^(pytest|pytest-cov|hypothesis|coverage)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          grep -E '^(pytest|pytest-cov|hypothesis|coverage|playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
           "$RUNNER_TEMP/app/Scripts/pip" install -r "$RUNNER_TEMP/test-pins.txt"
           echo "PYTHON=$RUNNER_TEMP/app/Scripts/python" >> "$GITHUB_ENV"
       - name: Full suite
         shell: bash
         env:
-          REQUIRE_UI: tkinter
+          REQUIRE_UI: tkinter,playwright
         run: bash scripts/run-suite.sh

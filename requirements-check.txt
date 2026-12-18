@@ -12,5 +12,6 @@ vulture==2.16
 # The no-in-place-writes rule (semgrep-rules.yml, ticket 51).
 semgrep==1.189.0
 # Browser tests (tests/test_e2e_*.py, tests/test_page_script.py) drive the installed
-# Google Chrome (channel="chrome"); no Playwright browser download.
+# browser already on the machine (tests/browser_support.py: Microsoft Edge on Windows, Google
+# Chrome elsewhere); no Playwright browser download.
 playwright==1.63.0

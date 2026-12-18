@@ -74,9 +74,12 @@ class Clock:
 
 
 def sync(source):
-    run = lambda *a: subprocess.run(
-        ["rsync", "-rc", "--exclude", "__pycache__", *map(str, a)], check=True
-    )
+    def run(*a):
+        return subprocess.run(
+            ["rsync", "-rc", "--exclude", "__pycache__", *map(str, a)],
+            check=True,
+        )
+
     run(
         "--exclude",
         "spm_report",

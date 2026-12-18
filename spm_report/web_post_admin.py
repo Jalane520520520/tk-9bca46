@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import functools
 import os
 
 from spm_report import auth, web
@@ -31,7 +32,14 @@ from spm_report.web_login import (
 )
 
 
+def _first(f, k):
+    return f.get(k, [""])[0]
+
+
 class PostAdminMixin(HandlerBase):
+    def _admin_done(self, user, **kw):
+        return self._send(admin_page(user, sudo=True, **kw))
+
     def _post_picture_upload(self, f, user):
         no = f.get("machine", [""])[0]
         fname, data = self.files.get("picture", ("", b""))
@@ -128,7 +136,7 @@ class PostAdminMixin(HandlerBase):
             return self._send(
                 page("仅管理员可管理账号。<a href=/>返回</a>"), 403
             )
-        one = lambda k: f.get(k, [""])[0]
+        one = functools.partial(_first, f)
         if u.path not in ("/admin/save", "/admin/delete", "/admin/adduser"):
             return self._send(page("没有这个页面"), 404)
         if not self._sudo():
@@ -155,7 +163,7 @@ class PostAdminMixin(HandlerBase):
                     ),
                     403,
                 )
-        done = lambda **kw: self._send(admin_page(user, sudo=True, **kw))
+        done = functools.partial(self._admin_done, user)
         users = auth.load()["users"]
         if u.path == "/admin/save":
             name, newname, new = (

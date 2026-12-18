@@ -70,15 +70,15 @@ skip-magic-trailing-comma = false
 preview = true
 explicit-preview-rules = true
 select = [
-  "E401", "E701", "E702", "E703", "W291", "W293",
-  "E711", "E712", "E722", "E741", "E9", "F632", "S606",
+  "E4", "E7", "E9", "F",
+  "W291", "W293", "S606",
   "BLE001", "S110", "S112",
   "I",
   "ERA001", "T201", "TRY201", "TRY203", "TRY400", "RET505", "RET506", "RET507", "RET508",
   "ANN401", "PGH003", "PGH004", "S608", "S105", "S106", "S107", "TD002",
   "PLR0913", "PLR1702",
   "TID251",
-  "F", "W605", "B006", "B904", "E402", "RUF100", "PLC2701",
+  "W605", "B006", "B904", "RUF100", "PLC2701",
 ]
 
 [tool.ruff.lint.pylint]

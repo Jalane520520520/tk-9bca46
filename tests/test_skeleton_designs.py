@@ -139,7 +139,10 @@ class Oct11DesignsTest(unittest.TestCase):
         web = self._web()
         s = web.STATE["source"]
         m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
-        times = lambda rd: sorted({r.measured_at for r in rd if r.measured_at})
+
+        def times(rd):
+            return sorted({r.measured_at for r in rd if r.measured_at})
+
         day = dt.date(2000, 1, 3)
         whole = times(web.in_period(s.readings("BONM", m), day, day))
         self.assertIn(11, {t.hour for t in whole})
