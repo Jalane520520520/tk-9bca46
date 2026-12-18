@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, quick, ui_settings, web
 from spm_report.model import Machine
 from tests import web_support as wb
+from tests.browser_support import browser_channel
 
 try:
     from playwright.sync_api import sync_playwright
@@ -19,7 +20,7 @@ except ImportError:
 
 NOW = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
 WARN = "input[name='th|速度 RMS|预警']"
-NO_CHROME = "没有 Chrome，Playwright 打不开浏览器：{}"  # "Playwright": REQUIRE_UI fails it
+NO_CHROME = "没有浏览器（Windows 用 Edge，其他用 Chrome），Playwright 打不开：{}"  # "Playwright": REQUIRE_UI fails it
 
 
 @unittest.skipIf(sync_playwright is None, "没有 Playwright")
@@ -30,7 +31,7 @@ class PageScript(unittest.TestCase):
         cls.addClassCleanup(cls.pw.stop)
         try:
             cls.browser = cls.pw.chromium.launch(
-                channel="chrome", headless=True
+                channel=browser_channel(), headless=True
             )
         except Exception as e:  # noqa: BLE001
             raise unittest.SkipTest(NO_CHROME.format(e))  # noqa: B904

@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tests.browser_support import browser_channel
 from tests.test_page_script import PageScript
 
 
@@ -39,6 +40,13 @@ class TypedBox(PageScript):
             "t => document.getElementById('pages').textContent.includes(t)",
             arg=text,
         )
+
+
+class TheBrowser(PageScript):
+    def test_the_page_runs_in_the_browser_that_was_chosen(self):
+        agent = self.p.evaluate("navigator.userAgent")
+        # Edge announces itself as "Edg/", Chrome never does.
+        self.assertEqual("Edg/" in agent, browser_channel() == "msedge", agent)
 
 
 class TimeBox(TypedBox):
