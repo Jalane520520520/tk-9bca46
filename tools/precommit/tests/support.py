@@ -68,10 +68,12 @@ def test_package(keep=("check:size", "check:prettier")):
 
 
 class Repo:
-    def __init__(self, base, with_prettier=True):
+    def __init__(self, base, with_prettier=True, proj_rel=PROJ_REL):
+        """proj_rel "" puts the project at the repo top, as in the GitHub repo."""
         self.top = Path(base) / "repo"
         self.top.mkdir()
-        self.proj = self.top / PROJ_REL
+        self.proj_rel = proj_rel
+        self.proj = self.top / proj_rel
         self.env = dict(os.environ)
         self.env.update(
             GIT_CONFIG_GLOBAL="/dev/null",
@@ -132,8 +134,11 @@ class Repo:
         path.write_bytes(data)
         return path
 
+    def _base(self, project):
+        return self.proj_rel + "/" if project and self.proj_rel else ""
+
     def add(self, *rels, project=True):
-        base = PROJ_REL + "/" if project else ""
+        base = self._base(project)
         self.git("add", "--", *[base + r for r in rels])
 
     def base_commit(self):
@@ -141,7 +146,7 @@ class Repo:
         self.git("commit", "-q", "--no-verify", "-m", "base", "--allow-empty")
 
     def commit(self, *paths, project=True):
-        base = PROJ_REL + "/" if project else ""
+        base = self._base(project)
         args = ["commit", "-q", "-m", "t"]
         if paths:
             args += ["--", *[base + p for p in paths]]
@@ -155,11 +160,12 @@ class Repo:
 
 class HookCase(unittest.TestCase):
     with_prettier = True
+    proj_rel = PROJ_REL
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.repo = Repo(tmp.name, self.with_prettier)
+        self.repo = Repo(tmp.name, self.with_prettier, self.proj_rel)
 
     def assertBlocked(self, rc, out, *needles):
         self.assertNotEqual(rc, 0, out)

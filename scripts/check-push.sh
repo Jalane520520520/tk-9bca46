@@ -9,6 +9,9 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 B="${TOOLS_BIN:+$TOOLS_BIN/}"
 [ -z "${TOOLS_BIN:-}" ] || PATH="$TOOLS_BIN:$PATH"
 rc=0
+# The browser tests skip when Playwright or Chrome is missing; at push time that skip
+# is a failure (ticket 52), so the typed-box checks cannot quietly stop running.
+export REQUIRE_UI="${REQUIRE_UI:-playwright}"
 now() { python3 -c 'import time; print(f"{time.time():.3f}")' 2>/dev/null || date +%s; }
 run() {
     local name=$1 log t0 t1 secs

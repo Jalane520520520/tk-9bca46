@@ -1,34 +1,127 @@
-# Copy of the gist's workflow, scoped to this folder. Not run on a runner (a run needs a push).
-# Tools come from requirements-check.txt through `uv run --with-requirements`, so
-# pyproject.toml, uv.lock and requirements.txt do not change.
+# CI runs the same checks as the local git hooks, with the same settings (ticket 46).
+#   Commit-hook checks: tools/precommit/run.py, unchanged. In CI the PR's changes are made
+#     the "staged files" by `git reset --soft <base>`, so each check sees exactly what a
+#     one-commit version of the PR would stage locally.
+#   Then scripts/check-commit.sh as a whole, so a check added there runs here unedited
+#     (among them scripts/check_state_writes.py, the no-in-place-writes rule, ticket 51).
+#   The hook's own tests (tools/precommit/tests), which run-suite.sh leaves to the hook tools'
+#     Python, among them the project-is-the-repo-top case this repo depends on.
+#   Push-hook checks: pyright and import rules on Linux; the full suite (scripts/run-suite.sh,
+#     the push hook's third step) on Windows only, with tkinter required.
+#   The browser tests (Playwright driving the installed Google Chrome, headless) in their own
+#     Linux job; REQUIRE_UI=playwright turns a missing browser into a failure, not a skip. The PDF code finds
+#     its Chinese font only at Windows or macOS paths (render_pdf.register_font), so on Linux
+#     every PDF test would fail; Windows has SimSun, the font the client's Reports use.
+# Two virtual environments, as on the Mac: the app's (requirements.txt plus the test pins
+# of requirements-check.txt) and the checking tools' (requirements-check.txt), TOOLS_BIN.
+# No channel to the factory exists here: SPM_TEST_DATABASE=local makes the tests use the
+# recorded copy of real Database rows in tests/fixtures (committed to this private repo,
+# never shipped), and each run prints which source it used (ticket 34). No secrets.
 name: checks
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SPM_TEST_DATABASE: local
+  HYPOTHESIS_PROFILE: ci
+  PYTHONUTF8: "1"
 
 jobs:
-  static:
-    runs-on: ubuntu-latest
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: uv sync --frozen
-      - run: uv lock --check
-      - run: uv run --with-requirements requirements-check.txt ruff format --check
-      - run: uv run --with-requirements requirements-check.txt ruff check --output-format=concise
-      - run: uv run --with-requirements requirements-check.txt pyright
-      - run: uv run --with-requirements requirements-check.txt lint-imports
-      - run: uv run --with-requirements requirements-check.txt python scripts/check_sizes.py spm_report --baseline scripts/sizes_baseline.json
-      - run: uv run --with-requirements requirements-check.txt semgrep --config semgrep-rules.yml --metrics=off --quiet --error spm_report
-      - run: uv run --with-requirements requirements-check.txt vulture spm_report --min-confidence 80
-
-  suite:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: uv sync --frozen
-      - run: uv run --with-requirements requirements-check.txt bash scripts/run-suite.sh --cov --cov-report=term
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: App environment
+        run: |
+          python -m venv "$RUNNER_TEMP/app"
+          "$RUNNER_TEMP/app/bin/pip" install --require-hashes -r requirements.txt
+          grep -E '^(pytest|pytest-cov|hypothesis|coverage)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          "$RUNNER_TEMP/app/bin/pip" install -r "$RUNNER_TEMP/test-pins.txt"
+          echo "PYTHON=$RUNNER_TEMP/app/bin/python" >> "$GITHUB_ENV"
+      - name: Checking tools
+        run: |
+          python -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install -r requirements-check.txt
+          npm ci --prefix tools/precommit
+          echo "TOOLS_BIN=$RUNNER_TEMP/tools/bin" >> "$GITHUB_ENV"
+      - name: Commit-hook checks on the changed files
         env:
-          REQUIRE_UI: "tkinter"
-          HYPOTHESIS_PROFILE: ci
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # The first push of a branch has no BASE (all zeros): every tracked file is new.
+          if [ -z "${BASE//0/}" ]; then git update-ref -d HEAD; else git reset --soft "$BASE"; fi
+          git status --short
+          PATH="$TOOLS_BIN:$PATH" SPM_HOOK_PYTHON="$TOOLS_BIN/python" "$TOOLS_BIN/python" tools/precommit/run.py
+      - name: Hook tests (tools/precommit/tests)
+        if: ${{ !cancelled() }}
+        run: PATH="$TOOLS_BIN:$PATH" "$TOOLS_BIN/python" -m pytest -q -p no:cacheprovider tools/precommit/tests
+      - name: Commit checks on the whole project (scripts/check-commit.sh)
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-commit.sh
+      - name: Types and import rules (the push hook's first two steps)
+        if: ${{ !cancelled() }}
+        run: |
+          git reset --soft "$GITHUB_SHA"
+          PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$TOOLS_BIN/pyright"
+          "$TOOLS_BIN/lint-imports"
+
+  # Ticket 52: the typed boxes (time, date, Alarm values) in a real browser, headless.
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: App environment with the pinned Playwright
+        run: |
+          python -m venv "$RUNNER_TEMP/app"
+          "$RUNNER_TEMP/app/bin/pip" install --require-hashes -r requirements.txt
+          grep -E '^(pytest|pytest-cov|hypothesis|coverage|playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          "$RUNNER_TEMP/app/bin/pip" install -r "$RUNNER_TEMP/test-pins.txt"
+          echo "PYTHON=$RUNNER_TEMP/app/bin/python" >> "$GITHUB_ENV"
+      - name: Browser tests (ubuntu-24.04 ships Google Chrome; no browser download)
+        env:
+          REQUIRE_UI: playwright
+        run: bash scripts/run-suite.sh tests/test_e2e_widgets.py tests/test_page_script.py tests/test_e2e_dbswitch.py
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: App environment
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/app"
+          "$RUNNER_TEMP/app/Scripts/pip" install --require-hashes -r requirements.txt
+          grep -E '^(pytest|pytest-cov|hypothesis|coverage)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          "$RUNNER_TEMP/app/Scripts/pip" install -r "$RUNNER_TEMP/test-pins.txt"
+          echo "PYTHON=$RUNNER_TEMP/app/Scripts/python" >> "$GITHUB_ENV"
+      - name: Full suite
+        shell: bash
+        env:
+          REQUIRE_UI: tkinter
+        run: bash scripts/run-suite.sh

@@ -3,10 +3,10 @@
 # Two TEST-ONLY plugins (scripts/pytest_plugins): netguard refuses every
 # non-loopback connection; nolic opens the start-up install check for tests.
 #
-# Eleven things that fail on a clean checkout are left out here, not fixed (finding 7
+# Nine things that fail on a clean checkout are left out here, not fixed (finding 7
 # of the gist; each needs a ticket). Plain `pytest` still shows them:
-#   tests/test_rows_per_point.py, test_two_setups.py, test_per_database.py,
-#   test_long_text_layout.py, test_photo_orientation.py   import pypdf, not in uv.lock
+#   tests/test_rows_per_point.py, test_two_setups.py, test_per_database.py   import pypdf, not in uv.lock
+#   (test_long_text_layout.py and test_photo_orientation.py read PDFs with pypdfium2 since ticket 53)
 #   test_build_on_mac  test_pyinstaller_flags_match_ps1 \
 #                      test_iscc_builds_test_installer needs the git-ignored ci/lic folder
 #   test_clean_script  test_source_zip_keeps_it_outside_the_app   needs ci/lic
@@ -23,8 +23,6 @@ exec "${PYTHON:-python}" -m pytest -q -p netguard -p nolic -p requireui \
   --ignore=tests/test_rows_per_point.py \
   --ignore=tests/test_two_setups.py \
   --ignore=tests/test_per_database.py \
-  --ignore=tests/test_long_text_layout.py \
-  --ignore=tests/test_photo_orientation.py \
   --ignore=tools/precommit \
   --deselect tests/test_build_on_mac.py::SameStepsAsWuying::test_pyinstaller_flags_match_ps1 \
   --deselect tests/test_build_on_mac.py::SameStepsAsWuying::test_iscc_builds_test_installer \

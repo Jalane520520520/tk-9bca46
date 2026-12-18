@@ -140,9 +140,16 @@ def selection(f):
         )
         for m in ms
     ]
-    decimals = 0 if f.get("decimals", ["2"])[0] == "0" else 2
+    decimals = form_decimals(f)
     every = bool(d_from or d_to)
     return (devices, items, decimals, every, form_thresholds(f)), ""
+
+
+def form_decimals(f, chosen=None) -> int:
+    """位数：给了就用；表单带了就用（0 是整数，其余两位小数）；都没有是两位小数。"""
+    if chosen is not None:
+        return chosen
+    return 0 if (f or {}).get("decimals", ["2"])[0] == "0" else 2
 
 
 class Thresholds:
@@ -172,7 +179,9 @@ def form_thresholds(f) -> Thresholds:
                 if no and isinstance(v, dict)
             }
     elif "title" in f:
-        glob = ui_settings.thresholds_from_form(f, [lb for lb, _ in ITEMS])
+        glob = ui_settings.thresholds_from_form(
+            f, [lb for lb, _ in ITEMS], glob
+        )
     return Thresholds(glob, per)
 
 

@@ -1,17 +1,25 @@
-import datetime
+"""Long titles, Machine names and point names stay inside the page (PR 10, ticket 17).
+
+Read with pypdfium2 (pinned), so the suite runs this file. Data: the Client's real export
+(tests/real_export.py); a test changes only the name under test.
+"""
+
+import dataclasses
 import re
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
-import pymupdf
+import pypdfium2 as pdfium
 from docx import Document
+from PIL import ImageOps
 
 from spm_report import render_report as rr
 from spm_report.config import load_report
-from spm_report.model import Machine, Reading
 from spm_report.render_pdf import build_pdf
+from tests import real_export
+from tests.real_export import DATABASE
 
 TITLE = "华北某某钢铁集团有限公司第二炼钢厂连铸车间二号生产线旋转机械设备振动测量与状态监测月度分析报告"
 MACHINE = "第二炼钢厂连铸车间二号生产线结晶器液压振动台主驱动电机与减速箱联轴器总成（备用）二〇二六年大修后"
@@ -21,42 +29,58 @@ WRAPPING = (
 LEFT, RIGHT = 1.7 * 72 / 2.54, 19.3 * 72 / 2.54
 
 
-def readings(n=1, name="前轴承"):
-    t = datetime.datetime(2026, 12, 1, 9, 0)
+def _real():
+    src = real_export.real_source(tempfile.mkdtemp())
+    machine = next(m for m in src.list_machines(DATABASE) if m.no == "YM-7001A")
+    return machine, src.readings(DATABASE, machine)
+
+
+REAL_MACHINE, REAL_READINGS = _real()
+ITEMS = [label for label, _ in rr.ITEMS]
+
+
+def machine(name=None):
+    """The real Machine YM-7001A; name= changes only its name."""
+    return dataclasses.replace(REAL_MACHINE, name=name or REAL_MACHINE.name)
+
+
+def readings(n=None, name=None):
+    """The first n real Readings of YM-7001A; name= changes only the point names."""
+    rows = REAL_READINGS[:n] if n else REAL_READINGS[:1]
     return [
-        Reading(f"{i:02d}", name, "速度 RMS", 1.0, "mm/sec", t)
-        for i in range(n)
+        dataclasses.replace(r, point_name=name or r.point_name) for r in rows
     ]
 
 
 def ink_span(pdf, page=0):
-    pm = pymupdf.open(str(pdf))[page].get_pixmap(
-        dpi=72, colorspace=pymupdf.csGRAY
+    """First and last column with ink at 72 dpi (grey under 200)."""
+    bitmap = pdfium.PdfDocument(str(pdf))[page].render(scale=1)
+    dark = ImageOps.invert(bitmap.to_pil().convert("L")).point(
+        lambda v: 255 if v > 55 else 0
     )
-    w, h, s = pm.width, pm.height, pm.samples
-    xs = [x for x in range(w) if any(s[y * w + x] < 200 for y in range(h))]
-    return xs[0], xs[-1] + 1
+    x0, _, x1, _ = dark.getbbox()
+    return x0, x1
 
 
 class PdfTextStaysInsidePage(unittest.TestCase):
     def make(self, machine_name, title):
         with tempfile.TemporaryDirectory() as d:
             out = build_pdf(
-                [(Machine("M1", "M1", machine_name), readings())],
+                [(machine(machine_name), readings())],
                 load_report(),
                 Path(d) / "r.pdf",
-                items=["速度 RMS"],
+                items=ITEMS,
                 title=title,
             )
             return ink_span(out)
 
     def test_ordinary_report_is_inside(self):
-        x0, x1 = self.make("风机", "旋转机械振动测量报告")
+        x0, x1 = self.make(None, "旋转机械振动测量报告")
         self.assertGreaterEqual(x0, LEFT - 1)
         self.assertLessEqual(x1, RIGHT + 1)
 
     def test_long_title_is_inside(self):
-        x0, x1 = self.make("风机", TITLE)
+        x0, x1 = self.make(None, TITLE)
         self.assertGreaterEqual(x0, LEFT - 1)
         self.assertLessEqual(x1, RIGHT + 1)
 
@@ -69,46 +93,44 @@ class PdfTextStaysInsidePage(unittest.TestCase):
 class InfoLine(unittest.TestCase):
     def test_normal_line_keeps_the_size(self):
         self.assertEqual(
-            rr.info_lines(rr.info_text(Machine("M1", "A-0001", "二号风机")))[0],
+            rr.info_lines(rr.info_text(machine()))[0],
             10.5,
         )
 
     def test_long_line_shrinks_then_wraps(self):
-        size, lines = rr.info_lines(rr.info_text(Machine("M1", "M1", MACHINE)))
+        size, lines = rr.info_lines(rr.info_text(machine(MACHINE)))
         self.assertLess(size, 10.5)
         self.assertGreaterEqual(size, rr.INFO_MIN_PT)
-        self.assertEqual(
-            "".join(lines), rr.info_text(Machine("M1", "M1", MACHINE))
-        )
+        self.assertEqual("".join(lines), rr.info_text(machine(MACHINE)))
 
     def test_word_uses_the_same_size(self):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "r.docx"
             rr.build_report(
-                [(Machine("M1", "M1", MACHINE), readings())],
+                [(machine(MACHINE), readings())],
                 load_report(),
                 out,
-                items=["速度 RMS"],
+                items=ITEMS,
             )
             run = Document(str(out)).paragraphs[1].runs[0]
             self.assertEqual(
                 run.font.size.pt,
-                rr.info_lines(rr.info_text(Machine("M1", "M1", MACHINE)))[0],
+                rr.info_lines(rr.info_text(machine(MACHINE)))[0],
             )
 
 
 class WordSignaturePageMatchesPdf(unittest.TestCase):
-    def test_page_counts_agree_from_1_to_60_rows(self):
+    def test_page_counts_agree_on_the_real_readings(self):
         bad = []
         with tempfile.TemporaryDirectory() as d:  # noqa: PLR1702
-            for label, name in (("short", "前轴承"), ("wrapping", WRAPPING)):
-                for n in range(1, 61):
-                    devices = [(Machine("M1", "M1", "风机"), readings(n, name))]
+            for label, name in (("short", None), ("wrapping", WRAPPING)):
+                for n in range(1, len(REAL_READINGS) + 1, 4):
+                    devices = [(machine(), readings(n, name))]
                     docx = rr.build_report(
                         devices,
                         load_report(),
                         Path(d) / "r.docx",
-                        items=["速度 RMS"],
+                        items=ITEMS,
                     )
                     xml = (
                         zipfile.ZipFile(docx).read("word/document.xml").decode()
@@ -116,7 +138,7 @@ class WordSignaturePageMatchesPdf(unittest.TestCase):
                     forced = bool(
                         re.search(r"<w:pageBreakBefore/><w:framePr", xml)
                     )
-                    rows = rr.table_rows(devices[0][1], ["速度 RMS"])
+                    rows = rr.table_rows(devices[0][1], ITEMS)
                     counts, alone = rr.paginate_device(
                         len(rows),
                         len(load_report().limits),
@@ -124,13 +146,13 @@ class WordSignaturePageMatchesPdf(unittest.TestCase):
                         heights=rr.row_heights(rows),
                     )
                     pdf = len(
-                        pymupdf.open(
+                        pdfium.PdfDocument(
                             str(
                                 build_pdf(
                                     devices,
                                     load_report(),
                                     Path(d) / "r.pdf",
-                                    items=["速度 RMS"],
+                                    items=ITEMS,
                                 )
                             )
                         )

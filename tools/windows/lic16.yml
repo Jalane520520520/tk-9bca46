@@ -12,7 +12,7 @@ jobs:
         with: { python-version: "3.12" }
       - name: 装依赖
         shell: pwsh
-        run: python -m pip install -q -r app/requirements.txt pyinstaller pillow pywinauto
+        run: python -m pip install -q -r app/requirements.txt
       - name: 测试用密钥（私钥只给发证工具；公钥换进程序再打包）
         shell: pwsh
         continue-on-error: true
@@ -27,8 +27,8 @@ jobs:
           cd app
           pyinstaller --noconfirm --onedir --console --name SPMReport --collect-submodules spm_report run_web.py | Select-Object -Last 2
           $d = "dist/SPMReport"
-          Copy-Item -Recurse notes,sql $d; New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
-          Copy-Item report.ini,ui_settings.json,settings.example.ini,queries.sql $d
+          New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
+          Copy-Item report.ini,settings.example.ini,queries.sql $d
       - name: 打包发证工具
         shell: pwsh
         continue-on-error: true
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: python -m pip install -q pillow pywinauto
+      - run: python -m pip install -q pillow==13.0.0 pywinauto==0.6.9
       - uses: actions/download-artifact@v4
         with: { name: app-dist, path: W/app_dist }
       - uses: actions/download-artifact@v4
@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: python -m pip install -q pillow pywinauto
+      - run: python -m pip install -q pillow==13.0.0 pywinauto==0.6.9
       - uses: actions/download-artifact@v4
         with: { name: app-dist, path: W/app_dist }
       - uses: actions/download-artifact@v4

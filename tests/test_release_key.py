@@ -111,10 +111,8 @@ class InstallerTest(unittest.TestCase):
             and "ui_settings.json" in ln
             and "Excludes" not in ln
         ]
-        self.assertTrue(
-            line and "onlyifdoesntexist" in line[0],
-            "ui_settings.json 只在第一次装时放",
-        )
+        # 新装没有任何报警值（Jalane 12-18，工单 48）：不带默认的 ui_settings.json
+        self.assertEqual(line, [], "ui_settings.json 不随包带")
 
     def test_ci_release_asserts_release_key(self):
         y = (CI / ".github/workflows/lic16.yml").read_text("utf-8")

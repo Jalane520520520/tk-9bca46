@@ -18,6 +18,7 @@ from spm_report.web_dbchoice import (
 )
 from spm_report.web_form import (
     ACCEPT,
+    form_decimals,
     show_day,
 )
 from spm_report.web_login import (
@@ -32,7 +33,7 @@ from spm_report.web_quick_js import (
 
 
 def main_page(  # noqa: PLR0913
-    user, msg: str = "", link: str = "", decimals: int = 2, form=None
+    user, msg: str = "", link: str = "", decimals=None, form=None
 ) -> bytes:
     name, role = user
     src = web.STATE["source"]
@@ -81,7 +82,7 @@ def main_page(  # noqa: PLR0913
         th = ui["thresholds"].get(label, {})
         cells = "".join(
             f"<td><input type=text name='th|{html.escape(label)}|{lv}' "
-            f"value='{'' if th.get(lv) is None else f'{th[lv]:g}'}'></td>"
+            f"value='{'' if th.get(lv) is None else ui_settings.show_number(th[lv])}'></td>"
             for lv in ui_settings.LEVELS
         )
         th_rows += f"<tr><td>{html.escape(label)}</td>{cells}</tr>"
@@ -89,7 +90,7 @@ def main_page(  # noqa: PLR0913
         "</", "<\\/"
     )
     th_all = dict(ui_settings.device_map(ui, db), **{"": ui["thresholds"]})
-    sel0 = " selected" if decimals == 0 else ""
+    sel0 = " selected" if form_decimals(form, decimals) == 0 else ""
     admin = " · <a href=/admin>账号管理</a>" if role == "admin" else ""
     note = html.escape(getattr(src, "label", "") or "")
     done = ""

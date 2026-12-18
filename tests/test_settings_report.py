@@ -132,9 +132,9 @@ class WindowReportSettings(unittest.TestCase):
             p.write_text(text, encoding="utf-8")
         return p
 
-    def test_without_a_file_the_title_is_the_report_title_and_the_speed_limits_are_from_the_photo(
+    def test_without_a_file_the_title_is_the_report_title_and_there_are_no_alarm_values(
         self,
-    ):
+    ):  # Jalane 12-18 (ticket 48): a fresh install has no Alarm values
         ui = ui_settings.load(self.path())
         self.assertEqual(ui["title"], "默认表头")
         self.assertEqual(
@@ -142,7 +142,7 @@ class WindowReportSettings(unittest.TestCase):
             {
                 "HDm": {},
                 "HDc": {},
-                "速度 RMS": {"正常": 2.8, "预警": 4.5, "停机": 7.2},
+                "速度 RMS": {},
             },
         )
         self.assertEqual(ui["device_thresholds"], {})
@@ -152,7 +152,7 @@ class WindowReportSettings(unittest.TestCase):
         ui["thresholds"]["速度 RMS"]["预警"] = 99
         ui["thresholds"]["HDm"]["x"] = 1
         again = ui_settings.load(self.path())
-        self.assertEqual(again["thresholds"]["速度 RMS"]["预警"], 4.5)
+        self.assertEqual(again["thresholds"]["速度 RMS"], {})
         self.assertEqual(again["thresholds"]["HDm"], {})
 
     def test_a_saved_title_is_cleaned_and_a_saved_blank_title_stays_blank(self):
@@ -230,7 +230,8 @@ class WindowReportSettings(unittest.TestCase):
             (None, None),
             ("  ", None),
             ("abc", None),
-            ("4,5", None),
+            ("4,5", 4.5),  # a decimal comma, as the page reads it (P-20, PR 2)
+            ("1,000", None),  # one thousand or one: not guessed
             ("nan", None),
             ("inf", None),
             ("-inf", None),

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from spm_report.quick import MAX_CARDS
+
 QUICK_JS = r"""
 (function () {
   var form = document.querySelector('form.side'), Q = document.getElementById('qs');
@@ -102,6 +104,7 @@ QUICK_JS = r"""
     if (Q.querySelector('.q.new')) return Q.querySelector('.q.new input').focus();
     var s = snap(); if (!s.m.length) return toast('请先选择设备');
     if (!s.items.length) return toast('请先选择测量值');
+    if (CARDS.length >= MAX_CARDS) return toast('常用报告最多 MAX_CARDS 个，请先删掉不用的再保存');
     document.getElementById('qsec').open = true;
     var em = Q.querySelector('.empty'); if (em) em.remove();
     var color = nextColor(), d = row({name: '', m: s.m, color: color}); d.dataset.color = color; d.classList.add('new'); Q.appendChild(d); edit(d, CARDS.length); };
@@ -164,4 +167,6 @@ QUICK_JS = r"""
     TH = JSON.parse(thall.value || '{}'); thfor.value = ''; fillTable(TH['']); fillOptions(); note(); });
   fillOptions(); note();
 })();
-"""
+""".replace(
+    "MAX_CARDS", str(MAX_CARDS)
+)  # the server refuses at the same number

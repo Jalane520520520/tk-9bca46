@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html
 
-from spm_report import web
+from spm_report import state_files, web
 from spm_report._version import __version__
 from spm_report.web_css import (
     CSS,
@@ -15,11 +15,23 @@ from spm_report.web_logo import (
 )
 
 
+def damaged_bar() -> str:
+    """Names each state file found damaged since the start (ticket 50)."""
+    found = state_files.notices()
+    if not found:
+        return ""
+    return (
+        "<div id=damaged class=err role=alert>"
+        + "<br>".join(html.escape(n) for n in found)
+        + "</div>"
+    )
+
+
 def page(body: str, title: str = "振动测量报告", cls: str = "") -> bytes:
     return (
         f"<!doctype html><html lang=zh-CN><head><meta charset=utf-8><title>{title}</title>"
         f"<meta name=viewport content='width=device-width,initial-scale=1'><style>{CSS}{QUICK_CSS if cls == 'app' else ''}</style></head>"
-        f"<body class='{cls}'>{body}</body></html>"
+        f"<body class='{cls}'>{body}{damaged_bar()}</body></html>"
     ).encode("utf-8")
 
 

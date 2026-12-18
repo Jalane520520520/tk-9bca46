@@ -9,10 +9,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import ui_settings, web
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
-from tests.web_support import VELOCITY, D, F, Web, png, vel
+from tests.web_support import VELOCITY, D, F, Web, png, save_admin_limits, vel
 
 
 class Thresholds(Web):
+    def setUp(self):
+        super().setUp()
+        save_admin_limits()
+
     def test_a_device_with_its_own_numbers_uses_them_and_the_rest_use_the_shared_set(
         self,
     ):
@@ -87,8 +91,11 @@ class Thresholds(Web):
             "th|速度 RMS|预警": [""],
             "th|速度 RMS|停机": ["abc"],
         }
+        saved = ui_settings.load()["thresholds"]["速度 RMS"].get("停机")
         th = web.form_thresholds(f)
-        self.assertEqual(th.glob["速度 RMS"], {"正常": 5.0})
+        # empty removes the limit; "abc" keeps the saved one (P-20, ticket 49)
+        want = {"正常": 5.0, **({} if saved is None else {"停机": saved})}
+        self.assertEqual(th.glob["速度 RMS"], want)
         self.assertEqual(th.per, {})
 
     def test_a_form_without_title_or_th_all_does_not_touch_the_saved_numbers(
@@ -182,7 +189,11 @@ class HasMachine(Web):
         self.assertTrue(web._has_machine(self.src, "M-9", "db1"))
         self.assertFalse(web._has_machine(self.src, "M-1", "db1"))
 
-    def test_names_that_could_leave_the_picture_folder_are_refused(self):
+    def test_names_with_path_characters_are_refused_unless_the_database_has_them(
+        self,
+    ):
+        # Picture files are named by render_word._safe, so `/ : ..` cannot leave the folder;
+        # a machine numbered P-1/2 is a real machine (P-22, ticket 49).
         for no in (
             "",
             "a/b",
@@ -199,7 +210,8 @@ class HasMachine(Web):
         ):
             with self.subTest(no):
                 self.assertFalse(web._has_machine(self.src, no, "db1"))
-        self.assertEqual(self.src.asked, [])
+        self.src.machines["db1"].append(Machine("3", "P-1/2", "x"))
+        self.assertTrue(web._has_machine(self.src, "P-1/2", "db1"))
 
     def test_a_name_with_a_dot_or_space_is_fine(self):
         self.src.machines["db1"].append(Machine("3", "A 1.2", "x"))
@@ -408,7 +420,7 @@ class PictureBox(Web):
         (self.tmp / "pics" / "M-1.png").write_bytes(b"not a picture")
         self.assertEqual(
             self.box(),
-            "<div class=ph style='top:2.33cm'>［测点图无法读取，请重新上传］</div>",
+            "<div class=ph style='top:2.33cm'>［测点图 M-1.png 无法读取，请重新上传］</div>",
         )
 
     def test_the_address_is_url_quoted_and_carries_the_database(self):

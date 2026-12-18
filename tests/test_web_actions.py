@@ -9,7 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import ui_settings, web
-from tests.web_support import D, F, Web
+from tests.web_support import D, F, Web, save_admin_limits
 
 
 class Trial(unittest.TestCase):
@@ -113,6 +113,7 @@ class MakeReport(Web):
         self.assertEqual(self.calls, [])
 
     def test_what_the_builder_is_told(self):
+        save_admin_limits()
         web.make_report(
             self.USER,
             F(
@@ -131,6 +132,11 @@ class MakeReport(Web):
         self.assertIsInstance(kw["now"], D)
         self.assertEqual(kw["title"], ui_settings.load()["title"])
         self.assertEqual(kw["thresholds"]("M-1")["速度 RMS"]["停机"], 7.2)
+
+    def test_a_fresh_install_tells_the_builder_no_alarm_values(self):
+        web.make_report(self.USER, F(outdir=str(self.tmp), fname="a"))
+        _devices, _out, kw = self.calls[0]
+        self.assertEqual(kw["thresholds"]("M-1")["速度 RMS"], {})
 
     def test_a_trial_account_gets_the_trial_mark(self):
         web.make_report(

@@ -95,6 +95,16 @@ class Src:
         return self.catalog
 
 
+# 新装没有报警值（ticket 48）；要用报警值的测试先像管理员一样存一份
+ADMIN_LIMITS = {"速度 RMS": {"正常": 2.8, "预警": 4.5, "停机": 7.2}}
+
+
+def save_admin_limits(limits=None):
+    ui = ui_settings.load()
+    ui["thresholds"].update(limits or ADMIN_LIMITS)
+    ui_settings.save(ui)
+
+
 def F(db="db1", machine=("M-1",), item=("速度 RMS",), **extra):
     f = {"db": [db], "machine": list(machine), "item": list(item)}
     for k, v in extra.items():

@@ -19,6 +19,7 @@ except ImportError:
 
 NOW = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
 WARN = "input[name='th|速度 RMS|预警']"
+NO_CHROME = "没有 Chrome，Playwright 打不开浏览器：{}"  # "Playwright": REQUIRE_UI fails it
 
 
 @unittest.skipIf(sync_playwright is None, "没有 Playwright")
@@ -32,7 +33,7 @@ class PageScript(unittest.TestCase):
                 channel="chrome", headless=True
             )
         except Exception as e:  # noqa: BLE001
-            raise unittest.SkipTest(f"没有 Chrome：{e}")  # noqa: B904
+            raise unittest.SkipTest(NO_CHROME.format(e))  # noqa: B904
         cls.addClassCleanup(cls.browser.close)
 
     def setUp(self):
@@ -253,10 +254,14 @@ class QuickReport(PageScript):
         return got.value.json()
 
     def rows(self):
-        import pymupdf
+        import pypdfium2 as pdfium
 
         pdf = max(self.d.glob("*.pdf"), key=lambda f: f.stat().st_mtime)
-        printed = "\n".join(page.get_text() for page in pymupdf.open(str(pdf)))
+        doc = pdfium.PdfDocument(str(pdf))
+        printed = "\n".join(
+            doc[i].get_textpage().get_text_range() for i in range(len(doc))
+        )
+        doc.close()
         shown = self.p.inner_text("#preview")
         return [v for v in self.ALL if v in shown], [
             v for v in self.ALL if v in printed

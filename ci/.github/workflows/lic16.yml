@@ -27,8 +27,8 @@ jobs:
           cd app
           pyinstaller --noconfirm --onedir --windowed --icon spm.ico --name 振动测量报告 --collect-submodules spm_report run_web.py | Select-Object -Last 2
           $d = "dist/振动测量报告"
-          Copy-Item -Recurse notes,sql $d; New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
-          Copy-Item report.ini,ui_settings.json,settings.example.ini,queries.sql $d
+          New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
+          Copy-Item report.ini,settings.example.ini,queries.sql $d
       - name: 打包发证工具
         shell: pwsh
         continue-on-error: true
@@ -38,9 +38,15 @@ jobs:
           New-Item -ItemType Directory -Force ../vendor | Out-Null
           Copy-Item "dist/发证工具.exe" ../vendor/
       - uses: actions/upload-artifact@v4
-        with: { name: app-dist, path: app/dist/振动测量报告 , retention-days: 3 }
+        with: { name: app-dist, path: app/dist/振动测量报告, retention-days: 3 }
       - uses: actions/upload-artifact@v4
-        with: { name: vendor, path: vendor, if-no-files-found: warn , retention-days: 3 }
+        with:
+          {
+            name: vendor,
+            path: vendor,
+            if-no-files-found: warn,
+            retention-days: 3,
+          }
 
   release:
     # 正式版：程序认固定正式钥匙（license.py 里写死），这里绝不生成或换钥匙；私钥不上 GitHub
@@ -62,17 +68,23 @@ jobs:
           cd app
           pyinstaller --noconfirm --onedir --windowed --icon spm.ico --name 振动测量报告 --collect-submodules spm_report run_web.py | Select-Object -Last 2
           $d = "dist/振动测量报告"
-          Copy-Item -Recurse notes,sql $d; New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
-          Copy-Item report.ini,ui_settings.json,settings.example.ini,queries.sql $d
+          New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
+          Copy-Item report.ini,settings.example.ini,queries.sql $d
       - name: 打包发证工具（不带私钥）
         shell: pwsh
         run: |
           cd app
           pyinstaller --noconfirm --onefile --windowed --icon spm.ico --name 发证工具 --paths . --collect-submodules spm_report tools/license_tool.py | Select-Object -Last 2
       - uses: actions/upload-artifact@v4
-        with: { name: release-app, path: app/dist/振动测量报告 , retention-days: 3 }
+        with:
+          { name: release-app, path: app/dist/振动测量报告, retention-days: 3 }
       - uses: actions/upload-artifact@v4
-        with: { name: release-tool, path: "app/dist/发证工具.exe" , retention-days: 3 }
+        with:
+          {
+            name: release-tool,
+            path: "app/dist/发证工具.exe",
+            retention-days: 3,
+          }
       - name: 安装包（Inno Setup，装到用户目录）并像客户一样装一遍、升级一遍
         shell: pwsh
         run: |
@@ -104,7 +116,12 @@ jobs:
             else { Remove-Item "$d\users.json" -Force -ErrorAction Stop }
           }
       - uses: actions/upload-artifact@v4
-        with: { name: release-installer, path: "out/振动测量报告_安装.exe" , retention-days: 3 }
+        with:
+          {
+            name: release-installer,
+            path: "out/振动测量报告_安装.exe",
+            retention-days: 3,
+          }
 
   A:
     needs: build
@@ -115,7 +132,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12.8" }
-      - run: python -m pip install -q pillow pywinauto
+      - run: python -m pip install -q pillow==13.0.0 pywinauto==0.6.9
       - uses: actions/download-artifact@v4
         with: { name: app-dist, path: W/app_dist }
       - uses: actions/download-artifact@v4
@@ -123,17 +140,23 @@ jobs:
         continue-on-error: true
       - run: python checks/第16条.py A1
       - uses: actions/upload-artifact@v4
-        with: { name: A-package, path: out/A-package , retention-days: 3 }
+        with: { name: A-package, path: out/A-package, retention-days: 3 }
       - run: python checks/第16条.py A2
       - uses: actions/upload-artifact@v4
-        with: { name: A-revoked, path: out/A-revoked , retention-days: 3 }
+        with: { name: A-revoked, path: out/A-revoked, retention-days: 3 }
       - run: python checks/第16条.py A3
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: resA, path: out/res_A.json , retention-days: 3 }
+        with: { name: resA, path: out/res_A.json, retention-days: 3 }
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: evidenceA, path: out, if-no-files-found: warn , retention-days: 3 }
+        with:
+          {
+            name: evidenceA,
+            path: out,
+            if-no-files-found: warn,
+            retention-days: 3,
+          }
 
   B:
     needs: build
@@ -144,7 +167,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12.8" }
-      - run: python -m pip install -q pillow pywinauto
+      - run: python -m pip install -q pillow==13.0.0 pywinauto==0.6.9
       - uses: actions/download-artifact@v4
         with: { name: app-dist, path: W/app_dist }
       - uses: actions/download-artifact@v4
@@ -152,14 +175,20 @@ jobs:
         continue-on-error: true
       - run: python checks/第16条.py B1
       - uses: actions/upload-artifact@v4
-        with: { name: B-code, path: out/B-code , retention-days: 3 }
+        with: { name: B-code, path: out/B-code, retention-days: 3 }
       - run: python checks/第16条.py B2
       - uses: actions/upload-artifact@v4
-        with: { name: B-result, path: out/B-result , retention-days: 3 }
+        with: { name: B-result, path: out/B-result, retention-days: 3 }
       - run: python checks/第16条.py B3
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: resB, path: out/res_B.json, if-no-files-found: warn , retention-days: 3 }
+        with:
+          {
+            name: resB,
+            path: out/res_B.json,
+            if-no-files-found: warn,
+            retention-days: 3,
+          }
 
   final:
     needs: [A, B]
@@ -180,4 +209,4 @@ jobs:
         shell: pwsh
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: final, path: out , retention-days: 3 }
+        with: { name: final, path: out, retention-days: 3 }

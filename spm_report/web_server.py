@@ -10,7 +10,8 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from spm_report import auth, web
+from spm_report import auth, state_files, web
+from spm_report.atomic import write_atomic
 
 
 class NoLicense(SystemExit):
@@ -56,8 +57,7 @@ def write_launcher(url, dirs=None):
     for d in dirs if dirs is not None else web.launcher_dirs():
         try:
             f = Path(d) / LAUNCHER_NAME
-            # nosemgrep: state-file-written-in-place
-            f.write_text(content, encoding="utf-8")
+            write_atomic(f, content)
             written.append(f)
         except Exception:  # noqa: BLE001, S112
             continue
@@ -76,9 +76,12 @@ def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
     _print(why, flush=True)
     if not ok:
         raise NoLicense(why)
+    state_files.forget()
     web.STATE["settings"] = web.load_settings()
     web.STATE["source"] = web.make_source(web.STATE["settings"], source_kind)
     web.STATE["settings"].output_dir.mkdir(parents=True, exist_ok=True)
+    for note in state_files.notices():
+        _print(note, flush=True)
     if auth.needs_setup():
         _print("第一次运行：请在浏览器里给管理员设一个密码", flush=True)
     try:

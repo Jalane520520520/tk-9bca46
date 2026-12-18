@@ -86,6 +86,14 @@ class Base(unittest.TestCase):
 
 
 class DamagedSettingsFiles(Base):
+    """Since ticket 50 these are planned for: the page opens and names the file kept as .bad."""
+
+    def assertOpensAndNames(self, status, body, name):
+        self.assertEqual(status, 200)
+        self.assertIn(f"{name}.bad", body)
+        self.assertNotIn("Traceback", body)
+        self.assertTrue((self.dir / f"{name}.bad").exists())
+
     def test_damaged_ui_settings_at_login(self):
         (self.dir / "ui_settings.json").write_text(
             '{"title": "报告", "thresholds": {', encoding="utf-8"
@@ -93,22 +101,22 @@ class DamagedSettingsFiles(Base):
         status, _, body = self.req(
             "POST", "/login", {"user": "admin", "password": "pw-123456"}
         )
-        self.assertReadablePage(status, body)
-        self.assertLogged("POST /login", "JSONDecodeError")
+        self.assertIn(status, (200, 302, 303))
+        status, _, body = self.req("GET", "/", cookie=self.ck)
+        self.assertOpensAndNames(status, body, "ui_settings.json")
 
-    def test_damaged_ui_settings_on_the_main_page(self):
+    def test_ui_settings_with_a_bom_is_read_on_the_main_page(self):
         (self.dir / "ui_settings.json").write_text("\ufeff{}", encoding="utf-8")
         status, _, body = self.req("GET", "/", cookie=self.ck)
-        self.assertReadablePage(status, body)
-        self.assertLogged("GET /", "JSONDecodeError")
+        self.assertEqual(status, 200)
+        self.assertNotIn("ui_settings.json.bad", body)
 
     def test_report_ini_saved_in_gbk(self):
         (self.dir / "report.ini").write_bytes(
             "[报告]\n标题 = 振动测量报告\n".encode("gbk")
         )
         status, _, body = self.req("GET", "/", cookie=self.ck)
-        self.assertReadablePage(status, body)
-        self.assertLogged("GET /", "UnicodeDecodeError")
+        self.assertOpensAndNames(status, body, "report.ini")
 
 
 class FailuresWhileMakingAReport(Base):
@@ -153,8 +161,9 @@ class FailuresWhileMakingAReport(Base):
         self.assertLogged("POST /preview", "KeyError")
 
     def test_json_route_asked_by_the_page_with_x_inline(self):
-        with mock.patch.object(
-            web, "_has_machine", side_effect=ValueError("boom")
+        with mock.patch(
+            "spm_report.web_post_admin.machine_db",
+            side_effect=ValueError("boom"),
         ):
             status, _, body = self.req(
                 "POST",

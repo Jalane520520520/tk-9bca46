@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Callable, Iterable, List, Optional, Sequence, Tuple
 
 from spm_report import desktop
+from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_settings
 
 CREATE_NO_WINDOW = 0x08000000
@@ -381,9 +382,10 @@ def main(out_dir: Optional[Path] = None, open_file: bool = True) -> Path:
     path = (
         out_dir or desktop_dir()
     ) / f"SPM自检_{host}_{now:%Y%m%d-%H%M%S}.txt"
-    # nosemgrep: state-file-written-in-place
-    path.write_text(
-        render(items, host, f"{now:%Y-%m-%d %H:%M:%S}"), encoding="utf-8-sig"
+    write_atomic(
+        path,
+        render(items, host, f"{now:%Y-%m-%d %H:%M:%S}"),
+        encoding="utf-8-sig",
     )
     if open_file and sys.platform == "win32":
         os.startfile(path)  # noqa: S606

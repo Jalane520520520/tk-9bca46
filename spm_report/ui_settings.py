@@ -2,20 +2,24 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import threading
+import unicodedata
 from pathlib import Path
 from typing import Dict, Optional
 
+from spm_report import state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_report
 
 PATH = ROOT / "ui_settings.json"
 _FILE_LOCK = threading.Lock()
 LEVELS = ("正常", "预警", "停机")
+# 新装好的软件没有报警值，管理员一个个填（Jalane 12-18，ticket 48）
 DEFAULT_THRESHOLDS = {
     "HDm": {},
     "HDc": {},
-    "速度 RMS": {"正常": 2.8, "预警": 4.5, "停机": 7.2},
+    "速度 RMS": {},
 }
 
 
@@ -25,13 +29,13 @@ def load(path: Optional[Path] = None) -> dict:
         "title": load_report().title,
         "thresholds": json.loads(json.dumps(DEFAULT_THRESHOLDS)),
     }
-    with _FILE_LOCK:
-        text = path.read_text(encoding="utf-8") if path.exists() else None
-    if text is not None:
-        saved = json.loads(text)
+    with _FILE_LOCK:  # a damaged file is set aside as <name>.bad (ticket 50)
+        saved = state_files.read_json(path, None, dict)
+    if saved is not None:
         if "title" in saved:
             data["title"] = clean_title(str(saved.get("title") or ""))
-        data["thresholds"].update(saved.get("thresholds", {}))
+        if isinstance(saved.get("thresholds"), dict):
+            data["thresholds"].update(saved["thresholds"])
         per = saved.get("device_thresholds")
         if isinstance(per, dict):
             data["device_thresholds"] = {
@@ -60,12 +64,7 @@ REPORT_DB_PATH = ROOT / "report_db.json"
 
 def report_db() -> str:
     """管理员最后选定的数据库，操作员都用它；存在文件里，重启后还在。没选过就是空串。"""
-    try:
-        got = json.loads(REPORT_DB_PATH.read_text(encoding="utf-8")).get(
-            "db", ""
-        )
-    except (OSError, ValueError, AttributeError):
-        return ""
+    got = state_files.read_json(REPORT_DB_PATH, {}, dict).get("db", "")
     return got if isinstance(got, str) else ""
 
 
@@ -116,9 +115,19 @@ def save(data: dict, path: Optional[Path] = None) -> None:
 
 
 def parse_number(text: str) -> Optional[float]:
-    text = (text or "").strip()
-    if not text:
+    """A typed limit. Same rule as the page's num() (web_quick_js.py): full-width digits,
+    a decimal comma and 。 are the number (4,5 is 4.5); 1,000 could be either, so no guess."""
+    text = (
+        unicodedata.normalize("NFKC", text or "").strip().replace("\u2212", "-")
+    )
+    text = re.sub("[\u3002\uff61]", ".", text)
+    if (
+        not text
+        or "_" in text
+        or re.fullmatch(r"[+-]?[1-9]\d{0,2},\d{3}", text)
+    ):
         return None
+    text = re.sub(r"^([^,.]*),([^,.]*)$", r"\1.\2", text)
     try:
         v = float(text)
     except ValueError:
@@ -126,17 +135,27 @@ def parse_number(text: str) -> Optional[float]:
     return v if math.isfinite(v) else None
 
 
+def show_number(v: float) -> str:
+    """限值写回表格：读回来要是同一个数（:g 只留 6 位，12.345678 存回去就成了 12.3457）。"""
+    text = repr(float(v))
+    return text[:-2] if text.endswith(".0") else text
+
+
 def clean_title(text: str) -> str:
     """表头进 Word，控制字符会让生成整个失败（用户 11-01）。"""
     return "".join(c for c in text if ord(c) >= 32 and ord(c) != 127).strip()
 
 
-def thresholds_from_form(form: Dict[str, list], labels) -> dict:
+def thresholds_from_form(form: Dict[str, list], labels, old=None) -> dict:
+    """An empty box removes the limit; text that is no number keeps the old one (P-20)."""
     out = {}
     for label in labels:
         out[label] = {}
         for lv in LEVELS:
-            v = parse_number(form.get(f"th|{label}|{lv}", [""])[0])
+            text = form.get(f"th|{label}|{lv}", [""])[0]
+            v = parse_number(text)
+            if v is None and (text or "").strip():
+                v = ((old or {}).get(label) or {}).get(lv)
             if v is not None:
                 out[label][lv] = v
     return out

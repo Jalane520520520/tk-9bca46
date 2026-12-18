@@ -39,8 +39,8 @@ Set-Location app
 & $Python -m PyInstaller --noconfirm --onedir --windowed --icon spm.ico --name 振动测量报告 --collect-submodules spm_report run_web.py | Select-Object -Last 2
 if ($LASTEXITCODE) { Fail "pyinstaller 振动测量报告" }
 $d = "dist/振动测量报告"
-Copy-Item -Recurse notes,sql $d; New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
-Copy-Item report.ini,ui_settings.json,settings.example.ini,queries.sql $d
+New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
+Copy-Item report.ini,settings.example.ini,queries.sql $d
 & $Python -m PyInstaller --noconfirm --onefile --windowed --icon spm.ico --add-data "spm.ico;." --name 发证工具 --paths . --collect-submodules spm_report tools/license_tool.py | Select-Object -Last 2
 if ($LASTEXITCODE) { Fail "pyinstaller 发证工具" }
 Copy-Item "dist/发证工具.exe" ../vendor/

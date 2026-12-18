@@ -9,8 +9,10 @@
     "check:prettier": "python3 tools/precommit/check_prettier.py",
     "check:lines": "python3 scripts/check_sizes.py spm_report --baseline scripts/sizes_baseline.json",
     "check:state-writes": "python3 scripts/check_state_writes.py {files}",
+    "check:requirements-trace": "python3 scripts/check_requirements_trace.py 需求.json --baseline scripts/requirements_trace_baseline.json",
     "check:dead-code": "vulture spm_report --min-confidence 80",
     "check:style": "python3 -m pytest -q -p no:cacheprovider tests/test_style_lint.py",
+    "check:package": "python3 -m pytest -q -p no:cacheprovider tests/test_package_contents.py",
     "check:imports": "lint-imports",
     "check:types": "PYRIGHT_PYTHON_IGNORE_WARNINGS=1 pyright {files}"
   },
@@ -38,6 +40,11 @@
         "spm_report/*.py",
         "scripts/sizes_baseline.json"
       ],
+      "check:requirements-trace": [
+        "需求.json",
+        "scripts/requirements_trace_baseline.json",
+        "scripts/check_requirements_trace.py"
+      ],
       "check:state-writes": [
         "spm_report/*.py"
       ],
@@ -47,6 +54,21 @@
       "check:style": [
         "spm_report/*.py",
         "tests/test_style_lint.py"
+      ],
+      "check:package": [
+        "ci/*",
+        "tools/windows/*",
+        "tools/build_on_mac.py",
+        "spm_report/*",
+        "requirements.txt",
+        "requirements-check.txt",
+        "queries.sql",
+        "report.ini",
+        "settings.example.ini",
+        "run_selfcheck.py",
+        "tools/license_tool.py",
+        "tools/make_license.py",
+        "tests/test_package_contents.py"
       ],
       "check:imports": [
         "spm_report/*.py",

@@ -12,12 +12,12 @@ jobs:
       - name: 打包 exe
         shell: pwsh
         run: |
-          python -m pip install -q -r app/requirements.txt pyinstaller
+          python -m pip install -q -r app/requirements.txt
           cd app
           pyinstaller --noconfirm --onedir --console --name SPMReport --collect-submodules spm_report run_web.py | Select-Object -Last 3
           $d = "dist/SPMReport"
-          Copy-Item -Recurse notes,sql $d; New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
-          Copy-Item report.ini,ui_settings.json,settings.example.ini,queries.sql $d
+          New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
+          Copy-Item report.ini,settings.example.ini,queries.sql $d
           Get-ChildItem $d | Format-Table Name,Length
       - name: 放证书
         shell: pwsh
@@ -43,7 +43,7 @@ jobs:
           }
           if ((Test-Path hr.exe) -and (Get-Item hr.exe).Length -gt 5MB) {
             $sig = Get-AuthenticodeSignature hr.exe; "安装包签名：$($sig.SignerCertificate.Subject)" | Tee-Object -Append out/huorong.txt
-            python -m pip install -q pillow pywinauto
+            python -m pip install -q pillow==13.0.0 pywinauto==0.6.9
             $i=0; foreach ($f in Get-ChildItem hr_*.exe) { $i++; $pp = Start-Process $f.FullName -PassThru; Start-Sleep 25
               python -c "from PIL import ImageGrab; ImageGrab.grab().save('out/huorong_$i.png')"; "截图 huorong_$i.png ← $($f.Name)" | Tee-Object -Append out/huorong.txt
               python -c "from pywinauto import Desktop; [print(w.window_text(), w.class_name(), w.rectangle()) for w in Desktop(backend='uia').windows()]" 2>&1 | Tee-Object -Append out/huorong.txt

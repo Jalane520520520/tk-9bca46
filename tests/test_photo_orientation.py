@@ -1,5 +1,9 @@
+"""A photo with an EXIF rotation flag prints upright; an unreadable one prints a message
+(PR 11, ticket 18). Read with pypdfium2 (pinned), so the suite runs this file. Data: the
+real Machine YM-7001A and its real Readings (tests/real_export.py).
+"""
+
 import dataclasses
-import datetime
 import io
 import re
 import tempfile
@@ -7,14 +11,16 @@ import unittest
 import zipfile
 from pathlib import Path
 
-import pymupdf
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 from PIL import Image
 
 from spm_report import render_report as rr
 from spm_report import web
 from spm_report.config import ReportConfig, load_report
-from spm_report.model import Machine, Reading
 from spm_report.render_pdf import build_pdf
+from tests import real_export
+from tests.real_export import DATABASE, MACHINE
 
 PLACEHOLDER = "无法读取，请重新上传"
 
@@ -27,12 +33,17 @@ def sideways_photo(path, orientation=6, size=(40, 30)):
 
 
 def one_device():
-    t = datetime.datetime(2026, 12, 1, 9, 0)
+    src = real_export.real_source(tempfile.mkdtemp())
+    machine = next(m for m in src.list_machines(DATABASE) if m.no == MACHINE)
+    return [(machine, src.readings(DATABASE, machine))]
+
+
+def pdf_images(pdf):
+    """(left, bottom, right, top, pixel width, pixel height) of each picture on page 1."""
+    page = pdfium.PdfDocument(str(pdf))[0]
     return [
-        (
-            Machine("M1", "M1", "风机"),
-            [Reading("01", "前", "速度 RMS", 1.0, "mm/sec", t)],
-        )
+        (*obj.get_bounds(), *obj.get_px_size())
+        for obj in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE])
     ]
 
 
@@ -41,12 +52,12 @@ class PhotoWithRotationFlag(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
-        sideways_photo(self.dir / "M1.jpg")
+        sideways_photo(self.dir / f"{MACHINE}.jpg")
         self.cfg = dataclasses.replace(load_report(), picture_dir=self.dir)
 
     def test_preview_box_is_portrait(self):
         html = web._picture_box(
-            Machine("1", "M1", "风机"),
+            one_device()[0][0],
             ReportConfig(picture_dir=self.dir),
             0,
             "db1",
@@ -63,11 +74,11 @@ class PhotoWithRotationFlag(unittest.TestCase):
         out = build_pdf(
             one_device(), self.cfg, self.dir / "r.pdf", items=["速度 RMS"]
         )
-        info = pymupdf.open(str(out))[0].get_image_info()
+        info = pdf_images(out)
         self.assertEqual(len(info), 1)
-        x0, y0, x1, y1 = info[0]["bbox"]
+        x0, y0, x1, y1, width, height = info[0]
         self.assertAlmostEqual((x1 - x0) / (y1 - y0), 30 / 40, places=2)
-        self.assertLess(info[0]["width"], info[0]["height"])
+        self.assertLess(width, height)
 
     def test_word_picture_is_portrait(self):
         out = rr.build_report(one_device(), self.cfg, self.dir / "r.docx")
@@ -88,7 +99,9 @@ class PhotoWithRotationFlag(unittest.TestCase):
     def test_upright_copy_has_no_flag_and_normal_photos_are_left_alone(self):
         from spm_report.render_word import upright_picture
 
-        with Image.open(io.BytesIO(upright_picture(self.dir / "M1.jpg"))) as im:
+        with Image.open(
+            io.BytesIO(upright_picture(self.dir / f"{MACHINE}.jpg"))
+        ) as im:
             self.assertEqual(im.size, (30, 40))
             self.assertEqual(im.getexif().get(0x0112, 1), 1)
         Image.new("RGB", (40, 30)).save(self.dir / "plain.png")
@@ -100,15 +113,17 @@ class UnreadablePicture(unittest.TestCase):
     def test_pdf_is_still_made_with_the_word_placeholder(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
-            (d / "M1.png").write_bytes(b"not a picture")
+            (d / f"{MACHINE}.png").write_bytes(b"not a picture")
             cfg = dataclasses.replace(load_report(), picture_dir=d)
             pdf = build_pdf(one_device(), cfg, d / "r.pdf", items=["速度 RMS"])
-            text = pymupdf.open(str(pdf))[0].get_text()
-            self.assertIn(f"［测点图 M1.png {PLACEHOLDER}］", text)
+            text = (
+                pdfium.PdfDocument(str(pdf))[0].get_textpage().get_text_range()
+            )
+            self.assertIn(f"［测点图 {MACHINE}.png {PLACEHOLDER}］", text)
             docx = rr.build_report(one_device(), cfg, d / "r.docx")
             with zipfile.ZipFile(docx) as z:
                 self.assertIn(
-                    f"［测点图 M1.png {PLACEHOLDER}］",
+                    f"［测点图 {MACHINE}.png {PLACEHOLDER}］",
                     z.read("word/document.xml").decode("utf-8"),
                 )
 

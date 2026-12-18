@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from spm_report import secret
+from spm_report import secret, state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 
@@ -49,22 +49,29 @@ def _mirrors(path: Path) -> list:
     return [Path(d) / "SPMReport" / STORE_NAME for d in dirs if d]
 
 
-def _open(file: Path) -> Optional[dict]:
+def _unseal(outer, folder: Path) -> Optional[dict]:
     try:
-        data = json.loads(
-            secret.unprotect(
-                json.loads(file.read_text("utf-8"))["sealed"], file.parent
-            )
-        )
+        data = json.loads(secret.unprotect(outer["sealed"], folder))
         return data if isinstance(data.get("users"), dict) else None
     except Exception:  # noqa: BLE001
         return None
 
 
+def _open(file: Path) -> Optional[dict]:
+    try:
+        outer = json.loads(file.read_text("utf-8-sig"))
+    except Exception:  # noqa: BLE001
+        return None
+    return _unseal(outer, file.parent)
+
+
 def load(path: Optional[Path] = None) -> dict:
     path = path or USERS_PATH
     mirrors = _mirrors(path)
-    data = _open(path) if path.exists() else None
+    outer = state_files.read_json(
+        path, None, dict
+    )  # damaged: set aside (ticket 50)
+    data = _unseal(outer, path.parent) if outer is not None else None
     if data is None:
         for m in mirrors:
             data = _open(m) if m.exists() else None
@@ -72,13 +79,9 @@ def load(path: Optional[Path] = None) -> dict:
                 return data
     if data is not None:
         return data
-    if path.exists() and not any(m.exists() for m in mirrors):
-        try:
-            old = json.loads(path.read_text("utf-8"))
-            if isinstance(old.get("users"), dict):
-                return old
-        except Exception:  # noqa: BLE001, S110
-            pass
+    if outer is not None and not any(m.exists() for m in mirrors):
+        if isinstance(outer.get("users"), dict):  # the old, unsealed file
+            return outer
     return {"users": {}}
 
 
@@ -166,8 +169,7 @@ def setup_admin(password: str, path: Optional[Path] = None) -> bool:
     if len(password) < 6:
         raise ValueError("密码至少 6 位")
     set_password("admin", password, role="admin", path=path)
-    # nosemgrep: state-file-written-in-place
-    _mark(path).write_text("1", encoding="utf-8")
+    write_atomic(_mark(path), "1")
     return True
 
 
@@ -176,8 +178,7 @@ def init_admin(path: Optional[Path] = None) -> Optional[str]:
         return None
     password = secrets.token_urlsafe(6)
     set_password("admin", password, role="admin", path=path)
-    # nosemgrep: state-file-written-in-place
-    _mark(path).write_text("1", encoding="utf-8")
+    write_atomic(_mark(path), "1")
     return password
 
 

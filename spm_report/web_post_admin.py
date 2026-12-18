@@ -23,6 +23,7 @@ from spm_report.web_admin import (
 )
 from spm_report.web_dbchoice import (
     SHOWABLE,
+    machine_db,
 )
 from spm_report.web_handler import HandlerBase
 from spm_report.web_login import (
@@ -35,7 +36,8 @@ class PostAdminMixin(HandlerBase):
         no = f.get("machine", [""])[0]
         fname, data = self.files.get("picture", ("", b""))
         ext = os.path.splitext(fname)[1].lower()
-        if not web._has_machine(web.STATE["source"], no, f.get("db", [""])[0]):
+        db = machine_db(web.STATE["source"], no, f.get("db", [""])[0])
+        if db is None:
             return self._pic_reply(user, error="未找到该设备")
         if ext not in PICTURE_EXTS or not data:
             return self._pic_reply(
@@ -50,7 +52,9 @@ class PostAdminMixin(HandlerBase):
         if len(data) > 15 * 1024 * 1024:
             return self._pic_reply(user, error="图片超过 15 MB，请压缩后重试")
         folder = web.load_report().picture_dir
-        save_picture(folder, f.get("db", [""])[0], no, ext, data)
+        save_picture(
+            folder, db, no, ext, data
+        )  # 存进设备所在的库：报告按那个库找图
         return self._pic_reply(
             user, msg=f"{no} 的测点图已保存", show=ext in SHOWABLE
         )
