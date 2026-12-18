@@ -12,7 +12,7 @@
 # NOT mechanical (done by hand in the original commits, redo if the lines come back):
 #   renamed ambiguous names (E741), `raise ... from err` (B904), the pyright annotations
 #   and `# pyright: ignore[rule]` lines, and the three tests that read source text.
-#   A write that scripts/check_state_writes.py reports is moved to atomic.write_atomic by hand;
+#   A write that the Semgrep rule semgrep-rules.yml reports is moved to atomic.write_atomic by hand;
 #   it has no silencing comment.
 # Finish with: bash scripts/check-commit.sh && bash scripts/check-push.sh
 set -euo pipefail

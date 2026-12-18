@@ -8,7 +8,7 @@
     "check:size": "python3 tools/precommit/check_size.py",
     "check:prettier": "python3 tools/precommit/check_prettier.py",
     "check:lines": "python3 scripts/check_sizes.py spm_report --baseline scripts/sizes_baseline.json",
-    "check:state-writes": "python3 scripts/check_state_writes.py {files}",
+    "check:state-writes": "semgrep --config semgrep-rules.yml --disable-nosem --metrics=off --disable-version-check --quiet --error {files}",
     "check:requirements-trace": "python3 scripts/check_requirements_trace.py 需求.json --baseline scripts/requirements_trace_baseline.json",
     "check:dead-code": "vulture spm_report --min-confidence 80",
     "check:style": "python3 -m pytest -q -p no:cacheprovider tests/test_style_lint.py",

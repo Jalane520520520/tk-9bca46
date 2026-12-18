@@ -3,7 +3,7 @@
 #     the "staged files" by `git reset --soft <base>`, so each check sees exactly what a
 #     one-commit version of the PR would stage locally.
 #   Then scripts/check-commit.sh as a whole, so a check added there runs here unedited
-#     (among them scripts/check_state_writes.py, the no-in-place-writes rule, ticket 51).
+#     (among them Semgrep with semgrep-rules.yml, the no-in-place-writes rule, ticket 51).
 #   The hook's own tests (tools/precommit/tests), which run-suite.sh leaves to the hook tools'
 #     Python, among them the project-is-the-repo-top case this repo depends on.
 #   Push-hook checks: pyright and import rules on Linux; the full suite (scripts/run-suite.sh,
