@@ -8,4 +8,6 @@ if ! command -v "$py" >/dev/null 2>&1; then
     echo "pre-commit blocked: python3 not found on PATH (the hook is a Python script)." >&2
     exit 1
 fi
-exec "$py" "$here/run.py"
+# -B: run.py imports staged.py; without it Python writes tools/precommit/__pycache__
+# into the working tree, and a hook that only checks must leave nothing behind.
+exec "$py" -B "$here/run.py"
