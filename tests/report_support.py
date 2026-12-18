@@ -246,7 +246,9 @@ class WordSignOff:
         )
 
     def test_limits_of_one_device_do_not_leak_to_the_next(self):
-        th = lambda no: {"HDm": {"预警": 5}} if no == "YM-7001" else {}
+        def th(no):
+            return {"HDm": {"预警": 5}} if no == "YM-7001" else {}
+
         devices = self.one() + [
             (Machine("2", "PG-7006", "y"), [rd("A", "HDm", 99.0)])
         ]
