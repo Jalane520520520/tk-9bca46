@@ -75,6 +75,9 @@ class Repo:
         self.proj_rel = proj_rel
         self.proj = self.top / proj_rel
         self.env = dict(os.environ)
+        # A developer's shell may set this and hide a hook that writes __pycache__
+        # into the working tree; a CI runner does not set it. Test as CI runs.
+        self.env.pop("PYTHONDONTWRITEBYTECODE", None)
         self.env.update(
             GIT_CONFIG_GLOBAL="/dev/null",
             GIT_CONFIG_NOSYSTEM="1",
