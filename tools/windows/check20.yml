@@ -1,0 +1,28 @@
+name: check20
+on: push
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: 装 SQL Server Express，建库
+        shell: pwsh
+        run: |
+          choco install sql-server-express -y --no-progress | Select-Object -Last 2
+          python -m pip install -q -r app/requirements.txt
+          New-Item -ItemType Directory -Force out | Out-Null
+          $env:PYTHONIOENCODING = "utf-8"
+          python win_test/build_db.py app/notes 2>&1 | Tee-Object out/build_db.log
+      - name: 第20条检查
+        shell: pwsh
+        run: |
+          $env:PYTHONIOENCODING = "utf-8"
+          $ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.*' } | Select-Object -First 1).IPAddress
+          Copy-Item lic/good.lic app/license.lic
+          python checks/第20条.py app $ip out "Ci#Admin2026" | Tee-Object out/最后一行.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: check20, path: out }

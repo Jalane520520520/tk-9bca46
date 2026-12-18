@@ -1,0 +1,217 @@
+"""Which database the page reads, and the device and item lists of one database."""
+
+from __future__ import annotations
+
+import html
+import urllib.parse
+
+from spm_report import ui_settings, web
+from spm_report.render_report import (
+    DEFAULT_ITEMS,
+)
+from spm_report.render_word import (
+    find_picture,
+)
+from spm_report.sources.sql import DbError
+
+
+def stored_readings(src, db, m, lo=None, hi=None):  # noqa: PLR0913
+    get = getattr(src, "readings_in", None)
+    return get(db, m, lo, hi) if get else src.readings(db, m)
+
+
+def operator_db():
+    """操作员用哪个库，只在这里定：管理员最后选定的那个（存在 report_db.json，重启后还在）。
+    从没选过：库只有一个就用它，有几个就不替他挑（返回空库和原因）。选定的库已不存在：同样不换别的库。"""
+    dbs = web.STATE["source"].list_databases()
+    chosen = ui_settings.report_db()
+    if not dbs:
+        return "", ""  # 没连上数据库：页面已有提示，这里不再加一条
+    if chosen in dbs:
+        return chosen, ""
+    if chosen:
+        return "", f"数据库「{chosen}」不存在，请联系管理员重新选定"
+    if len(dbs) == 1:
+        return dbs[0], ""
+    return "", "管理员还没有选定数据库，请联系管理员"
+
+
+def choose_db(user, db):
+    """管理员在哪个库里做事，就记下哪个库给操作员用。操作员和不存在的库不记。"""
+    if user[1] == "admin" and db and db in web.STATE["source"].list_databases():
+        ui_settings.set_report_db(db)
+
+
+def _has_machine(src, no: str, database: str = "") -> bool:
+    if not no or any(ch in no for ch in '/\\:*?"<>|') or ".." in no:
+        return False
+    first = [database] if database else []
+    for db in first + [d for d in src.list_databases() if d not in first]:
+        try:
+            if no in {m.no for m in src.list_machines(db)}:
+                return True
+        except DbError:
+            continue
+    return False
+
+
+SHOWABLE = (".png", ".jpg", ".jpeg", ".bmp", ".gif")
+
+
+FALLBACK_TECH = {1: "HDm/HDc", 2: "振动速度", 4: "高清包络值"}
+
+
+def technique_names(src, db) -> dict:
+    get = getattr(src, "techniques", None)
+    try:
+        names = get(db) if get and db else {}
+    except Exception:  # noqa: BLE001
+        names = {}
+    return names
+
+
+def _echoes_group(name: str, tech: str, labels) -> bool:
+    n, t = (name or "").strip(), (tech or "").strip()
+    if not n:
+        return True
+    if not t or n == t:
+        return True
+    if (n.replace(t, "").strip(" 　、,，/·-") or "") in (
+        "",
+        "值",
+        "技术",
+        "测量值",
+    ):
+        return True
+    parts = [
+        p.strip()
+        for p in n.replace("/", "、")
+        .replace(",", "、")
+        .replace("，", "、")
+        .split("、")
+        if p.strip()
+    ]
+    return bool(parts) and all(p in labels for p in parts)
+
+
+def measurement_catalog(src, db):
+    get = getattr(src, "measurement_catalog", None)
+    if get:
+        return get(db)
+    from spm_report.measurement_catalog import build_catalog
+
+    return build_catalog(
+        [
+            {"assignment": a, "tech_name": name}
+            for a, name in technique_names(src, db).items()
+        ],
+        [],
+    )
+
+
+def measurement_items(src, db):
+    result = {}
+    for group in measurement_catalog(src, db):
+        for value in group["values"]:
+            if value["supported"]:
+                result.setdefault(value["label"], value["unit"])
+    return list(result.items())
+
+
+def has_data(src, db, m) -> bool:
+    return any(r.value is not None for r in stored_readings(src, db, m)) or any(
+        r.value is not None for r in src.readings(db, m)
+    )
+
+
+def _db_section(src, db, form, role):  # noqa: PLR0913
+    form = form or {}
+    chosen_m = set(form.get("machine", [])) if form.get("machine") else None
+    chosen_i = (
+        set(form.get("item", [])) if form.get("item") else set(DEFAULT_ITEMS)
+    )
+    pic_dir = web.load_report().picture_dir
+    machines = src.list_machines(db) if db else []
+
+    def device_row(m):
+        ok = has_data(src, db, m)
+        tick = (m.no in chosen_m) if chosen_m is not None else ok
+        no = html.escape(m.no)
+        pic = find_picture(pic_dir, m.no, db)
+        if role != "admin":
+            thumb = ""
+        elif pic and pic.suffix.lower() in SHOWABLE:
+            thumb = (
+                f"<em class='thumb has' data-no='{no}' title=换测点图 "
+                f"style=\"background-image:url('/picture?m={urllib.parse.quote(m.no)}&db={urllib.parse.quote(db or '')}')\"></em>"
+            )
+        else:
+            thumb = f"<em class='thumb{' has' if pic else ''}' data-no='{no}' title={'换测点图' if pic else '选测点图'}>{'图' if pic else '＋'}</em>"
+        return (
+            f"<label class='ck{'' if ok else ' off'}'><input type=checkbox name=machine value='{no}'"
+            f"{' checked' if tick and ok else ''}{'' if ok else ' disabled'}>{no}　{html.escape(m.name)}"
+            f"<span data-m='{no}'>{'' if ok else '无数据'}</span>{thumb}</label>"
+        )
+
+    groups = {}
+    for m in machines:
+        groups.setdefault(m.group or "", []).append(m)
+    if any(groups):
+        mrows = "".join(
+            f"<div class=grp><em class=tw></em><input type=checkbox class=gck title=整组勾选>"
+            f"<b>{html.escape(g or '未分组')}</b><span class=gn></span></div>"
+            f"<div class=gbody>{''.join(device_row(m) for m in ms)}</div>"
+            for g, ms in groups.items()
+        )
+    else:
+        empty = (
+            "未连接数据库"
+            if getattr(src, "not_connected", False)
+            else "当前数据库中没有设备"
+        )
+        mrows = (
+            "".join(device_row(m) for m in machines)
+            or f"<div class=cap>{empty}</div>"
+        )
+    irows = ""
+    from spm_report.measurement_catalog import display_groups
+
+    for group in display_groups(measurement_catalog(src, db)):
+        tech, values = group["name"], group["values"]
+        count = f"（{len(values)} 项）" if values else f"（{group['reason']}）"
+        setups = "、".join(
+            s
+            for s in group["setups"]
+            if not _echoes_group(s, tech, [v["label"] for v in values])
+        )
+        setups = (
+            f" <small style='color:#86868b'>{html.escape(setups)}</small>"
+            if setups
+            else ""
+        )
+        irows += f"<div class=cap><b>{html.escape(tech)}</b> <span>{count}</span>{setups}</div>"
+        if not values:
+            continue
+        boxes = []
+        for value in values:
+            lb, supported = value["label"], value["supported"]
+            why = f"（{value['reason']}）" if not supported else ""
+            boxes.append(
+                f"<label class='ck{'' if supported else ' off'}'><input type=checkbox name=item value='{html.escape(lb)}'"
+                f"{' checked' if supported and lb in chosen_i else ''}{'' if supported else ' disabled'}>"
+                f"{html.escape(value.get('short') or lb)}{html.escape(why)}</label>"
+            )
+        irows += f"<div class=two>{''.join(boxes)}</div>"
+        if group["reason"]:
+            irows += f"<div class=cap>{html.escape(group['reason'])}</div>"
+    if not irows:
+        irows = (
+            "<div class=cap>"
+            + (
+                "未连接数据库"
+                if getattr(src, "not_connected", False)
+                else "当前数据库未配置测量技术"
+            )
+            + "</div>"
+        )
+    return mrows, irows

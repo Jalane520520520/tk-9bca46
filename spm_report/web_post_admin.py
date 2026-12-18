@@ -1,0 +1,211 @@
+"""POST routes: picture upload, database test and save, account pages."""
+
+from __future__ import annotations
+
+import dataclasses
+import os
+
+from spm_report import auth, web
+from spm_report.config import (
+    server_string,
+)
+from spm_report.render_word import (
+    PICTURE_EXTS,
+    save_picture,
+)
+from spm_report.web_admin import (
+    BAD_NAME,
+    DB_TESTED,
+    _bad_name,
+    _db_values,
+    admin_page,
+    db_page,
+)
+from spm_report.web_dbchoice import (
+    SHOWABLE,
+)
+from spm_report.web_handler import HandlerBase
+from spm_report.web_login import (
+    page,
+)
+
+
+class PostAdminMixin(HandlerBase):
+    def _post_picture_upload(self, f, user):
+        no = f.get("machine", [""])[0]
+        fname, data = self.files.get("picture", ("", b""))
+        ext = os.path.splitext(fname)[1].lower()
+        if not web._has_machine(web.STATE["source"], no, f.get("db", [""])[0]):
+            return self._pic_reply(user, error="未找到该设备")
+        if ext not in PICTURE_EXTS or not data:
+            return self._pic_reply(
+                user, error="请选择图片文件（PNG、JPG、BMP、GIF、TIF）"
+            )
+        try:
+            from docx.image.image import Image as DocxImage
+
+            DocxImage.from_blob(data)
+        except Exception:  # noqa: BLE001
+            return self._pic_reply(user, error="该文件不是有效的图片")
+        if len(data) > 15 * 1024 * 1024:
+            return self._pic_reply(user, error="图片超过 15 MB，请压缩后重试")
+        folder = web.load_report().picture_dir
+        save_picture(folder, f.get("db", [""])[0], no, ext, data)
+        return self._pic_reply(
+            user, msg=f"{no} 的测点图已保存", show=ext in SHOWABLE
+        )
+
+    def _post_db(self, u, f, user):
+        if user[1] != "admin":
+            return self._send(
+                page("仅管理员可修改数据库连接。<a href=/>返回</a>"), 403
+            )
+        from spm_report.sources import sql as sqlmod
+
+        tested = DB_TESTED.get(self._tok())
+        vals = _db_values(
+            f,
+            keep_password=(tested or {}).get("密码")  # pyright: ignore[reportArgumentType]
+            if u.path == "/db/save" and tested
+            else web.STATE["settings"].password,
+        )
+        if not vals["主机"]:
+            return self._send(
+                db_page(user, vals, error="请输入服务器名称或 IP 地址")
+            )
+        if u.path == "/db/test":
+            trial = dataclasses.replace(
+                web.STATE["settings"],
+                source="sql",
+                mode=vals["模式"],
+                host=vals["主机"],
+                port=vals["端口"],
+                auth=vals["登录方式"],
+                user=vals["账号"],
+                password=vals["密码"],
+                databases=[],
+                server=server_string(vals["模式"], vals["主机"], vals["端口"]),
+            )
+            try:
+                found = sqlmod.test_connection(trial)
+            except RuntimeError as e:
+                DB_TESTED.pop(self._tok(), None)
+                return self._send(db_page(user, vals, error=str(e)))
+            DB_TESTED[self._tok()] = dict(vals, 数据库=", ".join(found))
+            return self._send(
+                db_page(
+                    user,
+                    vals,
+                    msg=f"连接成功，{len(found)} 个库",
+                    found=found,
+                    tested=True,
+                )
+            )
+        done_vals = DB_TESTED.get(self._tok())
+        if not done_vals or {k: done_vals[k] for k in vals} != vals:
+            return self._send(
+                db_page(
+                    user,
+                    vals,
+                    error="请先测试连接，连接成功后方可保存。修改设置后需重新测试。",
+                ),
+                409,
+            )
+        web.save_db_settings(done_vals)
+        DB_TESTED.pop(self._tok(), None)
+        web.STATE["settings"] = web.load_settings()
+        web.STATE["source"] = web.make_source(web.STATE["settings"])
+        return self._send(
+            db_page(user, msg="已保存。生成报告将使用此数据库连接。")
+        )
+
+    def _post_admin(self, u, f, user):
+        if user[1] != "admin":
+            return self._send(
+                page("仅管理员可管理账号。<a href=/>返回</a>"), 403
+            )
+        one = lambda k: f.get(k, [""])[0]
+        if u.path not in ("/admin/save", "/admin/delete", "/admin/adduser"):
+            return self._send(page("没有这个页面"), 404)
+        if not self._sudo():
+            pw = one("confirm_pw")
+            if pw and auth.verify(user[0], pw):
+                web.SUDO[self._tok()] = (
+                    web.datetime.datetime.now()
+                    + web.datetime.timedelta(seconds=web.SUDO_SECONDS)
+                )
+            else:
+                fields = {
+                    k: one(k)
+                    for k in ("name", "newname", "new", "password", "trial")
+                    if k in f
+                }
+                return self._send(
+                    admin_page(
+                        user,
+                        edit="+" if u.path == "/admin/adduser" else one("name"),
+                        ask=u.path == "/admin/delete",
+                        pending=(u.path, fields),
+                        dialog_error="密码不对" if pw else "",
+                        values=fields,
+                    ),
+                    403,
+                )
+        done = lambda **kw: self._send(admin_page(user, sudo=True, **kw))
+        users = auth.load()["users"]
+        if u.path == "/admin/save":
+            name, newname, new = (
+                one("name").strip(),
+                one("newname").strip(),
+                one("new"),
+            )
+            if name not in users:
+                return done(error="账号不存在")
+            if name == user[0]:
+                newname = ""
+            if new and len(new) < 6:
+                return done(edit=name, error="密码长度至少 6 位")
+            if newname and _bad_name(newname):
+                return done(edit=name, error=BAD_NAME)
+            if newname and newname != name and newname in users:
+                return done(edit=name, error="该账号已存在")
+            changed = []
+            if new:
+                auth.set_password(name, new)
+                changed.append("密码")
+            if newname and newname != name:
+                auth.rename(name, newname)
+                for t in [t for t, s in web.SESSIONS.items() if s[0] == name]:
+                    del web.SESSIONS[t]
+                changed.append(f"账号名改成 {newname}")
+                name = newname
+            return done(
+                msg=f"{name}：{'、'.join(changed)}已保存"
+                if changed
+                else "没有改动"
+            )
+        if u.path == "/admin/delete":
+            name = one("name").strip()
+            if name not in users or name == user[0]:
+                return done(error="无法删除该账号")
+            auth.delete(name)
+            for t in [t for t, s in web.SESSIONS.items() if s[0] == name]:
+                del web.SESSIONS[t]
+            return done(msg=f"已删除 {name}")
+        if u.path == "/admin/adduser":
+            name, pw = one("name").strip(), one("password")
+            if not name or len(pw) < 6:
+                return done(edit="+", error="请输入账号，密码长度至少 6 位")
+            if _bad_name(name):
+                return done(edit="+", error=BAD_NAME)
+            if name in users:
+                return done(edit="+", error="该账号已存在")
+            days = one("trial")
+            if days.isdigit() and int(days) in web.TRIAL_CHOICES:
+                auth.add_trial(name, pw, int(days))
+                return done(
+                    msg=f"已添加试用账号 {name}（有效期 {days} 天，自首次登录起计算）"
+                )
+            auth.set_password(name, pw, role="operator")
+            return done(msg=f"已添加操作员 {name}")
+        return self._send(page("没有这个页面"), 404)

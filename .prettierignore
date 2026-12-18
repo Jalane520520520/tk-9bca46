@@ -1,0 +1,10 @@
+# generated, vendored or frozen records: never reformat
+node_modules/
+out/
+.history/
+archives/
+evidence/
+.claude/
+*.min.js
+*.min.css
+package-lock.json

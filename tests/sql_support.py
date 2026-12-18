@@ -1,0 +1,79 @@
+import sys
+from unittest.mock import patch
+
+from spm_report.config import Settings
+
+
+class FakeConn:
+    def __init__(self, driver, database):
+        self.driver, self.database, self.closed = driver, database, False
+
+    def cursor(self):
+        return FakeCursor(self)
+
+    def close(self):
+        self.closed = True
+
+
+class FakeCursor:
+    def __init__(self, conn):
+        self.conn, self.description, self.rows = conn, [], []
+
+    def execute(self, query, params=()):
+        self.conn.driver.log.append((self.conn.database, query, params))
+        answer = self.conn.driver.answers.get(
+            (self.conn.database, query), self.conn.driver.answers.get(query)
+        )
+        if isinstance(answer, Exception):
+            raise answer
+        cols, self.rows = answer if answer is not None else ([], [])
+        self.description = [(c,) for c in cols]
+        return self
+
+    def fetchall(self):
+        return list(self.rows)
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def close(self):
+        pass
+
+
+class FakePyodbc:
+    def __init__(self, answers=None, drivers=(), connect_error=None):
+        self.answers, self._drivers, self.connect_error = (
+            answers or {},
+            list(drivers),
+            connect_error,
+        )
+        self.log, self.connects, self.conns = [], [], []
+
+    def drivers(self):
+        return list(self._drivers)
+
+    def connect(self, text, autocommit=None, timeout=None):
+        self.connects.append((text, autocommit, timeout))
+        if self.connect_error:
+            raise self.connect_error
+        database = dict(p.split("=", 1) for p in text.split(";"))["DATABASE"]
+        conn = FakeConn(self, database)
+        self.conns.append(conn)
+        return conn
+
+
+def remote_settings(**kw):
+    base = dict(
+        server="10.0.0.5,1433",
+        auth="sql",
+        user="test-user",
+        password="test-password",
+        driver="Test Driver",
+        mode="远端",
+    )
+    base.update(kw)
+    return Settings(**base)
+
+
+def use(fake):
+    return patch.dict(sys.modules, {"pyodbc": fake})

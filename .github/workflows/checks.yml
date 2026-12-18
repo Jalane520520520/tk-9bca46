@@ -1,0 +1,34 @@
+# Copy of the gist's workflow, scoped to this folder. Not run on a runner (a run needs a push).
+# Tools come from requirements-check.txt through `uv run --with-requirements`, so
+# pyproject.toml, uv.lock and requirements.txt do not change.
+name: checks
+on:
+  push:
+  pull_request:
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv lock --check
+      - run: uv run --with-requirements requirements-check.txt ruff format --check
+      - run: uv run --with-requirements requirements-check.txt ruff check --output-format=concise
+      - run: uv run --with-requirements requirements-check.txt pyright
+      - run: uv run --with-requirements requirements-check.txt lint-imports
+      - run: uv run --with-requirements requirements-check.txt python scripts/check_sizes.py spm_report --baseline scripts/sizes_baseline.json
+      - run: uv run --with-requirements requirements-check.txt semgrep --config semgrep-rules.yml --metrics=off --quiet --error spm_report
+      - run: uv run --with-requirements requirements-check.txt vulture spm_report --min-confidence 80
+
+  suite:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run --with-requirements requirements-check.txt bash scripts/run-suite.sh --cov --cov-report=term
+        env:
+          REQUIRE_UI: "tkinter"
+          HYPOTHESIS_PROFILE: ci

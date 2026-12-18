@@ -1,0 +1,106 @@
+# Dependencies are pinned to what the 11-28 build actually contained. Reproducibility over compatibility.
+# After any change:  uv lock && uv export --frozen --all-groups --no-emit-project --no-header --no-annotate -o requirements.txt && cp requirements.txt ci/app/
+# The version number lives only in spm_report/_version.py (SemVer, see the plan).
+[project]
+name = "spm-report"
+dynamic = ["version"]
+requires-python = "==3.12.*"
+dependencies = [
+  "python-docx==1.2.0",
+  "pyodbc==5.5.0",
+  "cryptography==50.0.2",
+  "reportlab==5.1.2",
+  "pypdfium2==5.15.2",
+  "pywin32==312; sys_platform == 'win32'",
+  "pywebview==6.2.1",
+  "pythonnet==3.2.1; sys_platform == 'win32'",
+]
+
+[dependency-groups]
+build = ["pyinstaller==6.22.3", "pillow==13.0.0", "pywinauto==0.6.9"]
+
+[tool.uv]
+package = false
+constraint-dependencies = [
+  "altgraph==0.17.5", "bottle==0.13.4", "cffi==2.1.1", "charset-normalizer==3.5.3", "clr-loader==0.3.1",
+  "comtypes==1.5.0", "lxml==6.2.0", "packaging==26.4", "pefile==2024.8.26", "proxy-tools==0.1.0",
+  "pycparser==3.12", "pyinstaller-hooks-contrib==2026.10", "pywin32-ctypes==0.2.3", "setuptools==84.2.1",
+  "six==1.17.0", "typing-extensions==4.16.0",
+]
+
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = []
+
+[tool.setuptools.dynamic]
+version = { attr = "spm_report._version.__version__" }
+
+# ---- Code-quality guardrails (gist order of adoption; see scripts/README.md) ----
+
+[tool.pytest.ini_options]
+# "tools" holds the one test that sits beside its tool (tools/test_build_on_wuying.py).
+testpaths = ["tests", "tools"]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["spm_report"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+target-version = "py312"
+indent-width = 4
+line-length = 80
+extend-exclude = ["ci", "out", ".history", "checks", "验收", "notes", "evidence", "archives", "remote"]
+force-exclude = true
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+skip-magic-trailing-comma = false
+
+[tool.ruff.lint]
+preview = true
+explicit-preview-rules = true
+select = [
+  "E401", "E701", "E702", "E703", "W291", "W293",
+  "E711", "E712", "E722", "E741", "E9", "F632", "S606",
+  "BLE001", "S110", "S112",
+  "I",
+  "ERA001", "T201", "TRY201", "TRY203", "TRY400", "RET505", "RET506", "RET507", "RET508",
+  "ANN401", "PGH003", "PGH004", "S608", "S105", "S106", "S107", "TD002",
+  "PLR0913", "PLR1702",
+  "TID251",
+  "F", "W605", "B006", "B904", "E402", "RUF100", "PLC2701",
+]
+
+[tool.ruff.lint.pylint]
+max-args = 3
+max-nested-blocks = 3
+
+[tool.ruff.lint.isort]
+known-first-party = ["spm_report", "tools"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now" = { msg = "Take the clock as a parameter (R64)." }
+"datetime.date.today"   = { msg = "Take the clock as a parameter (R64)." }
+"time.time"             = { msg = "Take the clock as a parameter (R64)." }
+
+[tool.ruff.lint.per-file-ignores]
+"tools/**"        = ["T201", "TID251"]
+"tests/**"        = ["PLC2701", "PLR0913", "S105", "S106", "TID251"]
+
+[tool.pyright]
+include = ["spm_report"]
+pythonVersion = "3.12"
+pythonPlatform = "Windows"
+typeCheckingMode = "basic"
+reportMissingImports = "none"
+reportMissingModuleSource = "none"

@@ -1,0 +1,68 @@
+# 第 18 条 杀毒（底子同第 16 条打包）：打包成 exe，在干净 Windows 上试三种情况：没证书 / 改过的证书 / 正确证书。
+name: av-test
+on: push
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: 打包 exe
+        shell: pwsh
+        run: |
+          python -m pip install -q -r app/requirements.txt pyinstaller
+          cd app
+          pyinstaller --noconfirm --onedir --console --name SPMReport --collect-submodules spm_report run_web.py | Select-Object -Last 3
+          $d = "dist/SPMReport"
+          Copy-Item -Recurse notes,sql $d; New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
+          Copy-Item report.ini,ui_settings.json,settings.example.ini,queries.sql $d
+          Get-ChildItem $d | Format-Table Name,Length
+      - name: 放证书
+        shell: pwsh
+        run: Copy-Item lic/good.lic app/dist/SPMReport/license.lic
+      - name: 微软 Defender 扫描（Windows 自带杀毒）
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $d = (Resolve-Path app/dist/SPMReport).Path
+          Update-MpSignature -ErrorAction SilentlyContinue
+          $s = Get-MpComputerStatus
+          "Defender 引擎 $($s.AMEngineVersion) 病毒库 $($s.AntivirusSignatureVersion) ($($s.AntivirusSignatureLastUpdated))" | Tee-Object out/defender.txt
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File $d -DisableRemediation 2>&1 | Tee-Object -Append out/defender.txt
+          "扫描退出码 $LASTEXITCODE（0 = 没发现威胁，2 = 发现威胁）" | Tee-Object -Append out/defender.txt
+          Get-MpThreatDetection | Format-List | Out-String | Tee-Object -Append out/defender.txt
+      - name: 火绒：下载、静默安装、再运行程序
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $urls = @("https://www.huorong.cn/product/downloadHr60.php?pro=fw&plat=64","https://www.huorong.cn/product/downloadHr60.php?pro=fw&plat=x64","https://www.huorong.cn/product/downloadHr60.php?pro=fw&os=64")
+          foreach ($u in $urls) {
+            try { Invoke-WebRequest $u -OutFile hr.exe -TimeoutSec 120 -UseBasicParsing; $len=(Get-Item hr.exe).Length; "试 $u → $len 字节" | Tee-Object -Append out/huorong.txt; $sig=(Get-AuthenticodeSignature hr.exe).SignerCertificate.Subject; $mz=[IO.File]::ReadAllBytes("hr.exe")[0..1]; if ($len -gt 5MB) { Copy-Item hr.exe "hr_$len.exe" } } catch { "试 $u → 失败 $($_.Exception.Message)" | Tee-Object -Append out/huorong.txt }
+          }
+          if ((Test-Path hr.exe) -and (Get-Item hr.exe).Length -gt 5MB) {
+            $sig = Get-AuthenticodeSignature hr.exe; "安装包签名：$($sig.SignerCertificate.Subject)" | Tee-Object -Append out/huorong.txt
+            python -m pip install -q pillow pywinauto
+            $i=0; foreach ($f in Get-ChildItem hr_*.exe) { $i++; $pp = Start-Process $f.FullName -PassThru; Start-Sleep 25
+              python -c "from PIL import ImageGrab; ImageGrab.grab().save('out/huorong_$i.png')"; "截图 huorong_$i.png ← $($f.Name)" | Tee-Object -Append out/huorong.txt
+              python -c "from pywinauto import Desktop; [print(w.window_text(), w.class_name(), w.rectangle()) for w in Desktop(backend='uia').windows()]" 2>&1 | Tee-Object -Append out/huorong.txt
+              if (-not $pp.HasExited) { Stop-Process -Id $pp.Id -Force } }
+            python -c "from pywinauto import Desktop; [print(w.window_text(), w.class_name(), w.rectangle()) for w in Desktop(backend='uia').windows()]" 2>&1 | Tee-Object -Append out/huorong.txt
+            Start-Sleep 30
+            Get-ChildItem "$env:ProgramFiles\Huorong" -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 30 FullName | Out-String | Tee-Object -Append out/huorong.txt
+            Get-Process | Where-Object { $_.Name -match "HipsDaemon|HipsTray|usysdiag|wsctrl" } | Format-Table Name,Id | Out-String | Tee-Object -Append out/huorong.txt
+          }
+      - name: 装了杀毒以后，程序还能不能打开、出报告
+        shell: pwsh
+        run: |
+          $env:PYTHONIOENCODING = "utf-8"
+          $exe = "app/dist/SPMReport/SPMReport.exe"
+          $p = Start-Process $exe -ArgumentList "--no-browser" -PassThru
+          Start-Sleep 15
+          $web = try { (Invoke-WebRequest http://127.0.0.1:8765/login -UseBasicParsing -TimeoutSec 5).StatusCode } catch { "打不开" }
+          "exe 还在：$(Test-Path $exe)；程序在运行：$(-not $p.HasExited)；登录页：$web" | Tee-Object out/运行.txt
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: av-evidence, path: out }

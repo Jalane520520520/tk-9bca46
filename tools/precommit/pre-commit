@@ -1,0 +1,11 @@
+#!/bin/sh
+# Git hook entry. Same idea as the course repo's .husky/pre-commit: hand over to
+# one script that runs every check in parallel. Check only: it never stashes,
+# resets, rewrites or re-stages.
+here=$(cd "$(dirname "$0")" && pwd -P) || exit 1
+py=${SPM_HOOK_PYTHON:-python3}
+if ! command -v "$py" >/dev/null 2>&1; then
+    echo "pre-commit blocked: python3 not found on PATH (the hook is a Python script)." >&2
+    exit 1
+fi
+exec "$py" "$here/run.py"

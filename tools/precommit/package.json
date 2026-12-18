@@ -1,0 +1,63 @@
+{
+  "name": "spm-precommit",
+  "private": true,
+  "description": "The SPM git pre-commit hook: one command per check, run in parallel by run.py",
+  "scripts": {
+    "check:format": "ruff format --check --force-exclude {files}",
+    "check:lint": "ruff check --force-exclude --output-format=concise {files}",
+    "check:size": "python3 tools/precommit/check_size.py",
+    "check:prettier": "python3 tools/precommit/check_prettier.py",
+    "check:lines": "python3 scripts/check_sizes.py spm_report --baseline scripts/sizes_baseline.json",
+    "check:state-writes": "python3 scripts/check_state_writes.py {files}",
+    "check:dead-code": "vulture spm_report --min-confidence 80",
+    "check:style": "python3 -m pytest -q -p no:cacheprovider tests/test_style_lint.py",
+    "check:imports": "lint-imports",
+    "check:types": "PYRIGHT_PYTHON_IGNORE_WARNINGS=1 pyright {files}"
+  },
+  "spm-precommit": {
+    "globs": {
+      "check:format": [
+        "*.py"
+      ],
+      "check:lint": [
+        "*.py"
+      ],
+      "check:prettier": [
+        "*.js",
+        "*.mjs",
+        "*.cjs",
+        "*.ts",
+        "*.css",
+        "*.html",
+        "*.json",
+        "*.md",
+        "*.yml",
+        "*.yaml"
+      ],
+      "check:lines": [
+        "spm_report/*.py",
+        "scripts/sizes_baseline.json"
+      ],
+      "check:state-writes": [
+        "spm_report/*.py"
+      ],
+      "check:dead-code": [
+        "spm_report/*.py"
+      ],
+      "check:style": [
+        "spm_report/*.py",
+        "tests/test_style_lint.py"
+      ],
+      "check:imports": [
+        "spm_report/*.py",
+        ".importlinter"
+      ],
+      "check:types": [
+        "spm_report/*.py"
+      ]
+    }
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}

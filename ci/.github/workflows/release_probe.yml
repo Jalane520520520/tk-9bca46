@@ -1,0 +1,44 @@
+name: private-release-relay-probe
+on: workflow_dispatch
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  PYTHONIOENCODING: utf-8
+  RELAY_TAG: ci-probe-${{ github.run_id }}-${{ github.run_attempt }}
+jobs:
+  sender:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Create private draft and send 1 KB
+        shell: pwsh
+        run: |
+          python release_assets.py create
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force probe | Out-Null
+          python -c "from pathlib import Path; import os,json,socket,hashlib; b=os.urandom(1024); Path('probe/sentinel.bin').write_bytes(b); Path('probe/sender.json').write_text(json.dumps({'host':socket.gethostname(),'sha256':hashlib.sha256(b).hexdigest(),'run':os.environ['GITHUB_RUN_ID']}))"
+          python release_assets.py put sentinel probe
+          if ($LASTEXITCODE) { exit 1 }
+  receiver:
+    needs: sender
+    runs-on: windows-11-arm
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Receive on independent Windows machine and return proof
+        shell: pwsh
+        run: |
+          python release_assets.py get sentinel received
+          if ($LASTEXITCODE) { exit 1 }
+          python -c "from pathlib import Path; import os,json,socket,hashlib; p=Path('received'); b=(p/'sentinel.bin').read_bytes(); s=json.loads((p/'sender.json').read_text()); assert len(b)==1024; assert hashlib.sha256(b).hexdigest()==s['sha256']; assert s['host']!=socket.gethostname(); assert s['run']==os.environ['GITHUB_RUN_ID']; (p/'receiver.json').write_text(json.dumps({'host':socket.gethostname(),'verified_sha256':s['sha256'],'different_machine':True,'bytes':len(b)})); print('CROSS_RUNNER_SHA256_OK 1024 bytes')"
+          if ($LASTEXITCODE) { exit 1 }
+          python release_assets.py put proof received
+          if ($LASTEXITCODE) { exit 1 }

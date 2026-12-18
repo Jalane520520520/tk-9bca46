@@ -1,0 +1,119 @@
+name: lic16
+on: push
+permissions: { actions: read, contents: read }
+env: { GH_TOKEN: "${{ github.token }}", PYTHONIOENCODING: utf-8 }
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: 装依赖
+        shell: pwsh
+        run: python -m pip install -q -r app/requirements.txt pyinstaller pillow pywinauto
+      - name: 测试用密钥（私钥只给发证工具；公钥换进程序再打包）
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force vendor, out | Out-Null
+          python app/tools/license_tool.py --cli newkey --out vendor/key.pem --log out/newkey.json
+          $pub = (Get-Content out/newkey.json -Raw | ConvertFrom-Json).pub
+          python patch_key.py $pub
+      - name: 打包程序
+        shell: pwsh
+        run: |
+          cd app
+          pyinstaller --noconfirm --onedir --console --name SPMReport --collect-submodules spm_report run_web.py | Select-Object -Last 2
+          $d = "dist/SPMReport"
+          Copy-Item -Recurse notes,sql $d; New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
+          Copy-Item report.ini,ui_settings.json,settings.example.ini,queries.sql $d
+      - name: 打包发证工具
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          cd app
+          pyinstaller --noconfirm --onefile --windowed --name 发证工具 --paths . --collect-submodules spm_report tools/license_tool.py | Select-Object -Last 2
+          New-Item -ItemType Directory -Force ../vendor | Out-Null
+          Copy-Item "dist/发证工具.exe" ../vendor/
+      - uses: actions/upload-artifact@v4
+        with: { name: app-dist, path: app/dist/SPMReport }
+      - uses: actions/upload-artifact@v4
+        with: { name: vendor, path: vendor, if-no-files-found: warn }
+
+  A:
+    needs: build
+    runs-on: windows-11-arm
+    timeout-minutes: 60
+    env: { W: "${{ github.workspace }}/W" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install -q pillow pywinauto
+      - uses: actions/download-artifact@v4
+        with: { name: app-dist, path: W/app_dist }
+      - uses: actions/download-artifact@v4
+        with: { name: vendor, path: W/vendor }
+        continue-on-error: true
+      - run: python checks/第16条.py A1
+      - uses: actions/upload-artifact@v4
+        with: { name: A-package, path: out/A-package }
+      - run: python checks/第16条.py A2
+      - uses: actions/upload-artifact@v4
+        with: { name: A-revoked, path: out/A-revoked }
+      - run: python checks/第16条.py A3
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: resA, path: out/res_A.json }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: evidenceA, path: out, if-no-files-found: warn }
+
+  B:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env: { W: "${{ github.workspace }}/W" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install -q pillow pywinauto
+      - uses: actions/download-artifact@v4
+        with: { name: app-dist, path: W/app_dist }
+      - uses: actions/download-artifact@v4
+        with: { name: vendor, path: W/vendor }
+        continue-on-error: true
+      - run: python checks/第16条.py B1
+      - uses: actions/upload-artifact@v4
+        with: { name: B-code, path: out/B-code }
+      - run: python checks/第16条.py B2
+      - uses: actions/upload-artifact@v4
+        with: { name: B-result, path: out/B-result }
+      - run: python checks/第16条.py B3
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: resB, path: out/res_B.json, if-no-files-found: warn }
+
+  final:
+    needs: [A, B]
+    if: always()
+    runs-on: windows-latest
+    env: { W: "${{ github.workspace }}/W" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: resA, path: W/resA }
+        continue-on-error: true
+      - uses: actions/download-artifact@v4
+        with: { name: resB, path: W/resB }
+        continue-on-error: true
+      - run: New-Item -ItemType Directory -Force out | Out-Null; python checks/第16条.py final | Tee-Object out/最后一行.txt
+        shell: pwsh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: final, path: out }

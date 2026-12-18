@@ -1,0 +1,44 @@
+name: c24
+on: push
+permissions: { actions: read, contents: read }
+env: { PYTHONIOENCODING: utf-8 }
+jobs:
+  H:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env: { APP: "${{ github.workspace }}/app" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: 装 SQL Server Express + 依赖 + 建库（10/8 真实数据）
+        shell: pwsh
+        run: |
+          choco install sql-server-express -y --no-progress | Select-Object -Last 2
+          python -m pip install -q -r app/requirements.txt
+          New-Item -ItemType Directory -Force out | Out-Null
+          python win_test/build_db.py app/notes SQLEXPRESS 2>&1 | Tee-Object out/build_db.log
+      - run: python checks/第24条.py H
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: resH, path: out/res_H.json }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: evidenceH, path: out }
+  final:
+    needs: [H]
+    if: always()
+    runs-on: windows-latest
+    env: { W: "${{ github.workspace }}/W" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: resH, path: W/resH }
+        continue-on-error: true
+      - run: New-Item -ItemType Directory -Force out | Out-Null; python checks/第24条.py final | Tee-Object out/最后一行.txt
+        shell: pwsh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: final, path: out }

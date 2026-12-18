@@ -1,0 +1,39 @@
+# 第 20、21 条：干净 Windows 上装 SQL Server Express，用 10/8 真实导出数据建库，
+# 跑本机 / 远端(本机 IP:1433) 两种模式、错账号、错密码、Windows 验证，导出报告。
+name: db-test
+on: push
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: 装 SQL Server Express（实例 SQLEXPRESS）
+        shell: pwsh
+        run: |
+          choco install sql-server-express -y --no-progress | Select-Object -Last 5
+          Get-Service *SQL* | Format-Table Name,Status
+      - name: 装依赖、看 ODBC 驱动
+        shell: pwsh
+        run: |
+          python -m pip install -q -r app/requirements.txt
+          python -c "import pyodbc; print(pyodbc.drivers())"
+      - name: 建 BONM 库（10/8 真实数据）+ 只读账号 + 打开 1433
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $env:PYTHONIOENCODING = "utf-8"
+          python win_test/build_db.py app/notes 2>&1 | Tee-Object out/build_db.log
+      - name: 跑登录→连接→出报告
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.*' } | Select-Object -First 1).IPAddress
+          Write-Output "本机 IP: $ip"
+          $env:PYTHONIOENCODING = "utf-8"
+          python win_test/flow.py app $ip out "Ci#Admin2026" 2>&1 | Tee-Object out/flow.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: win-db-evidence, path: out }

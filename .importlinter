@@ -1,0 +1,123 @@
+[importlinter]
+root_package = spm_report
+include_external_packages = True
+
+[importlinter:contract:render-is-pure]
+name = Renderers do not import I/O, the web layer or the data sources
+type = forbidden
+source_modules =
+    spm_report.render_report
+    spm_report.render_word
+    spm_report.render_pdf
+forbidden_modules =
+    spm_report.web
+    spm_report.web_admin
+    spm_report.web_css
+    spm_report.web_dbchoice
+    spm_report.web_form
+    spm_report.web_handler
+    spm_report.web_login
+    spm_report.web_logo
+    spm_report.web_main_page
+    spm_report.web_main_script
+    spm_report.web_post_admin
+    spm_report.web_post_login
+    spm_report.web_post_report
+    spm_report.web_preview
+    spm_report.web_quick_js
+    spm_report.web_report
+    spm_report.web_server
+    spm_report.sources
+    spm_report.auth
+    pyodbc
+
+[importlinter:contract:sources-are-a-leaf]
+name = Data sources do not import the web layer or the renderers
+type = forbidden
+source_modules =
+    spm_report.sources
+forbidden_modules =
+    spm_report.web
+    spm_report.web_admin
+    spm_report.web_css
+    spm_report.web_dbchoice
+    spm_report.web_form
+    spm_report.web_handler
+    spm_report.web_login
+    spm_report.web_logo
+    spm_report.web_main_page
+    spm_report.web_main_script
+    spm_report.web_post_admin
+    spm_report.web_post_login
+    spm_report.web_post_report
+    spm_report.web_preview
+    spm_report.web_quick_js
+    spm_report.web_report
+    spm_report.web_server
+    spm_report.render_report
+    spm_report.render_word
+    spm_report.render_pdf
+
+[importlinter:contract:web-has-no-driver]
+name = The web layer never imports the database driver
+type = forbidden
+source_modules =
+    spm_report.web
+    spm_report.web_admin
+    spm_report.web_css
+    spm_report.web_dbchoice
+    spm_report.web_form
+    spm_report.web_handler
+    spm_report.web_login
+    spm_report.web_logo
+    spm_report.web_main_page
+    spm_report.web_main_script
+    spm_report.web_post_admin
+    spm_report.web_post_login
+    spm_report.web_post_report
+    spm_report.web_preview
+    spm_report.web_quick_js
+    spm_report.web_report
+    spm_report.web_server
+forbidden_modules =
+    pyodbc
+allow_indirect_imports = true
+
+[importlinter:contract:sources-by-entry-point]
+name = Reach the sources only through the package entry point
+type = forbidden
+source_modules =
+    spm_report.web
+    spm_report.web_admin
+    spm_report.web_css
+    spm_report.web_dbchoice
+    spm_report.web_form
+    spm_report.web_handler
+    spm_report.web_login
+    spm_report.web_logo
+    spm_report.web_main_page
+    spm_report.web_main_script
+    spm_report.web_post_admin
+    spm_report.web_post_login
+    spm_report.web_post_report
+    spm_report.web_preview
+    spm_report.web_quick_js
+    spm_report.web_report
+    spm_report.web_server
+    spm_report.selfcheck
+forbidden_modules =
+    spm_report.sources.sql
+    spm_report.sources.csvdump
+    spm_report.sources.mock
+allow_indirect_imports = true
+# Known and accepted for now: web and selfcheck import sources.sql directly
+# (the same import lines as before, now spread over the web_*.py modules that web.py was split into).
+# Without these lines the contract is broken (gist finding 3).
+ignore_imports =
+    spm_report.web -> spm_report.sources.sql
+    spm_report.web_dbchoice -> spm_report.sources.sql
+    spm_report.web_handler -> spm_report.sources.sql
+    spm_report.web_post_admin -> spm_report.sources.sql
+    spm_report.web_post_login -> spm_report.sources.sql
+    spm_report.web_post_report -> spm_report.sources.sql
+    spm_report.selfcheck -> spm_report.sources.sql

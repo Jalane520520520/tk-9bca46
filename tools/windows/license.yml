@@ -1,0 +1,47 @@
+# 第 16 条：打包成 exe，在干净 Windows 上试三种情况：没证书 / 改过的证书 / 正确证书。
+name: license-test
+on: push
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: 打包 exe
+        shell: pwsh
+        run: |
+          python -m pip install -q -r app/requirements.txt pyinstaller
+          cd app
+          pyinstaller --noconfirm --onedir --console --name SPMReport --collect-submodules spm_report run_web.py | Select-Object -Last 3
+          $d = "dist/SPMReport"
+          Copy-Item -Recurse notes,sql $d; New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
+          Copy-Item report.ini,ui_settings.json,settings.example.ini,queries.sql $d
+          Get-ChildItem $d | Format-Table Name,Length
+      - name: 三种情况
+        shell: pwsh
+        run: |
+          $env:PYTHONIOENCODING = "utf-8"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $d = "app/dist/SPMReport"; $exe = "$d/SPMReport.exe"
+          function Try-Case($title) {
+            $p = Start-Process $exe -ArgumentList "--no-browser" -PassThru -RedirectStandardOutput "out/$title.txt" -RedirectStandardError "out/$title.err.txt"
+            Start-Sleep 12
+            $web = try { (Invoke-WebRequest http://127.0.0.1:8765/login -UseBasicParsing -TimeoutSec 5).StatusCode } catch { "打不开" }
+            $alive = -not $p.HasExited
+            $code = if ($p.HasExited) { $p.ExitCode } else { "还在运行" }
+            if ($alive) { Stop-Process -Id $p.Id -Force }
+            $msg = (Get-Content "out/$title.txt" -Encoding utf8) -join " / "
+            "### $title`n程序退出码：$code`n登录页：$web`n程序说：$msg`n" | Tee-Object -Append out/结果.txt
+          }
+          Remove-Item "$d/license.lic" -ErrorAction SilentlyContinue
+          Try-Case "1_没有证书"
+          Copy-Item lic/edited.lic "$d/license.lic"
+          Try-Case "2_改过的证书"
+          Copy-Item lic/good.lic "$d/license.lic"
+          Try-Case "3_正确的证书"
+          Get-ChildItem $d -Filter users.json | Format-Table Name
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: license-evidence, path: out }
