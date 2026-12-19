@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import urllib.parse
 
+from spm_report import render_layout as rl
 from spm_report import ui_settings, web
 from spm_report.render_report import (
     _GEOM,
@@ -15,16 +16,11 @@ from spm_report.render_report import (
     TRIAL_MARK,
     WARN,
     WIDTHS,
-    _line_tw,
-    info_lines,
-    info_text,
     limit_lines,
     paginate_device,
     row_heights,
     table_rows,
     th_of,
-    title_lines,
-    wrap_text,
 )
 from spm_report.render_word import (
     find_picture,
@@ -112,44 +108,40 @@ def preview_data(f, now=None, trial: bool = False):
             len(rows), len(limits), i == len(devices) - 1, box=True, heights=hs
         )
         per[m.no] = len(counts) + (1 if alone else 0)
-        dense = len(rows) > 30
-        pitch, y_first, y_next, _ = _GEOM[dense]
-        size = 8.5 if dense else 9
+        dense = rl.is_dense(len(rows))
+        pitch, _, y_next, _ = _GEOM[dense]
         shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
         k = 0
         for pi, c in enumerate(counts):
             parts = []
             if pi == 0:
-                y = y_first + 0.504 * len(limits)
-                tsize, tlines = title_lines(title)
+                one = rl.page_one(title, m, rl.PageShape(len(limits), dense))
+                y = one.first_row
                 parts += [
-                    f"<div class=ttl style='font-size:{tsize:g}pt{f';top:{2.5 + li * _line_tw(tsize) / 567:.3f}cm' if li else ''}'>{html.escape(line)}</div>"
-                    for li, line in enumerate(tlines)
-                ]
-                isize, ilines = info_lines(info_text(m))
-                parts += [
-                    _at(
-                        3.53 + li * _line_tw(isize) / 567,
-                        1.8,
-                        line,
-                        size=f"{isize:g}",
+                    f"<div class=ttl style='font-size:{one.title_size:g}pt{f';top:{top:.3f}cm' if li else ''}'>{html.escape(line)}</div>"
+                    for li, (top, line) in enumerate(
+                        zip(one.title_tops, one.title_lines)
                     )
-                    for li, line in enumerate(ilines)
+                ]
+                parts += [
+                    _at(top, 1.8, line, size=f"{one.info_size:g}")
+                    for top, line in zip(one.info_tops, one.info_lines)
                 ]
                 box = _picture_box(
                     m, cfg, len(limits), f.get("db", [""])[0]
                 ) + "".join(
-                    f"<div class=lim style='top:{5.07 + 0.504 * j:.3f}cm'>{html.escape(line)}</div>"
-                    for j, line in enumerate(limits)
+                    f"<div class=lim style='top:{off:.3f}cm'>{html.escape(line)}</div>"
+                    for off, line in zip(one.limit_offsets, limits)
                 )
                 parts.append(
-                    f"<div class=box style='height:{5.5 + 0.504 * max(len(limits) - 1, 0) if limits else 5.02:.3f}cm'>{box}</div>"
+                    f"<div class=box style='height:{one.box_h:.3f}cm'>{box}</div>"
                 )
                 parts += [
-                    _at(y - 0.66, x, col, "th") for x, col in zip(_COL_X, COLS)
+                    _at(one.head_top, x, col, "th")
+                    for x, col in zip(_COL_X, COLS)
                 ]
                 parts.append(
-                    f"<div class=rule style='top:{y - 0.27:.3f}cm'></div>"
+                    f"<div class=rule style='top:{one.rule_top:.3f}cm'></div>"
                 )
             else:
                 y = y_next
@@ -159,17 +151,12 @@ def preview_data(f, now=None, trial: bool = False):
                 for j, (x, v) in enumerate(zip(_COL_X, r)):
                     if not v:
                         continue
-                    sz = size - (1 if j == 1 else 0)
-                    lines = wrap_text(v, WIDTHS[j], sz) if rows else [v]
-                    step = _line_tw(sz) / 567
-                    for li, line in enumerate(lines):
+                    sz, placed = rl.cell_text(
+                        v, j, rl.RowSlot(mid, dense, wrap=bool(rows))
+                    )
+                    for top, line in placed:
                         parts.append(
-                            _at(
-                                mid - 0.16 + (li - (len(lines) - 1) / 2) * step,
-                                x,
-                                line,
-                                size=sz,
-                            ).replace(WARN, WARN_HTML)
+                            _at(top, x, line, size=sz).replace(WARN, WARN_HTML)
                         )
                 y += h
             k += c

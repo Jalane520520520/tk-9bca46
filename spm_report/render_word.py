@@ -18,6 +18,7 @@ from spm_report.atomic import write_atomic
 from spm_report.collect import fmt_time, fmt_value
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
+from spm_report.render_layout import TWIPS_PER_CM
 
 GREY = RGBColor(0x80, 0x80, 0x80)
 LIGHT = RGBColor(0x99, 0x99, 0x99)
@@ -123,10 +124,10 @@ def grid(table, widths_cm):
         tblW = OxmlElement("w:tblW")
         tblPr.append(tblW)
     tblW.set(qn("w:type"), "dxa")
-    tblW.set(qn("w:w"), str(int(sum(widths_cm) * 567)))
+    tblW.set(qn("w:w"), str(int(sum(widths_cm) * TWIPS_PER_CM)))
     grid_el = tbl.tblGrid
     for col, w in zip(grid_el.findall(qn("w:gridCol")), widths_cm):
-        col.set(qn("w:w"), str(int(w * 567)))
+        col.set(qn("w:w"), str(int(w * TWIPS_PER_CM)))
     for row in table.rows:
         for cell, w in zip(row.cells, widths_cm):
             cell.width = Cm(w)

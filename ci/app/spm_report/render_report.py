@@ -54,6 +54,7 @@ from spm_report.render_layout import (
     _line_tw,  # noqa: F401, V104
     info_lines,
     info_text,
+    is_dense,
     paginate_device,
     row_heights,
     row_lines,  # noqa: F401, V104
@@ -330,7 +331,7 @@ def _device_page(  # noqa: PLR0913
         _cell_border(hc, "bottom")
     for row in rows:
         new = tb.add_row()
-        dense = len(rows) > 30
+        dense = is_dense(len(rows))
         row_height(new, row_twips(row, dense), exact=True)
         _cant_split(new)
         for j, v in enumerate(row):
