@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from spm_report.render_word import find_picture
 from spm_report.report_request import Period
 from tests.skeleton_support import tiny_png
 
@@ -289,9 +290,7 @@ class Oct11DesignsTest(unittest.TestCase):
                     },
                 )
                 self.assertEqual(
-                    (
-                        Path(d) / "pics" / f"db-{db}" / "YM-7001.png"
-                    ).read_bytes(),
+                    find_picture(Path(d) / "pics", "YM-7001", db).read_bytes(),
                     tiny_png(),
                 )
                 _, _, h = req(

@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 from spm_report.config import Settings
 from spm_report.measurement_catalog import (
     build_catalog,
-    items_missing,
+    has_missing_items,
     read_record,
     user_unit,
 )
@@ -30,7 +30,7 @@ from spm_report.sources.sql_queries import (
 
 CACHE_SECONDS = 20
 SEARCH_AGAIN_SECONDS = 600
-BATCH = 1000
+ROWS_PER_FETCH = 1000
 FIRST_DAY, LAST_DAY = (
     datetime.datetime(1753, 1, 1),
     datetime.datetime(9999, 12, 31),
@@ -121,7 +121,7 @@ class SqlSource:
         return conn
 
     def _run(  # noqa: PLR0913
-        self, database: str, name: str, params: tuple = (), enough=None
+        self, database: str, name: str, params: tuple = (), is_enough=None
     ) -> List[dict]:
         sql = self.queries.get(name, "")
         check_read_only(sql)
@@ -130,7 +130,7 @@ class SqlSource:
                 sql = "\n".join(
                     line for line in sql.splitlines() if "MR_OLD3" not in line
                 )
-            return self._run_locked(database, sql, params, enough)
+            return self._run_locked(database, sql, params, is_enough)
 
     def _has_old_table(self, database: str) -> bool:
         key = ("old_table", database)
@@ -158,19 +158,19 @@ class SqlSource:
         return value
 
     def _run_locked(  # noqa: PLR0913
-        self, database: str, sql: str, params: tuple, enough=None
+        self, database: str, sql: str, params: tuple, is_enough=None
     ) -> List[dict]:
-        """enough：一批一批读，够了就停，返回空。"""
+        """is_enough：一批一批读，够了就停，返回空。"""
         conn = self._connect(database)
         try:  # noqa: PLR1702
             cur = conn.cursor()
             try:
                 cur.execute(sql, params)
                 cols = [c[0] for c in cur.description]
-                if enough:
+                if is_enough:
                     while True:
-                        batch = cur.fetchmany(BATCH)
-                        if not batch or enough(
+                        batch = cur.fetchmany(ROWS_PER_FETCH)
+                        if not batch or is_enough(
                             [dict(zip(cols, row)) for row in batch]
                         ):
                             return []
@@ -231,12 +231,12 @@ class SqlSource:
                 ).append(bytes(r["symcache"]))
         out = []
         for (assignment, title), blobs in groups.items():
-            if not items_missing(title, blobs):
+            if not has_missing_items(title, blobs):
                 continue
             key = (database, assignment, title)
             searched, useful = self._older.get(key, (0, []))
             if (
-                items_missing(title, blobs + useful)
+                has_missing_items(title, blobs + useful)
                 and time.time() - searched >= SEARCH_AGAIN_SECONDS  # noqa: TID251
             ):
                 useful = self._search_older(database, assignment, title, blobs)
@@ -253,16 +253,16 @@ class SqlSource:
         useful: List[bytes] = []
         found: set = set()
 
-        def enough(batch):
+        def is_enough(batch):
             for r in batch:
                 blob = bytes(r["symcache"] or b"")
                 values = set(read_record(blob, title)[1])
                 if str(r["tech_name"]).strip() == title and not values <= found:
                     found.update(values)
                     useful.append(blob)
-            return not items_missing(title, blobs + useful)
+            return not has_missing_items(title, blobs + useful)
 
-        self._run(database, "older_records", (assignment, title), enough)
+        self._run(database, "older_records", (assignment, title), is_enough)
         return useful
 
     def measurement_catalog(self, database: str):
