@@ -5,7 +5,9 @@ last-seen date under ProgramData and LOCALAPPDATA, and a third copy of the date 
 (HKCU\\Software\\SPMReport). A test that saved a password or checked a licence left those copies on the
 machine: the next test (or the next run) found accounts and a date it never made, and on a person's own
 computer the test overwrote the real ones. Every test therefore gets its own folders and its own registry
-key, the way a freshly installed machine has them.
+key, the way a freshly installed machine has them. The person's own folders are not a test's either: the
+web server deleted the real Desktop 打开报告.url and made Documents\\振动测量报告 when a test started it, so
+the home folder, Documents and the Desktop shortcut folder are the test's own as well.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import types
 from pathlib import Path
 
 REG_PATH = r"software\spmreport"
+SHELL_FOLDERS = r"user shell folders"  # where Windows keeps the person's Documents and Desktop
 
 
 class _Key:
@@ -45,7 +48,8 @@ def registry_of_one_test() -> types.SimpleNamespace:
             if not state["made"]:
                 raise FileNotFoundError(2, "no such key")
             return _Key(mine)
-        if machine is None:
+        if machine is None or str(sub).lower().endswith(SHELL_FOLDERS):
+            # the person's real Documents and Desktop are not a test's to name: the app falls back to the home folder
             raise FileNotFoundError(2, "no such key")
         return machine.OpenKey(root, sub, *rest, **named)
 
@@ -95,3 +99,10 @@ def use_own_state(monkeypatch, folder: Path) -> None:
         own.mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv(name, str(own))
     monkeypatch.setitem(sys.modules, "winreg", registry_of_one_test())
+    home = (
+        folder / "home"
+    )  # Path.home(): Documents, the report folder, the Desktop
+    (home / "Desktop").mkdir(parents=True, exist_ok=True)
+    for name in ("USERPROFILE", "HOME"):
+        monkeypatch.setenv(name, str(home))
+    monkeypatch.setenv("SPM_LAUNCHER_DIR", str(home / "Desktop"))

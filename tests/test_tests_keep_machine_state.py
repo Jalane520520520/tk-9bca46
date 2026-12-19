@@ -42,3 +42,24 @@ def test_the_account_copies_outside_the_app_folder_are_the_tests_own(
     auth.save({"users": {"a": {"role": "admin", "salt": "00", "hash": "x"}}})
     assert all(c.exists() for c in copies)
     assert all(Path(os.path.realpath(c)).is_relative_to(TEMP) for c in copies)
+
+
+@TWICE
+def test_the_users_home_documents_and_desktop_launcher_folders_are_the_tests_own(
+    run, monkeypatch
+):
+    """On Windows a test that started the web server deleted the person's own Desktop 打开报告.url and made
+    Documents\\振动测量报告 on the real computer. The folders the app derives from the user are the test's own."""
+    from spm_report import config, web
+
+    monkeypatch.setattr(
+        sys, "platform", "win32"
+    )  # documents_dir asks the registry on Windows
+    named = [
+        Path.home(),
+        config.documents_dir(),
+        config.default_output_dir(),
+        *web.launcher_dirs(),
+    ]
+    assert len(named) == 4
+    assert all(Path(os.path.realpath(p)).is_relative_to(TEMP) for p in named)
