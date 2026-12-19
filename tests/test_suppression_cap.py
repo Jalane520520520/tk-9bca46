@@ -12,6 +12,15 @@ PACKAGE = ROOT / "spm_report"
 SCRIPT = ROOT / "scripts" / "check_suppressions.py"
 
 
+def git(folder, *args):
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        cwd=folder,
+        check=True,
+        capture_output=True,
+    )
+
+
 class SuppressionCap(unittest.TestCase):
     def run_script(self, package, baseline, *flags):
         return subprocess.run(
@@ -71,7 +80,9 @@ class SuppressionCap(unittest.TestCase):
             self.run_script(package, baseline, "--write-baseline")
             self.assertEqual(json.loads(baseline.read_text()), {})
 
-    def test_fewer_suppressions_pass_and_say_to_lower_the_baseline(self):
+    def test_fewer_suppressions_than_the_baseline_fail_until_it_is_lowered(
+        self,
+    ):
         with tempfile.TemporaryDirectory() as tmp:
             package, baseline = self.package_with(
                 tmp, "import os  # noqa: F401\n"
@@ -79,5 +90,57 @@ class SuppressionCap(unittest.TestCase):
             self.run_script(package, baseline, "--write-baseline")
             (package / "a.py").write_text("import os\n")
             got = self.run_script(package, baseline, "--baseline")
-            self.assertEqual(got.returncode, 0)
-            self.assertIn("lower it", got.stdout)
+            self.assertEqual(got.returncode, 1)
+            self.assertIn("lower noqa:F401 in the baseline to 0", got.stdout)
+
+    def test_one_kind_rising_fails_even_when_the_total_falls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package, baseline = self.package_with(
+                tmp,
+                "import os  # noqa: F401\nimport re  # noqa: F401\n"
+                "import sys  # noqa: F401\n",
+            )
+            self.run_script(package, baseline, "--write-baseline")
+            (package / "a.py").write_text("print(1)  # noqa: T201\n")
+            got = self.run_script(package, baseline, "--baseline")
+            self.assertEqual(got.returncode, 1)
+            self.assertIn("noqa:T201: 1 found, baseline 0", got.stdout)
+
+    def test_a_baseline_above_the_count_fails_so_no_slack_is_left_to_grow_into(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as tmp:
+            package, baseline = self.package_with(
+                tmp, "import os  # noqa: F401\n"
+            )
+            baseline.write_text('{"noqa:F401": 2}', encoding="utf-8")
+            got = self.run_script(package, baseline, "--baseline")
+            self.assertEqual(got.returncode, 1)
+            self.assertIn("lower noqa:F401 in the baseline to 1", got.stdout)
+
+    def test_a_baseline_that_raises_a_kind_over_the_committed_one_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package, baseline = self.package_with(
+                tmp, "print(1)  # noqa: T201\nprint(2)  # noqa: T201\n"
+            )
+            git(tmp, "init", "-q")
+            baseline.write_text('{"noqa:T201": 1}', encoding="utf-8")
+            git(tmp, "add", baseline.name)
+            git(tmp, "commit", "-q", "-m", "baseline")
+            baseline.write_text('{"noqa:T201": 2}', encoding="utf-8")
+            got = self.run_script(package, baseline, "--baseline")
+            self.assertEqual(got.returncode, 1)
+            self.assertIn("1 in the committed baseline", got.stdout)
+
+    def test_a_baseline_that_only_falls_over_the_committed_one_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package, baseline = self.package_with(
+                tmp, "print(1)  # noqa: T201\n"
+            )
+            git(tmp, "init", "-q")
+            baseline.write_text('{"noqa:T201": 2}', encoding="utf-8")
+            git(tmp, "add", baseline.name)
+            git(tmp, "commit", "-q", "-m", "baseline")
+            baseline.write_text('{"noqa:T201": 1}', encoding="utf-8")
+            got = self.run_script(package, baseline, "--baseline")
+            self.assertEqual(got.returncode, 0, got.stdout)

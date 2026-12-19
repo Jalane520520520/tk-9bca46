@@ -63,8 +63,11 @@ def write_launcher(url, dirs=None):
 
 
 def say(text: str) -> None:
-    """A line for the console window (the desktop window has none)."""
-    print(text, flush=True)  # noqa: T201
+    """A line for the console window. The windowed program has none (stdout is None)."""
+    if sys.stdout is None:
+        return
+    sys.stdout.write(text + "\n")
+    sys.stdout.flush()
 
 
 def safe_console():

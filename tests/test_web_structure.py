@@ -5,6 +5,7 @@ form read once into a ReportRequest, the platform asked in one place."""
 import datetime
 import http.client
 import http.server
+import io
 import json
 import subprocess
 import sys
@@ -251,10 +252,26 @@ class OneWayToAskThePlatform(unittest.TestCase):
 
 
 class TheConsole(unittest.TestCase):
-    def test_a_console_line_is_flushed_at_once(self):
-        with mock.patch("builtins.print") as shown:
+    def test_a_console_line_is_written_and_flushed_at_once(self):
+        class Console(io.StringIO):
+            flushed = 0
+
+            def flush(self):
+                self.flushed += 1
+
+        out = Console()
+        with mock.patch.object(sys, "stdout", out):
+            web_server.say("打开浏览器")
+        self.assertEqual(out.getvalue(), "打开浏览器\n")
+        self.assertGreaterEqual(out.flushed, 1)
+
+    def test_a_windowed_program_has_no_console_and_says_nothing(self):
+        with mock.patch.object(sys, "stdout", None):
             web_server.say("hello")
-        shown.assert_called_once_with("hello", flush=True)
+
+    def test_say_does_not_use_print(self):
+        with mock.patch("builtins.print", side_effect=AssertionError):
+            web_server.say("hello")
 
 
 class StartedAsAProgram(unittest.TestCase):

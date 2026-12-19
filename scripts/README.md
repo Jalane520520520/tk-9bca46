@@ -19,8 +19,9 @@ runs both scripts. Set `TOOLS_BIN` to the folder that holds the tools of
      `sizes_baseline.json` for the old offenders.
    - `scripts/check_suppressions.py`: the count of `# noqa`, `# pyright: ignore`,
      `# type: ignore` and `# nosemgrep` comments in `spm_report/`, per kind, against
-     `suppressions_baseline.json`. A new suppression fails the check; to pay one down,
-     remove it and lower the baseline.
+     `suppressions_baseline.json`. Each kind has its own count: a total that falls does not pay for a
+     kind that rises. A kind above its baseline fails; a kind below it fails too until the
+     baseline is lowered; a baseline that raises a kind over the committed one fails.
    - `scripts/check_requirements_trace.py`: every `done` item in `需求.json` has a check
      (`requirements_trace_baseline.json` lists the old ones without).
 5. **Rules ruff cannot state**: `semgrep-rules.yml` (no write in place, always run with

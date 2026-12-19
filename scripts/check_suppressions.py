@@ -4,15 +4,20 @@ python check_suppressions.py <package-dir> --write-baseline suppressions_baselin
 
 Counts the comments that switch a check off (`# noqa: CODE`, bare `# noqa`,
 `# pyright: ignore`, `# type: ignore`, `# nosemgrep`) in the package, by kind.
-A count may fall but never rise: a new suppression fails the check, so a
-suppression is a decision somebody reviews and not a way to pass.
+Every kind has its own count, and each count may fall but never rise. A total
+that falls does not pay for a kind that rises. Three things fail the check:
+a kind above its baseline (a new suppression), a kind below its baseline (lower
+the baseline, so no slack is left to grow into), and a baseline file that raises
+a kind over the one committed at git HEAD (in CI, the PR's base).
 """
 
 import argparse
 import io
 import json
+import os
 import pathlib
 import re
+import subprocess
 import tokenize
 from collections import Counter
 
@@ -46,6 +51,39 @@ def count(root: pathlib.Path) -> Counter:
     return total
 
 
+def committed(baseline: pathlib.Path):
+    """The baseline as committed at git HEAD, or None when git has none."""
+    drop = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+    r = subprocess.run(
+        ["git", "show", f"HEAD:./{baseline.name}"],
+        cwd=baseline.resolve().parent,
+        env={k: v for k, v in os.environ.items() if k not in drop},
+        capture_output=True,
+        check=False,
+    )
+    return json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else None
+
+
+def problems(now: Counter, allowed: dict, before) -> list:
+    bad = [
+        f"{k}: {v} found, baseline {allowed.get(k, 0)}"
+        for k, v in sorted(now.items())
+        if v > allowed.get(k, 0)
+    ]
+    bad += [
+        f"lower {k} in the baseline to {now.get(k, 0)} (it is {v})"
+        for k, v in sorted(allowed.items())
+        if v > now.get(k, 0)
+    ]
+    if before is not None:
+        bad += [
+            f"{k}: {v} in the baseline, {before.get(k, 0)} in the committed baseline; it can only fall"
+            for k, v in sorted(allowed.items())
+            if v > before.get(k, 0)
+        ]
+    return bad
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("root", type=pathlib.Path)
@@ -65,16 +103,10 @@ def main() -> int:
         if args.baseline
         else {}
     )
-    bad = [
-        f"{k}: {v} found, baseline {allowed.get(k, 0)}"
-        for k, v in sorted(now.items())
-        if v > allowed.get(k, 0)
-    ]
-    fewer = sum(max(allowed.get(k, 0) - now.get(k, 0), 0) for k in allowed)
+    before = committed(args.baseline) if args.baseline else None
+    bad = problems(now, allowed, before)
     print(  # noqa: T201
-        "\n".join(bad)
-        or f"ok ({sum(now.values())} suppressions, none new"
-        + (f"; {fewer} fewer than the baseline, lower it)" if fewer else ")")
+        "\n".join(bad) or f"ok ({sum(now.values())} suppressions, none new)"
     )
     return 1 if bad else 0
 
