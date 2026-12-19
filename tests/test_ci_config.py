@@ -4,6 +4,7 @@ Read from the files themselves, so the Windows job (which has no checking
 tools) runs them too.
 """
 
+import ast
 import pathlib
 import re
 import tomllib
@@ -78,3 +79,47 @@ def test_run_suite_with_options_is_the_whole_suite_and_with_a_file_is_not():
     assert not runs_whole_suite(
         "run: bash scripts/run-suite.sh -vv tests/test_a.py"
     )
+
+
+SHIP_MAC_TESTS = "tests/test_ship_mac.py"
+
+
+def linux_job_commands() -> list[str]:
+    """The command lines of the Linux job, comments cut off."""
+    return [
+        line.split("#", 1)[0].strip() for line in jobs()["linux"].splitlines()
+    ]
+
+
+def test_the_linux_job_runs_the_ship_mac_tests():
+    # ship_mac.py is a Mac-only tool, so its tests are skipped on Windows (see below);
+    # Linux has the commands they start (sleep, true, ps) and process groups.
+    runs = [
+        c
+        for c in linux_job_commands()
+        if re.search(r"\bpytest\b", c) and SHIP_MAC_TESTS in c
+    ]
+    assert runs, f"no step of the linux job runs {SHIP_MAC_TESTS}"
+    assert not any("--deselect" in c or "--ignore" in c for c in runs)
+
+
+def test_the_ship_mac_tests_are_kept_off_windows_by_one_file_level_mark():
+    text = (ROOT / SHIP_MAC_TESTS).read_text("utf-8")
+    marks = [
+        node
+        for node in ast.parse(text).body
+        if isinstance(node, ast.Assign)
+        and any(getattr(t, "id", "") == "pytestmark" for t in node.targets)
+    ]
+    assert len(marks) == 1
+    mark = ast.get_source_segment(text, marks[0])
+    assert "skipif" in mark and "win32" in mark
+    rest = text.replace(mark, "")
+    for other in ("skip", "xfail", "deselect"):
+        assert other not in rest, f"{other} besides the one mark"
+
+
+def test_the_server_tests_do_not_depend_on_the_mac_tool():
+    # They run on Windows, where the mark above keeps tools/ship_mac.py's tests out.
+    text = (ROOT / "tests/test_ship_to_server.py").read_text("utf-8")
+    assert "ship_mac" not in text
