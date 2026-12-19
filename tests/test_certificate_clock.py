@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from make_license import issue, pub_b64
 
 from spm_report import license as lic
+from spm_report.sealed import seal
 
 A = "AAAA-1111-BBBB-2222"
 D = datetime.date
@@ -48,7 +49,7 @@ class ClockTest(unittest.TestCase):
         )
 
     def saved(self):
-        return lic._read_state(self.dir, A)
+        return lic.read_last_seen(self.dir, A, None)
 
     def import_(self, d):
         src = Path(tempfile.mkdtemp()) / "new.lic"
@@ -69,12 +70,14 @@ class ClockTest(unittest.TestCase):
         self.assertIn("已过期", why)
         ok, why = self.chk(D(2026, 12, 16))  # clock corrected
         self.assertTrue(ok, why)
-        self.assertEqual(self.saved(), "2026-12-16")
+        self.assertEqual(self.saved(), D(2026, 12, 16))
 
     def test_already_stuck_pc_recovers_without_a_new_certificate(self):
         # the state an older version left behind after one start with the clock at 2099
         self.put(issue(self.key, "测试", A, expires="2027-06-30"))
-        lic._write_state(self.dir, A, "2099-01-01")
+        lic.write_last_seen(
+            self.dir, A, datetime.date.fromisoformat("2099-01-01")
+        )
         ok, why = self.chk(D(2026, 12, 15))
         self.assertTrue(ok, why)
 
@@ -88,7 +91,9 @@ class ClockTest(unittest.TestCase):
                 expires=(today + datetime.timedelta(days=5)).isoformat(),
             )
         )
-        lic._write_state(self.dir, A, "2099-01-01")  # the stuck state
+        lic.write_last_seen(
+            self.dir, A, datetime.date.fromisoformat("2099-01-01")
+        )  # the stuck state
         ok, msg = self.import_(
             issue(
                 self.key,
@@ -107,7 +112,10 @@ class ClockTest(unittest.TestCase):
         self.assertFalse(
             self.chk(D(2026, 1, 5))[0]
         )  # real start after the end date: saved in every copy
-        body = {"last_seen": "2099-01-01", "mac": lic._mac(A, "2099-01-01")}
+        body = {
+            "last_seen": "2099-01-01",
+            "mac": seal(lic.LAST_SEEN, A, "2099-01-01"),
+        }
         (self.dir / lic.STATE_NAME).write_text(
             json.dumps(body), "utf-8"
         )  # one copy now carries the wrong date
@@ -151,7 +159,9 @@ class ClockTest(unittest.TestCase):
         self.put(
             issue(self.key, "测试", "CCCC-3333-DDDD-4444", expires="2027-06-30")
         )
-        lic._write_state(self.dir, A, "2099-01-01")
+        lic.write_last_seen(
+            self.dir, A, datetime.date.fromisoformat("2099-01-01")
+        )
         ok, why = self.chk(D(2026, 12, 15))
         self.assertFalse(ok)
         self.assertIn(lic.M_OTHER, why)
@@ -196,8 +206,11 @@ class ClockTest(unittest.TestCase):
     def test_known_trade_first_start_over_a_year_after_the_end_date_leaves_no_evidence(
         self,
     ):
-        # Nobody started the software for over a year after the end date, then one start with the real date.
-        # It is refused, but not saved (it cannot be told from a wrong clock), so turning the clock back works.
+        # OWNER DECISION PENDING (review 12-19, spec finding 4): this is wider than "a fresh install". It holds for
+        # ANY PC whose last saved date is before the end date and whose first start after the end date comes more than
+        # a year late (a PC nobody started for a year after the certificate ended). That start is refused but not saved
+        # (it cannot be told from a wrong clock), so turning the clock back works. Saving the end date instead would
+        # refuse a valid certificate for good after one start with a clock set years ahead.
         self.put(issue(self.key, "测试", A, expires="2026-01-02"))
         self.assertTrue(self.chk(D(2026, 1, 1))[0])
         ok, why = self.chk(D(2028, 1, 5))

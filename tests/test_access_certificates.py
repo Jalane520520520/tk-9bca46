@@ -69,7 +69,10 @@ class Checking(Isolated):
         self.put(issue(self.key, expires="2026-06-01"))
         self.assertFalse(self.chk(datetime.date(2026, 7, 1))[0])
         self.assertFalse(self.chk(datetime.date(2026, 5, 1))[0])
-        self.assertEqual(lic._read_state(self.dir, A), "2026-07-01")
+        self.assertEqual(
+            lic.read_last_seen(self.dir, A, None),
+            datetime.date.fromisoformat("2026-07-01"),
+        )
 
     def test_the_latest_date_seen_is_remembered_and_the_earlier_one_never_replaces_it(
         self,
@@ -77,9 +80,15 @@ class Checking(Isolated):
         self.put(issue(self.key))
         self.chk(datetime.date(2026, 7, 1))
         self.chk(datetime.date(2026, 6, 1))
-        self.assertEqual(lic._read_state(self.dir, A), "2026-07-01")
+        self.assertEqual(
+            lic.read_last_seen(self.dir, A, None),
+            datetime.date.fromisoformat("2026-07-01"),
+        )
         self.chk(datetime.date(2026, 8, 1))
-        self.assertEqual(lic._read_state(self.dir, A), "2026-08-01")
+        self.assertEqual(
+            lic.read_last_seen(self.dir, A, None),
+            datetime.date.fromisoformat("2026-08-01"),
+        )
 
     def test_a_certificate_for_another_computer_shows_this_computers_code_and_remembers_nothing(
         self,

@@ -1,9 +1,6 @@
 {
   "spm_report/desktop.py::run_window": 145,
-  "spm_report/license.py": 566,
   "spm_report/license.py::_build_popup": 74,
-  "spm_report/license.py::_raw_machine_id": 67,
-  "spm_report/license.py::import_license": 53,
   "spm_report/measurement_catalog.py::build_catalog": 65,
   "spm_report/render_pdf.py::build_pdf": 202,
   "spm_report/render_report.py": 550,
