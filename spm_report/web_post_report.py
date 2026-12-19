@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import threading
 
 from spm_report import output, quick, ui_settings, web
 from spm_report.report_request import PERIOD_RANGE
@@ -23,6 +24,33 @@ from spm_report.web_report import (
     make_report,
     open_file,
 )
+
+_SAVE_ORDER = threading.Lock()
+
+
+def _is_newest(user: str, seq: str) -> bool:
+    """The page numbers its previews, counting up; the server is threaded, so a slow
+    older one can finish after a newer one. Only the newest number saves. A request
+    without a number (no script) always saves. Call with _SAVE_ORDER held."""
+    if not seq.isdigit():
+        return True
+    newest = web.STATE.setdefault("newest_preview", {})  # user name -> number
+    if int(seq) <= newest.get(user, -1):
+        return False
+    newest[user] = int(seq)
+    return True
+
+
+def _save_choices(user, f) -> None:
+    """What a preview remembers: the chosen database, the last selection and, for
+    the admin, the title and limits. Only the newest preview saves."""
+    with _SAVE_ORDER:
+        if not _is_newest(user[0], f.get("seq", [""])[0]):
+            return
+        choose_db(user, f.get("db", [""])[0])
+        quick.remember(user[0], f)
+        if user[1] == "admin" and "title" in f:
+            save_admin_settings(f)
 
 
 def _shown_range(period) -> dict:
@@ -91,10 +119,7 @@ class PostReportMixin(HandlerBase):
             else web.preview_data(f, trial=web._is_trial(user))
         )
         if u.path == "/preview":
-            choose_db(user, f.get("db", [""])[0])
-            quick.remember(user[0], f)
-            if user[1] == "admin" and "title" in f:
-                save_admin_settings(f)
+            _save_choices(user, f)
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")

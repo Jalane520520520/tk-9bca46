@@ -43,13 +43,13 @@ def main_script(src) -> str:
     root.querySelectorAll((on ? '.ck:not(.off) ' : '') + 'input[name=machine]').forEach(function (b) {{ b.checked = on; }});
   }}
   var devFail = false, devReason = '', DEV_FAIL = '无法读取设备列表，请检查数据库连接', NO_DEV ='{"未连接数据库" if getattr(src, "not_connected", False) else "当前数据库中没有设备"}';
-  var showNo = 0;
+  var showNo = Date.now();   // counts up from the clock, so a reloaded page is above the old one
   function show() {{
-    var no = ++showNo;   // 只认最后一次预览
-    period(); groups();
+    var no = ++showNo; period(); groups();   // 只认最后一次预览
     $('s_m').textContent = '已选 ' + form.querySelectorAll('input[name=machine]:checked').length + ' 台';
     $('s_i').textContent = '已选 ' + form.querySelectorAll('input[name=item]:checked').length + ' 个';
-    fetch('/preview', {{method: 'POST', body: new URLSearchParams(new FormData(form))}})
+    var body = new URLSearchParams(new FormData(form)); body.append('seq', no);   // 服务器只存最新号的那一份
+    fetch('/preview', {{method: 'POST', body: body}})
       .then(function (r) {{ return r.json(); }})
       .then(function (d) {{
         if (no !== showNo) return;
