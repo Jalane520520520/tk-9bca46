@@ -49,8 +49,8 @@ class Sealed(unittest.TestCase):
         self.assertEqual(auth.verify("admin", "admin-pw-1"), "admin")
 
     def test_old_plaintext_migrates_once(self):
-        shutil.rmtree(self.state)
-        self.state.mkdir()
+        for copy in auth._mirrors(auth.USERS_PATH):
+            copy.unlink()
         (self.app / ".installed").unlink()
         old = {"users": {"a": {"role": "admin", "salt": "00", "hash": "x"}}}
         (self.app / "users.json").write_text(json.dumps(old), "utf-8")

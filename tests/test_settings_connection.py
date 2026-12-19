@@ -89,7 +89,12 @@ class Folders(unittest.TestCase):
         self,
     ):
         home = tmp()
-        with patch.object(Path, "home", return_value=home):
+        with (
+            patch.object(
+                sys, "platform", "linux"
+            ),  # Windows asks its registry (tests below)
+            patch.object(Path, "home", return_value=home),
+        ):
             self.assertEqual(config.documents_dir(), home)
             (home / "Documents").mkdir()
             self.assertEqual(config.documents_dir(), home / "Documents")
