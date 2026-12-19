@@ -3,8 +3,9 @@ import http.server
 import sys
 import tempfile
 import threading
+import types
 import unittest
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -393,11 +394,27 @@ class Running(unittest.TestCase):
             web.os.environ, {"SPM_LAUNCHER_DIR": str(self.tmp)}
         ):
             self.assertEqual(web.launcher_dirs(), [self.tmp])
-        env = {
-            k: v for k, v in web.os.environ.items() if k != "SPM_LAUNCHER_DIR"
-        }
-        with mock.patch.dict(web.os.environ, env, clear=True):
-            self.assertEqual(web.launcher_dirs(), [])
+
+    def test_launcher_dirs_without_the_override_follow_the_platform(self):
+        """No SPM_LAUNCHER_DIR: none off Windows, the user's Desktop on Windows. Both are asked on any computer
+        with the platform stood in (the first version asked the host and failed on Windows CI: the runner's
+        real Desktop came back), and no real folder of the host is named."""
+        from spm_report import web_server
+
+        def ask(name, environ, path_class):
+            stand_in = types.SimpleNamespace(name=name, environ=environ)
+            with (
+                mock.patch.object(web_server, "os", stand_in),
+                mock.patch.object(web_server, "Path", path_class),
+            ):
+                return web.launcher_dirs()
+
+        self.assertEqual(ask("posix", {}, Path), [])
+        self.assertEqual(
+            ask("nt", {"USERPROFILE": r"C:\Users\x"}, PureWindowsPath),
+            [PureWindowsPath(r"C:\Users\x") / "Desktop"],
+        )
+        self.assertEqual(ask("nt", {}, PureWindowsPath), [web.ROOT])
 
     def test_write_launcher_makes_an_internet_shortcut_in_every_folder(self):
         a, b = self.tmp / "a", self.tmp / "b"
