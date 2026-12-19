@@ -143,6 +143,20 @@ def _cell_border(cell, side, sz="8"):
     borders.append(b)
 
 
+def _value_text(r, decimals, over_limit_at) -> Tuple[str, bool]:
+    """What a row shows in the value column, and whether it is over a limit."""
+    if r is None:
+        return NO_DATA, False
+    if r.value is None:
+        return ABNORMAL, False
+    value = fmt2(r.value, decimals)
+    # Compare the two-decimal value (0.0299 prints 0.03 and alarms at 0.03), also
+    # in 整数 mode: the whole number would miss 4.4 over 4.2 and invent 4.5 over 4.6 (P-12).
+    if over_limit_at(float(fmt2(r.value, 2))):
+        return value + " " + WARN, True
+    return value, False
+
+
 def table_rows(  # noqa: PLR0913
     readings: Iterable[Reading],
     items: Sequence[str],
@@ -164,6 +178,7 @@ def table_rows(  # noqa: PLR0913
                 found.append(r)
     rows = []
     alarms: List[Tuple[str, str, str, str]] = []
+    listed: set = set()  # (point, label) pairs already in the alarm summary
     for point in sorted(by_point):  # noqa: PLR1702
         first = True
         for label in [
@@ -189,16 +204,11 @@ def table_rows(  # noqa: PLR0913
                     if r and r.setup and len(setups) > 1
                     else label
                 )
-                if r is None:
-                    value = NO_DATA
-                elif r.value is None:
-                    value = ABNORMAL
-                else:
-                    value = fmt2(r.value, decimals)
-                    # Compare the two-decimal value (0.0299 prints 0.03 and alarms at 0.03), also
-                    # in 整数 mode: the whole number would miss 4.4 over 4.2 and invent 4.5 over 4.6 (P-12).
-                    if over_limit(label, float(fmt2(r.value, 2)), thresholds):
-                        value += " " + WARN
+                value, over = _value_text(
+                    r,
+                    decimals,
+                    lambda v, label=label: over_limit(label, v, thresholds),
+                )
                 rows.append(
                     [
                         point if first else "",
@@ -210,9 +220,8 @@ def table_rows(  # noqa: PLR0913
                     ]
                 )
                 first = False
-                if value.endswith(WARN) and (point, shown_label) not in [
-                    a[:2] for a in alarms
-                ]:
+                if over and (point, shown_label) not in listed:
+                    listed.add((point, shown_label))
                     alarms.append((point, shown_label, unit, value))
     if alarms:
         rows.append([""] * len(COLS))

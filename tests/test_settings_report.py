@@ -206,14 +206,16 @@ class WindowReportSettings(unittest.TestCase):
             "thresholds": {"a": 1},
             "device_thresholds": {"YM-7001": {"b": 2}},
         }
-        self.assertEqual(ui_settings.for_device(ui, "YM-7001"), {"b": 2})
-        self.assertEqual(ui_settings.for_device(ui, "PG-7006"), {"a": 1})
+        self.assertEqual(ui_settings.for_device(ui, "YM-7001", ""), {"b": 2})
+        self.assertEqual(ui_settings.for_device(ui, "PG-7006", ""), {"a": 1})
         self.assertEqual(
-            ui_settings.for_device({"thresholds": {"a": 1}}, "X"), {"a": 1}
+            ui_settings.for_device({"thresholds": {"a": 1}}, "X", ""), {"a": 1}
         )
         self.assertEqual(
             ui_settings.for_device(
-                {"thresholds": {"a": 1}, "device_thresholds": {"X": {}}}, "X"
+                {"thresholds": {"a": 1}, "device_thresholds": {"X": {}}},
+                "X",
+                "",
             ),
             {},
         )

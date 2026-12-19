@@ -160,7 +160,7 @@ def picture_folder(folder: Path, db: str) -> Path:
     return folder / f"db-{_safe(db)}"
 
 
-def find_picture(folder: Path, machine_no: str, db: str = "") -> Optional[Path]:
+def find_picture(folder: Path, machine_no: str, db: str) -> Optional[Path]:
     # 先找本库自己的图；没有就用原来放在图片文件夹里的那张（旧版也读它），所以各库一开始都有今天的图
     plain = (
         not any(ch in machine_no for ch in '/\\:*?"<>|')

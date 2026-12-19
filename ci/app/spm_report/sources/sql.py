@@ -13,7 +13,7 @@ from spm_report.measurement_catalog import (
     read_record,
     user_unit,
 )
-from spm_report.model import Machine, Reading
+from spm_report.model import Machine, Reading, setup_name
 from spm_report.sources.sql_errors import (
     DbError,
     _not_spm,
@@ -382,10 +382,7 @@ class SqlSource:
                 fields, vals = read_record(
                     r["symcache"], str(r.get("tech_name") or "")
                 )
-                setup = (
-                    str(r.get("tech_name") or "").strip()
-                    or f"测量技术 {r['assignment']}"
-                )
+                setup = setup_name(r.get("tech_name"), r["assignment"])
                 for vkey, label, unit in fields:
                     rows.append(
                         Reading(
@@ -401,13 +398,8 @@ class SqlSource:
                     got = True
             if not got:
                 rows.append(
-                    Reading(
-                        str(p["point_no"]),
-                        str(p["point_name"] or ""),
-                        "",
-                        None,
-                        "",
-                        None,
+                    Reading.empty(
+                        str(p["point_no"]), str(p["point_name"] or "")
                     )
                 )
         self._keep(key, (limits, rows))

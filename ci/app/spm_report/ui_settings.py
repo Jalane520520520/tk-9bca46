@@ -85,7 +85,7 @@ def device_map(ui: dict, db: str) -> dict:
     )
 
 
-def for_device(ui: dict, no: str, db: str = "") -> dict:
+def for_device(ui: dict, no: str, db: str) -> dict:
     return device_map(ui, db).get(no, ui["thresholds"])
 
 
