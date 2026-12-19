@@ -54,10 +54,35 @@ class TheLog(unittest.TestCase):
         log = clock_floor.parse_events(
             (FIXTURE / "system_event_1.xml").read_text("utf-8")
         )
-        self.assertEqual(len(log.changes), 8)
+        self.assertEqual(len(log.changes), 20)
         newest = log.changes[0]
-        self.assertEqual(newest.old, datetime.datetime(2026, 12, 18, 9, 15, 5))
-        self.assertEqual(newest.new, datetime.datetime(2026, 12, 18, 9, 15, 3))
+        self.assertEqual(newest.old, datetime.datetime(2026, 12, 8, 0, 22, 56))
+        self.assertEqual(newest.new, datetime.datetime(2026, 12, 8, 0, 22, 56))
+        third = log.changes[
+            2
+        ]  # Windows time sync: the clock put back by two seconds
+        self.assertEqual(third.old, datetime.datetime(2026, 12, 8, 0, 22, 58))
+        self.assertEqual(third.new, datetime.datetime(2026, 12, 8, 0, 22, 56))
+
+    def test_event_1_entries_of_other_providers_are_not_clock_changes(self):
+        other = (FIXTURE / "system_event_1_other_providers.xml").read_text(
+            "utf-8"
+        )
+        self.assertEqual(clock_floor.parse_events(other), ([], []))
+        # the same layout, from another provider, carrying times that would read as a jump back of 200 days
+        lookalike = change_event(
+            "2026-12-10T08:00:00.0Z", "2026-05-24T08:00:00.0Z"
+        ).replace("Microsoft-Windows-Kernel-General", "Some-Other-Provider")
+        mixed = lookalike + (FIXTURE / "system_event_1.xml").read_text("utf-8")
+        log = clock_floor.parse_events(mixed)
+        self.assertEqual(len(log.changes), 20)
+        self.assertIsNone(clock_floor.floor_from_log(log))
+
+    def test_event_104_of_another_provider_is_not_a_cleared_log(self):
+        other = cleared_event("2026-12-12T10:00:00.0Z").replace(
+            "Microsoft-Windows-Eventlog", "Some-Other-Provider"
+        )
+        self.assertEqual(clock_floor.parse_events(other).cleared, [])
 
     def test_windows_time_sync_putting_the_clock_back_by_seconds_is_ignored(
         self,
@@ -92,19 +117,40 @@ class TheLog(unittest.TestCase):
         log = clock_floor.parse_events(cleared_event("2026-12-12T10:00:00.0Z"))
         self.assertEqual(clock_floor.floor_from_log(log), D(2026, 12, 12))
 
-    def test_on_windows_it_asks_wevtutil_and_parses_what_comes_back(self):
-        out = (FIXTURE / "system_event_1.xml").read_text("utf-8")
+    def test_on_windows_it_asks_wevtutil_with_plain_event_id_queries(self):
+        answers = {
+            "/q:*[System[(EventID=1)]]": (
+                FIXTURE / "system_event_1.xml"
+            ).read_text("utf-8")
+            + (FIXTURE / "system_event_1_other_providers.xml").read_text(
+                "utf-8"
+            ),
+            "/q:*[System[(EventID=104)]]": "",
+        }
+
+        def run(command, **kw):
+            return types.SimpleNamespace(
+                stdout=answers[command[3]], returncode=0
+            )
+
         with (
             mock.patch.object(sys, "platform", "win32"),
             mock.patch.object(
-                clock_floor.subprocess,
-                "run",
-                return_value=types.SimpleNamespace(stdout=out, returncode=0),
-            ) as run,
+                clock_floor.subprocess, "run", side_effect=run
+            ) as ran,
         ):
             log = REAL_READ_CLOCK_LOG()
-        self.assertEqual(len(log.changes), 8)
-        self.assertEqual(run.call_args.args[0][0], "wevtutil")
+        self.assertEqual(
+            len(log.changes), 20
+        )  # the provider is told apart here, not in the query
+        # the query shape that worked on the client PC; one with Provider[@Name='...'] in it did not (quoting)
+        self.assertEqual(
+            [c.args[0][:4] for c in ran.call_args_list],
+            [
+                ["wevtutil", "qe", "System", "/q:*[System[(EventID=1)]]"],
+                ["wevtutil", "qe", "System", "/q:*[System[(EventID=104)]]"],
+            ],
+        )
 
     def test_when_the_log_cannot_be_read_nothing_is_known_and_nothing_is_refused(
         self,

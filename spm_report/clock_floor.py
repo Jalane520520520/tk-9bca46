@@ -49,8 +49,17 @@ def _name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
+KERNEL_GENERAL = "Microsoft-Windows-Kernel-General"  # writes event 1, "the system time changed"
+EVENTLOG = (
+    "Microsoft-Windows-Eventlog"  # writes event 104, "the log was cleared"
+)
+
+
 def parse_events(xml_text: str) -> ClockLog:
-    """What `wevtutil qe System /f:xml` prints: one <Event> per entry, with no single root around them."""
+    """What `wevtutil qe System /f:xml` prints: one <Event> per entry, with no single root around them. Other
+    providers also write events numbered 1 and 104; only the two above are the ones that mean a clock change or
+    a cleared log, so the provider is told apart here, not in the query (quoting a provider name in the query
+    failed on a client PC)."""
     log = ClockLog([], [])
     try:
         root = ET.fromstring("<Events>" + xml_text + "</Events>")
@@ -58,30 +67,48 @@ def parse_events(xml_text: str) -> ClockLog:
         return log
     for event in root:
         parts = {_name(e.tag): e for e in event.iter()}
-        event_id = parts.get("EventID")
-        created = _time(
-            parts["TimeCreated"].get("SystemTime")
-            if "TimeCreated" in parts
-            else None
+        provider = (
+            parts["Provider"].get("Name") if "Provider" in parts else None
         )
-        data = {
-            e.get("Name"): e.text
-            for e in event.iter()
-            if _name(e.tag) == "Data"
-        }
-        if event_id is not None and event_id.text == "1":
+        event_id = parts["EventID"].text if "EventID" in parts else None
+        if provider == KERNEL_GENERAL and event_id == "1":
+            data = {
+                e.get("Name"): e.text
+                for e in event.iter()
+                if _name(e.tag) == "Data"
+            }
             old, new = _time(data.get("OldTime")), _time(data.get("NewTime"))
             if old and new:
                 log.changes.append(ClockChange(old, new))
-        elif event_id is not None and event_id.text == "104" and created:
-            log.cleared.append(created)
+        elif (
+            provider == EVENTLOG
+            and event_id == "104"
+            and "TimeCreated" in parts
+        ):
+            created = _time(parts["TimeCreated"].get("SystemTime"))
+            if created:
+                log.cleared.append(created)
     return log
 
 
-QUERY = (
-    "*[System[(EventID=1 and Provider[@Name='Microsoft-Windows-Kernel-General'])"
-    " or (EventID=104 and Provider[@Name='Microsoft-Windows-Eventlog'])]]"
-)
+def _wevtutil(event_id: int, count: int) -> str:
+    """The System log entries with this event id, newest first. Only a plain EventID query: that is the shape
+    that ran on the client PC."""
+    return subprocess.run(
+        [
+            "wevtutil",
+            "qe",
+            "System",
+            f"/q:*[System[(EventID={event_id})]]",
+            "/f:xml",
+            "/rd:true",
+            f"/c:{count}",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        creationflags=0x08000000,
+    ).stdout
 
 
 def read_clock_log() -> ClockLog:
@@ -89,24 +116,9 @@ def read_clock_log() -> ClockLog:
     if sys.platform != "win32":
         return ClockLog([], [])
     try:
-        out = subprocess.run(
-            [
-                "wevtutil",
-                "qe",
-                "System",
-                f"/q:{QUERY}",
-                "/f:xml",
-                "/rd:true",
-                f"/c:{LOOK_BACK}",
-            ],
-            capture_output=True,
-            text=True,
-            timeout=20,
-            creationflags=0x08000000,
-        ).stdout
+        return parse_events(_wevtutil(1, LOOK_BACK) + _wevtutil(104, 50))
     except (OSError, subprocess.SubprocessError):
         return ClockLog([], [])
-    return parse_events(out)
 
 
 def floor_from_log(log: ClockLog) -> Optional[datetime.date]:
