@@ -102,7 +102,10 @@ def use_own_state(monkeypatch, folder: Path) -> None:
     home = (
         folder / "home"
     )  # Path.home(): Documents, the report folder, the Desktop
-    (home / "Desktop").mkdir(parents=True, exist_ok=True)
+    # Windows expands the user's AppData from USERPROFILE. Without AppData\Local the shell loses LocalAppData and
+    # Edge, started by a browser test inside this env, refuses remote debugging (PR 24 run 50458474507).
+    for sub in ("Desktop", "AppData/Local", "AppData/Roaming"):
+        (home / sub).mkdir(parents=True, exist_ok=True)
     for name in ("USERPROFILE", "HOME"):
         monkeypatch.setenv(name, str(home))
     monkeypatch.setenv("SPM_LAUNCHER_DIR", str(home / "Desktop"))
