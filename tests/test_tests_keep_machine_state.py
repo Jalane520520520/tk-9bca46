@@ -63,3 +63,30 @@ def test_the_users_home_documents_and_desktop_launcher_folders_are_the_tests_own
     ]
     assert len(named) == 4
     assert all(Path(os.path.realpath(p)).is_relative_to(TEMP) for p in named)
+
+
+@TWICE
+def test_the_own_home_has_the_app_data_folders_windows_looks_for_under_it(
+    run,
+):
+    """Windows expands the user's AppData from USERPROFILE: a home without AppData\\Local made the shell lose
+    LocalAppData, and Edge (started by a browser test) refused remote debugging: PR 24 run 50458474507."""
+    home = Path(os.environ["USERPROFILE"])
+    assert (home / "AppData" / "Local").is_dir()
+    assert (home / "AppData" / "Roaming").is_dir()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="asks the Windows shell")
+def test_the_windows_shell_finds_local_app_data_with_the_tests_own_home():
+    import subprocess
+
+    code = (
+        "import ctypes; b = ctypes.create_unicode_buffer(260);"
+        "hr = ctypes.windll.shell32.SHGetFolderPathW(0, 0x1C, 0, 0, b);"  # CSIDL_LOCAL_APPDATA
+        "print(hr & 0xFFFFFFFF, b.value)"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    ).stdout.split(None, 1)
+    assert out[0] == "0", out
+    assert Path(os.path.realpath(out[1].strip())).is_relative_to(TEMP), out
