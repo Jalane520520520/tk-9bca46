@@ -72,7 +72,9 @@ def test_run_suite_with_options_is_the_whole_suite_and_with_a_file_is_not():
     assert runs_whole_suite(
         "run: bash scripts/run-suite.sh -vv --timeout=300 --timeout-method=thread"
     )
-    assert not runs_whole_suite("run: bash scripts/run-suite.sh tests/test_a.py")
+    assert not runs_whole_suite(
+        "run: bash scripts/run-suite.sh tests/test_a.py"
+    )
     assert not runs_whole_suite(
         "run: bash scripts/run-suite.sh -vv tests/test_a.py"
     )
