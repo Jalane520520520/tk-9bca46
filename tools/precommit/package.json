@@ -14,7 +14,8 @@
     "check:style": "${PYTHON:-python3} -m pytest -q -p no:cacheprovider tests/test_style_lint.py",
     "check:package": "${PYTHON:-python3} -m pytest -q -p no:cacheprovider tests/test_package_contents.py",
     "check:imports": "lint-imports",
-    "check:types": "PYRIGHT_PYTHON_IGNORE_WARNINGS=1 pyright {files}"
+    "check:types": "PYRIGHT_PYTHON_IGNORE_WARNINGS=1 pyright {files}",
+    "check:suppressions": "python3 scripts/check_suppressions.py spm_report --baseline scripts/suppressions_baseline.json"
   },
   "spm-precommit": {
     "globs": {
@@ -76,6 +77,11 @@
       ],
       "check:types": [
         "spm_report/*.py"
+      ],
+      "check:suppressions": [
+        "spm_report/*.py",
+        "scripts/suppressions_baseline.json",
+        "scripts/check_suppressions.py"
       ]
     }
   },

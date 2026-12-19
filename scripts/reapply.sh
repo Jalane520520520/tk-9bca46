@@ -6,7 +6,7 @@
 #   1. ruff format                 whole package, tests, tools, scripts
 #   2. ruff check --fix            safe fixes (imports, f-strings, ...)
 #   3. ruff check --add-noqa       marks every finding left, with its rule, line by line
-#   4. size baseline               accepts today's long files/functions, nothing new
+#   4. baselines                   accept today's long files/functions and suppressions, nothing new
 #   5. ci/app copy                 sync-build-copy.sh
 #
 # NOT mechanical (done by hand in the original commits, redo if the lines come back):
@@ -25,5 +25,6 @@ PY="${PYTHON:-${B}python}"
 "${B}ruff" format                  # the noqa comments can move a wrapped line
 "${B}ruff" check --add-noqa
 "$PY" scripts/check_sizes.py spm_report --write-baseline scripts/sizes_baseline.json
+"$PY" scripts/check_suppressions.py spm_report --write-baseline scripts/suppressions_baseline.json
 bash scripts/sync-build-copy.sh
 echo "done: now run scripts/check-commit.sh and scripts/check-push.sh and look at the diff"

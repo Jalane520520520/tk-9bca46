@@ -1,2 +1,2 @@
-# ruff format (gist step 2)
-85c033e140fccd8f146cd57f6670c5d2390be5bd
+# The mechanical ruff format and lint set-up commit of the code-quality gist (PR 20, branch code-quality-gist; `git blame --ignore-revs-file` skips it once that history is merged).
+9be48a8581bf9460f3aa9288f2e9fc398a86581e
