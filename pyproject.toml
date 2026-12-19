@@ -41,8 +41,9 @@ version = { attr = "spm_report._version.__version__" }
 # ---- Code-quality guardrails (gist order of adoption; see scripts/README.md) ----
 
 [tool.pytest.ini_options]
-# "tools" holds the one test that sits beside its tool (tools/test_build_on_wuying.py).
-testpaths = ["tests", "tools"]
+# tools/test_build_on_wuying.py sits beside its tool. The hook's own tests
+# (tools/precommit/tests) run in their own job with the checking tools' Python.
+testpaths = ["tests", "tools/test_build_on_wuying.py"]
 addopts = "-ra --strict-markers"
 
 [tool.coverage.run]

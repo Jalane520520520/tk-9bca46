@@ -111,12 +111,14 @@ class ReleaseBuild(unittest.TestCase):
             )
 
     def test_pack_ships_installer_script(self):
+        import tempfile
         import zipfile
 
-        b.pack()
-        self.assertIn(
-            "installer/SPMReport.iss", zipfile.ZipFile(b.SRC).namelist()
-        )
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(b, "SRC", Path(d) / "src.zip"):
+                b.pack()
+            names = zipfile.ZipFile(Path(d) / "src.zip").namelist()
+        self.assertIn("installer/SPMReport.iss", names)
 
 
 class WaitForThisRun(unittest.TestCase):

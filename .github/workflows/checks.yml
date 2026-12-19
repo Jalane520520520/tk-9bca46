@@ -56,7 +56,7 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/app"
           "$RUNNER_TEMP/app/bin/pip" install --require-hashes -r requirements.txt
-          grep -E '^(pytest|pytest-cov|hypothesis|coverage)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          grep -E '^(pytest|pytest-cov|hypothesis|coverage|pypdf)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
           "$RUNNER_TEMP/app/bin/pip" install -r "$RUNNER_TEMP/test-pins.txt"
           echo "PYTHON=$RUNNER_TEMP/app/bin/python" >> "$GITHUB_ENV"
       - name: Checking tools
@@ -102,7 +102,7 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/app"
           "$RUNNER_TEMP/app/Scripts/pip" install --require-hashes -r requirements.txt
-          grep -E '^(pytest|pytest-cov|pytest-timeout|hypothesis|coverage|playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          grep -E '^(pytest|pytest-cov|pytest-timeout|hypothesis|coverage|pypdf|playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
           "$RUNNER_TEMP/app/Scripts/pip" install -r "$RUNNER_TEMP/test-pins.txt"
           echo "PYTHON=$RUNNER_TEMP/app/Scripts/python" >> "$GITHUB_ENV"
       - name: Full suite

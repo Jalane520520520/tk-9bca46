@@ -42,9 +42,9 @@ class Oct10EveningTest(unittest.TestCase):
         import shutil
         import subprocess
 
-        import pymupdf
         from docx import Document
         from docx.shared import Cm
+        from PIL import Image
 
         from spm_report.config import load_report
         from spm_report.render_report import BOX_H, BOX_W, build_report
@@ -75,11 +75,7 @@ class Oct10EveningTest(unittest.TestCase):
                     folder = Path(d) / f"{shape}_{fmt}"
                     folder.mkdir()
                     src = folder / "src.png"
-                    pm = pymupdf.Pixmap(
-                        pymupdf.csRGB, pymupdf.IRect(0, 0, w, h)
-                    )
-                    pm.set_rect(pm.irect, (120, 160, 200))
-                    pm.save(str(src))
+                    Image.new("RGB", (w, h), (120, 160, 200)).save(src)
                     subprocess.run(
                         [
                             "sips",
