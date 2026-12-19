@@ -1,5 +1,6 @@
 import csv
 import datetime
+import io
 import re
 import unittest
 from pathlib import Path
@@ -9,7 +10,8 @@ from spm_report import measurement_catalog as catalog
 from spm_report.config import load_settings
 from spm_report.model import Machine, Reading
 from spm_report.render_report import table_rows
-from spm_report.sources.csvdump import NOTES, CsvSource
+from spm_report.sources.csvdump import CsvSource
+from tests import real_export
 from tests.measurement_catalog_support import SHOCK
 from tests.real_database import open_database
 from tests.records import record
@@ -264,10 +266,8 @@ class CatalogTest(unittest.TestCase):
     def test_real_140_records_decoder_does_not_fabricate_unsupported_fields(
         self,
     ):
-        with (NOTES / "所有测点最近两条data.csv").open(
-            encoding="utf-8-sig"
-        ) as f:
-            rows = list(csv.DictReader(f))
+        text = real_export.export_files()["所有测点最近两条data.csv"]
+        rows = list(csv.DictReader(io.StringIO(text)))
         self.assertEqual(len(rows), 140)
         for row in rows:
             got = catalog.read_record(
