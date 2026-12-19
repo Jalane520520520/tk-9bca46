@@ -10,16 +10,17 @@ from pathlib import Path
 
 from spm_report import output, ui_settings, web
 from spm_report.web_form import (
+    page_counts,
     save_admin_settings,
     selection,
 )
 
 
-def make_report(user, f):
-    sel, problem = selection(f)
+def make_report(user, f, request=None):
+    sel, problem = selection(f, request)
     if sel is None:
         return None, problem
-    devices, items, decimals, every, thresholds = sel
+    devices, items, decimals = sel.devices, sel.items, sel.decimals
     now = web.datetime.datetime.now()
     pdf = f.get("fmt", [""])[0] == "pdf"
     folder, problem = output.out_folder(
@@ -49,8 +50,8 @@ def make_report(user, f):
                 else ""
             )
             + ui["title"],
-            thresholds=thresholds,
-            every=every,
+            thresholds=sel.thresholds,
+            shows_every_reading=sel.shows_every_reading,
             trial=web._is_trial(user),
         )
     except PermissionError:
@@ -63,12 +64,7 @@ def make_report(user, f):
         key = f"{out.stem}~{k}{out.suffix}"
         k += 1
     made[key] = out
-    pages = sum(
-        n
-        for _, n in web.estimate_report_pages(
-            devices, web.load_report(), items, decimals, thresholds, every
-        )
-    )
+    pages = sum(n for _, n in page_counts(sel))
     return (out, len(devices), pages, decimals), ""
 
 

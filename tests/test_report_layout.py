@@ -309,7 +309,9 @@ class ReportPages(unittest.TestCase):
             rr.estimate_report_pages(one, self.CFG, ["HDm"]), [("YM-7001", 1)]
         )
         self.assertEqual(
-            rr.estimate_report_pages(one, self.CFG, ["HDm"], every=True),
+            rr.estimate_report_pages(
+                one, self.CFG, ["HDm"], shows_every_reading=True
+            ),
             [("YM-7001", 2)],
         )
 

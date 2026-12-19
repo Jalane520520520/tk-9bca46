@@ -121,7 +121,10 @@ class TwoSetupsTest(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmp:
             kw = dict(
-                items=items, decimals=decimals, every=every, thresholds=th
+                items=items,
+                decimals=decimals,
+                shows_every_reading=every,
+                thresholds=th,
             )
             word = Document(
                 str(

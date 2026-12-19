@@ -55,7 +55,7 @@ def build_pdf(  # noqa: PLR0913
     decimals=2,
     title=None,
     thresholds=None,
-    every=False,
+    shows_every_reading=False,
     trial=False,
 ):
     font = register_font()
@@ -97,7 +97,9 @@ def build_pdf(  # noqa: PLR0913
             limits = (
                 rr.limit_lines(th, decimals) if th is not None else cfg.limits  # pyright: ignore[reportArgumentType]
             )
-            rows = rr.table_rows(readings, items, decimals, every, th)
+            rows = rr.table_rows(
+                readings, items, decimals, shows_every_reading, th
+            )
             hs = rr.row_heights(rows)
             counts, alone = rr.paginate_device(
                 len(rows), len(limits), di == len(devices) - 1, heights=hs

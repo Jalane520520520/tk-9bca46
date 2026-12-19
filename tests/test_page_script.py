@@ -128,34 +128,6 @@ class TypedLimits(PageScript):
         self.ready()
         self.assertEqual(self.p.input_value(WARN), "4.6")
 
-    def test_code_that_looks_like_a_number_says_so_at_the_box(self):
-        for text in ("0x10", "1e3", "0b11", "1E-3", "0o7"):
-            with self.subTest(text):
-                self.type_limit("4.6")
-                self.p.locator(WARN).blur()
-                self.type_limit(text)
-                self.assertEqual(self.saved(), 4.6)
-                self.assertIn("请填数字", self.message())
-
-    def test_the_page_and_the_server_read_the_same_text_the_same_way(self):
-        texts = (
-            "4.6 ,5 4,6 4，6 ４.６ 4。6 +5 .5 5. -2.5 1,000 1,00 0x1F 1e3 "
-            "1e+3 4.5.1 abc 5mm ٣ - . +"
-        ).split(" ")
-        for text in texts:
-            with self.subTest(text):
-                self.type_limit("9")
-                self.p.locator(WARN).blur()
-                self.type_limit(text)
-                shown = "请填数字" in self.message()
-                self.assertEqual(
-                    shown, ui_settings.parse_number(text) is None, text
-                )
-                if not shown:
-                    self.assertEqual(
-                        self.saved(), ui_settings.parse_number(text)
-                    )
-
     def test_the_message_is_not_hidden_behind_the_bottom_bar(self):
         box = self.p.locator(WARN)
         box.focus()

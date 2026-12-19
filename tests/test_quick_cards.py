@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from spm_report import quick
+from spm_report.report_request import Period
 
 
 def card(**kw):
@@ -265,131 +266,118 @@ class LoadAndSave(unittest.TestCase):
         self.assertEqual([c["name"] for c in quick.load(self.path)], ["新"])
 
 
-class CardForm(unittest.TestCase):
+class CardRequest(unittest.TestCase):
     TODAY = datetime.date(2026, 12, 20)
 
-    def test_the_latest_card_is_a_form_with_devices_items_and_period(self):
-        f = quick.card_form(
+    def day(self, y, m, d):
+        return datetime.date(y, m, d)
+
+    def test_the_latest_card_asks_for_devices_items_and_the_newest_reading(
+        self,
+    ):
+        r = quick.card_request(
             quick.clean_card(card(m=["A", "B"], items=["X", "Y"])),
             today=self.TODAY,
         )
         self.assertEqual(
-            f,
-            {
-                "db": ["BONM"],
-                "machine": ["A", "B"],
-                "item": ["X", "Y"],
-                "period": ["latest"],
-            },
+            (r.db, r.machines, r.items, r.period, r.decimals, r.period_problem),
+            ("BONM", ("A", "B"), ("X", "Y"), Period(), 2, ""),
         )
 
     def test_missing_parts_of_a_hand_written_card_get_defaults(self):
+        r = quick.card_request({"m": ["A"]})
         self.assertEqual(
-            quick.card_form({"m": ["A"]}),
-            {"db": [""], "machine": ["A"], "item": [], "period": ["latest"]},
+            (r.db, r.machines, r.items, r.period, r.decimals),
+            ("", ("A",), (), Period(), 2),
         )
 
-    def test_the_form_does_not_share_its_lists_with_the_card(self):
+    def test_the_request_does_not_share_its_lists_with_the_card(self):
         c = {"m": ["A"], "items": ["X"]}
-        f = quick.card_form(c)
-        f["machine"].append("B")
-        f["item"].append("Y")
+        r = quick.card_request(c)
+        self.assertEqual((r.machines, r.items), (("A",), ("X",)))
         self.assertEqual((c["m"], c["items"]), (["A"], ["X"]))
 
     def test_a_range_card_moves_to_today_keeping_its_length(self):
         c = quick.clean_card(
             card(period="range", **{"from": "2026-11-01", "to": "2026-11-06"})
         )
-        f = quick.card_form(c, today=self.TODAY)
+        r = quick.card_request(c, today=self.TODAY)
         self.assertEqual(
-            (f["date_from"], f["date_to"], f["period"]),
-            (["2026-12-15"], ["2026-12-20"], ["range"]),
+            r.period, Period(self.day(2026, 12, 15), self.day(2026, 12, 20))
         )
-        self.assertNotIn("with_time", f)
-        self.assertNotIn("time_from", f)
 
     def test_a_one_day_card_stays_one_day(self):
         c = quick.clean_card(
             card(period="range", **{"from": "2026-11-05", "to": "2026-11-05"})
         )
-        f = quick.card_form(c, today=self.TODAY)
+        r = quick.card_request(c, today=self.TODAY)
         self.assertEqual(
-            (f["date_from"], f["date_to"]), (["2026-12-20"], ["2026-12-20"])
+            r.period, Period(self.day(2026, 12, 20), self.day(2026, 12, 20))
         )
 
     def test_the_decimals_setting_is_kept_and_anything_else_is_dropped(self):
-        for saved, sent in (
-            ("0", ["0"]),
-            ("2", ["2"]),
-            (0, ["0"]),
-            ("7", None),
-            (None, None),
-        ):
+        for saved, want in (("0", 0), ("2", 2), (0, 0), ("7", 2), (None, 2)):
             with self.subTest(saved=saved):
-                self.assertEqual(
-                    quick.card_form(quick.clean_card(card(decimals=saved))).get(
-                        "decimals"
-                    ),
-                    sent,
-                )
+                r = quick.card_request(quick.clean_card(card(decimals=saved)))
+                self.assertEqual(r.decimals, want)
 
     def test_the_slash_days_the_page_saves_keep_their_length(self):
         c = quick.clean_card(
             card(period="range", **{"from": "2026/11/01", "to": "2026/11/06"})
         )
-        f = quick.card_form(c, today=self.TODAY)
+        r = quick.card_request(c, today=self.TODAY)
         self.assertEqual(
-            (f["date_from"], f["date_to"]), (["2026-12-15"], ["2026-12-20"])
+            r.period, Period(self.day(2026, 12, 15), self.day(2026, 12, 20))
         )
 
-    def test_a_day_that_cannot_be_read_is_passed_on_for_the_message(self):
-        for a, b in (("x", "2026-11-05"), ("2026-11-05", "bad")):
+    def test_a_day_that_cannot_be_read_is_the_problem(self):
+        for a, b, bad in (
+            ("x", "2026-11-05", "x"),
+            ("2026-11-05", "bad", "bad"),
+        ):
             with self.subTest(a=a, b=b):
-                f = quick.card_form(
-                    {"m": ["A"], "period": "range", "from": a, "to": b},
-                    today=self.TODAY,
-                )
-                self.assertEqual((f["date_from"], f["date_to"]), ([a], [b]))
-
-    def test_a_card_whose_days_are_missing_or_backwards_becomes_today_only(
-        self,
-    ):
-        for a, b in (("", ""), ("2026-11-09", "2026-11-05")):
-            with self.subTest(a=a, b=b):
-                f = quick.card_form(
+                r = quick.card_request(
                     {"m": ["A"], "period": "range", "from": a, "to": b},
                     today=self.TODAY,
                 )
                 self.assertEqual(
-                    (f["date_from"], f["date_to"]),
-                    (["2026-12-20"], ["2026-12-20"]),
+                    r.period_problem,
+                    f"日期 {bad} 格式无效，请按 yyyy/mm/dd 输入",
                 )
-        f = quick.card_form({"m": ["A"], "period": "range"}, today=self.TODAY)
-        self.assertEqual(
-            (f["date_from"], f["date_to"]), (["2026-12-20"], ["2026-12-20"])
+
+    def test_backwards_days_are_the_problem_not_today_only(self):
+        r = quick.card_request(
+            {
+                "m": ["A"],
+                "period": "range",
+                "from": "2026-11-09",
+                "to": "2026-11-05",
+            },
+            today=self.TODAY,
         )
-        for half in ({"from": "2026-11-05"}, {"to": "2026-11-05"}):
-            with self.subTest(half=half):
-                f = quick.card_form(
-                    {"m": ["A"], "period": "range", **half}, today=self.TODAY
+        self.assertEqual(r.period_problem, "开始日期不能晚于结束日期")
+
+    def test_blank_or_one_sided_days_stay_as_saved(self):
+        for saved, want in (
+            ({}, Period()),
+            ({"from": "", "to": ""}, Period()),
+            ({"from": "2026-11-05"}, Period(self.day(2026, 11, 5), None)),
+            ({"to": "2026-11-05"}, Period(None, self.day(2026, 11, 5))),
+        ):
+            with self.subTest(saved=saved):
+                r = quick.card_request(
+                    {"m": ["A"], "period": "range", **saved}, today=self.TODAY
                 )
-                self.assertEqual(
-                    (f["date_from"], f["date_to"]),
-                    (["2026-12-20"], ["2026-12-20"]),
-                )
+                self.assertEqual((r.period, r.period_problem), (want, ""))
 
     def test_without_a_given_day_it_is_counted_from_the_real_today(self):
         c = quick.clean_card(
             card(period="range", **{"from": "2026-11-01", "to": "2026-11-03"})
         )
         real = datetime.date.today()
-        f = quick.card_form(c)
+        r = quick.card_request(c)
         self.assertEqual(
-            (f["date_from"], f["date_to"]),
-            (
-                [(real - datetime.timedelta(days=2)).isoformat()],
-                [real.isoformat()],
-            ),
+            r.period, Period(real - datetime.timedelta(days=2), real)
         )
 
     def test_the_time_window_is_passed_on_when_the_card_has_one(self):
@@ -402,12 +390,12 @@ class CardForm(unittest.TestCase):
                 **{"from": "2026-11-01", "to": "2026-11-02"},
             )
         )
-        f = quick.card_form(c, today=self.TODAY)
+        r = quick.card_request(c, today=self.TODAY)
         self.assertEqual(
-            (f["with_time"], f["time_from"], f["time_to"]),
-            (["1"], ["08:00"], ["18:30"]),
+            (r.period.t_from, r.period.t_to),
+            (datetime.time(8, 0), datetime.time(18, 30)),
         )
-        f = quick.card_form(
+        r = quick.card_request(
             {
                 "m": ["A"],
                 "period": "range",
@@ -417,7 +405,7 @@ class CardForm(unittest.TestCase):
             },
             today=self.TODAY,
         )
-        self.assertEqual((f["time_from"], f["time_to"]), ([""], [""]))
+        self.assertEqual((r.period.t_from, r.period.t_to), (None, None))
 
 
 if __name__ == "__main__":

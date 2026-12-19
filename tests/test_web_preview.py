@@ -27,6 +27,7 @@ class Preview(Web):
                 "text": "请先选择数据库",
                 "warn": False,
                 "per": {},
+                "label": "只一条最新值",
             },
         )
         self.assertEqual(

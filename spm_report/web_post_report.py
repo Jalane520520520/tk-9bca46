@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 
 from spm_report import output, quick, ui_settings, web
+from spm_report.report_request import PERIOD_RANGE
 from spm_report.sources.sql import DbError
 from spm_report.web_dbchoice import (
     choose_db,
@@ -13,7 +15,6 @@ from spm_report.web_dbchoice import (
 )
 from spm_report.web_form import (
     save_admin_settings,
-    show_day,
 )
 from spm_report.web_handler import HandlerBase
 from spm_report.web_report import (
@@ -22,6 +23,25 @@ from spm_report.web_report import (
     make_report,
     open_file,
 )
+
+
+def _shown_range(period) -> dict:
+    """The days and times the page shows for a printed period (the screen is set to
+    the same boxes after the click)."""
+
+    def day(d):
+        return d.strftime("%Y/%m/%d") if d else ""
+
+    def clock(t):
+        return t.strftime("%H:%M") if t else ""
+
+    return {
+        "date_from": day(period.d_from),
+        "date_to": day(period.d_to),
+        "with_time": "1" if period.t_from or period.t_to else "",
+        "time_from": clock(period.t_from),
+        "time_to": clock(period.t_to),
+    }
 
 
 class PostReportMixin(HandlerBase):
@@ -124,7 +144,7 @@ class PostReportMixin(HandlerBase):
                 {"ok": False, "text": "该常用报告已删除，请刷新页面"}
             )
         card = cards[int(i)]
-        cf = quick.card_form(card)
+        request = quick.card_request(card)
         if user[1] != "admin":
             db, why = operator_db()
             if not db:
@@ -134,39 +154,32 @@ class PostReportMixin(HandlerBase):
                         "text": f"「{card['name']}」未打印：{why}",
                     }
                 )
-            cf["db"] = [db]
-        db = cf["db"][0] if cf["db"] else ""
+            request = dataclasses.replace(request, db=db)
+        db = request.db
         here = (
             {m.no for m in web.STATE["source"].list_machines(db)}
             if db in web.STATE["source"].list_databases()
             else set()
         )
-        gone = [no for no in cf["machine"] if no not in here]
-        cf["machine"] = (
-            [no for no in cf["machine"] if no in here]
-            if here
-            else cf["machine"]
-        )
-        if not cf["machine"]:
+        gone = [no for no in request.machines if no not in here]
+        if here:
+            request = dataclasses.replace(
+                request,
+                machines=tuple(no for no in request.machines if no in here),
+            )
+        if not request.machines:
             return self._json(
                 {
                     "ok": False,
                     "text": f"「{card['name']}」中的设备在数据库「{db}」中均不存在",
                 }
             )
-        cf["fmt"] = ["pdf"]
-        shown = {}
-        if card["period"] == "range":
-            shown["range"] = {
-                k: show_day(cf[k][0]) for k in ("date_from", "date_to")
-            }
-            shown["range"].update(
-                {
-                    k: cf.get(k, [""])[0]
-                    for k in ("with_time", "time_from", "time_to")
-                }
-            )
-        got, problem = make_report(user, cf)
+        shown = (
+            {"range": _shown_range(request.period)}
+            if card["period"] == PERIOD_RANGE
+            else {}
+        )
+        got, problem = make_report(user, {"fmt": ["pdf"]}, request)
         if got is None:
             return self._json(
                 {

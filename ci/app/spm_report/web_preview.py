@@ -30,6 +30,8 @@ from spm_report.render_word import (
     picture_for_report,
 )
 from spm_report.web_form import (
+    period_label,
+    read_request,
     selection,
 )
 
@@ -85,8 +87,23 @@ def _end_lines(y0):
     )
 
 
+def _page_head(n, stamp, trial):
+    return (
+        _at(0.93, 1.8, f"第 {n} 页", "hd")
+        + _at(1.32, 1.8, "打印时间：" + stamp, "hd")
+        + _at(
+            1.69,
+            1.8,
+            "数据来源：SPM Condmaster Ruby" + (TRIAL_MARK if trial else ""),
+            "hd",
+        )
+    )
+
+
 def preview_data(f, now=None, trial: bool = False):
-    sel, problem = selection(f)
+    request = read_request(f)
+    label = period_label(request)
+    sel, problem = selection(f, request)
     if sel is None:
         return {
             "html": f"<div class=hint>{html.escape(problem)}</div>",
@@ -94,8 +111,8 @@ def preview_data(f, now=None, trial: bool = False):
             "text": problem,
             "warn": False,
             "per": {},
+            "label": label,
         }
-    devices, items, decimals, every, thresholds = sel
     cfg = web.load_report()
     title = (
         ui_settings.clean_title(f.get("title", [""])[0])
@@ -104,13 +121,19 @@ def preview_data(f, now=None, trial: bool = False):
     )
     stamp = (now or web.datetime.datetime.now()).strftime("%Y-%m-%d %H:%M")
     sheets, per = [], {}
-    for i, (m, readings) in enumerate(devices):  # noqa: PLR1702
-        th = th_of(thresholds, m.no)
-        limits = limit_lines(th, decimals)
-        rows = table_rows(readings, items, decimals, every, th)
+    for i, (m, readings) in enumerate(sel.devices):  # noqa: PLR1702
+        th = th_of(sel.thresholds, m.no)
+        limits = limit_lines(th, sel.decimals)
+        rows = table_rows(
+            readings, sel.items, sel.decimals, sel.shows_every_reading, th
+        )
         hs = row_heights(rows)
         counts, alone = paginate_device(
-            len(rows), len(limits), i == len(devices) - 1, box=True, heights=hs
+            len(rows),
+            len(limits),
+            i == len(sel.devices) - 1,
+            box=True,
+            heights=hs,
         )
         per[m.no] = len(counts) + (1 if alone else 0)
         dense = rl.is_dense(len(rows))
@@ -163,7 +186,11 @@ def preview_data(f, now=None, trial: bool = False):
                         )
                 y += h
             k += c
-            if i == len(devices) - 1 and pi == len(counts) - 1 and not alone:
+            if (
+                i == len(sel.devices) - 1
+                and pi == len(counts) - 1
+                and not alone
+            ):
                 parts.append(_end_lines(END_TOP))
             sheets.append(parts)
         if alone:
@@ -171,16 +198,7 @@ def preview_data(f, now=None, trial: bool = False):
     total = len(sheets)
     out = []
     for n, parts in enumerate(sheets[: web.PREVIEW_MAX_PAGES], 1):
-        head = (
-            _at(0.93, 1.8, f"第 {n} 页", "hd")
-            + _at(1.32, 1.8, "打印时间：" + stamp, "hd")
-            + _at(
-                1.69,
-                1.8,
-                "数据来源：SPM Condmaster Ruby" + (TRIAL_MARK if trial else ""),
-                "hd",
-            )
-        )
+        head = _page_head(n, stamp, trial)
         out.append(f"<div class=sheet data-n={n}>{head}{''.join(parts)}</div>")
     if total > web.PREVIEW_MAX_PAGES:
         out.append(
@@ -194,4 +212,5 @@ def preview_data(f, now=None, trial: bool = False):
         "text": text,
         "warn": warn,
         "per": per,
+        "label": label,
     }

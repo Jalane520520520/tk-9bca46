@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from spm_report.report_request import Period
 from tests.skeleton_support import tiny_png
 
 
@@ -144,11 +145,12 @@ class Oct11DesignsTest(unittest.TestCase):
             return sorted({r.measured_at for r in rd if r.measured_at})
 
         day = dt.date(2000, 1, 3)
-        whole = times(web.in_period(s.readings("BONM", m), day, day))
+        whole = times(web.in_period(s.readings("BONM", m), Period(day, day)))
         self.assertIn(11, {t.hour for t in whole})
         part = times(
             web.in_period(
-                s.readings("BONM", m), day, day, dt.time(9, 49), dt.time(9, 49)
+                s.readings("BONM", m),
+                Period(day, day, dt.time(9, 49), dt.time(9, 49)),
             )
         )
         self.assertTrue(part)

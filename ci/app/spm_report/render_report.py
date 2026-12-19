@@ -147,7 +147,7 @@ def table_rows(  # noqa: PLR0913
     readings: Iterable[Reading],
     items: Sequence[str],
     decimals: int = 2,
-    every: bool = False,
+    shows_every_reading: bool = False,
     thresholds=None,
 ) -> List[List[str]]:
     names: Dict[str, str] = {}
@@ -181,9 +181,9 @@ def table_rows(  # noqa: PLR0913
                 if len(setups) > 1
                 else [found]
             )
-            for r in [r for g in groups for r in (g if every else g[:1])] or [
-                None
-            ]:
+            for r in [
+                r for g in groups for r in (g if shows_every_reading else g[:1])
+            ] or [None]:
                 shown_label = (
                     f"{label}（{r.setup}）"
                     if r and r.setup and len(setups) > 1
@@ -437,13 +437,13 @@ def estimate_report_pages(  # noqa: PLR0913
     items: Sequence[str] = tuple(DEFAULT_ITEMS),
     decimals: int = 2,
     thresholds: ThresholdsArg = None,
-    every: bool = False,
+    shows_every_reading: bool = False,
 ) -> List[Tuple[str, int]]:
     out = []
     for i, (m, readings) in enumerate(devices):
         th = th_of(thresholds, m.no)
         n_limits = len(limit_lines(th)) if th is not None else len(cfg.limits)
-        rows = table_rows(readings, items, decimals, every, th)
+        rows = table_rows(readings, items, decimals, shows_every_reading, th)
         out.append(
             (
                 m.no,
@@ -488,7 +488,7 @@ def build_report(  # noqa: PLR0913
     decimals: int = 2,
     title: Optional[str] = None,
     thresholds: ThresholdsArg = None,
-    every: bool = False,
+    shows_every_reading: bool = False,
     trial: bool = False,
 ) -> Path:
     now = now or datetime.datetime.now()  # noqa: TID251
@@ -503,7 +503,7 @@ def build_report(  # noqa: PLR0913
             if th is not None
             else base
         )
-        rows = table_rows(readings, items, decimals, every, th)
+        rows = table_rows(readings, items, decimals, shows_every_reading, th)
         _device_page(doc, m, rows, cfg, now, first=(i == 0))
     alone = (
         paginate_device(
