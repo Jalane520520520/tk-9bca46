@@ -1,8 +1,21 @@
-"""Every test run says which Database it read (ticket 34)."""
+"""Every test run says which Database it read (ticket 34); the csv source reads the recorded export."""
 
-from tests import real_database
+import pytest
+
+from spm_report.sources import csvdump
+from tests import real_database, real_export
 
 
 def pytest_terminal_summary(terminalreporter):
     for line in real_database.SAID:
         terminalreporter.write_line(line)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _csv_source_reads_the_recorded_export(tmp_path_factory):
+    """notes/*.csv is git-ignored, so CI has none: point the app's csv source at the recorded copy."""
+    notes = real_export.write_notes(tmp_path_factory.mktemp("export"))
+    saved = csvdump.NOTES
+    csvdump.NOTES = notes
+    yield
+    csvdump.NOTES = saved

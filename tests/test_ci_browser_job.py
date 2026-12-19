@@ -10,6 +10,8 @@ import re
 import unittest
 from pathlib import Path
 
+from tests.test_ci_config import RUN_SUITE_OPTIONS_ONLY
+
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/checks.yml"
 
 
@@ -41,7 +43,7 @@ class BrowserChecksOnWindows(unittest.TestCase):
     def test_the_windows_job_runs_the_browser_files(self):
         # The full suite (scripts/run-suite.sh with no file list) takes them in.
         for job in self.windows:
-            self.assertRegex(job, r"run-suite\.sh\s*$")
+            self.assertRegex(job, RUN_SUITE_OPTIONS_ONLY)
 
     def test_no_linux_job_drives_a_browser(self):
         for name, job in self.jobs.items():
