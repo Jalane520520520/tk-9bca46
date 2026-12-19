@@ -6,6 +6,8 @@ import hashlib
 import json
 import logging
 import os
+import secrets
+import tempfile
 import traceback
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -26,7 +28,21 @@ def profile_dir(root=ROOT, base=None):
     return Path(base) / "SPMReport" / ("desktop-" + identity)
 
 
-def append_log(folder, message, *args):
+STAMPED = "%(asctime)s %(message)s"
+# Entries that could be written neither to desktop.log nor to the second place; written at the next chance.
+kept_in_memory: list[tuple[str, str]] = []  # (log folder, finished line)
+
+
+def _second_place(folder) -> Path:
+    """Where a line goes when desktop.log cannot be written: the temp folder, one file per log folder."""
+    return (
+        Path(tempfile.gettempdir())
+        / "SPMReport"
+        / (Path(folder).name + "-pending.log")
+    )
+
+
+def _write_lines(folder, text: str, fmt: str = "%(message)s") -> bool:
     try:
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
@@ -36,15 +52,53 @@ def append_log(folder, message, *args):
             backupCount=2,
             encoding="utf-8",
         )
-        handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+        handler.setFormatter(logging.Formatter(fmt))
         handler.handle(
             logging.LogRecord(
-                "spm.desktop", logging.INFO, "", 0, message, args, None
+                "spm.desktop", logging.INFO, "", 0, text, (), None
             )
         )
         handler.close()
+        return True
+    except OSError:
+        return False
+
+
+def _keep_elsewhere(folder, line: str) -> None:
+    place = _second_place(folder)
+    try:
+        place.parent.mkdir(parents=True, exist_ok=True)
+        with place.open("a", encoding="utf-8") as out:
+            out.write(line + "\n")
+    except OSError:
+        kept_in_memory.append((str(folder), line))
+
+
+def move_kept_lines(folder) -> None:
+    """Lines kept elsewhere while desktop.log could not be written go into it now, oldest first, once."""
+    place, lines = _second_place(folder), []
+    try:
+        lines = place.read_text("utf-8").splitlines()
     except OSError:
         pass
+    mine = [line for where, line in kept_in_memory if where == str(folder)]
+    if (lines or mine) and _write_lines(folder, "\n".join(lines + mine)):
+        kept_in_memory[:] = [k for k in kept_in_memory if k[0] != str(folder)]
+        try:
+            place.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def append_log(folder, message, *args):
+    """Write one line. If desktop.log cannot be written, keep the line elsewhere; the next write moves it in."""
+    text = message % args if args else message
+    line = logging.Formatter(STAMPED).format(
+        logging.LogRecord("spm.desktop", logging.INFO, "", 0, text, (), None)
+    )
+    move_kept_lines(folder)
+    if not _write_lines(folder, line):
+        _keep_elsewhere(folder, line)
 
 
 def fault_text(error):
@@ -70,6 +124,9 @@ def fault_text(error):
     )
 
 
-def log_fault(folder, route, error):
-    """An error nobody planned for; route is 'METHOD /path' without the query string."""
-    append_log(folder, "fault %s\n%s", route, fault_text(error))
+def log_fault(folder, route, error) -> str:
+    """An error nobody planned for; route is 'METHOD /path' without the query string.
+    Returns the short number the error page shows; the same number is in the log line."""
+    number = secrets.token_hex(3).upper()
+    append_log(folder, "fault %s %s\n%s", number, route, fault_text(error))
+    return number

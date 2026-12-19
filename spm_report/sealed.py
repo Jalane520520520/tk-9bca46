@@ -14,8 +14,8 @@ from typing import Iterable, NamedTuple
 
 from spm_report.atomic import write_atomic
 
-# The name of the seal inside the file. It stays "mac": files with that name are already on client PCs.
-SEAL_FIELD = "mac"
+SEAL_FIELD = "seal"  # the name of the seal inside the file
+OLD_SEAL_FIELD = "mac"  # what versions before 12-19 called it; read once, then moved (see move_old_saved)
 
 
 class NotSealed(ValueError):
@@ -27,6 +27,7 @@ class Slot(NamedTuple):
 
     label: str
     field: str
+    seal_field: str = SEAL_FIELD
 
 
 def seal(slot: Slot, pc_key: str, value: str) -> str:
@@ -43,7 +44,7 @@ def sealed_text(slot: Slot, pc_key: str, value: str) -> str:
 def unseal(text: str, slot: Slot, pc_key: str) -> str:
     try:
         data = json.loads(text)
-        value, given = data[slot.field], data[SEAL_FIELD]
+        value, given = data[slot.field], data[slot.seal_field]
         sealed = hmac.compare_digest(given, seal(slot, pc_key, value))
     except Exception as error:
         raise NotSealed(slot.field) from error
@@ -70,3 +71,11 @@ def save_everywhere(paths: Iterable[Path], text: str) -> None:
             write_atomic(path, text)
         except Exception:  # noqa: BLE001, S110
             pass
+
+
+def delete_all(paths: Iterable[Path]) -> None:
+    for path in paths:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass  # a copy that cannot be deleted is read as the old kind again next start, and moved again

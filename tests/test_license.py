@@ -84,7 +84,7 @@ class LicenseTest(unittest.TestCase):
         self.assertIn("安装证书已过期（到期日 2026-01-02）", why)
         ok, why = self.chk(today=datetime.date(2026, 1, 1))
         self.assertFalse(ok)
-        self.assertIn("已过期", why)
+        self.assertIn("调早", why)
 
     def test_import_good_license(self):
         src = Path(tempfile.mkdtemp()) / "license (1).lic"

@@ -40,7 +40,7 @@ class Checking(Isolated):
         self.assertEqual(
             (self.dir / "机器码.txt").read_text("utf-8"), why + "\n"
         )
-        self.assertFalse((self.dir / "license_state.json").exists())
+        self.assertFalse((self.dir / "last_seen.json").exists())
 
     def test_a_good_certificate_with_and_without_an_end_date(self):
         self.put(issue(self.key))
@@ -77,7 +77,7 @@ class Checking(Isolated):
     def test_the_latest_date_seen_is_remembered_and_the_earlier_one_never_replaces_it(
         self,
     ):
-        self.put(issue(self.key))
+        self.put(issue(self.key, expires="2027-01-01"))
         self.chk(datetime.date(2026, 7, 1))
         self.chk(datetime.date(2026, 6, 1))
         self.assertEqual(
@@ -102,7 +102,7 @@ class Checking(Isolated):
         self.assertEqual(
             (self.dir / "机器码.txt").read_text("utf-8"), lic.M_NO + A + "\n"
         )
-        self.assertFalse((self.dir / "license_state.json").exists())
+        self.assertFalse((self.dir / "last_seen.json").exists())
 
     def test_a_changed_or_foreign_certificate_is_invalid_and_remembers_nothing(
         self,
@@ -121,7 +121,7 @@ class Checking(Isolated):
         del d["signature"]
         self.put(d)
         self.assertEqual(self.chk()[1], lic.M_BAD)
-        self.assertFalse((self.dir / "license_state.json").exists())
+        self.assertFalse((self.dir / "last_seen.json").exists())
 
     def test_the_serial_must_be_text_or_empty(self):
         self.put(issue(self.key, serial=None))

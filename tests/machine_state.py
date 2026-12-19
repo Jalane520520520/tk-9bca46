@@ -16,6 +16,8 @@ import sys
 import types
 from pathlib import Path
 
+from spm_report import clock_floor
+
 REG_PATH = r"software\spmreport"
 SHELL_FOLDERS = r"user shell folders"  # where Windows keeps the person's Documents and Desktop
 
@@ -99,6 +101,11 @@ def use_own_state(monkeypatch, folder: Path) -> None:
         own.mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv(name, str(own))
     monkeypatch.setitem(sys.modules, "winreg", registry_of_one_test())
+    # The machine's own clock-change log and file dates are not a test's: a test that wants either says so.
+    monkeypatch.setattr(
+        clock_floor, "read_clock_log", lambda: clock_floor.ClockLog([], [])
+    )
+    monkeypatch.setattr(clock_floor, "watched_folders", lambda: [])
     home = (
         folder / "home"
     )  # Path.home(): Documents, the report folder, the Desktop

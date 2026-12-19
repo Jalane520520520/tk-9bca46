@@ -144,8 +144,9 @@ class HandlerBase(BaseHTTPRequestHandler):
 
     def _fault(self, error):
         route = f"{self.command} {urllib.parse.urlparse(self.path).path}"
+        number = ""
         try:
-            faultlog.log_fault(
+            number = faultlog.log_fault(
                 self.log_folder or faultlog.profile_dir(), route, error
             )
         except Exception:  # noqa: BLE001, S110
@@ -153,21 +154,22 @@ class HandlerBase(BaseHTTPRequestHandler):
         if self.has_reply_started:
             return  # the reply has begun; a second one would only corrupt it
         self._drop_queued_headers()
+        text = FAULT_MESSAGE + (f"（编号 {number}）" if number else "")
         try:
             if self._replies_in_json():
                 return self._json(
                     {
                         "ok": False,
-                        "text": FAULT_MESSAGE,
+                        "text": text,
                         "warn": True,
                         "total": 0,
                         "per": {},
-                        "html": f"<div class=hint>{html.escape(FAULT_MESSAGE)}</div>",
+                        "html": f"<div class=hint>{html.escape(text)}</div>",
                     }
                 )
             return self._send(
                 page(
-                    f"<div class='wrap acc'><h2>程序出错</h2><div class=err>{html.escape(FAULT_MESSAGE)}</div>"
+                    f"<div class='wrap acc'><h2>程序出错</h2><div class=err>{html.escape(text)}</div>"
                     "<p><a href=/>返回</a></p></div>"
                 ),
                 500,

@@ -299,13 +299,13 @@ class LastSeenState(Isolated):
         self.assertEqual(
             lic._state_paths(self.folder),
             [
-                self.folder / "license_state.json",
-                self.pd / "SPMReport" / "license_state.json",
+                self.folder / "last_seen.json",
+                self.pd / "SPMReport" / "last_seen.json",
             ],
         )
         os.environ.pop("ProgramData")
         self.assertEqual(
-            lic._state_paths(self.folder), [self.folder / "license_state.json"]
+            lic._state_paths(self.folder), [self.folder / "last_seen.json"]
         )
 
     def test_the_check_value_depends_on_machine_and_date(self):
@@ -323,7 +323,7 @@ class LastSeenState(Isolated):
             lic.read_last_seen(self.folder, A, None),
             datetime.date.fromisoformat("2026-03-04"),
         )
-        (self.folder / "license_state.json").unlink()
+        (self.folder / "last_seen.json").unlink()
         self.assertEqual(
             lic.read_last_seen(self.folder, A, None),
             datetime.date.fromisoformat("2026-03-04"),
@@ -339,9 +339,9 @@ class LastSeenState(Isolated):
         lic.write_last_seen(
             self.folder, A, datetime.date.fromisoformat("2026-03-04")
         )
-        pd_file = self.pd / "SPMReport" / "license_state.json"
+        pd_file = self.pd / "SPMReport" / "last_seen.json"
         pd_file.write_text(
-            json.dumps({"last_seen": "2026-09-09", "mac": "forged"}), "utf-8"
+            json.dumps({"last_seen": "2026-09-09", "seal": "forged"}), "utf-8"
         )
         self.assertEqual(
             lic.read_last_seen(self.folder, A, None),
@@ -351,7 +351,7 @@ class LastSeenState(Isolated):
             json.dumps(
                 {
                     "last_seen": "2026-05-05",
-                    "mac": seal(lic.LAST_SEEN, A, "2026-05-05"),
+                    "seal": seal(lic.LAST_SEEN, A, "2026-05-05"),
                 }
             ),
             "utf-8",
@@ -360,7 +360,7 @@ class LastSeenState(Isolated):
             lic.read_last_seen(self.folder, A, None),
             datetime.date.fromisoformat("2026-05-05"),
         )
-        (self.folder / "license_state.json").write_text("garbage", "utf-8")
+        (self.folder / "last_seen.json").write_text("garbage", "utf-8")
         pd_file.write_text("{}", "utf-8")
         self.assertIsNone(lic.read_last_seen(self.folder, A, None))
 
@@ -372,15 +372,15 @@ class LastSeenState(Isolated):
             A,
             datetime.date.fromisoformat("2026-01-01"),
         )
-        self.assertTrue((self.pd / "SPMReport" / "license_state.json").exists())
+        self.assertTrue((self.pd / "SPMReport" / "last_seen.json").exists())
         body = json.loads(
-            (self.pd / "SPMReport" / "license_state.json").read_text("utf-8")
+            (self.pd / "SPMReport" / "last_seen.json").read_text("utf-8")
         )
         self.assertEqual(
             body,
             {
                 "last_seen": "2026-01-01",
-                "mac": seal(lic.LAST_SEEN, A, "2026-01-01"),
+                "seal": seal(lic.LAST_SEEN, A, "2026-01-01"),
             },
         )
 
@@ -466,7 +466,7 @@ class LastSeenState(Isolated):
         body = json.dumps(
             {
                 "last_seen": "2026-12-12",
-                "mac": seal(lic.LAST_SEEN, A, "2026-12-12"),
+                "seal": seal(lic.LAST_SEEN, A, "2026-12-12"),
             }
         )
         reg = self.fake_reg(body)
@@ -491,7 +491,7 @@ class LastSeenState(Isolated):
                 json.dumps(
                     {
                         "last_seen": "2026-01-01",
-                        "mac": seal(lic.LAST_SEEN, A, "2026-01-01"),
+                        "seal": seal(lic.LAST_SEEN, A, "2026-01-01"),
                     }
                 ),
             ),

@@ -9,11 +9,14 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, Optional, Tuple
 
+from spm_report import clock_floor
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 from spm_report.pc_identity import M_UNREADABLE, PcCodeUnreadable, machine_code
 from spm_report.sealed import (
+    OLD_SEAL_FIELD,
     Slot,
+    delete_all,
     read_texts,
     save_everywhere,
     sealed_text,
@@ -22,14 +25,18 @@ from spm_report.sealed import (
 
 LICENSE_NAME = "license.lic"
 CODE_NAME = "机器码.txt"
-STATE_NAME = "license_state.json"
+STATE_NAME = "last_seen.json"
+OLD_STATE_NAME = (
+    "license_state.json"  # versions before 12-19; read once, then moved
+)
 PUBLIC_KEY_B64 = "cEOPnXLXPwZn44+/rUA4MVAK/27FrBn5QotEYdvJtdw="
 
 M_NO = "未找到安装证书。请将以下机器码发送给供应商："
 M_BAD = "安装证书无效（文件已被修改），请联系供应商"
 M_OTHER = "该证书与本机不匹配，请联系供应商"
-# The label "spmstate|" is kept: it is part of every date already saved on client PCs
-LAST_SEEN = Slot("spmstate|", "last_seen")
+M_CLOCK_BACK = "电脑的日期被调早了（系统记录显示已到过 {seen}），请把日期改回正确日期后重新打开软件"
+LAST_SEEN = Slot("spm-last-seen|", "last_seen")
+OLD_LAST_SEEN = Slot("spmstate|", "last_seen", OLD_SEAL_FIELD)
 # A saved "latest date seen" more than this past the certificate's end date is a wrong clock, not a real expiry
 MAX_PAST_END = datetime.timedelta(days=366)
 
@@ -63,11 +70,11 @@ def _verify(
         return False
 
 
-def _state_paths(folder: Path):
-    paths = [folder / STATE_NAME]
+def _state_paths(folder: Path, name: str = STATE_NAME) -> list[Path]:
+    paths = [folder / name]
     program_data = os.environ.get("ProgramData")
     if program_data:
-        paths.append(Path(program_data) / "SPMReport" / STATE_NAME)
+        paths.append(Path(program_data) / "SPMReport" / name)
     return paths
 
 
@@ -125,25 +132,49 @@ def _state_limit(end: Optional[datetime.date]) -> Optional[datetime.date]:
         return datetime.date.max
 
 
+def _saved_dates(
+    folder: Path, machine: str, old_kind: bool
+) -> list[datetime.date]:
+    """Every date a copy of this kind holds that is sealed for this PC (the registry copy is read as both kinds:
+    it keeps its name, only what is inside changed)."""
+    slot = OLD_LAST_SEEN if old_kind else LAST_SEEN
+    texts = read_texts(
+        _state_paths(folder, OLD_STATE_NAME if old_kind else STATE_NAME)
+    )
+    registry = _reg_read()
+    if registry:
+        texts.append(registry)
+    dates = []
+    for text in texts:
+        try:
+            dates.append(
+                datetime.date.fromisoformat(unseal(text, slot, machine))
+            )
+        except (ValueError, TypeError):  # NotSealed is a ValueError
+            continue
+    return dates
+
+
 def read_last_seen(
     folder: Path, machine: str, limit: Optional[datetime.date]
 ) -> Optional[datetime.date]:
     """The latest date any saved copy holds. A copy that is not sealed for this PC, or holds a date past
-    `limit` (a wrong clock, see MAX_PAST_END), does not count. `limit=None` means no end date to bound by."""
-    texts = read_texts(_state_paths(folder))
-    registry = _reg_read()
-    if registry:
-        texts.append(registry)
-    latest = None
-    for text in texts:
-        try:
-            seen = datetime.date.fromisoformat(unseal(text, LAST_SEEN, machine))
-        except (ValueError, TypeError):  # NotSealed is a ValueError
-            continue
-        if limit is not None and seen > limit:
-            continue
-        latest = seen if latest is None else max(latest, seen)
-    return latest
+    `limit` (a wrong clock, see MAX_PAST_END), does not count. `limit=None` means no end date to bound by.
+    Copies of the old kind count until they are moved (move_old_last_seen)."""
+    dates = _saved_dates(folder, machine, False) + _saved_dates(
+        folder, machine, True
+    )
+    return max((d for d in dates if limit is None or d <= limit), default=None)
+
+
+def move_old_last_seen(folder: Path, machine: str) -> None:
+    """The one-time move: the latest date of the old kind is written again in the new kind (files and registry),
+    and the old files are deleted."""
+    old = _saved_dates(folder, machine, True)
+    if not old:
+        return
+    write_last_seen(folder, machine, max(old))
+    delete_all(_state_paths(folder, OLD_STATE_NAME))
 
 
 def write_last_seen(
@@ -184,6 +215,7 @@ def check(  # noqa: PLR0913
         machine = machine or machine_code()
     except PcCodeUnreadable:
         return False, M_UNREADABLE
+    move_old_last_seen(folder, machine)
     path = folder / LICENSE_NAME
     if not path.exists():
         msg = M_NO + machine
@@ -228,9 +260,15 @@ def _judge(  # noqa: PLR0913
         )
     limit = _state_limit(end)
     last = read_last_seen(folder, machine, limit)
-    seen = max(today, last) if last else today
-    # a far-off date is not saved: it would expire the certificate for good
-    save_as = seen if limit is None or seen <= limit else None
+    proven = clock_floor.known_floor(limit)
+    # the PC is at least as late as anything it remembers or proves; a small difference is Windows' time sync
+    if proven and proven - today <= clock_floor.TOLERANCE:
+        proven = None
+    seen = max(d for d in (today, last, proven) if d)
+    # a far-off date is not saved: it would expire the certificate for good; a permanent one needs no date
+    save_as = seen if limit is not None and seen <= limit else None
+    if end is not None and seen > end and today <= end:
+        return Verdict(False, M_CLOCK_BACK.format(seen=seen), data, save_as)
     if end is not None and seen > end:
         return Verdict(
             False,

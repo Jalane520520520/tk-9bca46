@@ -114,7 +114,7 @@ class ClockTest(unittest.TestCase):
         )  # real start after the end date: saved in every copy
         body = {
             "last_seen": "2099-01-01",
-            "mac": seal(lic.LAST_SEEN, A, "2099-01-01"),
+            "seal": seal(lic.LAST_SEEN, A, "2099-01-01"),
         }
         (self.dir / lic.STATE_NAME).write_text(
             json.dumps(body), "utf-8"
@@ -123,7 +123,7 @@ class ClockTest(unittest.TestCase):
             D(2026, 1, 1)
         )  # the wrong date is ignored, the good copy still blocks the rewind
         self.assertFalse(ok)
-        self.assertIn("已过期", why)
+        self.assertIn("调早", why)
 
     # ---- protection that must still hold ----
 
@@ -143,7 +143,7 @@ class ClockTest(unittest.TestCase):
         for back in (D(2026, 1, 1), D(2025, 6, 1), D(2026, 1, 4)):
             ok, why = self.chk(back)
             self.assertFalse(ok, back)
-            self.assertIn("已过期", why)
+            self.assertIn("已过期" if back > D(2026, 1, 2) else "调早", why)
 
     def test_clock_back_is_still_refused_up_to_a_year_after_the_end_date(self):
         self.put(issue(self.key, "测试", A, expires="2026-01-02"))
@@ -151,7 +151,7 @@ class ClockTest(unittest.TestCase):
         self.assertFalse(self.chk(late)[0])
         ok, why = self.chk(D(2026, 1, 1))
         self.assertFalse(ok)
-        self.assertIn("已过期", why)
+        self.assertIn("调早", why)
 
     def test_a_certificate_for_another_pc_is_still_refused_with_a_stuck_state(
         self,
@@ -176,13 +176,13 @@ class ClockTest(unittest.TestCase):
         self.put(issue(self.key, "测试", A, expires="2026-01-02"))
         self.assertFalse(self.chk(D(2026, 1, 5))[0])
         (self.dir / lic.STATE_NAME).write_text(
-            json.dumps({"last_seen": "2020-01-01", "mac": "0" * 64}), "utf-8"
+            json.dumps({"last_seen": "2020-01-01", "seal": "0" * 64}), "utf-8"
         )
         ok, why = self.chk(
             D(2026, 1, 1)
         )  # the copy under ProgramData still holds 2026-01-05
         self.assertFalse(ok)
-        self.assertIn("已过期", why)
+        self.assertIn("调早", why)
 
     def test_end_date_at_the_end_of_the_calendar_does_not_crash(self):
         self.put(issue(self.key, "测试", A, expires="9999-12-31"))
@@ -206,11 +206,10 @@ class ClockTest(unittest.TestCase):
     def test_known_trade_first_start_over_a_year_after_the_end_date_leaves_no_evidence(
         self,
     ):
-        # OWNER DECISION PENDING (review 12-19, spec finding 4): this is wider than "a fresh install". It holds for
-        # ANY PC whose last saved date is before the end date and whose first start after the end date comes more than
-        # a year late (a PC nobody started for a year after the certificate ended). That start is refused but not saved
-        # (it cannot be told from a wrong clock), so turning the clock back works. Saving the end date instead would
-        # refuse a valid certificate for good after one start with a clock set years ahead.
+        # Decided 2026-12-19 (ticket 59): a date more than a year past the end date is not believed, wherever it
+        # comes from (saved date, event log, file dates). Believing it would refuse a valid certificate for good
+        # after one start with a clock set years ahead. So a PC nobody started for over a year after the end date
+        # can still turn the clock back once; the clock-change log (tests/test_clock_floor.py) is what closes most of that.
         self.put(issue(self.key, "测试", A, expires="2026-01-02"))
         self.assertTrue(self.chk(D(2026, 1, 1))[0])
         ok, why = self.chk(D(2028, 1, 5))
@@ -226,8 +225,8 @@ class ClockTest(unittest.TestCase):
         ok, why = self.chk(D(2026, 6, 1))
         self.assertFalse(ok)
         self.assertIn(
-            "已过期", why
-        )  # a renewed certificate fixes it (test above)
+            "调早", why
+        )  # the clock is before the end date but after a saved later date: set back, not expired
 
 
 if __name__ == "__main__":

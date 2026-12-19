@@ -16,8 +16,10 @@ from typing import NamedTuple, Optional
 
 from spm_report.config import ROOT
 from spm_report.sealed import (
+    OLD_SEAL_FIELD,
     NotSealed,
     Slot,
+    delete_all,
     read_texts,
     save_everywhere,
     sealed_text,
@@ -25,9 +27,11 @@ from spm_report.sealed import (
 )
 
 M_UNREADABLE = "无法读取本机信息，请重新打开软件，仍不行请联系供应商"
-SAVED_UUID_NAME = "machine_id.json"  # kept: it is already on client PCs, a new name would lose what they saved
-# The label "spmid|" is kept for the same reason: it is part of every seal already saved
-SAVED_UUID = Slot("spmid|", "uuid")
+SAVED_UUID_NAME = "pc_hardware_uuid.json"
+SAVED_UUID = Slot("spm-hardware-uuid|", "uuid")
+# What versions before 12-19 wrote on client PCs. Read once on the first start after the update, then moved.
+OLD_SAVED_UUID_NAME = "machine_id.json"
+OLD_SAVED_UUID = Slot("spmid|", "uuid", OLD_SEAL_FIELD)
 UUID_SHAPE = r"[0-9A-Fa-f-]{32,36}"
 SAVED_UUID_SHAPE = r"[0-9a-f-]{32,36}"  # what is saved is already lower case
 
@@ -48,26 +52,38 @@ def _fmt(h: str, groups: int = 4) -> str:
     return "-".join(h[i * 4 : i * 4 + 4] for i in range(groups)).upper()
 
 
-def _saved_uuid_paths() -> list[Path]:
-    paths = [Path(ROOT) / SAVED_UUID_NAME]
+def _saved_uuid_paths(name: str = SAVED_UUID_NAME) -> list[Path]:
+    paths = [Path(ROOT) / name]
     program_data = os.environ.get("ProgramData")
     if program_data:
-        paths.append(Path(program_data) / "SPMReport" / SAVED_UUID_NAME)
+        paths.append(Path(program_data) / "SPMReport" / name)
     return paths
+
+
+def _valid_uuid(text: str, slot: Slot, guid: str) -> Optional[str]:
+    try:
+        hardware_uuid = unseal(text, slot, guid)
+    except NotSealed:
+        return None
+    if isinstance(hardware_uuid, str) and re.fullmatch(
+        SAVED_UUID_SHAPE, hardware_uuid
+    ):
+        return hardware_uuid
+    return None
 
 
 def recall_hardware_uuid(guid: str) -> Optional[str]:
     """The hardware UUID read earlier on this PC. Counts only if it is sealed with this PC's MachineGuid,
-    so a copy from another PC or a hand-edited file is ignored."""
-    for text in read_texts(_saved_uuid_paths()):
-        try:
-            hardware_uuid = unseal(text, SAVED_UUID, guid)
-        except NotSealed:
-            continue
-        if isinstance(hardware_uuid, str) and re.fullmatch(
-            SAVED_UUID_SHAPE, hardware_uuid
-        ):
-            return hardware_uuid
+    so a copy from another PC or a hand-edited file is ignored. The files of the old kind count too until
+    they are moved (move_old_saved_uuid)."""
+    for name, slot in (
+        (SAVED_UUID_NAME, SAVED_UUID),
+        (OLD_SAVED_UUID_NAME, OLD_SAVED_UUID),
+    ):
+        for text in read_texts(_saved_uuid_paths(name)):
+            hardware_uuid = _valid_uuid(text, slot, guid)
+            if hardware_uuid:
+                return hardware_uuid
     return None
 
 
@@ -78,6 +94,21 @@ def remember_hardware_uuid(guid: str, hardware_uuid: str) -> None:
         _saved_uuid_paths(),
         sealed_text(SAVED_UUID, guid, hardware_uuid),
     )
+
+
+def move_old_saved_uuid(guid: str) -> None:
+    """The one-time move: files of the old kind are written again under the new name, then deleted.
+    Files that do not unseal for this PC are left alone."""
+    old_paths = _saved_uuid_paths(OLD_SAVED_UUID_NAME)
+    for text in read_texts(old_paths):
+        hardware_uuid = _valid_uuid(text, OLD_SAVED_UUID, guid)
+        if hardware_uuid:
+            save_everywhere(
+                _saved_uuid_paths(),
+                sealed_text(SAVED_UUID, guid, hardware_uuid),
+            )
+            delete_all(old_paths)
+            return
 
 
 def _windows_guid() -> str:
@@ -182,6 +213,8 @@ def machine_code() -> str:
         if not identity.raw:
             _UNREADABLE = True
         else:
+            if identity.guid:
+                move_old_saved_uuid(identity.guid)
             if identity.guid and identity.live_uuid:
                 remember_hardware_uuid(identity.guid, identity.live_uuid)
             _CODE = _fmt(

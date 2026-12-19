@@ -38,8 +38,8 @@ def expected_code(raw: str) -> str:
     ).upper()
 
 
-def fake_winreg(guid):
-    store = {}
+def fake_winreg(guid, store=None):
+    store = {} if store is None else store
     m = types.SimpleNamespace(
         HKEY_LOCAL_MACHINE="HKLM",
         HKEY_CURRENT_USER="HKCU",
@@ -92,13 +92,16 @@ class Pc:
         self.guid = guid
         self.folder = Path(folder or tempfile.mkdtemp())
         self.program_data = program_data or tempfile.mkdtemp()
+        self.registry = {}  # HKCU\\Software\\SPMReport as it stands between starts
 
     @contextmanager
     def run(self, ps):
         identity.forget_machine_code()
         with (
             mock.patch.object(identity.sys, "platform", "win32"),
-            mock.patch.dict(sys.modules, {"winreg": fake_winreg(self.guid)}),
+            mock.patch.dict(
+                sys.modules, {"winreg": fake_winreg(self.guid, self.registry)}
+            ),
             mock.patch.object(identity.subprocess, "run", powershell(ps)),
             mock.patch.object(identity, "ROOT", self.folder),
             mock.patch.dict(os.environ, {"ProgramData": self.program_data}),
@@ -199,13 +202,13 @@ class MachineCodeStableTest(unittest.TestCase):
         )  # B has no saved value of its own; the attacker writes one that says "A's uuid"
         for root in (pc_b.folder, Path(pc_b.program_data) / "SPMReport"):
             root.mkdir(parents=True, exist_ok=True)
-            (root / "machine_id.json").write_text(
-                json.dumps({"uuid": UUID_A, "mac": "0" * 64}), "utf-8"
+            (root / "pc_hardware_uuid.json").write_text(
+                json.dumps({"uuid": UUID_A, "seal": "0" * 64}), "utf-8"
             )
         self.assertNotEqual(pc_b.code("timeout"), code_a)
         # and on A itself an edited value is not used: the code falls back to the guid-only form, not the edited one
         for root in (pc_a.folder, Path(pc_a.program_data) / "SPMReport"):
-            p = root / "machine_id.json"
+            p = root / "pc_hardware_uuid.json"
             if p.exists():
                 d = json.loads(p.read_text("utf-8"))
                 d["uuid"] = UUID_B
@@ -270,9 +273,9 @@ class MachineCodeStableTest(unittest.TestCase):
         self.assertEqual(pc.code("timeout"), expected_code(GUID_A))
 
     def test_known_limit_unreadable_machine_guid_changes_the_code(self):
-        # OWNER DECISION PENDING (review 12-19, spec finding 3): the saved UUID is sealed with the MachineGuid, so
-        # when the registry read fails but PowerShell answers, the code is the hardware-only form, not the issued one.
-        # Refusing instead would lock out a PC that was issued that hardware-only code, so nothing was changed.
+        # Decided 2026-12-19 (ticket 59 item 2): kept as it is. The saved UUID is sealed with the MachineGuid, so when
+        # the registry read fails but PowerShell answers, the code is the hardware-only form, not the issued one.
+        # Refusing instead would lock out a PC that was issued that hardware-only code.
         healthy = Pc(GUID_A).code(UUID_A)
         broken = Pc(None).code(UUID_A)
         self.assertEqual(broken, expected_code(UUID_A))

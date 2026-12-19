@@ -7,6 +7,9 @@ users.json
 ui_settings.json
 report_db.json
 machine_id.json
+pc_hardware_uuid.json
+license_state.json
+last_seen.json
 运行端口.txt
 quick_reports.json
 last_selection.json
