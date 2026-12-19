@@ -8,7 +8,7 @@ import os
 from spm_report import output, quick, ui_settings, web
 from spm_report.sources.sql import DbError
 from spm_report.web_dbchoice import (
-    choose_db,
+    choose_operators_db,
     operator_db,
 )
 from spm_report.web_form import (
@@ -48,7 +48,10 @@ class PostReportMixin(HandlerBase):
                     "text": f"无法读取设备列表：{e}",
                 }
             )
-        choose_db(user, db)
+        if (
+            "peek" not in f
+        ):  # the page only looked at this Database; 选定 chooses it
+            choose_operators_db(user, db)
         out = {"devices": devices, "items": items}
         if user[1] == "admin":
             ui = ui_settings.load()
@@ -70,7 +73,7 @@ class PostReportMixin(HandlerBase):
             else web.preview_data(f, trial=web._is_trial(user))
         )
         if u.path == "/preview":
-            choose_db(user, f.get("db", [""])[0])
+            choose_operators_db(user, f.get("db", [""])[0])
             quick.remember(user[0], f)
             if user[1] == "admin" and "title" in f:
                 save_admin_settings(f)
@@ -82,7 +85,7 @@ class PostReportMixin(HandlerBase):
         return
 
     def _post_generate(self, f, user):
-        choose_db(user, f.get("db", [""])[0])
+        choose_operators_db(user, f.get("db", [""])[0])
         got, problem = make_report(user, f)
         if got is None:
             return self._send(web.main_page(user, problem, form=f))
@@ -125,15 +128,15 @@ class PostReportMixin(HandlerBase):
         card = cards[int(i)]
         cf = quick.card_form(card)
         if user[1] != "admin":
-            db, why = operator_db()
-            if not db:
+            chosen = operator_db()
+            if not chosen.name:
                 return self._json(
                     {
                         "ok": False,
-                        "text": f"「{card['name']}」未打印：{why}",
+                        "text": f"「{card['name']}」未打印：{chosen.problem}",
                     }
                 )
-            cf["db"] = [db]
+            cf["db"] = [chosen.name]
         db = cf["db"][0] if cf["db"] else ""
         here = (
             {m.no for m in web.STATE["source"].list_machines(db)}
@@ -197,7 +200,7 @@ class PostReportMixin(HandlerBase):
         )
 
     def _post_print(self, f, user):
-        choose_db(user, f.get("db", [""])[0])
+        choose_operators_db(user, f.get("db", [""])[0])
         pf = {k: v for k, v in f.items() if k not in ("fmt", "fname", "outdir")}
         pf["fmt"] = ["pdf"]
         got, problem = make_report(user, pf)

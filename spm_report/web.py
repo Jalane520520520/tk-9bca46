@@ -94,7 +94,7 @@ from spm_report.web_dbchoice import (  # noqa: V104
     _db_section,  # noqa: F401, V104
     _echoes_group,  # noqa: F401, V104
     _has_machine,  # noqa: F401, V104
-    choose_db,  # noqa: F401, V104
+    choose_operators_db,  # noqa: F401, V104
     has_data,  # noqa: F401, V104
     measurement_catalog,  # noqa: F401, V104
     measurement_items,  # noqa: F401, V104

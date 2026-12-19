@@ -211,3 +211,46 @@ class OperatorDbTest(LiveApp):
         page = self.req("GET", "/", who="admin").text
         self.assertIn(f"<option value='{SECOND}' selected>", page)
         self.assertIn(f"<option value='{DATABASE}'>", page)
+
+    # --- what the admin's page opens on, and what only looks does not choose ---
+
+    def test_the_admin_page_opens_on_the_database_the_admin_chose_last(self):
+        self.req("POST", "/preview", self.form(DATABASE), "admin")
+        self.admin_picks(
+            SECOND
+        )  # 选定, without a preview: the last form still says DATABASE
+        page = self.req("GET", "/", who="admin").text
+        self.assertIn(f"<option value='{SECOND}' selected>", page)
+        self.assertIn(RENAMED, page)
+        self.assertNotIn("D-00001", page)
+
+    def test_looking_at_another_database_does_not_choose_it_for_operators(self):
+        self.admin_picks(DATABASE)
+        self.req("POST", "/devices", {"db": SECOND, "peek": "1"}, "admin")
+        page = self.req("GET", "/", who="op").text
+        self.assertIn(f"name=db value='{DATABASE}'", page)
+
+    def test_the_dropdown_only_looks_and_the_button_chooses(self):
+        script = self.req("GET", "/", who="admin").text
+        self.assertIn(
+            "dbsel.addEventListener('change', function () { loadDevices(false)",
+            script,
+        )
+        self.assertIn(
+            "dbgo.addEventListener('click', function () { loadDevices(true)",
+            script,
+        )
+
+    def test_the_operators_database_says_why_it_is_none(self):
+        from spm_report.web_dbchoice import operator_db
+
+        got = operator_db()
+        self.assertEqual(got.name, "")
+        self.assertIn("管理员还没有选定数据库", got.problem)
+        self.admin_picks(SECOND)
+        got = operator_db()
+        self.assertEqual((got.name, got.problem), (SECOND, ""))
+        self.src.names = [DATABASE]
+        got = operator_db()
+        self.assertEqual(got.name, "")
+        self.assertIn(f"数据库「{SECOND}」不存在", got.problem)
