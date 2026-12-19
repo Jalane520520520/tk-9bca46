@@ -67,7 +67,10 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
     ):
         doc, _ = self.build(self.one())
         sec = doc.sections[0]
-        cm = lambda v: round(v / 360000, 2)
+
+        def cm(v):
+            return round(v / 360000, 2)
+
         self.assertEqual(
             (cm(sec.page_width), cm(sec.page_height)), (21.0, 29.7)
         )

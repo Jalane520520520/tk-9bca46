@@ -7,7 +7,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import web
 from spm_report.model import Machine
-from tests.web_support import F, Web, png
+from tests.web_support import F, Web, png, save_admin_limits
 
 
 class AdminPage(Web):
@@ -390,6 +390,7 @@ class SmallHelpers(Web):
     def test_the_page_estimate_uses_the_report_settings_and_the_chosen_limits(
         self,
     ):
+        save_admin_limits()
         seen = []
         with mock.patch.object(
             web,

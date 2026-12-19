@@ -159,7 +159,9 @@ DB_TESTED = {}
 
 
 def _db_values(f, keep_password: str = "") -> dict:
-    one = lambda k: f.get(k, [""])[0].strip()
+    def one(k):
+        return f.get(k, [""])[0].strip()
+
     mode = "远端" if one("mode") == "远端" else "本机"
     host = one("host")
     return {

@@ -58,6 +58,21 @@ def _odbc_value(v: str) -> str:
     return v
 
 
+def connection_string(s: Settings, database: str, driver: str) -> str:
+    """What the ODBC driver is given; ; { } and edge spaces in a login are braced."""
+    parts = [
+        f"DRIVER={{{driver}}}",
+        f"SERVER={s.server}",
+        f"DATABASE={database}",
+        "ApplicationIntent=ReadOnly",
+    ]
+    sql_login = [f"UID={_odbc_value(s.user)}", f"PWD={_odbc_value(s.password)}"]
+    parts += sql_login if s.auth == "sql" else ["Trusted_Connection=yes"]
+    if driver.startswith("ODBC Driver 18"):
+        parts.append("TrustServerCertificate=yes")
+    return ";".join(parts)
+
+
 class SqlSource:
     is_mock = False
 
@@ -79,23 +94,12 @@ class SqlSource:
 
         s = self.settings
         driver = _pick_driver(pyodbc) if s.driver in ("", "auto") else s.driver
-        parts = [
-            f"DRIVER={{{driver}}}",
-            f"SERVER={s.server}",
-            f"DATABASE={database}",
-            "ApplicationIntent=ReadOnly",
-        ]
-        if s.auth == "sql":
-            parts += [
-                f"UID={_odbc_value(s.user)}",
-                f"PWD={_odbc_value(s.password)}",
-            ]
-        else:
-            parts.append("Trusted_Connection=yes")
-        if driver.startswith("ODBC Driver 18"):
-            parts.append("TrustServerCertificate=yes")
         try:
-            conn = pyodbc.connect(";".join(parts), autocommit=True, timeout=10)
+            conn = pyodbc.connect(
+                connection_string(s, database, driver),
+                autocommit=True,
+                timeout=10,
+            )
         except Exception as e:  # noqa: BLE001
             remote = (
                 s.mode == "远端"

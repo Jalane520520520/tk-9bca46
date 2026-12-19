@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import urllib.parse
+from typing import Optional
 
 from spm_report import ui_settings, web
 from spm_report.render_report import (
@@ -42,17 +43,30 @@ def choose_db(user, db):
         ui_settings.set_report_db(db)
 
 
-def _has_machine(src, no: str, database: str = "") -> bool:
-    if not no or any(ch in no for ch in '/\\:*?"<>|') or ".." in no:
-        return False
+def machine_db(src, no: str, database: str = "") -> Optional[str]:
+    """设备在哪个库：先问页面上的库，没有再问其余各库；读不了的库跳过。找不到是 None。"""
+    # A real machine number may hold / : and the like (P-1/2, P-22): picture files are
+    # named by render_word._safe, so only "is it a machine in the database" decides.
+    if not no:
+        return None
     first = [database] if database else []
     for db in first + [d for d in src.list_databases() if d not in first]:
         try:
             if no in {m.no for m in src.list_machines(db)}:
-                return True
+                return db
         except DbError:
             continue
-    return False
+    return None
+
+
+def _has_machine(src, no: str, database: str = "") -> bool:
+    return machine_db(src, no, database) is not None
+
+
+def picture_of(src, folder, no: str, database: str = ""):  # noqa: PLR0913
+    """设备的测点图：在设备所在的库里找（上传时存在那里）；页面没带库也一样。"""
+    found = machine_db(src, no, database)
+    return find_picture(folder, no, found) if found is not None else None
 
 
 SHOWABLE = (".png", ".jpg", ".jpeg", ".bmp", ".gif")

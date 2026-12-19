@@ -38,14 +38,39 @@ def _git(*args, data=None, cwd=None):
 
 
 def repo_top():
-    out = _git("rev-parse", "--show-toplevel", cwd=SCRIPT_DIR)
-    out = out.decode().strip()
+    # In a linked worktree git hands the hook GIT_DIR, and with GIT_DIR set
+    # --show-toplevel answers the current folder. Find the top from this file's folder.
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("GIT_DIR", "GIT_WORK_TREE")
+    }
+    r = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        env=env,
+        cwd=SCRIPT_DIR,
+    )
+    if r.returncode != 0:
+        sys.stderr.write(r.stderr.decode(errors="replace"))
+        raise SystemExit("pre-commit: git rev-parse failed")
+    out = r.stdout.decode().strip()
     return Path(os.path.realpath(out))
 
 
 def project_prefix(top):
+    """Project folder relative to the repo top; "" when it IS the top (GitHub)."""
     project = SCRIPT_DIR.parent.parent
-    return project.relative_to(top).as_posix()
+    rel = project.relative_to(top).as_posix()
+    return "" if rel == "." else rel
+
+
+def in_project(path, prefix):
+    """A repo-top path as a project path; None when it is outside the project."""
+    if not prefix:
+        return path
+    cut = prefix + "/"
+    return path[len(cut) :] if path.startswith(cut) else None
 
 
 def staged_files(top, prefix, tracked=False):
@@ -55,7 +80,7 @@ def staged_files(top, prefix, tracked=False):
     must not depend on the folder the script was started from.
     """
     if tracked:
-        raw = _git("ls-files", "-s", "-z", "--", prefix, cwd=top)
+        raw = _git("ls-files", "-s", "-z", "--", prefix or ".", cwd=top)
         found = []
         for entry in raw.split(b"\0"):
             if not entry:
@@ -75,7 +100,7 @@ def staged_files(top, prefix, tracked=False):
         "--no-ext-diff",
         "--diff-filter=ACMT",
         "--",
-        prefix,
+        prefix or ".",
         cwd=top,
     )
     parts = raw.split(b"\0")

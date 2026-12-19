@@ -10,6 +10,12 @@ from tests.settings_support import PW, tmp
 
 
 class StoredPassword(unittest.TestCase):
+    def setUp(self):
+        # the "dev:" form is what a computer without Windows stores; on Windows it is DPAPI (WindowsPassword below)
+        patcher = patch.object(sys, "platform", "linux")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_a_password_round_trips_on_this_computer_and_is_not_readable_in_the_stored_text(
         self,
     ):

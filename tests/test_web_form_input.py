@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import web
 from spm_report.model import Reading
-from tests.web_support import D, F, Web, vel
+from tests.web_support import D, F, Web, save_admin_limits, vel
 
 
 class Days(unittest.TestCase):
@@ -452,6 +452,7 @@ class Selection(Web):
         )
 
     def test_saved_alarm_values_come_along(self):
+        save_admin_limits()
         th = web.selection(F())[0][4]
         self.assertEqual(
             th("M-1")["速度 RMS"], {"正常": 2.8, "预警": 4.5, "停机": 7.2}

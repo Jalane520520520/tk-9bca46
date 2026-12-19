@@ -37,6 +37,14 @@ def register_font():
     raise RuntimeError("找不到可用的中文字体")
 
 
+def title_fitted(line, font, size):
+    """The layout counts a Latin letter as half a Chinese one, which is true of
+    宋体 only; with another font a title line can be wider, so shrink it."""
+    wide = pdfmetrics.stringWidth(line, font, size)
+    room = rr.TITLE_FIT_W * CM
+    return size if wide <= room else size * room / wide
+
+
 def build_pdf(  # noqa: PLR0913
     devices,
     cfg,
@@ -109,7 +117,7 @@ def build_pdf(  # noqa: PLR0913
                             2.5 + li * rr._line_tw(tsize) / 567,
                             10.5,
                             line,
-                            tsize,
+                            title_fitted(line, font, tsize),
                             center=True,
                         )
                     isize, ilines = rr.info_lines(rr.info_text(machine))

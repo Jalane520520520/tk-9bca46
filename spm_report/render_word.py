@@ -14,6 +14,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor, Twips
 
+from spm_report.atomic import write_atomic
 from spm_report.collect import fmt_time, fmt_value
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
@@ -158,9 +159,15 @@ def picture_folder(folder: Path, db: str) -> Path:
 
 def find_picture(folder: Path, machine_no: str, db: str = "") -> Optional[Path]:
     # 先找本库自己的图；没有就用原来放在图片文件夹里的那张（旧版也读它），所以各库一开始都有今天的图
+    plain = (
+        not any(ch in machine_no for ch in '/\\:*?"<>|')
+        and ".." not in machine_no
+    )
     for where, name in [
         (picture_folder(folder, db), _safe(machine_no)),
-        (folder, machine_no),
+        *(
+            [(folder, machine_no)] if plain else []
+        ),  # the old unencoded name: only a plain file name
     ]:
         for ext in PICTURE_EXTS:
             f = where / f"{name}{ext}"
@@ -194,9 +201,17 @@ def save_picture(  # noqa: PLR0913
     for old_ext in PICTURE_EXTS:
         (where / f"{_safe(machine_no)}{old_ext}").unlink(missing_ok=True)
     out = where / f"{_safe(machine_no)}{ext}"
-    # nosemgrep: state-file-written-in-place
-    out.write_bytes(data)
+    write_atomic(out, data)
     return out
+
+
+def _limits_row(box, cfg: ReportConfig) -> None:
+    """限值那一行（表格第二行）；没有限值时表格只有一行。"""
+    if not cfg.limits:
+        return
+    p = setcell(box.rows[1].cells[0], "", align="left")
+    shade(box.rows[1].cells[0], "F2F2F2")
+    small(p, "振动限值（Vrms）：" + "　".join(cfg.limits), size=9, color=None)
 
 
 def build(  # noqa: PLR0913
@@ -267,7 +282,9 @@ def build(  # noqa: PLR0913
     rt.font.size = Pt(18)
     ea(rt, "黑体")
 
-    box = doc.add_table(rows=2, cols=1)
+    box = doc.add_table(
+        rows=2 if cfg.limits else 1, cols=1
+    )  # 新装没有限值：不印空的一行
     box.style = "Table Grid"
     box.alignment = WD_TABLE_ALIGNMENT.CENTER
     c0 = box.rows[0].cells[0]
@@ -284,10 +301,7 @@ def build(  # noqa: PLR0913
         )
         row_height(box.rows[0], 2600)
     grid(box, [17.4])
-    c1 = box.rows[1].cells[0]
-    shade(c1, "F2F2F2")
-    p = setcell(c1, "", align="left")
-    small(p, "振动限值（Vrms）：" + "　".join(cfg.limits), size=9, color=None)
+    _limits_row(box, cfg)
 
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
 

@@ -65,7 +65,7 @@ def _picture_box(m, cfg, n_limits, db=""):  # noqa: PLR0913
         if h > BOX_H:
             w, h = w * BOX_H / h, BOX_H
     except Exception:  # noqa: BLE001
-        return "<div class=ph style='top:2.33cm'>［测点图无法读取，请重新上传］</div>"
+        return f"<div class=ph style='top:2.33cm'>［测点图 {html.escape(pic.name)} 无法读取，请重新上传］</div>"
     return (
         f"<img src='/picture?m={urllib.parse.quote(m.no)}&db={urllib.parse.quote(db or '')}' style='left:{(17.4 - w) / 2:.3f}cm;"
         f"top:{(BOX_H - h) / 2:.3f}cm;width:{w:.3f}cm;height:{h:.3f}cm'>"

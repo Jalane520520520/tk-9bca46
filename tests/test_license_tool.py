@@ -229,3 +229,67 @@ class DateForms(unittest.TestCase):
         self.assertEqual(lt._norm_date("2029-1-5"), "2029-01-05")
         for bad in ("明年", "20291212", "2029-13"):
             self.assertEqual(lt._norm_date(bad), bad)
+
+
+class EdgeDates(unittest.TestCase):
+    """Rank 3.7 / H21: the issuer and the app over boundary dates; a Chinese answer, never a crash."""
+
+    DATES = {
+        "2028-00-00": ("不是真实日期", "无效"),
+        "2028-02-30": ("不是真实日期", "无效"),
+        "0001-01-01": ("已经过了", "已过期"),
+        "9999-12-31": (None, None),
+    }
+
+    def setUp(self):
+        import base64
+
+        from cryptography.hazmat.primitives import serialization as s
+
+        from spm_report import license as lic
+
+        self.lic, self.m, self.d = (
+            lic,
+            "8B50-263B-6811-3347",
+            Path(tempfile.mkdtemp()),
+        )
+        ml.new_key(self.d / "k.pem")
+        self.k = ml.load_key(self.d / "k.pem")
+        self.pub = base64.b64encode(
+            self.k.public_key().public_bytes(s.Encoding.Raw, s.PublicFormat.Raw)
+        ).decode()
+
+    def test_the_issuer(self):
+        env = {
+            "SPM_LICENSE_KEY": str(self.d / "k.pem"),
+            "SPM_ISSUED_DIR": str(self.d / "发证"),
+        }
+        for day, (issuer_says, _) in self.DATES.items():
+            with self.subTest(day), mock.patch.dict(os.environ, env):
+                r = lt.do_issue(
+                    None, "客户", CODE, day, self.d / day, self.d / "led"
+                )
+                if issuer_says is None:
+                    self.assertTrue(r["ok"], r)
+                else:
+                    self.assertFalse(r["ok"])
+                    self.assertIn(issuer_says, r["msg"])
+                    self.assertFalse((self.d / day / "license.lic").exists())
+
+    def test_the_app_importing_and_starting(self):
+        import json
+
+        for day, (_, app_says) in self.DATES.items():
+            with self.subTest(day):
+                w = self.d / ("app-" + day)
+                w.mkdir()
+                f = w / "in.lic"
+                f.write_text(
+                    json.dumps(ml.issue(self.k, "J", self.m, day)), "utf-8"
+                )
+                ok, why = self.lic.import_license(f, w, self.pub, self.m)
+                self.assertEqual(ok, app_says is None, why)
+                (w / "license.lic").write_bytes(f.read_bytes())
+                ok, why = self.lic.check(w, None, self.pub, self.m)
+                self.assertEqual(ok, app_says is None, why)
+                self.assertIn(app_says or "有效", why)

@@ -67,7 +67,6 @@ from spm_report.render_report import (
 )
 from spm_report.render_word import (
     PICTURE_EXTS,  # noqa: F401, V104
-    find_picture,
     save_picture,  # noqa: F401, V104
     upright_picture,
 )
@@ -94,12 +93,13 @@ from spm_report.web_dbchoice import (  # noqa: V104
     SHOWABLE,  # noqa: F401, V104
     _db_section,  # noqa: F401, V104
     _echoes_group,  # noqa: F401, V104
-    _has_machine,
+    _has_machine,  # noqa: F401, V104
     choose_db,  # noqa: F401, V104
     has_data,  # noqa: F401, V104
     measurement_catalog,  # noqa: F401, V104
     measurement_items,  # noqa: F401, V104
     operator_db,
+    picture_of,
     stored_readings,  # noqa: F401, V104
     technique_names,  # noqa: F401, V104
 )
@@ -277,11 +277,11 @@ class Handler(PostLoginMixin, PostReportMixin, PostAdminMixin):
                 if user[1] == "admin"
                 else operator_db()[0]
             )
-            if not (db or user[1] == "admin") or not _has_machine(
-                STATE["source"], no, db
-            ):
-                return self._send(page("没有这张图"), 404)
-            pic = find_picture(load_report().picture_dir, no, db)
+            pic = (
+                picture_of(STATE["source"], load_report().picture_dir, no, db)
+                if db or user[1] == "admin"
+                else None
+            )
             if not pic:
                 return self._send(page("没有这张图"), 404)
             kind = {

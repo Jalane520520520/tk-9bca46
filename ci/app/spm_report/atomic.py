@@ -15,10 +15,8 @@ def write_atomic(
     with _LOCK:  # noqa: PLR1702
         try:
             if isinstance(data, bytes):
-                # nosemgrep: state-file-written-in-place
                 f = open(tmp, "wb")
             else:
-                # nosemgrep: state-file-written-in-place
                 f = open(tmp, "w", encoding=encoding)
             with f:
                 f.write(data)  # pyright: ignore[reportArgumentType]

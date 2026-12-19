@@ -261,10 +261,15 @@ class TableRows(unittest.TestCase):
         )
         self.assertEqual(rows[0][4], "0.02")
 
-    def test_whole_numbers_are_compared_as_printed_too(self):
+    def test_whole_numbers_are_compared_on_two_decimals_not_as_printed(self):
+        # P-12 (ticket 49): 6.6 prints 7 but is under the limit 7, so no alarm
         th = {"HDm": {"预警": 7}}
         rows = rr.table_rows(
             [rd("A", "HDm", 6.6)], ["HDm"], decimals=0, thresholds=th
+        )
+        self.assertEqual(rows[0][4], "7")
+        rows = rr.table_rows(
+            [rd("A", "HDm", 7.0)], ["HDm"], decimals=0, thresholds=th
         )
         self.assertEqual(rows[0][4], "7 " + rr.WARN)
         rows = rr.table_rows(
@@ -330,15 +335,15 @@ class Limits(unittest.TestCase):
             ],
         )
 
-    def test_the_decimals_of_the_values_apply_to_the_limits_too(self):
+    def test_limits_print_with_two_decimals_whatever_the_values_use(self):
         th = {"速度 RMS": {"正常": 1, "预警": 4.5, "停机": 7.25}}
         self.assertEqual(
             rr.limit_lines(th, 2),
             ["速度 RMS（mm/sec）：正常 1.00　预警 4.50　停机 7.25"],
         )
         self.assertEqual(
-            rr.limit_lines(th, 0),
-            ["速度 RMS（mm/sec）：正常 1　预警 5　停机 7"],
+            rr.limit_lines(th, 0),  # limits keep two decimals (Jalane 12-18)
+            ["速度 RMS（mm/sec）：正常 1.00　预警 4.50　停机 7.25"],
         )
 
     def test_a_limit_of_zero_is_written_and_an_empty_one_is_not(self):

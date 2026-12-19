@@ -9,6 +9,8 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, ui_settings, web
 from spm_report.sources import mock as mock_source
+from tests.browser_support import browser_channel
+from tests.test_page_script import NO_CHROME
 
 try:
     from playwright.sync_api import sync_playwright
@@ -39,10 +41,10 @@ class DbSwitchE2E(unittest.TestCase):
         self.addCleanup(self.pw.stop)
         try:
             self.browser = self.pw.chromium.launch(
-                channel="chrome", headless=True
+                channel=browser_channel(), headless=True
             )
         except Exception as e:  # noqa: BLE001
-            self.skipTest(f"没有 Chrome：{e}")
+            self.skipTest(NO_CHROME.format(e))
         self.addCleanup(self.browser.close)
         self.p = self.browser.new_page()
         self.p.set_default_timeout(8000)

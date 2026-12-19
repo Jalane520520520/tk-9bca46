@@ -107,6 +107,13 @@ class PostReportMixin(HandlerBase):
             cards = None
         if not isinstance(cards, list):
             return self._json({"ok": False, "text": "保存失败，请重试"})
+        if len([c for c in cards if quick.clean_card(c)]) > quick.MAX_CARDS:
+            return self._json(  # cutting the list would drop a report and still say ok (S-48)
+                {
+                    "ok": False,
+                    "text": f"常用报告最多 {quick.MAX_CARDS} 个，请先删掉不用的再保存",
+                }
+            )
         return self._json({"ok": True, "cards": quick.save(cards)})
 
     def _post_quick_print(self, f, user):

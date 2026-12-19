@@ -86,7 +86,7 @@ def check_files(files, project_dir, prefix):
     blobs = staged.read_blobs([f.sha for f in files])
 
     def one(f):
-        rel = f.path[len(prefix) + 1 :]
+        rel = staged.in_project(f.path, prefix) or f.path
         code, out, err = run_prettier(project_dir, rel, blobs[f.sha])
         if code != 0:
             return f, rel, first_error_line(err)

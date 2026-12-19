@@ -403,7 +403,6 @@ def import_license(  # noqa: PLR0913
         return False, (
             M_OTHER + "\n这台电脑的机器码：" + machine
         ) if why == M_OTHER_FULL else why
-    tmp = folder / (LICENSE_NAME + ".new")
     try:
         old = target.read_bytes() if target.exists() else None
         if old is not None and old != raw:
@@ -413,15 +412,9 @@ def import_license(  # noqa: PLR0913
                 )
             except Exception:  # noqa: BLE001
                 serial = "未知"
-            # nosemgrep: state-file-written-in-place
-            (folder / f"license_旧_{serial}.lic").write_bytes(old)
-        tmp.write_bytes(raw)
-        os.replace(tmp, target)
+            write_atomic(folder / f"license_旧_{serial}.lic", old)
+        write_atomic(target, raw)
     except OSError:
-        try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
         return (
             False,
             "无法将证书写入安装目录（权限不足）。请手动将证书文件复制到："
@@ -531,8 +524,7 @@ def notify(why: str, folder: Optional[Path] = None) -> bool:
     except Exception as e:  # noqa: BLE001
         text = f"无法打开安装证书窗口：{type(e).__name__}: {e}\n{why}\n"
         try:
-            # nosemgrep: state-file-written-in-place
-            (Path(folder or ROOT) / "弹窗错误.txt").write_text(text, "utf-8")
+            write_atomic(Path(folder or ROOT) / "弹窗错误.txt", text)
         except Exception:  # noqa: BLE001, S110
             pass
         print(text, flush=True)  # noqa: T201

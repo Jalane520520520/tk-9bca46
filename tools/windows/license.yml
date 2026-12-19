@@ -12,12 +12,12 @@ jobs:
       - name: 打包 exe
         shell: pwsh
         run: |
-          python -m pip install -q -r app/requirements.txt pyinstaller
+          python -m pip install -q -r app/requirements.txt
           cd app
           pyinstaller --noconfirm --onedir --console --name SPMReport --collect-submodules spm_report run_web.py | Select-Object -Last 3
           $d = "dist/SPMReport"
-          Copy-Item -Recurse notes,sql $d; New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
-          Copy-Item report.ini,ui_settings.json,settings.example.ini,queries.sql $d
+          New-Item -ItemType Directory -Force "$d/pictures" | Out-Null
+          Copy-Item report.ini,settings.example.ini,queries.sql $d
           Get-ChildItem $d | Format-Table Name,Length
       - name: 三种情况
         shell: pwsh

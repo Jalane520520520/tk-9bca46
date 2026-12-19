@@ -92,13 +92,17 @@ def to_pdf(docx: Path, pdf: Path, timeout: int = 180) -> Tuple[bool, str]:
     return False, "PDF 转换失败：本机未安装 Word 或 WPS，请改选 Word 格式"
 
 
-_PRINTERS = {"at": 0.0, "list": []}
+_PRINTERS: dict = {
+    "at": None,
+    "list": [],
+}  # None: never asked (0.0 looked fresh just after boot, S-52)
 
 
 def printers(max_age: float = 60) -> List[str]:
     if not IS_WIN:
         return []
-    if time.monotonic() - _PRINTERS["at"] < max_age:
+    at = _PRINTERS["at"]
+    if at is not None and time.monotonic() - at < max_age:
         return list(_PRINTERS["list"])
     names: List[str] = []
     try:

@@ -194,11 +194,9 @@ def table_rows(  # noqa: PLR0913
                     value = ABNORMAL
                 else:
                     value = fmt2(r.value, decimals)
-                    try:
-                        shown = float(value)
-                    except ValueError:
-                        shown = r.value
-                    if over_limit(label, shown, thresholds):
+                    # Compare the two-decimal value (0.0299 prints 0.03 and alarms at 0.03), also
+                    # in 整数 mode: the whole number would miss 4.4 over 4.2 and invent 4.5 over 4.6 (P-12).
+                    if over_limit(label, float(fmt2(r.value, 2)), thresholds):
                         value += " " + WARN
                 rows.append(
                     [
@@ -415,7 +413,7 @@ def limit_lines(
         parts = [
             f"{lv} {th[lv]:g}"
             if decimals is None
-            else f"{lv} {fmt2(th[lv], decimals)}"
+            else f"{lv} {fmt2(th[lv], 2)}"  # limits: two decimals in every mode (Jalane 12-18)
             for lv in ("正常", "预警", "停机")
             if th.get(lv) is not None
         ]

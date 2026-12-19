@@ -10,7 +10,8 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from spm_report import auth, web
+from spm_report import auth, state_files, web
+from spm_report.atomic import write_atomic
 
 
 class NoLicense(SystemExit):
@@ -56,8 +57,7 @@ def write_launcher(url, dirs=None):
     for d in dirs if dirs is not None else web.launcher_dirs():
         try:
             f = Path(d) / LAUNCHER_NAME
-            # nosemgrep: state-file-written-in-place
-            f.write_text(content, encoding="utf-8")
+            write_atomic(f, content)
             written.append(f)
         except Exception:  # noqa: BLE001, S112
             continue
@@ -69,6 +69,17 @@ def _print(*args, **kwargs):
     getattr(web, "print", print)(*args, **kwargs)
 
 
+def _page_server():
+    """The page server class. A port that something else is already listening on must be refused, so the
+    caller can take another one: Windows accepts a second listener on the same port when SO_REUSEADDR is
+    set, which the standard server sets (it exists to skip the wait after a restart; Windows has no such wait)."""
+    return type(
+        "PageServer",
+        (web.ThreadingHTTPServer,),
+        {"allow_reuse_address": sys.platform != "win32"},
+    )
+
+
 def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
     from spm_report import license as lic
 
@@ -76,15 +87,18 @@ def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
     _print(why, flush=True)
     if not ok:
         raise NoLicense(why)
+    state_files.forget()
     web.STATE["settings"] = web.load_settings()
     web.STATE["source"] = web.make_source(web.STATE["settings"], source_kind)
     web.STATE["settings"].output_dir.mkdir(parents=True, exist_ok=True)
+    for note in state_files.notices():
+        _print(note, flush=True)
     if auth.needs_setup():
         _print("第一次运行：请在浏览器里给管理员设一个密码", flush=True)
     try:
-        httpd = web.ThreadingHTTPServer(("127.0.0.1", port), web.Handler)
+        httpd = _page_server()(("127.0.0.1", port), web.Handler)
     except OSError:
-        httpd = web.ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
+        httpd = _page_server()(("127.0.0.1", 0), web.Handler)
     port = httpd.server_address[1]
     url = f"http://127.0.0.1:{port}/"
     _print("打开浏览器：" + url, flush=True)

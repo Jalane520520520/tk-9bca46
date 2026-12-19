@@ -106,5 +106,60 @@ class OthersWorkIsNotChecked(HookCase):
         self.assertIn(f"{PROJ_REL}/mine_big.py", lines[0])
 
 
+class LinkedWorktree(HookCase):
+    """Agents commit from `git worktree add` copies; git hands the hook GIT_DIR there."""
+
+    def commit_in_worktree(self, name, content):
+        self.repo.base_commit()
+        wt = self.repo.top.parent / "wt"
+        self.repo.git("worktree", "add", "-q", "-b", "wt", str(wt))
+        (wt / PROJ_REL / name).write_text(content)
+        rel = f"{PROJ_REL}/{name}"
+        for args in (
+            ("add", "-N", "--", rel),
+            ("commit", "-q", "-m", "t", "--", rel),
+        ):
+            r = subprocess.run(
+                ["git", *args], cwd=wt, env=self.repo.env, capture_output=True
+            )
+        return r.returncode, (r.stdout + r.stderr).decode()
+
+    def test_a_small_file_commits_from_a_worktree(self):
+        rc, out = self.commit_in_worktree("mine.py", "x = 1\n")
+        self.assertNotIn("Traceback", out)
+        self.assertPasses(rc, out)
+
+    def test_a_big_file_is_still_blocked_in_a_worktree(self):
+        rc, out = self.commit_in_worktree("mine_big.py", exact(LIMIT_BYTES + 1))
+        self.assertNotIn("Traceback", out)
+        self.assertBlocked(rc, out, f"{PROJ_REL}/mine_big.py")
+
+
+class ProjectIsTheRepoTop(HookCase):
+    """In the GitHub repo the project folder is the repo top; CI runs the same hook."""
+
+    proj_rel = ""
+
+    def test_a_small_file_commits_and_is_counted(self):
+        self.repo.base_commit()
+        self.repo.write("mine.py", "x = 1\n")
+        self.repo.git("add", "-N", "--", "mine.py")
+        rc, out = self.repo.commit("mine.py")
+        self.assertPasses(rc, out)
+        self.assertIn("1 staged file(s) in .", out)
+
+    def test_a_big_file_is_blocked(self):
+        self.repo.base_commit()
+        self.repo.write("mine_big.py", exact(LIMIT_BYTES + 1))
+        self.repo.git("add", "-N", "--", "mine_big.py")
+        self.assertBlocked(*self.repo.commit("mine_big.py"), "mine_big.py")
+
+    def test_bad_json_is_blocked_by_prettier(self):
+        self.repo.base_commit()
+        self.repo.write("bad.json", BAD_JSON)
+        self.repo.git("add", "-N", "--", "bad.json")
+        self.assertBlocked(*self.repo.commit("bad.json"), "bad.json")
+
+
 if __name__ == "__main__":
     unittest.main()

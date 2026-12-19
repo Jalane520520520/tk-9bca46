@@ -7,7 +7,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import ui_settings, web
 from spm_report.model import Machine
-from tests.web_support import D, F, Web, png, vel
+from tests.web_support import D, F, Web, png, save_admin_limits, vel
 
 
 class Preview(Web):
@@ -88,6 +88,7 @@ class Preview(Web):
         )
 
     def test_the_limit_lines_and_the_taller_picture_box(self):
+        save_admin_limits()
         h = self.pv(F())["html"]
         self.assertIn(
             ">速度 RMS（mm/sec）：正常 2.80　预警 4.50　停机 7.20<", h
@@ -95,9 +96,12 @@ class Preview(Web):
         self.assertIn("<div class=box style='height:5.500cm'>", h)
         self.assertIn("top:5.070cm", h)
 
-    def test_the_limit_numbers_follow_the_decimal_setting(self):
-        h = self.pv(F(decimals="0"))["html"]
-        self.assertIn(">速度 RMS（mm/sec）：正常 3　预警 5　停机 7<", h)
+    def test_the_limit_numbers_keep_two_decimals_in_whole_number_mode(self):
+        save_admin_limits()
+        h = self.pv(F(decimals="0"))["html"]  # Jalane 12-18, was 11-26
+        self.assertIn(
+            ">速度 RMS（mm/sec）：正常 2.80　预警 4.50　停机 7.20<", h
+        )
 
     def test_no_limits_means_a_shorter_box(self):
         got = json.dumps({"": {}})
@@ -117,6 +121,7 @@ class Preview(Web):
         self.assertIn(">速度 RMS（mm/sec）：停机 9.00<", h)
 
     def test_a_reading_at_or_over_a_limit_gets_the_yellow_triangle(self):
+        save_admin_limits()
         self.src.by_no["M-1"] = [vel(7.5, D(2026, 11, 25, 9, 30))]
         h = self.pv(F())["html"]
         self.assertIn(web.WARN_HTML, h)

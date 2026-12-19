@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from spm_report import state_files
+from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 
 PATH = ROOT / "quick_reports.json"
@@ -29,18 +31,12 @@ KEYS = (
 
 
 def _read(path: Path, default):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return default
+    """A damaged file is set aside as <name>.bad and the default used (ticket 50)."""
+    return state_files.read_json(path, default, type(default))
 
 
 def _write(path: Path, data) -> None:
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(
-        json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8"
-    )
-    tmp.replace(path)
+    write_atomic(path, json.dumps(data, ensure_ascii=False, indent=1))
 
 
 def _s(v, n=60) -> str:

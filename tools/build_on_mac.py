@@ -270,15 +270,8 @@ def build(no_runtimes):
         ):
             raise Stop(r["step"])
         d = app / "dist" / NAME
-        for x in ("notes", "sql"):
-            shutil.copytree(app / x, d / x)
         (d / "pictures").mkdir(exist_ok=True)
-        for x in (
-            "report.ini",
-            "ui_settings.json",
-            "settings.example.ini",
-            "queries.sql",
-        ):
+        for x in ("report.ini", "settings.example.ini", "queries.sql"):
             shutil.copy2(app / x, d)
         r["step"] = "pyinstaller 发证工具"
         if wine(

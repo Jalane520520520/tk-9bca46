@@ -6,6 +6,7 @@ CSS = """
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.45 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#262626;background:#ececec}
 a{color:#bb2227;text-decoration:none}
+#damaged{position:fixed;left:0;bottom:0;z-index:9;padding:6px 14px;font-size:15px;background:inherit}
 :focus-visible{outline:2px solid #bb2227;outline-offset:2px}
 ::selection{background:#f8dadd;color:#262626}
 input[type=text],input[type=password],input[type=date],select{font:inherit;background:#fff;border:0;border-radius:6px;padding:4px 9px;

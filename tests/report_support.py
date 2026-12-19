@@ -246,7 +246,9 @@ class WordSignOff:
         )
 
     def test_limits_of_one_device_do_not_leak_to_the_next(self):
-        th = lambda no: {"HDm": {"预警": 5}} if no == "YM-7001" else {}
+        def th(no):
+            return {"HDm": {"预警": 5}} if no == "YM-7001" else {}
+
         devices = self.one() + [
             (Machine("2", "PG-7006", "y"), [rd("A", "HDm", 99.0)])
         ]
@@ -278,7 +280,7 @@ class WordSignOff:
             runs(box.rows[0].cells[0].paragraphs[1])[0].font.size.pt, 11
         )
 
-    def test_whole_numbers_apply_to_values_and_limits(self):
+    def test_whole_numbers_apply_to_values_and_limits_keep_two_decimals(self):
         doc, _ = self.build(
             self.one(),
             items=["HDm"],
@@ -287,7 +289,8 @@ class WordSignOff:
         )
         box = [t for t in doc.tables if len(t.columns) == 1][0]
         self.assertEqual(
-            box.rows[0].cells[0].paragraphs[1].text, "HDm（HDn）：预警 8"
+            box.rows[0].cells[0].paragraphs[1].text,
+            "HDm（HDn）：预警 7.60",  # Jalane 12-18, was 11-26
         )
         table = [t for t in doc.tables if len(t.columns) == 6][0]
         self.assertEqual(table.rows[1].cells[4].text, "30 " + rr.WARN)

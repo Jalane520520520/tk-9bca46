@@ -107,6 +107,20 @@ def _f32(b: bytes, offset: int):
     return struct.unpack_from("<f", b, offset)[0]
 
 
+def _as_typed(v: float) -> float:
+    """The shortest decimal that is this float32 (4.4 stays 4.4, not 4.400000095).
+    Not rounded to fewer digits: rounding happens once, when printed (S-45)."""
+    packed = struct.pack("<f", v)
+    for digits in range(1, 10):
+        short = float(f"{v:.{digits}g}")
+        try:
+            if struct.pack("<f", short) == packed:
+                return short
+        except OverflowError:  # rounded past the largest float32
+            continue
+    return v
+
+
 def decode_symcache(
     data: Union[bytes, str], assignment: Optional[int] = None
 ) -> Dict[str, float]:
@@ -124,7 +138,7 @@ def decode_symcache(
     for name, offset in offsets(rec.family, rec.marker).items():
         v = _f32(data, rec.rpm_at + offset)
         if v is not None and math.isfinite(v):
-            out[name] = round(v, 4)
+            out[name] = _as_typed(v)
     return out
 
 

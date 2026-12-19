@@ -55,7 +55,7 @@ def is_lock_file(path):
 
 def is_exempt(path, prefix=""):
     """Lock files, and the few generated files named in GENERATED."""
-    rel = path[len(prefix) + 1 :] if prefix else path
+    rel = staged.in_project(path, prefix) or path
     return is_lock_file(path) or rel in GENERATED
 
 

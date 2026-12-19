@@ -1,5 +1,6 @@
 import json
 import re
+import sys
 import unittest
 
 from support import PRECOMMIT, PROJ_REL, HookCase
@@ -146,8 +147,10 @@ class RealPackageJson(unittest.TestCase):
             "check:prettier",
             "check:lines",
             "check:state-writes",
+            "check:requirements-trace",
             "check:dead-code",
             "check:style",
+            "check:package",
             "check:imports",
             "check:types",
         }
@@ -167,3 +170,43 @@ class RealPackageJson(unittest.TestCase):
         text = (PRECOMMIT / "package.json").read_text("utf-8")
         self.assertNotIn(PROJ_REL, text)
         self.assertNotIn("Galaxy", text)
+
+
+class AppInterpreterTest(HookCase):
+    """The checks that import the app run on the app's Python, not the tools' Python.
+
+    CI has two virtual environments (workflow checks.yml): the app's, named by
+    PYTHON, and the checking tools', first on PATH. Only the app's has the app's
+    dependencies (docx, ...). Under that PATH a bare python3 is the tools one.
+    """
+
+    def stub(self, name, exit_code, say):
+        path = self.bin / name
+        path.write_text(f"#!/bin/sh\necho {say}\nexit {exit_code}\n")
+        path.chmod(0o755)
+        return str(path)
+
+    def test_style_and_package_checks_use_python_from_the_environment(self):
+        scripts = json.loads(
+            (PRECOMMIT / "package.json").read_text(encoding="utf-8")
+        )["scripts"]
+        configure(
+            self.repo,
+            {
+                "style": scripts["check:style"],
+                "package": scripts["check:package"],
+            },
+            {"style": ["spm_report/*.py"], "package": ["spm_report/*"]},
+        )
+        self.bin = self.repo.top.parent / "bin"
+        self.bin.mkdir()
+        self.stub("python3", 1, "TOOLS-PYTHON-no-app-dependencies")
+        app = self.stub("app-python", 0, "APP-PYTHON")
+        # run.py puts TOOLS_BIN first on PATH, as CI does with its tools venv
+        self.repo.env["TOOLS_BIN"] = str(self.bin)
+        self.repo.env["PYTHON"] = app
+        self.repo.env["SPM_HOOK_PYTHON"] = sys.executable
+        stage_py(self.repo)
+        rc, out = self.repo.commit()
+        self.assertPasses(rc, out)
+        self.assertNotIn("TOOLS-PYTHON", out)

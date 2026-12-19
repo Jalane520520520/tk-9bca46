@@ -136,12 +136,11 @@ def main():
     top = staged.repo_top()
     prefix = staged.project_prefix(top)
     root = Path(top) / prefix
-    cut = prefix + "/" if prefix else ""
-    files = [
-        s.path[len(cut) :]
+    found = (
+        staged.in_project(s.path, prefix)
         for s in staged.staged_files(top, prefix)
-        if s.path.startswith(cut)
-    ]
+    )
+    files = [f for f in found if f is not None]
     if not files:
         return 0
     commands, globs = load_config(HERE / "package.json")
