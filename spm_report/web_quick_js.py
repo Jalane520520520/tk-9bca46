@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from spm_report.quick import MAX_CARDS
+import json
 
-QUICK_JS = r"""
+from spm_report.quick import MAX_CARDS
+from spm_report.ui_settings import LIMIT_SHAPE, LIMIT_THOUSANDS
+
+_SCRIPT = r"""
 (function () {
   var form = document.querySelector('form.side'), Q = document.getElementById('qs');
   var PR = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M7 3h10v4H7zM5 8h14a2 2 0 0 1 2 2v6h-4v4H7v-4H3v-6a2 2 0 0 1 2-2zm4 7v3h6v-3z"/></svg>';
@@ -128,12 +131,13 @@ QUICK_JS = r"""
   if (!thfor) return;
   var TH = JSON.parse(thall.value || '{}'), LV = ['正常', '预警', '停机'];
   function cells() { return q('input[name^="th|"]'); }
+  var SHAPE = new RegExp('^' + LIMIT_SHAPE + '$'), THOUSANDS = new RegExp('^' + LIMIT_THOUSANDS + '$');   // the server's patterns (ui_settings.py)
   function num(text) {   // 空格子 null，认不出 undefined；1,000 分不清是一千还是一，不猜
     var v = text.normalize('NFKC').trim().replace(/−/g, '-').replace(/[。｡]/g, '.');
     if (v === '') return null;
-    if (/^[+-]?[1-9]\d{0,2},\d{3}$/.test(v)) return undefined;
+    if (THOUSANDS.test(v)) return undefined;
     v = v.replace(/^([^,.]*),([^,.]*)$/, '$1.$2');
-    return isFinite(+v) ? +v : undefined; }
+    return SHAPE.test(v) && isFinite(+v) ? +v : undefined; }
   function mark(c, bad) { var el = c.parentNode.querySelector('.thbad');
     if (!bad) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.className = 'thbad'; c.parentNode.appendChild(el); }
@@ -167,6 +171,11 @@ QUICK_JS = r"""
     TH = JSON.parse(thall.value || '{}'); thfor.value = ''; fillTable(TH['']); fillOptions(); note(); });
   fillOptions(); note();
 })();
-""".replace(
-    "MAX_CARDS", str(MAX_CARDS)
-)  # the server refuses at the same number
+"""
+QUICK_JS = (
+    _SCRIPT.replace(
+        "MAX_CARDS", str(MAX_CARDS)
+    )  # the server refuses at the same number
+    .replace("LIMIT_SHAPE", json.dumps(LIMIT_SHAPE))
+    .replace("LIMIT_THOUSANDS", json.dumps(LIMIT_THOUSANDS))
+)

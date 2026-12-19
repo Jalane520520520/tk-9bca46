@@ -98,7 +98,7 @@ def clean_thresholds(th) -> dict:
         out[label] = {}
         for lv in LEVELS:
             v = (
-                parse_number(str(row.get(lv, "")))
+                stored_number(row.get(lv))
                 if isinstance(row, dict) and row.get(lv) is not None
                 else None
             )
@@ -114,25 +114,36 @@ def save(data: dict, path: Optional[Path] = None) -> None:
         write_atomic(path, text)
 
 
+# What a typed limit may look like. The page's script is built from these two
+# patterns (web_quick_js.py), so page and server cannot read a text differently.
+# Plain decimal digits only: 0x10, 1e3 and 0b11 are code, not a limit (ticket 11).
+LIMIT_SHAPE = r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)"
+LIMIT_THOUSANDS = r"[+-]?[1-9][0-9]{0,2},[0-9]{3}"
+
+
 def parse_number(text: str) -> Optional[float]:
-    """A typed limit. Same rule as the page's num() (web_quick_js.py): full-width digits,
-    a decimal comma and 。 are the number (4,5 is 4.5); 1,000 could be either, so no guess."""
+    """A typed limit: full-width digits, a decimal comma and the Chinese full stop are
+    the number (4,5 is 4.5); 1,000 could be either, so no guess. The page reads it
+    with the same two patterns and the same steps (LIMIT_SHAPE, LIMIT_THOUSANDS)."""
     text = (
         unicodedata.normalize("NFKC", text or "").strip().replace("\u2212", "-")
     )
     text = re.sub("[\u3002\uff61]", ".", text)
-    if (
-        not text
-        or "_" in text
-        or re.fullmatch(r"[+-]?[1-9]\d{0,2},\d{3}", text)
-    ):
+    if re.fullmatch(LIMIT_THOUSANDS, text):
         return None
     text = re.sub(r"^([^,.]*),([^,.]*)$", r"\1.\2", text)
-    try:
-        v = float(text)
-    except ValueError:
+    if not re.fullmatch(LIMIT_SHAPE, text):
         return None
+    v = float(text)
     return v if math.isfinite(v) else None
+
+
+def stored_number(value) -> Optional[float]:
+    """A limit read back from the file: a number is a number (str(1e-05) is code to
+    parse_number), text is read as a typed one."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value) if math.isfinite(value) else None
+    return parse_number(str(value))
 
 
 def show_number(v: float) -> str:
