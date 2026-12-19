@@ -8,6 +8,8 @@
 #     Python, among them the project-is-the-repo-top case this repo depends on.
 #   Push-hook checks: pyright and import rules on Linux; the full suite (scripts/run-suite.sh,
 #     the push hook's third step) on Windows only, with tkinter required.
+#     The ship_mac tests (tests/test_ship_mac.py: no process left behind by tools/ship_mac.py) run
+#     in the Linux job and on the Mac; they are skipped on Windows, where `ps -o stat=` never shows Z.
 #     The PDF code finds its Chinese font only at Windows or macOS paths (render_pdf.register_font),
 #     so on Linux every PDF test would fail; Windows has SimSun, the font the client's Reports use.
 #   The browser tests (ticket 52) are part of that Windows run: Playwright drives the Microsoft Edge
@@ -74,6 +76,9 @@ jobs:
       - name: Hook tests (tools/precommit/tests)
         if: ${{ !cancelled() }}
         run: PATH="$TOOLS_BIN:$PATH" "$TOOLS_BIN/python" -m pytest -q -p no:cacheprovider tools/precommit/tests
+      - name: Ship tool tests (tools/ship_mac.py is Mac-only; Linux has the commands they start)
+        if: ${{ !cancelled() }}
+        run: PATH="$TOOLS_BIN:$PATH" "$PYTHON" -m pytest -q -p no:cacheprovider tests/test_ship_mac.py
       - name: Commit checks on the whole project (scripts/check-commit.sh)
         if: ${{ !cancelled() }}
         run: bash scripts/check-commit.sh
