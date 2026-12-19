@@ -12,6 +12,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from PIL import Image
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import web
 from spm_report.config import Settings
@@ -246,18 +248,17 @@ class Routes(Web):
         )
 
     def test_a_picture_is_sent_with_the_type_of_its_file(self):
-        for ext, kind in (
-            (".png", "image/png"),
-            (".jpg", "image/jpeg"),
-            (".jpeg", "image/jpeg"),
-            (".bmp", "image/bmp"),
-            (".gif", "image/gif"),
+        for ext, kind, fmt in (
+            (".png", "image/png", "PNG"),
+            (".jpg", "image/jpeg", "JPEG"),
+            (".jpeg", "image/jpeg", "JPEG"),
+            (".bmp", "image/bmp", "BMP"),
+            (".gif", "image/gif", "GIF"),
         ):
             for old in (self.tmp / "pics").glob("M-1.*"):
                 old.unlink()
-            (self.tmp / "pics" / ("M-1" + ext)).write_bytes(
-                b"PIC" + ext.encode()
-            )
+            made = self.tmp / "pics" / ("M-1" + ext)
+            Image.new("RGB", (4, 3), (10, 20, 30)).save(made, fmt)
             status, headers, body = self.get("/picture?m=M-1&db=db1")
             self.assertEqual(
                 (
@@ -266,13 +267,13 @@ class Routes(Web):
                     headers["Cache-Control"],
                     body,
                 ),
-                (200, kind, "no-store", b"PIC" + ext.encode()),
+                (200, kind, "no-store", made.read_bytes()),
             )
 
     def test_a_picture_is_looked_for_in_the_database_named_in_the_address_first(
         self,
     ):
-        (self.tmp / "pics" / "M-9.png").write_bytes(b"x")
+        Image.new("RGB", (4, 3)).save(self.tmp / "pics" / "M-9.png")
         self.assertEqual(self.get("/picture?m=M-9&db=db2")[0], 200)
         self.assertEqual(self.src.asked, ["db2"])
 

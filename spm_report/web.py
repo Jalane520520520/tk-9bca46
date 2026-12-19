@@ -67,8 +67,9 @@ from spm_report.render_report import (
 )
 from spm_report.render_word import (
     PICTURE_EXTS,  # noqa: F401, V104
+    PictureUnreadable,
+    picture_for_report,
     save_picture,  # noqa: F401, V104
-    upright_picture,
 )
 from spm_report.sortable_js import SORTABLE_JS  # noqa: F401, V104
 from spm_report.sources import make_source  # noqa: F401, V104
@@ -284,18 +285,15 @@ class Handler(PostLoginMixin, PostReportMixin, PostAdminMixin):
             )
             if not pic:
                 return self._send(page("没有这张图"), 404)
-            kind = {
-                ".png": "image/png",
-                ".jpg": "image/jpeg",
-                ".jpeg": "image/jpeg",
-                ".bmp": "image/bmp",
-                ".gif": "image/gif",
-            }.get(pic.suffix.lower(), "application/octet-stream")
+            try:
+                got = picture_for_report(pic)
+            except PictureUnreadable:
+                return self._send(page("没有这张图"), 404)
             self.send_response(200)
-            self.send_header("Content-Type", kind)
+            self.send_header("Content-Type", got.media_type)
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(upright_picture(pic) or pic.read_bytes())
+            self.wfile.write(got.data)
             return
         if u.path == "/db":
             if user[1] != "admin":

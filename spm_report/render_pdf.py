@@ -12,7 +12,7 @@ from reportlab.pdfgen import canvas
 
 from spm_report import render_layout as rl
 from spm_report import render_report as rr
-from spm_report.render_word import find_picture, upright_picture
+from spm_report.render_word import find_picture, picture_for_report
 
 CM = 72 / 2.54
 FONT = "SPM-CJK"
@@ -139,9 +139,8 @@ def build_pdf(  # noqa: PLR0913
                     )
                     if picture:
                         try:
-                            upright = upright_picture(picture)
                             image = ImageReader(
-                                io.BytesIO(upright) if upright else str(picture)
+                                io.BytesIO(picture_for_report(picture).data)
                             )
                             iw, ih = image.getSize()
                             w = min(rr.BOX_W, rr.BOX_H * iw / ih)
@@ -158,7 +157,7 @@ def build_pdf(  # noqa: PLR0913
                             text(
                                 rl.BOX_TOP + rl.BOX_PICTURE_NOTE,
                                 10.5,
-                                f"［测点图 {picture.name} 无法读取，请重新上传］",
+                                rl.picture_unreadable(picture.name),
                                 10,
                                 True,
                                 (0.65, 0.65, 0.65),
@@ -167,7 +166,7 @@ def build_pdf(  # noqa: PLR0913
                         text(
                             rl.BOX_TOP + rl.BOX_PICTURE_NOTE,
                             10.5,
-                            "［测点图位置］",
+                            rl.PICTURE_MISSING,
                             10,
                             True,
                             (0.65, 0.65, 0.65),

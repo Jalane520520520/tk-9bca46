@@ -226,6 +226,13 @@ def cell_text(
     ]
 
 
+PICTURE_MISSING = "［测点图位置］"
+
+
+def picture_unreadable(file_name: str) -> str:
+    return f"［测点图 {file_name} 无法读取，请重新上传］"
+
+
 BOX_TOP = 4.1  # the frame of the measuring-point picture, from the paper's top
 BOX_PICTURE_NOTE = 2.33  # the "no picture" text, from the frame's top
 _BOX_LIMITS_AT = 5.07  # the first limit line, from the frame's top

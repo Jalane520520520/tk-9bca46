@@ -5,6 +5,8 @@ from __future__ import annotations
 import html
 import urllib.parse
 
+from docx.image.exceptions import UnrecognizedImageError
+
 from spm_report import render_layout as rl
 from spm_report import ui_settings, web
 from spm_report.render_report import (
@@ -23,8 +25,9 @@ from spm_report.render_report import (
     th_of,
 )
 from spm_report.render_word import (
+    PictureUnreadable,
     find_picture,
-    upright_picture,
+    picture_for_report,
 )
 from spm_report.web_form import (
     selection,
@@ -42,28 +45,30 @@ def _at(top, left, text, cls="", size=None, extra=""):  # noqa: PLR0913
     return f"<div class='{cls}' style='{style}'>{html.escape(text)}</div>"
 
 
-def _picture_box(m, cfg, n_limits, db=""):  # noqa: PLR0913
+def _picture_box(m, cfg):
     pic = find_picture(cfg.picture_dir, m.no, m.db)
+    note = "<div class=ph style='top:%scm'>%s</div>"
     if not pic:
-        return "<div class=ph style='top:2.33cm'>［测点图位置］</div>"
+        return note % (rl.BOX_PICTURE_NOTE, rl.PICTURE_MISSING)
     if pic.suffix.lower() in (".tif", ".tiff"):
-        return "<div class=ph style='top:2.33cm'>［TIF 图片无法在此预览，不影响报告输出］</div>"
+        return note % (
+            rl.BOX_PICTURE_NOTE,
+            "［TIF 图片无法在此预览，不影响报告输出］",
+        )
     try:
         from docx.image.image import Image as DocxImage
 
-        upright = upright_picture(pic)
-        img = (
-            DocxImage.from_blob(upright)
-            if upright
-            else DocxImage.from_file(str(pic))
-        )
+        img = DocxImage.from_blob(picture_for_report(pic).data)
         w, h = BOX_W, BOX_W * img.px_height / img.px_width
         if h > BOX_H:
             w, h = w * BOX_H / h, BOX_H
-    except Exception:  # noqa: BLE001
-        return f"<div class=ph style='top:2.33cm'>［测点图 {html.escape(pic.name)} 无法读取，请重新上传］</div>"
+    except (PictureUnreadable, UnrecognizedImageError):
+        return note % (
+            rl.BOX_PICTURE_NOTE,
+            html.escape(rl.picture_unreadable(pic.name)),
+        )
     return (
-        f"<img src='/picture?m={urllib.parse.quote(m.no)}&db={urllib.parse.quote(db or '')}' style='left:{(17.4 - w) / 2:.3f}cm;"
+        f"<img src='/picture?m={urllib.parse.quote(m.no)}&db={urllib.parse.quote(m.db)}' style='left:{(17.4 - w) / 2:.3f}cm;"
         f"top:{(BOX_H - h) / 2:.3f}cm;width:{w:.3f}cm;height:{h:.3f}cm'>"
     )
 
@@ -127,9 +132,7 @@ def preview_data(f, now=None, trial: bool = False):
                     _at(top, 1.8, line, size=f"{one.info_size:g}")
                     for top, line in zip(one.info_tops, one.info_lines)
                 ]
-                box = _picture_box(
-                    m, cfg, len(limits), f.get("db", [""])[0]
-                ) + "".join(
+                box = _picture_box(m, cfg) + "".join(
                     f"<div class=lim style='top:{off:.3f}cm'>{html.escape(line)}</div>"
                     for off, line in zip(one.limit_offsets, limits)
                 )

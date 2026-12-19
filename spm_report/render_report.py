@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-import io
-import struct
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import (
@@ -44,6 +42,7 @@ from spm_report.render_layout import (
     INFO_PT,  # noqa: F401, V104
     PAGE_TEXT_W,  # noqa: F401, V104
     PAGE_WARN,  # noqa: F401, V104
+    PICTURE_MISSING,
     ROW_SIZE,
     ROW_TW,  # noqa: F401, V104
     TITLE_FIT_W,  # noqa: F401, V104
@@ -56,6 +55,7 @@ from spm_report.render_layout import (
     info_text,
     is_dense,
     paginate_device,
+    picture_unreadable,
     row_heights,
     row_lines,  # noqa: F401, V104
     row_twips,
@@ -71,7 +71,7 @@ from spm_report.render_word import (
     row_height,
     setcell,
     small,
-    upright_picture,
+    word_picture,
 )
 
 ITEMS: List[Tuple[str, str]] = [
@@ -229,31 +229,6 @@ def _cant_split(row):
     trPr.append(OxmlElement("w:cantSplit"))
 
 
-def _picture_file(path: Path):
-    """给 add_picture 用的图片。bmp 有一种“从上往下存”的写法（高度是负数，Windows 截图常见），
-    Word 库读不了，这里在内存里翻成普通写法；原文件不动。其他图片原样返回。"""
-    upright = upright_picture(path)
-    if upright:
-        return io.BytesIO(upright)
-    if path.suffix.lower() != ".bmp":
-        return str(path)
-    data = path.read_bytes()
-    if len(data) < 54 or data[:2] != b"BM":
-        return str(path)
-    offset = struct.unpack_from("<I", data, 10)[0]
-    width, height = struct.unpack_from("<ii", data, 18)
-    bpp, compression = struct.unpack_from("<HI", data, 28)
-    if height >= 0 or compression not in (0, 3):
-        return str(path)
-    row = ((bpp * width + 31) // 32) * 4
-    rows = [
-        data[offset + i * row : offset + (i + 1) * row] for i in range(-height)
-    ]
-    fixed = bytearray(data[:offset]) + b"".join(reversed(rows))
-    struct.pack_into("<i", fixed, 22, -height)
-    return io.BytesIO(bytes(fixed))
-
-
 def _device_page(  # noqa: PLR0913
     doc,
     machine: Machine,
@@ -291,7 +266,7 @@ def _device_page(  # noqa: PLR0913
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     if pic:
         try:
-            shape = p.add_run().add_picture(_picture_file(pic), width=Cm(BOX_W))
+            shape = p.add_run().add_picture(word_picture(pic), width=Cm(BOX_W))
             if shape.height > Cm(BOX_H):
                 shape.width = int(shape.width * Cm(BOX_H) / shape.height)
                 shape.height = Cm(BOX_H)
@@ -299,12 +274,12 @@ def _device_page(  # noqa: PLR0913
         except Exception:  # noqa: BLE001
             small(
                 p,
-                f"［测点图 {pic.name} 无法读取，请重新上传］",
+                picture_unreadable(pic.name),
                 size=10,
                 color=LIGHT,
             )
     else:
-        small(p, "［测点图位置］", size=10, color=LIGHT)
+        small(p, PICTURE_MISSING, size=10, color=LIGHT)
     pad = Cm(max(0.0, (BOX_H - height) / 2))
     p.paragraph_format.space_before = pad
     p.paragraph_format.space_after = pad
