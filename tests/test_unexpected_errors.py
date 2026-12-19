@@ -257,13 +257,37 @@ class ReplyAlreadyStarted(unittest.TestCase):
             raise ValueError("died half way")
 
         with mock.patch.object(web, "STATE", {}):
-            h._guard(half_sent)
+            h.guard(half_sent)
         sent = h.wfile.getvalue()
         self.assertEqual(sent.count(b"HTTP/1.0 "), 1)
         self.assertNotIn(MESSAGE.encode(), sent)
         self.assertIn(
             "ValueError", (folder / "desktop.log").read_text(encoding="utf-8")
         )
+
+    def test_a_reply_that_was_only_queued_is_replaced_not_doubled(self):
+        h = web.Handler.__new__(web.Handler)
+        h.command, h.path, h.headers = "GET", "/download?f=x", {}
+        h.request_version, h.requestline, h.client_address = (
+            "HTTP/1.0",
+            "GET /download HTTP/1.0",
+            ("127.0.0.1", 1),
+        )
+        h.wfile = io.BytesIO()
+        h.log_folder = Path(tempfile.mkdtemp())
+
+        def died_before_the_headers_were_sent():
+            h.send_response(
+                200
+            )  # queued, not sent: end_headers() was never reached
+            raise ValueError("died early")
+
+        with mock.patch.object(web, "STATE", {}):
+            h.guard(died_before_the_headers_were_sent)
+        sent = h.wfile.getvalue()
+        self.assertEqual(sent.count(b"HTTP/1.0 "), 1)
+        self.assertIn(b"HTTP/1.0 500", sent)
+        self.assertIn(MESSAGE.encode(), sent)
 
 
 if __name__ == "__main__":
