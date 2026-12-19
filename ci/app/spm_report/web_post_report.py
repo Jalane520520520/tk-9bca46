@@ -18,7 +18,6 @@ from spm_report.web_form import (
 from spm_report.web_handler import HandlerBase
 from spm_report.web_report import (
     made_file,
-    made_key,
     make_report,
     open_file,
 )
@@ -87,15 +86,15 @@ class PostReportMixin(HandlerBase):
         got, problem = make_report(user, f)
         if got is None:
             return self._send(web.main_page(user, problem, form=f))
-        out, n_dev, pages, decimals = got
+        out = got.path
         if self.open_after:
             open_file(str(out))
         return self._send(
             web.main_page(
                 user,
-                f"已生成 {n_dev} 台设备的报告：{out.name}（预计 {pages} 页）",
-                made_key(out),
-                decimals,
+                f"已生成 {got.devices} 台设备的报告：{out.name}（预计 {got.pages} 页）",
+                got.key,
+                got.decimals,
                 form=f,
             )
         )
@@ -175,9 +174,9 @@ class PostReportMixin(HandlerBase):
                     **shown,
                 }
             )
-        out, n_dev, pages, _ = got
+        pages = got.pages
         ok, why = (
-            web.print_file(str(out), f.get("printer", [""])[0])
+            web.print_file(str(got.path), f.get("printer", [""])[0])
             if self.print_after
             else (True, "")
         )
@@ -191,7 +190,7 @@ class PostReportMixin(HandlerBase):
             {
                 "ok": ok,
                 "text": text,
-                "file": made_key(out),
+                "file": got.key,
                 "pages": pages,
                 **shown,
             }
@@ -204,18 +203,18 @@ class PostReportMixin(HandlerBase):
         got, problem = make_report(user, pf)
         if got is None:
             return self._json({"ok": False, "text": f"没打印：{problem}"})
-        out, n_dev, pages, _ = got
+        pages = got.pages
         ok, why = (
-            web.print_file(str(out), f.get("printer", [""])[0])
+            web.print_file(str(got.path), f.get("printer", [""])[0])
             if self.print_after
             else (True, "")
         )
         return self._json(
             {
                 "ok": ok,
-                "file": made_key(out),
+                "file": got.key,
                 "pages": pages,
-                "text": f"已打印 {pages} 页（{n_dev} 台设备）"
+                "text": f"已打印 {pages} 页（{got.devices} 台设备）"
                 if ok
                 else f"已生成 {pages} 页，没打印：{why}",
             }
@@ -226,8 +225,9 @@ class PostReportMixin(HandlerBase):
         return self._json({"ok": bool(got), "dir": got or "", "text": why})
 
     def _post_open(self, f):
+        user = self._user()
         name = os.path.basename(f.get("f", [""])[0])
-        path = made_file(name)
+        path = made_file(name, user)
         if not path or not name.lower().endswith((".docx", ".pdf")):
             return self._json({"ok": False, "text": "未找到该报告"})
         if self.open_after:

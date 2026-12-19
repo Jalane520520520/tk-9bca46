@@ -159,7 +159,6 @@ from spm_report.web_quick_js import (
 from spm_report.web_report import (
     _startfile,  # noqa: F401, V104
     made_file,
-    made_key,  # noqa: F401, V104
     make_report,  # noqa: F401, V104
     open_file,  # noqa: F401, V104
     print_file,  # noqa: F401, V104
@@ -245,7 +244,7 @@ class Handler(PostLoginMixin, PostReportMixin, PostAdminMixin):
             name = os.path.basename(
                 urllib.parse.parse_qs(u.query).get("f", [""])[0]
             )
-            path = made_file(name)
+            path = made_file(name, user)
             if not path:
                 return self._send(page("找不到文件"), 404)
             data = path.read_bytes()
