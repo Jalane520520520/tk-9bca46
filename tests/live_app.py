@@ -9,6 +9,7 @@ settings, quick reports, the Operators' Database choice) goes to a folder that i
 from __future__ import annotations
 
 import http.client
+import io
 import re
 import tempfile
 import threading
@@ -17,6 +18,9 @@ import urllib.parse
 from pathlib import Path
 from typing import NamedTuple
 from unittest import mock
+
+import docx
+import pypdfium2 as pdfium
 
 from spm_report import auth, quick, ui_settings, web
 from spm_report.config import ReportConfig
@@ -72,6 +76,7 @@ class LiveApp(unittest.TestCase):
         serve = web.serve.real if restart else web.serve
         self.httpd = serve("mock", port=0, open_browser=False)
         web.STATE["settings"].output_dir = self.d / "out"
+        web.STATE["settings"].output_dir.mkdir(exist_ok=True)
         web.STATE["source"] = self.src = self.make_source(self.d)
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
@@ -84,13 +89,16 @@ class LiveApp(unittest.TestCase):
             "POST", "/login", {"user": who, "password": PASSWORD}
         ).cookie
 
-    def req(self, method, path, form=None, who=None) -> Reply:
-        """One request as the account `who` (nobody when None); form is a dict of lists or strings."""
+    def req(self, method, path, form=None, who=None, body=None) -> Reply:
+        """One request as the account `who` (nobody when None); form is a dict of lists or strings,
+        body the raw bytes to send instead."""
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
         c.request(
             method,
             path,
-            urllib.parse.urlencode(form or {}, doseq=True)
+            body
+            if body is not None
+            else urllib.parse.urlencode(form, doseq=True)
             if form is not None
             else None,
             {
@@ -99,14 +107,27 @@ class LiveApp(unittest.TestCase):
             },
         )
         r = c.getresponse()
-        body = r.read()
+        got = r.read()
         return Reply(
             r.status,
             (r.getheader("Set-Cookie") or "").split(";")[0],
-            body.decode("utf-8", "replace"),
-            body,
+            got.decode("utf-8", "replace"),
+            got,
         )
 
     def download_link(self, page: str) -> str:
         """The address behind 下载报告 on a page that says a report was made."""
         return re.search(r"<a download href='([^']+)'>", page).group(1)
+
+    def report_text(self, link: str, who: str) -> str:
+        """All the text of the Word or PDF Report behind a download link, fetched as `who`."""
+        got = self.req("GET", link, who=who)
+        self.assertEqual(got.status, 200, link)
+        if got.body.startswith(b"%PDF"):
+            pdf = pdfium.PdfDocument(got.body)
+            return "".join(
+                pdf[i].get_textpage().get_text_range() for i in range(len(pdf))
+            )
+        word = docx.Document(io.BytesIO(got.body))
+        cells = [c.text for t in word.tables for r in t.rows for c in r.cells]
+        return "\n".join([p.text for p in word.paragraphs] + cells)
