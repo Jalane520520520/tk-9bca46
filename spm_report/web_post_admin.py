@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import functools
 import os
 
-from spm_report import auth, web
+from spm_report import auth, config, web_state
 from spm_report.config import (
     server_string,
 )
@@ -14,13 +15,14 @@ from spm_report.render_word import (
     PICTURE_EXTS,
     save_picture,
 )
+from spm_report.sources import check_connection, make_source
 from spm_report.web_admin import (
     BAD_NAME,
     DB_TESTED,
-    _bad_name,
-    _db_values,
     admin_page,
+    bad_name,
     db_page,
+    db_values,
 )
 from spm_report.web_dbchoice import (
     SHOWABLE,
@@ -40,11 +42,11 @@ class PostAdminMixin(HandlerBase):
     def _admin_done(self, user, **kw):
         return self._send(admin_page(user, sudo=True, **kw))
 
-    def _post_picture_upload(self, f, user):
+    def _post_picture_upload(self, u, f, user):
         no = f.get("machine", [""])[0]
         fname, data = self.files.get("picture", ("", b""))
         ext = os.path.splitext(fname)[1].lower()
-        db = machine_db(web.STATE["source"], no, f.get("db", [""])[0])
+        db = machine_db(web_state.STATE["source"], no, f.get("db", [""])[0])
         if db is None:
             return self._pic_reply(user, error="未找到该设备")
         if ext not in PICTURE_EXTS or not data:
@@ -59,7 +61,7 @@ class PostAdminMixin(HandlerBase):
             return self._pic_reply(user, error="该文件不是有效的图片")
         if len(data) > 15 * 1024 * 1024:
             return self._pic_reply(user, error="图片超过 15 MB，请压缩后重试")
-        folder = web.load_report().picture_dir
+        folder = config.load_report().picture_dir
         save_picture(
             folder, db, no, ext, data
         )  # 存进设备所在的库：报告按那个库找图
@@ -68,18 +70,12 @@ class PostAdminMixin(HandlerBase):
         )
 
     def _post_db(self, u, f, user):
-        if user[1] != "admin":
-            return self._send(
-                page("仅管理员可修改数据库连接。<a href=/>返回</a>"), 403
-            )
-        from spm_report.sources import sql as sqlmod
-
         tested = DB_TESTED.get(self._tok())
-        vals = _db_values(
+        vals = db_values(
             f,
             keep_password=(tested or {}).get("密码")  # pyright: ignore[reportArgumentType]
             if u.path == "/db/save" and tested
-            else web.STATE["settings"].password,
+            else web_state.STATE["settings"].password,
         )
         if not vals["主机"]:
             return self._send(
@@ -87,7 +83,7 @@ class PostAdminMixin(HandlerBase):
             )
         if u.path == "/db/test":
             trial = dataclasses.replace(
-                web.STATE["settings"],
+                web_state.STATE["settings"],
                 source="sql",
                 mode=vals["模式"],
                 host=vals["主机"],
@@ -99,7 +95,7 @@ class PostAdminMixin(HandlerBase):
                 server=server_string(vals["模式"], vals["主机"], vals["端口"]),
             )
             try:
-                found = sqlmod.test_connection(trial)
+                found = check_connection(trial)
             except RuntimeError as e:
                 DB_TESTED.pop(self._tok(), None)
                 return self._send(db_page(user, vals, error=str(e)))
@@ -123,28 +119,23 @@ class PostAdminMixin(HandlerBase):
                 ),
                 409,
             )
-        web.save_db_settings(done_vals)
+        config.save_db_settings(done_vals)
         DB_TESTED.pop(self._tok(), None)
-        web.STATE["settings"] = web.load_settings()
-        web.STATE["source"] = web.make_source(web.STATE["settings"])
+        web_state.STATE["settings"] = config.load_settings()
+        web_state.STATE["source"] = make_source(web_state.STATE["settings"])
         return self._send(
             db_page(user, msg="已保存。生成报告将使用此数据库连接。")
         )
 
     def _post_admin(self, u, f, user):
-        if user[1] != "admin":
-            return self._send(
-                page("仅管理员可管理账号。<a href=/>返回</a>"), 403
-            )
         one = functools.partial(_first, f)
         if u.path not in ("/admin/save", "/admin/delete", "/admin/adduser"):
             return self._send(page("没有这个页面"), 404)
         if not self._sudo():
             pw = one("confirm_pw")
             if pw and auth.verify(user[0], pw):
-                web.SUDO[self._tok()] = (
-                    web.datetime.datetime.now()
-                    + web.datetime.timedelta(seconds=web.SUDO_SECONDS)
+                web_state.SUDO[self._tok()] = self.clock() + datetime.timedelta(
+                    seconds=web_state.SUDO_SECONDS
                 )
             else:
                 fields = {
@@ -177,7 +168,7 @@ class PostAdminMixin(HandlerBase):
                 newname = ""
             if new and len(new) < 6:
                 return done(edit=name, error="密码长度至少 6 位")
-            if newname and _bad_name(newname):
+            if newname and bad_name(newname):
                 return done(edit=name, error=BAD_NAME)
             if newname and newname != name and newname in users:
                 return done(edit=name, error="该账号已存在")
@@ -187,8 +178,10 @@ class PostAdminMixin(HandlerBase):
                 changed.append("密码")
             if newname and newname != name:
                 auth.rename(name, newname)
-                for t in [t for t, s in web.SESSIONS.items() if s[0] == name]:
-                    del web.SESSIONS[t]
+                for t in [
+                    t for t, s in web_state.SESSIONS.items() if s[0] == name
+                ]:
+                    del web_state.SESSIONS[t]
                 changed.append(f"账号名改成 {newname}")
                 name = newname
             return done(
@@ -201,19 +194,19 @@ class PostAdminMixin(HandlerBase):
             if name not in users or name == user[0]:
                 return done(error="无法删除该账号")
             auth.delete(name)
-            for t in [t for t, s in web.SESSIONS.items() if s[0] == name]:
-                del web.SESSIONS[t]
+            for t in [t for t, s in web_state.SESSIONS.items() if s[0] == name]:
+                del web_state.SESSIONS[t]
             return done(msg=f"已删除 {name}")
         if u.path == "/admin/adduser":
             name, pw = one("name").strip(), one("password")
             if not name or len(pw) < 6:
                 return done(edit="+", error="请输入账号，密码长度至少 6 位")
-            if _bad_name(name):
+            if bad_name(name):
                 return done(edit="+", error=BAD_NAME)
             if name in users:
                 return done(edit="+", error="该账号已存在")
             days = one("trial")
-            if days.isdigit() and int(days) in web.TRIAL_CHOICES:
+            if days.isdigit() and int(days) in web_state.TRIAL_CHOICES:
                 auth.add_trial(name, pw, int(days))
                 return done(
                     msg=f"已添加试用账号 {name}（有效期 {days} 天，自首次登录起计算）"

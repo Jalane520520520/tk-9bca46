@@ -106,7 +106,7 @@ class LoginWhenDbDownTest(unittest.TestCase):
         import urllib.parse
         import urllib.request
 
-        from spm_report import auth, web
+        from spm_report import auth, web, web_state
         from spm_report.sources.sql import DbError
 
         class Down:
@@ -122,7 +122,7 @@ class LoginWhenDbDownTest(unittest.TestCase):
         self.addCleanup(lambda: setattr(auth, "USERS_PATH", old_path))
         auth.set_password("t20admin", "Pass#1234", role="admin")
         httpd = web.serve("csv", port=0, open_browser=False)
-        web.STATE["source"] = Down()
+        web_state.STATE["source"] = Down()
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{httpd.server_address[1]}"
         op = urllib.request.build_opener(
@@ -326,10 +326,10 @@ class ConnectionReset(unittest.TestCase):
 
 class PortHint(unittest.TestCase):
     def test_hint_uses_entered_port(self):
-        from spm_report.sources.sql import _port_hint
+        from spm_report.sources.sql_errors import port_hint
 
-        self.assertIn("端口 1444（默认 1433）", _port_hint("127.0.0.1,1444"))
-        self.assertIn("端口 1433 和", _port_hint("10.0.0.5"))
+        self.assertIn("端口 1444（默认 1433）", port_hint("127.0.0.1,1444"))
+        self.assertIn("端口 1433 和", port_hint("10.0.0.5"))
 
 
 class ChineseWindowsErrors(unittest.TestCase):

@@ -6,15 +6,16 @@ import json
 import os
 import re
 import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from spm_report.host import is_windows
+
 BAD_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-IS_WIN = sys.platform.startswith("win")
+IS_WIN = is_windows()
 FOLDER_PICKER = None
 
 

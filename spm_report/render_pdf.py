@@ -10,6 +10,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
+from spm_report import render_layout as rl
 from spm_report import render_report as rr
 from spm_report.render_word import find_picture, upright_picture
 
@@ -41,7 +42,7 @@ def title_fitted(line, font, size):
     """The layout counts a Latin letter as half a Chinese one, which is true of
     宋体 only; with another font a title line can be wider, so shrink it."""
     wide = pdfmetrics.stringWidth(line, font, size)
-    room = rr.TITLE_FIT_W * CM
+    room = rl.TITLE_FIT_W * CM
     return size if wide <= room else size * room / wide
 
 
@@ -97,33 +98,33 @@ def build_pdf(  # noqa: PLR0913
                 rr.limit_lines(th, decimals) if th is not None else cfg.limits  # pyright: ignore[reportArgumentType]
             )
             rows = rr.table_rows(readings, items, decimals, every, th)
-            hs = rr.row_heights(rows)
-            counts, alone = rr.paginate_device(
+            hs = rl.row_heights(rows)
+            counts, alone = rl.paginate_device(
                 len(rows), len(limits), di == len(devices) - 1, heights=hs
             )
             dense = len(rows) > 30
-            pitch, first, next_y, _ = rr._GEOM[dense]
+            pitch, first, next_y, _ = rl.GEOM[dense]
             shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
             k = 0
             for pi, count in enumerate(counts):
                 header()
                 y = next_y
                 if pi == 0:
-                    tsize, tlines = rr.title_lines(
+                    tsize, tlines = rl.title_lines(
                         cfg.title if title is None else title
                     )
                     for li, line in enumerate(tlines):
                         text(
-                            2.5 + li * rr._line_tw(tsize) / 567,
+                            2.5 + li * rl.line_tw(tsize) / 567,
                             10.5,
                             line,
                             title_fitted(line, font, tsize),
                             center=True,
                         )
-                    isize, ilines = rr.info_lines(rr.info_text(machine))
+                    isize, ilines = rl.info_lines(rl.info_text(machine))
                     for li, line in enumerate(ilines):
                         text(
-                            3.53 + li * rr._line_tw(isize) / 567,
+                            3.53 + li * rl.line_tw(isize) / 567,
                             1.8,
                             line,
                             isize,
@@ -151,12 +152,12 @@ def build_pdf(  # noqa: PLR0913
                                 io.BytesIO(upright) if upright else str(picture)
                             )
                             iw, ih = image.getSize()
-                            w = min(rr.BOX_W, rr.BOX_H * iw / ih)
+                            w = min(rl.BOX_W, rl.BOX_H * iw / ih)
                             h = w * ih / iw
                             c.drawImage(
                                 image,
                                 (1.8 + (17.4 - w) / 2) * CM,
-                                (29.7 - 4.1 - (rr.BOX_H + h) / 2) * CM,
+                                (29.7 - 4.1 - (rl.BOX_H + h) / 2) * CM,
                                 width=w * CM,
                                 height=h * CM,
                                 mask="auto",
@@ -183,7 +184,7 @@ def build_pdf(  # noqa: PLR0913
                         text(4.1 + 5.07 + 0.504 * li, 10.5, line, 11, True)
                     y = first + 0.504 * len(limits)
                     for j, col in enumerate(rr.COLS):
-                        text(y - 0.66, 1.8 + 0.19 + sum(rr.WIDTHS[:j]), col, 10)
+                        text(y - 0.66, 1.8 + 0.19 + sum(rl.WIDTHS[:j]), col, 10)
                     c.line(
                         1.8 * CM,
                         (29.7 - y + 0.27) * CM,
@@ -194,18 +195,18 @@ def build_pdf(  # noqa: PLR0913
                     h = hs[k + ri] if rows else pitch
                     mid = y - pitch / 2 + h / 2
                     for j, value in enumerate(row):
-                        size = rr.ROW_SIZE[dense] - (1 if j == 1 else 0)
+                        size = rl.ROW_SIZE[dense] - (1 if j == 1 else 0)
                         lines = (
-                            rr.wrap_text(value, rr.WIDTHS[j], size)
+                            rl.wrap_text(value, rl.WIDTHS[j], size)
                             if rows
                             else [value]
                         )
-                        step = rr._line_tw(size) / 567
+                        step = rl.line_tw(size) / 567
                         for li, line in enumerate(lines):
                             top = (
                                 mid - 0.16 + (li - (len(lines) - 1) / 2) * step
                             )
-                            left = 1.8 + 0.19 + sum(rr.WIDTHS[:j])
+                            left = 1.8 + 0.19 + sum(rl.WIDTHS[:j])
                             if rr.WARN in line:
                                 normal = line.replace(rr.WARN, "").rstrip()
                                 text(top, left, normal, size)

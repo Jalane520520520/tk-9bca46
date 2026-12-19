@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, web
+from spm_report import auth, config, web, web_dbchoice
 from spm_report.config import ReportConfig
 from spm_report.sources import mock as mock_source
 from spm_report.sources.sql import DbError
@@ -59,14 +59,16 @@ class HasMachineTest(unittest.TestCase):
         self.src = mock_source.MockSource()
 
     def test_broken_database_does_not_hide_a_known_machine(self):
-        self.assertTrue(web._has_machine(self.src, "YM-7001", "BONM"))
-        self.assertTrue(web._has_machine(self.src, "YM-7001"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, "YM-7001", "BONM"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, "YM-7001"))
 
     def test_unknown_machine_is_false_not_an_error(self):
-        self.assertFalse(web._has_machine(self.src, "NOPE", "BONM"))
+        self.assertFalse(web_dbchoice._has_machine(self.src, "NOPE", "BONM"))
 
     def test_unsafe_name_is_refused(self):
-        self.assertFalse(web._has_machine(self.src, "../etc/passwd", "BONM"))
+        self.assertFalse(
+            web_dbchoice._has_machine(self.src, "../etc/passwd", "BONM")
+        )
 
 
 class UploadHttpTest(unittest.TestCase):
@@ -76,9 +78,9 @@ class UploadHttpTest(unittest.TestCase):
         auth.set_password("admin", "pw-123456", role="admin")
         web.Handler.open_after = False
         self.pics = self.d / "pictures"
-        real_load = web.load_report
-        web.load_report = lambda: ReportConfig(picture_dir=self.pics)
-        self.addCleanup(setattr, web, "load_report", real_load)
+        real_load = config.load_report
+        config.load_report = lambda: ReportConfig(picture_dir=self.pics)
+        self.addCleanup(setattr, config, "load_report", real_load)
         for name, fn in (
             ("list_databases", lambda self: ["BONM", "CNTV", "SVM022"]),
             ("list_machines", self._machines),

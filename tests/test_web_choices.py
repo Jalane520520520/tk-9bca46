@@ -6,7 +6,13 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import ui_settings, web
+from spm_report import (
+    render_layout,
+    ui_settings,
+    web_dbchoice,
+    web_form,
+    web_preview,
+)
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
 from tests.web_support import VELOCITY, D, F, Web, png, save_admin_limits, vel
@@ -20,7 +26,7 @@ class Thresholds(Web):
     def test_a_device_with_its_own_numbers_uses_them_and_the_rest_use_the_shared_set(
         self,
     ):
-        th = web.Thresholds({"all": 1}, {"M-1": {"own": 2}})
+        th = web_form.Thresholds({"all": 1}, {"M-1": {"own": 2}})
         self.assertEqual(th("M-1"), {"own": 2})
         self.assertEqual(th("M-2"), {"all": 1})
         self.assertEqual((th.glob, th.per), ({"all": 1}, {"M-1": {"own": 2}}))
@@ -29,7 +35,7 @@ class Thresholds(Web):
         ui = ui_settings.load()
         ui["device_thresholds"] = {"M-1": {"速度 RMS": {"正常": 1.0}}}
         ui_settings.save(ui)
-        th = web.form_thresholds({})
+        th = web_form.form_thresholds({})
         self.assertEqual(th("M-1")["速度 RMS"], {"正常": 1.0})
         self.assertEqual(
             th("M-2")["速度 RMS"], {"正常": 2.8, "预警": 4.5, "停机": 7.2}
@@ -42,7 +48,7 @@ class Thresholds(Web):
                 "M-1": {"速度 RMS": {"停机": "9.5"}},
             }
         )
-        th = web.form_thresholds({"th_all": [got]})
+        th = web_form.form_thresholds({"th_all": [got]})
         self.assertEqual(
             th("M-2")["速度 RMS"], {"正常": 1.0, "预警": 2.0, "停机": 3.0}
         )
@@ -53,13 +59,13 @@ class Thresholds(Web):
         got = json.dumps(
             {"": {"速度 RMS": {"正常": "abc", "预警": "nan", "停机": "inf"}}}
         )
-        th = web.form_thresholds({"th_all": [got]})
+        th = web_form.form_thresholds({"th_all": [got]})
         self.assertEqual(th("M-5")["速度 RMS"], {})
 
     def test_unreadable_window_data_keeps_what_was_saved(self):
         for bad in ("{oops", "[1,2]", "5", '"x"'):
             with self.subTest(bad):
-                th = web.form_thresholds({"th_all": [bad]})
+                th = web_form.form_thresholds({"th_all": [bad]})
                 self.assertEqual(
                     th("M-1")["速度 RMS"],
                     {"正常": 2.8, "预警": 4.5, "停机": 7.2},
@@ -67,21 +73,21 @@ class Thresholds(Web):
                 self.assertEqual(th.per, {})
 
     def test_an_empty_window_value_clears_nothing_extra(self):
-        th = web.form_thresholds({"th_all": [""]})
+        th = web_form.form_thresholds({"th_all": [""]})
         self.assertEqual(
             th("M-1")["速度 RMS"], {"正常": 2.8, "预警": 4.5, "停机": 7.2}
         )
 
     def test_a_blank_device_key_is_not_a_device(self):
         got = json.dumps({"": {}, "M-1": {"速度 RMS": {"正常": 1}}})
-        th = web.form_thresholds({"th_all": [got]})
+        th = web_form.form_thresholds({"th_all": [got]})
         self.assertEqual(list(th.per), ["M-1"])
 
     def test_device_keys_are_cut_at_128_characters_and_non_tables_ignored(self):
         got = json.dumps(
             {"x" * 200: {"速度 RMS": {"正常": 1}}, "M-2": "no", "M-3": []}
         )
-        th = web.form_thresholds({"th_all": [got]})
+        th = web_form.form_thresholds({"th_all": [got]})
         self.assertEqual(list(th.per), ["x" * 128])
 
     def test_one_table_in_an_old_window_is_the_shared_set(self):
@@ -92,7 +98,7 @@ class Thresholds(Web):
             "th|速度 RMS|停机": ["abc"],
         }
         saved = ui_settings.load()["thresholds"]["速度 RMS"].get("停机")
-        th = web.form_thresholds(f)
+        th = web_form.form_thresholds(f)
         # empty removes the limit; "abc" keeps the saved one (P-20, ticket 49)
         want = {"正常": 5.0, **({} if saved is None else {"停机": saved})}
         self.assertEqual(th.glob["速度 RMS"], want)
@@ -101,17 +107,17 @@ class Thresholds(Web):
     def test_a_form_without_title_or_th_all_does_not_touch_the_saved_numbers(
         self,
     ):
-        th = web.form_thresholds({"th|速度 RMS|正常": ["5"]})
+        th = web_form.form_thresholds({"th|速度 RMS|正常": ["5"]})
         self.assertEqual(th.glob["速度 RMS"]["正常"], 2.8)
 
 
 class Estimate(Web):
     def test_pages_for_one_and_for_several_devices(self):
         self.assertEqual(
-            web.estimate_text(F()),
+            web_form.estimate_text(F()),
             {"text": "预计 1 页", "warn": False, "total": 1},
         )
-        got = web.estimate_text(F(machine=("M-1", "M-2")))
+        got = web_form.estimate_text(F(machine=("M-1", "M-2")))
         self.assertEqual(
             got,
             {
@@ -123,11 +129,11 @@ class Estimate(Web):
 
     def test_a_problem_becomes_the_text_with_no_pages(self):
         self.assertEqual(
-            web.estimate_text(F(db="")),
+            web_form.estimate_text(F(db="")),
             {"text": "预计页数：请先选择数据库", "warn": False, "total": 0},
         )
         self.assertEqual(
-            web.estimate_text(F(machine=())),
+            web_form.estimate_text(F(machine=())),
             {
                 "text": "预计页数：请至少选择一台设备和一个测量值",
                 "warn": False,
@@ -136,8 +142,8 @@ class Estimate(Web):
         )
 
     def test_more_pages_than_the_warning_limit_adds_the_reminder(self):
-        with mock.patch.object(web, "PAGE_WARN", 1):
-            got = web.estimate_text(F(machine=("M-1", "M-2")))
+        with mock.patch.object(render_layout, "PAGE_WARN", 1):
+            got = web_form.estimate_text(F(machine=("M-1", "M-2")))
         self.assertTrue(got["warn"])
         self.assertEqual(
             got["text"],
@@ -145,13 +151,13 @@ class Estimate(Web):
         )
 
     def test_exactly_the_limit_is_still_fine(self):
-        with mock.patch.object(web, "PAGE_WARN", 2):
-            got = web.estimate_text(F(machine=("M-1", "M-2")))
+        with mock.patch.object(render_layout, "PAGE_WARN", 2):
+            got = web_form.estimate_text(F(machine=("M-1", "M-2")))
         self.assertFalse(got["warn"])
         self.assertEqual(got["text"], "预计 2 页（M-1 1 页，M-2 1 页）")
 
     def test_the_limit_is_ten_pages(self):
-        self.assertEqual(web.PAGE_WARN, 10)
+        self.assertEqual(render_layout.PAGE_WARN, 10)
 
     def test_a_long_period_runs_over_ten_pages_and_warns(self):
         many = [
@@ -159,7 +165,9 @@ class Estimate(Web):
             for i in range(700)
         ]
         self.src.by_no["M-1"] = many
-        got = web.estimate_text(F(date_from="2026/11/01", date_to="2026/12/31"))
+        got = web_form.estimate_text(
+            F(date_from="2026/11/01", date_to="2026/12/31")
+        )
         self.assertGreater(got["total"], 10)
         self.assertTrue(got["warn"])
         self.assertTrue(got["text"].endswith("。超过 10 页，打印前请确认"))
@@ -168,26 +176,26 @@ class Estimate(Web):
 
 class HasMachine(Web):
     def test_found_in_the_page_database_or_any_other(self):
-        self.assertTrue(web._has_machine(self.src, "M-1", "db1"))
-        self.assertTrue(web._has_machine(self.src, "M-9", "db1"))
-        self.assertTrue(web._has_machine(self.src, "M-9"))
-        self.assertFalse(web._has_machine(self.src, "M-77", "db1"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, "M-1", "db1"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, "M-9", "db1"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, "M-9"))
+        self.assertFalse(web_dbchoice._has_machine(self.src, "M-77", "db1"))
 
     def test_the_page_database_is_asked_first(self):
-        web._has_machine(self.src, "M-9", "db2")
+        web_dbchoice._has_machine(self.src, "M-9", "db2")
         self.assertEqual(self.src.asked, ["db2"])
         self.src.asked.clear()
-        web._has_machine(self.src, "M-1", "db1")
+        web_dbchoice._has_machine(self.src, "M-1", "db1")
         self.assertEqual(self.src.asked, ["db1"])
 
     def test_the_other_databases_are_asked_once_each(self):
-        web._has_machine(self.src, "none", "db2")
+        web_dbchoice._has_machine(self.src, "none", "db2")
         self.assertEqual(self.src.asked, ["db2", "db1"])
 
     def test_a_database_that_cannot_be_read_is_skipped(self):
         self.src.bad = {"db1"}
-        self.assertTrue(web._has_machine(self.src, "M-9", "db1"))
-        self.assertFalse(web._has_machine(self.src, "M-1", "db1"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, "M-9", "db1"))
+        self.assertFalse(web_dbchoice._has_machine(self.src, "M-1", "db1"))
 
     def test_names_with_path_characters_are_refused_unless_the_database_has_them(
         self,
@@ -209,13 +217,13 @@ class HasMachine(Web):
             "x..y",
         ):
             with self.subTest(no):
-                self.assertFalse(web._has_machine(self.src, no, "db1"))
+                self.assertFalse(web_dbchoice._has_machine(self.src, no, "db1"))
         self.src.machines["db1"].append(Machine("3", "P-1/2", "x"))
-        self.assertTrue(web._has_machine(self.src, "P-1/2", "db1"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, "P-1/2", "db1"))
 
     def test_a_name_with_a_dot_or_space_is_fine(self):
         self.src.machines["db1"].append(Machine("3", "A 1.2", "x"))
-        self.assertTrue(web._has_machine(self.src, "A 1.2", "db1"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, "A 1.2", "db1"))
 
 
 class TechniqueNames(unittest.TestCase):
@@ -224,26 +232,29 @@ class TechniqueNames(unittest.TestCase):
             def techniques(self, db):
                 return {2: "振动速度 " + db}
 
-        self.assertEqual(web.technique_names(S(), "d"), {2: "振动速度 d"})
+        self.assertEqual(
+            web_dbchoice.technique_names(S(), "d"), {2: "振动速度 d"}
+        )
 
     def test_a_source_without_names_or_a_read_error_gives_nothing(self):
         class Boom:
             def techniques(self, db):
                 raise RuntimeError("x")
 
-        self.assertEqual(web.technique_names(object(), "d"), {})
-        self.assertEqual(web.technique_names(Boom(), "d"), {})
+        self.assertEqual(web_dbchoice.technique_names(object(), "d"), {})
+        self.assertEqual(web_dbchoice.technique_names(Boom(), "d"), {})
 
     def test_no_database_asks_nothing(self):
         class S:
             def techniques(self, db):
                 raise AssertionError("must not be asked")
 
-        self.assertEqual(web.technique_names(S(), ""), {})
+        self.assertEqual(web_dbchoice.technique_names(S(), ""), {})
 
     def test_fallback_names(self):
         self.assertEqual(
-            web.FALLBACK_TECH, {1: "HDm/HDc", 2: "振动速度", 4: "高清包络值"}
+            web_dbchoice.FALLBACK_TECH,
+            {1: "HDm/HDc", 2: "振动速度", 4: "高清包络值"},
         )
 
 
@@ -267,7 +278,7 @@ class Echoes(unittest.TestCase):
         ]
         for name, tech, labels in yes:
             with self.subTest((name, tech)):
-                self.assertTrue(web._echoes_group(name, tech, labels))
+                self.assertTrue(web_dbchoice._echoes_group(name, tech, labels))
 
     def test_what_is_worth_showing(self):
         no = [
@@ -279,31 +290,34 @@ class Echoes(unittest.TestCase):
         ]
         for name, tech, labels in no:
             with self.subTest((name, tech)):
-                self.assertFalse(web._echoes_group(name, tech, labels))
+                self.assertFalse(web_dbchoice._echoes_group(name, tech, labels))
 
     def test_the_slash_variants_are_split_into_labels(self):
-        self.assertTrue(web._echoes_group("A/B", "x", ["A", "B"]))
-        self.assertFalse(web._echoes_group("A/B", "x", ["A"]))
-        self.assertFalse(web._echoes_group("A/C", "x", ["A", "B"]))
+        self.assertTrue(web_dbchoice._echoes_group("A/B", "x", ["A", "B"]))
+        self.assertFalse(web_dbchoice._echoes_group("A/B", "x", ["A"]))
+        self.assertFalse(web_dbchoice._echoes_group("A/C", "x", ["A", "B"]))
 
 
 class Catalog(Web):
     def test_the_source_catalog_is_used_as_given(self):
-        self.assertIs(web.measurement_catalog(self.src, "db1"), VELOCITY)
+        self.assertIs(
+            web_dbchoice.measurement_catalog(self.src, "db1"), VELOCITY
+        )
 
     def test_an_older_source_builds_groups_from_its_technique_names(self):
         class Old:
             def techniques(self, db):
                 return {2: "振动速度"}
 
-        got = web.measurement_catalog(Old(), "d")
+        got = web_dbchoice.measurement_catalog(Old(), "d")
         self.assertEqual([g["name"] for g in got], ["振动速度"])
         self.assertIn("速度 RMS", [v["label"] for v in got[0]["values"]])
-        self.assertEqual(web.measurement_catalog(object(), "d"), [])
+        self.assertEqual(web_dbchoice.measurement_catalog(object(), "d"), [])
 
     def test_items_are_the_supported_values_with_their_unit(self):
         self.assertEqual(
-            web.measurement_items(self.src, "db1"), [("速度 RMS", "mm/sec")]
+            web_dbchoice.measurement_items(self.src, "db1"),
+            [("速度 RMS", "mm/sec")],
         )
 
     def test_unsupported_values_are_not_offered_and_the_first_unit_wins(self):
@@ -354,27 +368,27 @@ class Catalog(Web):
             },
         ]
         self.assertEqual(
-            web.measurement_items(self.src, "db1"),
+            web_dbchoice.measurement_items(self.src, "db1"),
             [("速度 RMS", "mm/sec"), ("HDrp", "dB")],
         )
 
     def test_has_data(self):
         m1, m2 = self.src.machines["db1"]
-        self.assertTrue(web.has_data(self.src, "db1", m1))
+        self.assertTrue(web_dbchoice.has_data(self.src, "db1", m1))
         self.src.by_no["M-2"] = [Reading("P1", "x", "", None, "", None)]
-        self.assertFalse(web.has_data(self.src, "db1", m2))
+        self.assertFalse(web_dbchoice.has_data(self.src, "db1", m2))
         self.src.by_no["M-2"] = []
-        self.assertFalse(web.has_data(self.src, "db1", m2))
+        self.assertFalse(web_dbchoice.has_data(self.src, "db1", m2))
         self.src.by_no["M-2"] = [
             Reading("P1", "x", "", None, "", None),
             vel(0.0, D(2026, 1, 1)),
         ]
-        self.assertTrue(web.has_data(self.src, "db1", m2))
+        self.assertTrue(web_dbchoice.has_data(self.src, "db1", m2))
 
 
 class PictureBox(Web):
     def box(self, no="M-1"):
-        return web._picture_box(
+        return web_preview._picture_box(
             Machine("1", no, "泵"),
             ReportConfig(picture_dir=self.tmp / "pics"),
             0,
@@ -426,7 +440,7 @@ class PictureBox(Web):
     def test_the_address_is_url_quoted_and_carries_the_database(self):
         (self.tmp / "pics" / "A B.png").write_bytes(png(40, 10))
         self.assertIn("src='/picture?m=A%20B&db=db1'", self.box("A B"))
-        got = web._picture_box(
+        got = web_preview._picture_box(
             Machine("1", "A B", "泵"),
             ReportConfig(picture_dir=self.tmp / "pics"),
             0,

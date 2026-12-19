@@ -26,14 +26,14 @@ class DemoFeaturesTest(unittest.TestCase):
 
         from docx import Document
 
-        from spm_report import auth, web
+        from spm_report import auth, web, web_state
 
         with tempfile.TemporaryDirectory() as d:
             auth.USERS_PATH = Path(d) / "users.json"
             auth.set_password("admin", "pw-123456", role="admin")
             web.Handler.open_after = False
             httpd = web.serve("csv", port=0, open_browser=False)
-            web.STATE["settings"].output_dir = Path(d)
+            web_state.STATE["settings"].output_dir = Path(d)
             port = httpd.server_address[1]
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
@@ -239,7 +239,7 @@ class MeetingChangesTest(unittest.TestCase):
         import threading
         import urllib.parse
 
-        from spm_report import auth, config, ui_settings, web
+        from spm_report import auth, config, ui_settings, web, web_state
         from spm_report.render_word import find_picture
 
         with tempfile.TemporaryDirectory() as d:
@@ -247,14 +247,14 @@ class MeetingChangesTest(unittest.TestCase):
             ui_settings.PATH = Path(d) / "ui.json"
             auth.set_password("admin", "pw-123456", role="admin")
             web.Handler.open_after = False
-            orig_load = web.load_report
+            orig_load = config.load_report
             import dataclasses
 
-            web.load_report = lambda: dataclasses.replace(
+            config.load_report = lambda: dataclasses.replace(
                 orig_load(), picture_dir=Path(d) / "pics"
             )
             httpd = web.serve("csv", port=0, open_browser=False)
-            web.STATE["settings"].output_dir = Path(d)
+            web_state.STATE["settings"].output_dir = Path(d)
             port = httpd.server_address[1]
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
             try:
@@ -359,7 +359,7 @@ class MeetingChangesTest(unittest.TestCase):
                 self.assertEqual(saved["thresholds"]["速度 RMS"], {"停机": 9.0})
             finally:
                 httpd.shutdown()
-                web.load_report = orig_load
+                config.load_report = orig_load
                 auth.USERS_PATH = auth.ROOT / "users.json"
                 ui_settings.PATH = config.ROOT / "ui_settings.json"
 

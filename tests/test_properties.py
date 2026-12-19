@@ -13,7 +13,8 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from spm_report import decode
-from spm_report.web import parse_day, show_day
+from spm_report.quick import parse_day
+from spm_report.web_form import show_day
 from tests.records import record
 
 settings.register_profile(

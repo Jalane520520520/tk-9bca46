@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from spm_report import auth, ui_settings, web
+from spm_report import auth, config, ui_settings, web, web_state
 from spm_report.model import Machine, Reading
 from spm_report.sources.mock import MockSource
 
@@ -71,8 +71,8 @@ class OperatorDbTest(unittest.TestCase):
     def start(self, restart=False):
         serve = web.serve.real if restart else web.serve
         self.httpd = serve("mock", port=0, open_browser=False)
-        web.STATE["settings"].output_dir = self.out
-        web.STATE["source"] = self.src = TwoDbSource()
+        web_state.STATE["settings"].output_dir = self.out
+        web_state.STATE["source"] = self.src = TwoDbSource()
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.shutdown)
@@ -124,7 +124,7 @@ class OperatorDbTest(unittest.TestCase):
 
         for target in (
             "spm_report.render_pdf.build_pdf",
-            "spm_report.web.build_report",
+            "spm_report.render_report.build_report",
         ):
             p = mock.patch(target, spy)
             p.start()
@@ -206,7 +206,7 @@ class OperatorDbTest(unittest.TestCase):
 
         folder = Path(tempfile.mkdtemp())
         p = mock.patch.object(
-            web,
+            config,
             "load_report",
             lambda *a: ReportConfig(picture_dir=folder, limits=[]),
         )

@@ -7,13 +7,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spm_report import auth, web
+import webbrowser
+
+from spm_report import auth, web, web_server
 
 
 class WriteLauncherTest(unittest.TestCase):
     def test_writes_url_shortcut(self):
         d = Path(tempfile.mkdtemp())
-        out = web.write_launcher("http://127.0.0.1:59904/", [d])
+        out = web_server.write_launcher("http://127.0.0.1:59904/", [d])
         f = d / "打开报告.url"
         self.assertIn(f, out)
         text = f.read_text(encoding="utf-8")
@@ -23,7 +25,7 @@ class WriteLauncherTest(unittest.TestCase):
     def test_bad_dir_does_not_raise_and_good_dir_still_written(self):
         good = Path(tempfile.mkdtemp())
         bad = Path("/no/such/dir/at/all")
-        out = web.write_launcher("http://127.0.0.1:8765/", [bad, good])
+        out = web_server.write_launcher("http://127.0.0.1:8765/", [bad, good])
         self.assertEqual(out, [good / "打开报告.url"])
 
 
@@ -34,7 +36,7 @@ class LauncherDirsTest(unittest.TestCase):
     def test_off_windows_returns_empty(self):
         import unittest.mock as mock
 
-        with mock.patch("spm_report.web.os.name", "posix"):
+        with mock.patch("os.name", "posix"):
             self.assertEqual(web.launcher_dirs(), [])
 
     @unittest.skipUnless(
@@ -113,7 +115,7 @@ class SingleInstance(unittest.TestCase):
                 web, "running_url", return_value="http://127.0.0.1:9/"
             ),
             mock.patch.object(web, "serve") as serve,
-            mock.patch.object(web.webbrowser, "open") as op,
+            mock.patch.object(webbrowser, "open") as op,
         ):
             web.main([])
         serve.assert_not_called()
@@ -140,7 +142,7 @@ class NoConsoleWindow(unittest.TestCase):
             unittest.mock.patch.object(sys, "stdout", None),
             unittest.mock.patch.object(sys, "stderr", None),
         ):
-            web._safe_console()
+            web.safe_console()
 
 
 if __name__ == "__main__":

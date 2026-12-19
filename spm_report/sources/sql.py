@@ -3,7 +3,6 @@ from __future__ import annotations
 import datetime
 import threading
 import time
-from collections import Counter
 from typing import Any, Dict, List, Optional
 
 from spm_report.config import Settings
@@ -11,14 +10,14 @@ from spm_report.measurement_catalog import (
     build_catalog,
     items_missing,
     read_record,
+    technique_names,
     user_unit,
 )
 from spm_report.model import Machine, Reading
 from spm_report.sources.sql_errors import (
     DbError,
-    _not_spm,
-    _port_hint,
     friendly_error,
+    port_hint,
 )
 from spm_report.sources.sql_queries import (
     QUERIES_PATH,  # noqa: F401, V104
@@ -106,17 +105,16 @@ class SqlSource:
                 or "," in s.server
                 or (s.mode != "本机" and not s.server.startswith("."))
             )
-            err = DbError(
+            raise DbError.from_driver(
+                e,
                 friendly_error(
                     e,
                     s.server,
                     remote,
                     no_local=(not remote and not scan_local()),
                     auth=s.auth,
-                )
-            )
-            err.no_table, err.no_access = _not_spm(e)
-            raise err from None
+                ),
+            ) from None
         self._conns[database] = conn
         return conn
 
@@ -186,11 +184,10 @@ class SqlSource:
             except Exception:  # noqa: BLE001, S110
                 pass
             self._cache.clear()
-            err = DbError(
-                friendly_error(e, self.settings.server, True, midway=True)
-            )
-            err.no_table, err.no_access = _not_spm(e)
-            raise err from None
+            raise DbError.from_driver(
+                e,
+                friendly_error(e, self.settings.server, True, midway=True),
+            ) from None
 
     def list_databases(self) -> List[str]:
         if self.settings.databases:
@@ -199,12 +196,8 @@ class SqlSource:
         return [r["name"] for r in rows]
 
     def techniques(self, database: str) -> Dict[int, str]:
-        seen: Dict[int, Counter] = {}
-        for r in self._run(database, "techniques"):
-            seen.setdefault(int(r["assignment"]), Counter())[
-                str(r["tech_name"]).strip()
-            ] += 1
-        return {a: c.most_common(1)[0][0] for a, c in sorted(seen.items())}
+        rows = self._run(database, "techniques")
+        return technique_names((r["assignment"], r["tech_name"]) for r in rows)
 
     def _user_values(self, database: str) -> Dict[int, tuple]:
         key = ("user_values", database)
@@ -460,7 +453,7 @@ def test_connection(settings: Settings) -> List[str]:
     except DbError as e:
         text = str(e)
         if text.startswith("连接已中断"):
-            text = f"无法连接到主机 {settings.server}：{_port_hint(settings.server)}"
+            text = f"无法连接到主机 {settings.server}：{port_hint(settings.server)}"
         raise RuntimeError(text) from None
     finally:
         src.close()

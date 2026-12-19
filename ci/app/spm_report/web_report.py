@@ -4,26 +4,30 @@ from __future__ import annotations
 
 import os
 import subprocess
-import sys
 import threading
 from pathlib import Path
 
-from spm_report import output, ui_settings, web
+from spm_report import (
+    config,
+    output,
+    render_report,
+    ui_settings,
+    web_state,
+)
+from spm_report.host import is_mac, is_windows
 from spm_report.web_form import (
     save_admin_settings,
     selection,
 )
 
 
-def make_report(user, f):
-    sel, problem = selection(f)
-    if sel is None:
+def make_report(user, f, now):
+    request, problem = selection(f)
+    if request is None:
         return None, problem
-    devices, items, decimals, every, thresholds = sel
-    now = web.datetime.datetime.now()
     pdf = f.get("fmt", [""])[0] == "pdf"
     folder, problem = output.out_folder(
-        f.get("outdir", [""])[0], web.STATE["settings"].output_dir
+        f.get("outdir", [""])[0], web_state.STATE["settings"].output_dir
     )
     if folder is None:
         return None, problem
@@ -35,46 +39,41 @@ def make_report(user, f):
     try:
         from spm_report.render_pdf import build_pdf
 
-        renderer = build_pdf if pdf else web.build_report
+        renderer = build_pdf if pdf else render_report.build_report
         renderer(
-            devices,
-            web.load_report(),
+            request.devices,
+            config.load_report(),
             word,
-            items=items,
+            items=request.items,
             now=now,
-            decimals=decimals,
+            decimals=request.decimals,
             title=(
                 "【演示数据】"
-                if getattr(web.STATE["source"], "is_mock", False)
+                if getattr(web_state.STATE["source"], "is_mock", False)
                 else ""
             )
             + ui["title"],
-            thresholds=thresholds,
-            every=every,
-            trial=web._is_trial(user),
+            thresholds=request.thresholds,
+            every=request.every,
+            trial=web_state.is_trial(user),
         )
     except PermissionError:
         return (
             None,
             f"无法保存到「{folder}」：同名文件已打开，或文件夹无写入权限",
         )
-    made, key, k = web.STATE.setdefault("made", {}), out.name, 2
+    made, key, k = web_state.STATE.setdefault("made", {}), out.name, 2
     while made.get(key, out) != out:
         key = f"{out.stem}~{k}{out.suffix}"
         k += 1
     made[key] = out
-    pages = sum(
-        n
-        for _, n in web.estimate_report_pages(
-            devices, web.load_report(), items, decimals, thresholds, every
-        )
-    )
-    return (out, len(devices), pages, decimals), ""
+    pages = sum(n for _, n in request.page_counts())
+    return (out, len(request.devices), pages, request.decimals), ""
 
 
 def made_key(path: Path) -> str:
     return next(
-        (k for k, v in web.STATE.get("made", {}).items() if v == path),
+        (k for k, v in web_state.STATE.get("made", {}).items() if v == path),
         path.name,
     )
 
@@ -83,8 +82,8 @@ def made_file(name: str):
     if not name or name != os.path.basename(name):
         return None
     path = (
-        web.STATE.get("made", {}).get(name)
-        or web.STATE["settings"].output_dir / name
+        web_state.STATE.get("made", {}).get(name)
+        or web_state.STATE["settings"].output_dir / name
     )
     return (
         path
@@ -98,7 +97,7 @@ def print_file(path: str, printer: str = ""):
         from spm_report.pdf_print import print_pdf
 
         return print_pdf(path, printer)
-    if not sys.platform.startswith("win"):
+    if not is_windows():
         return False, "请在 Windows 上打印"
     if printer:
         return output.print_to(path, printer)
@@ -121,14 +120,12 @@ def print_file(path: str, printer: str = ""):
 
 
 def open_file(path: str) -> None:
-    if sys.platform.startswith("win"):
+    if is_windows():
         # 后台打开：电脑上没有能开 .docx 的软件时，startfile 会一直等「选择应用」窗口关掉，页面就卡着不回（无影真机 11-02）
-        threading.Thread(
-            target=web._startfile, args=(path,), daemon=True
-        ).start()
+        threading.Thread(target=_startfile, args=(path,), daemon=True).start()
         return
     try:
-        if sys.platform == "darwin":
+        if is_mac():
             subprocess.Popen(["open", path])
     except Exception:  # noqa: BLE001, S110
         pass

@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from spm_report import auth, web
+from spm_report import auth, quick, web_form, web_login, web_state
 from spm_report.config import Settings
 from tests.described_support import Live
 
@@ -18,7 +18,7 @@ class DateRoundTrip(unittest.TestCase):
         d = datetime.date(2024, 1, 1)
         bad = []
         while d < datetime.date(2028, 1, 1):
-            shown = web.show_day(d.strftime("%Y/%m/%d"))
+            shown = web_form.show_day(d.strftime("%Y/%m/%d"))
             for spelling in (
                 f"{d.year}/{d.month}/{d.day}",
                 d.strftime("%Y-%m-%d"),
@@ -26,9 +26,9 @@ class DateRoundTrip(unittest.TestCase):
                 d.strftime("%Y%m%d"),
             ):
                 if (
-                    web.parse_day(spelling) != d
-                    or web.show_day(spelling) != shown
-                    or web.parse_day(shown) != d
+                    quick.parse_day(spelling) != d
+                    or web_form.show_day(spelling) != shown
+                    or quick.parse_day(shown) != d
                 ):
                     bad.append((d, spelling))
             d += datetime.timedelta(days=1)
@@ -44,7 +44,7 @@ class DateRoundTrip(unittest.TestCase):
                     f"{h}:{m:02d}",
                     f"{h:02d}{m:02d}",
                 ):
-                    if web.parse_clock(s) != t:
+                    if web_form.parse_clock(s) != t:
                         bad.append(s)
         self.assertEqual(bad, [])
 
@@ -59,18 +59,20 @@ class DateRoundTrip(unittest.TestCase):
             r = Reading("P", "p", "速度 RMS", 1.0, "mm/sec", stamp)
             kept = [
                 x
-                for x in web.in_period([r], day, day)
+                for x in web_form.in_period([r], day, day)
                 if x.measured_at is not None
             ]
             self.assertEqual(len(kept), 1, stamp)
 
     def test_leap_day_and_year_ends(self):
-        self.assertEqual(web.parse_day("2028/2/29"), datetime.date(2028, 2, 29))
-        self.assertIsNone(web.parse_day("2027/2/29"))
         self.assertEqual(
-            web.parse_day("2026/12/31"), datetime.date(2026, 12, 31)
+            quick.parse_day("2028/2/29"), datetime.date(2028, 2, 29)
         )
-        self.assertIsNone(web.parse_day("2026/12/32"))
+        self.assertIsNone(quick.parse_day("2027/2/29"))
+        self.assertEqual(
+            quick.parse_day("2026/12/31"), datetime.date(2026, 12, 31)
+        )
+        self.assertIsNone(quick.parse_day("2026/12/32"))
 
 
 class NoSecretInAPage(Live):
@@ -103,7 +105,7 @@ class NoSecretInAPage(Live):
                 self.assertNotIn(s, text, f"{r} contains a secret")
 
     def test_the_database_password_is_not_in_the_database_page(self):
-        web.STATE["settings"] = Settings(
+        web_state.STATE["settings"] = Settings(
             output_dir=self.tmp / "out", password="DBSECRET-777"
         )
         ck = self.login("boss", "boss-123456")
@@ -131,7 +133,7 @@ class NoSecretInAPage(Live):
 
     def test_the_server_error_page_does_not_name_paths_or_code(self):
 
-        body = web._db_down_page(("boss", "admin"), "x").decode("utf-8")
+        body = web_login.db_down_page(("boss", "admin"), "x").decode("utf-8")
         for needle in ("Traceback", ".py", 'File "'):
             self.assertNotIn(needle, body)
 

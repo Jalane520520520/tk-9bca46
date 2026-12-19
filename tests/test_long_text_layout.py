@@ -15,6 +15,7 @@ import pypdfium2 as pdfium
 from docx import Document
 from PIL import ImageOps
 
+from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import load_report
 from spm_report.render_pdf import build_pdf
@@ -93,15 +94,19 @@ class PdfTextStaysInsidePage(unittest.TestCase):
 class InfoLine(unittest.TestCase):
     def test_normal_line_keeps_the_size(self):
         self.assertEqual(
-            rr.info_lines(rr.info_text(machine()))[0],
+            render_layout.info_lines(render_layout.info_text(machine()))[0],
             10.5,
         )
 
     def test_long_line_shrinks_then_wraps(self):
-        size, lines = rr.info_lines(rr.info_text(machine(MACHINE)))
+        size, lines = render_layout.info_lines(
+            render_layout.info_text(machine(MACHINE))
+        )
         self.assertLess(size, 10.5)
-        self.assertGreaterEqual(size, rr.INFO_MIN_PT)
-        self.assertEqual("".join(lines), rr.info_text(machine(MACHINE)))
+        self.assertGreaterEqual(size, render_layout.INFO_MIN_PT)
+        self.assertEqual(
+            "".join(lines), render_layout.info_text(machine(MACHINE))
+        )
 
     def test_word_uses_the_same_size(self):
         with tempfile.TemporaryDirectory() as d:
@@ -115,7 +120,9 @@ class InfoLine(unittest.TestCase):
             run = Document(str(out)).paragraphs[1].runs[0]
             self.assertEqual(
                 run.font.size.pt,
-                rr.info_lines(rr.info_text(machine(MACHINE)))[0],
+                render_layout.info_lines(
+                    render_layout.info_text(machine(MACHINE))
+                )[0],
             )
 
 
@@ -139,11 +146,11 @@ class WordSignaturePageMatchesPdf(unittest.TestCase):
                         re.search(r"<w:pageBreakBefore/><w:framePr", xml)
                     )
                     rows = rr.table_rows(devices[0][1], ITEMS)
-                    counts, alone = rr.paginate_device(
+                    counts, alone = render_layout.paginate_device(
                         len(rows),
                         len(load_report().limits),
                         True,
-                        heights=rr.row_heights(rows),
+                        heights=render_layout.row_heights(rows),
                     )
                     pdf = len(
                         pdfium.PdfDocument(

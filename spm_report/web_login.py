@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import html
 
-from spm_report import state_files, web
+from spm_report import state_files
 from spm_report._version import __version__
+from spm_report.roles import is_admin
 from spm_report.web_css import (
     CSS,
     QUICK_CSS,
@@ -64,7 +65,7 @@ def login_page(error: str = "", ok: str = "") -> bytes:
 def forgot_page(error: str = "") -> bytes:
     err = f"<div class=err>{html.escape(error)}</div>" if error else ""
     return page(
-        f"""<h1>重设管理员密码</h1><div class=tip>请将本机机器码发送给供应商，以获取「重设管理员.lic」证书。<br>机器码：<b>{html.escape(web._machine())}</b></div>
+        f"""<h1>重设管理员密码</h1><div class=tip>请将本机机器码发送给供应商，以获取「重设管理员.lic」证书。<br>机器码：<b>{html.escape(_machine())}</b></div>
 <form method=post action=/forgot enctype=multipart/form-data><div class=lbox>
 <label class=f style='cursor:pointer'><input type=file name=cert accept=.lic hidden onchange="this.nextElementSibling.textContent=this.files[0]?this.files[0].name:'选择供应商提供的证书'"><span style='display:block;padding:10px 13px;color:#fff'>选择供应商提供的证书</span></label>
 <div class=f><input type=password name=new placeholder='新密码（至少 6 位）' autocomplete=new-password></div>
@@ -93,10 +94,10 @@ def setup_page(error: str = "") -> bytes:
     )
 
 
-def _db_down_page(user, why: str) -> bytes:
+def db_down_page(user, why: str) -> bytes:
     fix = (
         " · <a href=/db>修改数据库连接</a>"
-        if user and user[1] == "admin"
+        if is_admin(user)
         else "（请联系管理员检查数据库连接）"
     )
     return page(

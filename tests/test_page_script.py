@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, quick, ui_settings, web
+from spm_report import auth, quick, ui_settings, web, web_dbchoice, web_state
 from spm_report.model import Machine
 from tests import web_support as wb
 from tests.browser_support import browser_channel
@@ -49,11 +49,13 @@ class PageScript(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         auth.set_password("admin", "pw-123456", role="admin")
-        old = dict(web.STATE)
-        self.addCleanup(lambda: (web.STATE.clear(), web.STATE.update(old)))
+        old = dict(web_state.STATE)
+        self.addCleanup(
+            lambda: (web_state.STATE.clear(), web_state.STATE.update(old))
+        )
         httpd = web.serve("mock", port=0, open_browser=False)
         self.addCleanup(httpd.shutdown)
-        web.STATE["source"] = wb.Src(
+        web_state.STATE["source"] = wb.Src(
             readings={
                 "M-1": [
                     wb.vel(v, NOW + datetime.timedelta(minutes=i))
@@ -62,7 +64,7 @@ class PageScript(unittest.TestCase):
                 "M-2": [wb.vel(1.0, NOW)],
             }
         )
-        web.STATE["settings"].output_dir = self.d
+        web_state.STATE["settings"].output_dir = self.d
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         self.p = self.browser.new_page()
         self.addCleanup(self.p.close)
@@ -170,7 +172,7 @@ class TypedLimits(PageScript):
 class LimitsPerDatabase(PageScript):
     def setUp(self):
         super().setUp()
-        src = web.STATE["source"]
+        src = web_state.STATE["source"]
         src.machines["db2"] = [Machine("9", "M-1", "别库同号")]
         self.type_limit("4.6")
         self.p.select_option("#thfor", "M-1")
@@ -196,19 +198,19 @@ class LimitsPerDatabase(PageScript):
         )
 
     def test_a_slow_database_does_not_get_the_old_limits_either(self):
-        real = web._db_section
+        real = web_dbchoice.db_section
 
         def slow(*a, **k):
             time.sleep(1)
             return real(*a, **k)
 
-        with mock.patch.object(web, "_db_section", slow):
+        with mock.patch.object(web_dbchoice, "db_section", slow):
             self.switch("db2")
         self.assertFalse(self.limits("db2"))
         self.assertEqual(self.limits("db1")["M-1"]["速度 RMS"]["预警"], 3)
 
     def test_a_database_that_cannot_be_read_does_not_get_the_old_limits(self):
-        web.STATE["source"].bad.add("db2")
+        web_state.STATE["source"].bad.add("db2")
         self.switch("db2")
         self.assertFalse(self.limits("db2"))
 

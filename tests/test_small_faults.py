@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import cli, license, web
+from spm_report import auth, cli, license, web
 from spm_report.config import Settings
 
 
@@ -20,7 +20,7 @@ class BadFormBody(unittest.TestCase):
         self.user = ("admin", "admin")
         for p in (
             mock.patch.object(web.Handler, "_user", lambda self: outer.user),
-            mock.patch.object(web.auth, "needs_setup", lambda: False),
+            mock.patch.object(auth, "needs_setup", lambda: False),
         ):
             p.start()
             self.addCleanup(p.stop)

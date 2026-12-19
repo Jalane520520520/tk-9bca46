@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import json
 import re
 
-from spm_report import ui_settings, web
+from spm_report import (
+    config,
+    render_layout,
+    render_report,
+    ui_settings,
+    web_state,
+)
 from spm_report.quick import parse_day
 from spm_report.render_report import (
     ITEMS,
@@ -26,21 +33,21 @@ def parse_clock(text):
     m = re.fullmatch(r"(\d{1,2}):?(\d{2})", (text or "").strip())
     if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
         return None
-    return web.datetime.time(int(m.group(1)), int(m.group(2)))
+    return datetime.time(int(m.group(1)), int(m.group(2)))
 
 
 def period_limits(d_from, d_to, t_from=None, t_to=None):  # noqa: PLR0913
     lo = (
-        web.datetime.datetime.combine(d_from, t_from or web.datetime.time.min)
+        datetime.datetime.combine(d_from, t_from or datetime.time.min)
         if d_from
         else None
     )
     hi = (
-        web.datetime.datetime.combine(
+        datetime.datetime.combine(
             d_to,
             t_to.replace(second=59, microsecond=999999)
             if t_to
-            else web.datetime.time.max,
+            else datetime.time.max,
         )
         if d_to
         else None
@@ -72,7 +79,7 @@ def in_period(readings, d_from, d_to, t_from=None, t_to=None):  # noqa: PLR0913
 
 
 def selection(f):
-    src = web.STATE["source"]
+    src = web_state.STATE["source"]
     db = f.get("db", [""])[0]
     dbs = src.list_databases()
     if db not in dbs:
@@ -130,19 +137,41 @@ def selection(f):
     missing = [no for no in chosen if no not in {m.no for m in ms}]
     if missing:
         return None, f"设备 {'、'.join(missing)} 不在「{db}」里，请刷新页面"
-    limits = period_limits(d_from, d_to, t_from, t_to)
+    period = d_from, d_to, t_from, t_to
     devices = [
         (
             m,
             in_period(
-                stored_readings(src, db, m, *limits), d_from, d_to, t_from, t_to
+                stored_readings(src, db, m, *period_limits(*period)), *period
             ),
         )
         for m in ms
     ]
-    decimals = form_decimals(f)
-    every = bool(d_from or d_to)
-    return (devices, items, decimals, every, form_thresholds(f)), ""
+    decimals, every = form_decimals(f), bool(d_from or d_to)
+    thresholds = form_thresholds(f)
+    return ReportRequest(devices, items, decimals, every, thresholds), ""
+
+
+@dataclasses.dataclass(frozen=True)
+class ReportRequest:
+    """What the form asked for, built once by selection() (S-23)."""
+
+    devices: list
+    items: list
+    decimals: int
+    every: bool
+    thresholds: Thresholds
+
+    def page_counts(self):
+        """(machine number, pages) for each device, as the renderer will set it."""
+        return render_report.estimate_report_pages(
+            self.devices,
+            config.load_report(),
+            self.items,
+            self.decimals,
+            self.thresholds,
+            self.every,
+        )
 
 
 def form_decimals(f, chosen=None) -> int:
@@ -186,19 +215,16 @@ def form_thresholds(f) -> Thresholds:
 
 
 def estimate_text(f):
-    sel, problem = selection(f)
-    if sel is None:
+    request, problem = selection(f)
+    if request is None:
         return {"text": "预计页数：" + problem, "warn": False, "total": 0}
-    devices, items, decimals, every, thresholds = sel
-    per = web.estimate_report_pages(
-        devices, web.load_report(), items, decimals, thresholds, every
-    )
+    per = request.page_counts()
     total = sum(n for _, n in per)
     detail = "，".join(f"{no} {n} 页" for no, n in per) if len(per) > 1 else ""
     text = f"预计 {total} 页" + (f"（{detail}）" if detail else "")
-    warn = total > web.PAGE_WARN
+    warn = total > render_layout.PAGE_WARN
     if warn:
-        text += f"。超过 {web.PAGE_WARN} 页，打印前请确认"
+        text += f"。超过 {render_layout.PAGE_WARN} 页，打印前请确认"
     return {"text": text, "warn": warn, "total": total}
 
 

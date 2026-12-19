@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import csv
-from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List
 
 from spm_report.config import ROOT
-from spm_report.measurement_catalog import VERIFIED, build_catalog, read_record
+from spm_report.measurement_catalog import (
+    VERIFIED,
+    build_catalog,
+    read_record,
+    technique_names,
+)
 from spm_report.model import Machine, Reading
 
 NOTES = ROOT / "notes"
@@ -56,12 +60,7 @@ class CsvSource:
         return ["BONM"]
 
     def techniques(self, database: str) -> Dict[int, str]:
-        seen: Dict[int, Counter] = {}
-        for r in self.tech:
-            seen.setdefault(int(r["AssInt"]), Counter())[
-                r["TechName"].strip()
-            ] += 1
-        return {a: c.most_common(1)[0][0] for a, c in sorted(seen.items())}
+        return technique_names((r["AssInt"], r["TechName"]) for r in self.tech)
 
     def measurement_catalog(self, database: str):
         return build_catalog(

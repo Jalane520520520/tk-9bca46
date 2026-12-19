@@ -49,14 +49,15 @@ class TrialAccountTest(unittest.TestCase):
 
         from docx import Document
 
-        from spm_report import auth, web
+        from spm_report import auth, web, web_state
+        from tests.web_support import preview_data
 
         with tempfile.TemporaryDirectory() as d:
             auth.USERS_PATH = Path(d) / "users.json"
             auth.set_password("admin", "pw-123456", role="admin")
             web.Handler.open_after = False
             httpd = web.serve("csv", port=0, open_browser=False)
-            web.STATE["settings"].output_dir = Path(d)
+            web_state.STATE["settings"].output_dir = Path(d)
             port = httpd.server_address[1]
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
             try:
@@ -109,7 +110,7 @@ class TrialAccountTest(unittest.TestCase):
                 )
                 self.assertIn("name=machine", home)
                 self.assertNotIn("高级选项", home)
-                pv = web.preview_data(
+                pv = preview_data(
                     {"db": ["BONM"], "machine": ["YM-7001"], "item": ["HDm"]},
                     trial=True,
                 )["html"]
@@ -230,11 +231,12 @@ class DbConnectionTest(unittest.TestCase):
             ini.write_text("[数据源]\n类型 = mock\n", encoding="utf-8")
             orig_load, orig_save, orig_test = (
                 web.load_settings,
-                web.save_db_settings,
+                config.save_db_settings,
                 sqlmod.test_connection,
             )
-            web.load_settings = lambda: config.load_settings(ini)
-            web.save_db_settings = lambda v: config.save_db_settings(v, ini)
+            config_load = config.load_settings
+            web.load_settings = config.load_settings = lambda: config_load(ini)
+            config.save_db_settings = lambda v: orig_save(v, ini)
             seen = []
 
             def fake_test(s):
@@ -318,7 +320,7 @@ class DbConnectionTest(unittest.TestCase):
                 self.assertEqual(st, 409)
                 st, _, h = req("POST", "/db/save", dict(form, password=""), ck)
                 self.assertIn("已保存", h)
-                s = config.load_settings(ini)
+                s = config_load(ini)
                 self.assertEqual(
                     (s.source, s.server, s.password, s.databases),
                     ("sql", "10.1.2.3,1433", "right", ["BONM", "CNTV"]),
@@ -328,9 +330,10 @@ class DbConnectionTest(unittest.TestCase):
                 httpd.shutdown()
                 (
                     web.load_settings,
-                    web.save_db_settings,
+                    config.save_db_settings,
                     sqlmod.test_connection,
                 ) = orig_load, orig_save, orig_test
+                config.load_settings = config_load
                 auth.USERS_PATH = auth.ROOT / "users.json"
 
     def test_missing_driver_is_explained(self):

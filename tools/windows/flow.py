@@ -19,7 +19,7 @@ for f in ("users.json", ".installed", "settings.ini"):
     if p.exists():
         p.unlink()
 
-from spm_report import auth, web  # noqa: E402
+from spm_report import auth, web, web_state  # noqa: E402
 
 PORT = 8791
 httpd = web.serve("sql", PORT, open_browser=False)
@@ -212,7 +212,7 @@ from spm_report.render_report import table_rows  # noqa: E402
 from spm_report.sources.csvdump import CsvSource  # noqa: E402
 from spm_report.sources.sql import SqlSource  # noqa: E402
 
-csvs, sqls = CsvSource(), SqlSource(web.STATE["settings"])
+csvs, sqls = CsvSource(), SqlSource(web_state.STATE["settings"])
 same = 0
 total = 0
 for m in csvs.list_machines("BONM"):

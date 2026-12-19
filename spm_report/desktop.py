@@ -378,7 +378,7 @@ def load_gui():
 
 def run_window(gui, source="", debug=False, folder=None):  # noqa: PLR0913
     from spm_report import license as lic
-    from spm_report import output, web
+    from spm_report import output, web, web_state
 
     folder = Path(folder or profile_dir())
     instance = Instance(folder)
@@ -505,9 +505,7 @@ def run_window(gui, source="", debug=False, folder=None):  # noqa: PLR0913
                         server.shutdown()
                         thread.join(3)
                     if activity.wait_idle(30):
-                        close = getattr(web.STATE.get("source"), "close", None)
-                        if close:
-                            close()
+                        web_state.close_source()
                     else:
                         log_event(folder, "shutdown_timeout")
                 finally:

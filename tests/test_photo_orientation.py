@@ -16,7 +16,7 @@ import pypdfium2.raw as pdfium_c
 from PIL import Image
 
 from spm_report import render_report as rr
-from spm_report import web
+from spm_report import web_preview
 from spm_report.config import ReportConfig, load_report
 from spm_report.render_pdf import build_pdf
 from tests import real_export
@@ -56,7 +56,7 @@ class PhotoWithRotationFlag(unittest.TestCase):
         self.cfg = dataclasses.replace(load_report(), picture_dir=self.dir)
 
     def test_preview_box_is_portrait(self):
-        html = web._picture_box(
+        html = web_preview._picture_box(
             one_device()[0][0],
             ReportConfig(picture_dir=self.dir),
             0,

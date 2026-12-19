@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import base64
 import secrets
-import sys
 from pathlib import Path
 
 from spm_report.atomic import write_atomic
+from spm_report.host import is_windows
 
 _KEY_FILE = ".dev_key"
 
@@ -61,7 +61,7 @@ def _dev_key(folder: Path) -> bytes:
 
 def protect(text: str, folder: Path) -> str:
     data = text.encode("utf-8")
-    if sys.platform == "win32":
+    if is_windows():
         return "dpapi:" + base64.b64encode(_dpapi(data, True)).decode()
     key = _dev_key(folder)
     return (

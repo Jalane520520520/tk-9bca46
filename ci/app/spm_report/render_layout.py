@@ -10,7 +10,7 @@ from typing import List, Optional, Sequence, Tuple
 from spm_report.model import Machine
 
 BOX_W, BOX_H = 8.0, 5.0
-_TEXT_LINE = 0.463
+TEXT_LINE = 0.463
 TOP_MARGIN, BOTTOM_MARGIN = 2.3, 1.8
 WIDTHS = [2.3, 6.0, 2.3, 1.5, 2.0, 3.3]
 CELL_PAD = 0.38  # 单元格左右边距合计，cm（Word 默认 0.19 × 2）
@@ -18,13 +18,13 @@ ROW_TW = {True: 225, False: 270}
 ROW_SIZE = {True: 8.5, False: 9}
 
 
-def _line_tw(size: float) -> int:
+def line_tw(size: float) -> int:
     return round(size * 20 * 1.3)
 
 
-_OPEN = "（([【「《“‘"
-_CLOSE = "）)]】」》”’，。、：；！？"
-_TOKENS = re.compile(r"[!-,.-~]*-|[!-~]+|.", re.S)
+OPEN = "（([【「《“‘"
+CLOSE = "）)]】」》”’，。、：；！？"
+TOKENS = re.compile(r"[!-,.-~]*-|[!-~]+|.", re.S)
 
 
 def wrap_text(text: str, width_cm: float, size: float) -> List[str]:
@@ -43,13 +43,13 @@ def wrap_text(text: str, width_cm: float, size: float) -> List[str]:
         )
 
     lines, cur, w = [], "", 0.0
-    for tok in _TOKENS.findall(text):  # noqa: PLR1702
+    for tok in TOKENS.findall(text):  # noqa: PLR1702
         tw = wid(tok)
         if cur and w + tw > avail + 1e-9:
-            if tok.isspace() or tok in _CLOSE:
+            if tok.isspace() or tok in CLOSE:
                 cur, w = cur + tok, w + tw
                 continue
-            carry = cur[-1] if len(cur) > 1 and cur[-1] in _OPEN else ""
+            carry = cur[-1] if len(cur) > 1 and cur[-1] in OPEN else ""
             lines.append(cur[: len(cur) - len(carry)])
             cur, w = carry, wid(carry)
         if tw > avail + 1e-9:
@@ -125,8 +125,8 @@ def row_twips(row: Sequence[str], dense: bool) -> int:
         ]
     )
     return max(
-        ROW_TW[dense] + (row_lines(row, dense) - 1) * _line_tw(size - 1),
-        n * _line_tw(size) if n > 2 else 0,
+        ROW_TW[dense] + (row_lines(row, dense) - 1) * line_tw(size - 1),
+        n * line_tw(size) if n > 2 else 0,
     )
 
 
@@ -138,16 +138,16 @@ def row_twips(row: Sequence[str], dense: bool) -> int:
 #   超过下边界时算“放不下”，整块到下一页的底部（留出的空比文本框本身大，表格不会和它挤在一起）
 # 标题、设备名这些段落的高度会随电脑上的字体差一两毫米，所以这是“预计”，贴着边界时多算不少算。
 PAGE_WARN = 10
-_PAGE_BOTTOM = 27.9
-_SAFETY = 0.05
-_LIMIT_LINE = 0.504
-_GEOM = {
+PAGE_BOTTOM = 27.9
+SAFETY = 0.05
+LIMIT_LINE = 0.504
+GEOM = {
     True: (0.3962, 10.298, 2.501, 2.979),
     False: (0.4756, 10.315, 2.541, 3.021),
 }
 
 
-_NOBOX_FIRST = {True: 5.270, False: 5.286}
+NOBOX_FIRST = {True: 5.270, False: 5.286}
 
 
 def paginate_device(  # noqa: PLR0913
@@ -158,9 +158,9 @@ def paginate_device(  # noqa: PLR0913
     heights: Optional[Sequence[float]] = None,
 ) -> Tuple[List[int], bool]:
     dense = n_rows > 30
-    pitch, y_first, y_next, tail = _GEOM[dense]
-    bottom = _PAGE_BOTTOM - _SAFETY
-    y0 = y_first + _LIMIT_LINE * n_limit_lines if box else _NOBOX_FIRST[dense]
+    pitch, y_first, y_next, tail = GEOM[dense]
+    bottom = PAGE_BOTTOM - SAFETY
+    y0 = y_first + LIMIT_LINE * n_limit_lines if box else NOBOX_FIRST[dense]
     n = max(n_rows, 1)
     hs = list(heights)[:n] if heights else []
     hs += [pitch] * (n - len(hs))

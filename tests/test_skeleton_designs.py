@@ -2,26 +2,29 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from spm_report import web_form, web_main_page, web_state
 from tests.skeleton_support import tiny_png
 
 
 class Oct10EveningTest(unittest.TestCase):
     def _web(self):
-        from spm_report import web
+        from spm_report import web, web_state
         from spm_report.config import load_settings
         from spm_report.sources import make_source
 
-        web.STATE["settings"] = load_settings()
-        web.STATE["source"] = make_source(web.STATE["settings"], "csv")
+        web_state.STATE["settings"] = load_settings()
+        web_state.STATE["source"] = make_source(
+            web_state.STATE["settings"], "csv"
+        )
         return web
 
     def test_technique_names_come_from_database(self):
-        web = self._web()
-        src = web.STATE["source"]
+        self._web()
+        src = web_state.STATE["source"]
         names = src.techniques("BONM")
         self.assertEqual(names[2], "1000 Hz, 1600 线数，振动速度")
         self.assertEqual(sorted(names), [1, 2, 3, 4])
-        page = web.main_page(("admin", "admin")).decode("utf-8")
+        page = web_main_page.main_page(("admin", "admin")).decode("utf-8")
         for n in names.values():
             self.assertIn(n, page)
         self.assertIn("<b>冲击脉冲</b>", page)
@@ -30,7 +33,7 @@ class Oct10EveningTest(unittest.TestCase):
             for r in src.tech
         ]
         src.tech.append({"AssInt": "9", "TechName": "现场新加的技术"})
-        page = web.main_page(("admin", "admin")).decode("utf-8")
+        page = web_main_page.main_page(("admin", "admin")).decode("utf-8")
         self.assertRegex(
             page,
             "<b>冲击脉冲</b> <span>（6 项）</span> <small[^>]*>[^<]*改过的名字",
@@ -47,7 +50,8 @@ class Oct10EveningTest(unittest.TestCase):
         from PIL import Image
 
         from spm_report.config import load_report
-        from spm_report.render_report import BOX_H, BOX_W, build_report
+        from spm_report.render_layout import BOX_H, BOX_W
+        from spm_report.render_report import build_report
         from spm_report.render_word import PICTURE_EXTS
         from spm_report.sources.csvdump import CsvSource
 
@@ -121,29 +125,31 @@ class Oct10EveningTest(unittest.TestCase):
 
 class Oct11DesignsTest(unittest.TestCase):
     def _web(self):
-        from spm_report import web
+        from spm_report import web, web_state
         from spm_report.config import load_settings
         from spm_report.sources import make_source
 
-        web.STATE["settings"] = load_settings()
-        web.STATE["source"] = make_source(web.STATE["settings"], "csv")
+        web_state.STATE["settings"] = load_settings()
+        web_state.STATE["source"] = make_source(
+            web_state.STATE["settings"], "csv"
+        )
         return web
 
     def test_time_switch_filters_by_minute(self):
         import datetime as dt
 
-        web = self._web()
-        s = web.STATE["source"]
+        self._web()
+        s = web_state.STATE["source"]
         m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
 
         def times(rd):
             return sorted({r.measured_at for r in rd if r.measured_at})
 
         day = dt.date(2000, 1, 3)
-        whole = times(web.in_period(s.readings("BONM", m), day, day))
+        whole = times(web_form.in_period(s.readings("BONM", m), day, day))
         self.assertIn(11, {t.hour for t in whole})
         part = times(
-            web.in_period(
+            web_form.in_period(
                 s.readings("BONM", m), day, day, dt.time(9, 49), dt.time(9, 49)
             )
         )
@@ -160,28 +166,30 @@ class Oct11DesignsTest(unittest.TestCase):
             "time_from": ["09:49"],
             "time_to": ["09:49"],
         }
-        off, _ = web.selection(form)
-        on, _ = web.selection(dict(form, with_time=["1"]))
-        self.assertEqual(times(off[0][0][1]), whole)
-        self.assertEqual(times(on[0][0][1]), part)
-        bad, why = web.selection(
+        off, _ = web_form.selection(form)
+        on, _ = web_form.selection(dict(form, with_time=["1"]))
+        self.assertEqual(times(off.devices[0][1]), whole)
+        self.assertEqual(times(on.devices[0][1]), part)
+        bad, why = web_form.selection(
             dict(form, with_time=["1"], time_from=["10:00"])
         )
         self.assertIsNone(bad)
         self.assertIn("开始时间", why)
-        same, _ = web.selection(
+        same, _ = web_form.selection(
             dict(form, with_time=["1"], time_from=["949"], time_to=["9:49"])
         )
-        self.assertEqual(times(same[0][0][1]), part)
-        bad, why = web.selection(dict(form, with_time=["1"], time_to=["25:61"]))
+        self.assertEqual(times(same.devices[0][1]), part)
+        bad, why = web_form.selection(
+            dict(form, with_time=["1"], time_to=["25:61"])
+        )
         self.assertIsNone(bad)
         self.assertIn("24 小时制", why)
 
     def test_window_has_switch_thumbs_and_groups(self):
         import dataclasses
 
-        web = self._web()
-        page = web.main_page(("admin", "admin")).decode("utf-8")
+        self._web()
+        page = web_main_page.main_page(("admin", "admin")).decode("utf-8")
         self.assertIn("name=with_time", page)
         self.assertIn("name=time_from", page)
         self.assertNotIn(
@@ -198,17 +206,17 @@ class Oct11DesignsTest(unittest.TestCase):
         self.assertNotIn("href=/pictures", page)
         self.assertEqual(
             page.count("class='thumb"),
-            len(web.STATE["source"].list_machines("BONM")),
+            len(web_state.STATE["source"].list_machines("BONM")),
         )
         self.assertNotIn("<div class=grp>", page)
-        src = web.STATE["source"]
+        src = web_state.STATE["source"]
         real = src.list_machines
         src.list_machines = lambda db: [
             dataclasses.replace(m, group="甲装置" if i < 2 else "乙装置")
             for i, m in enumerate(real(db))
         ]
         try:
-            page = web.main_page(("admin", "admin")).decode("utf-8")
+            page = web_main_page.main_page(("admin", "admin")).decode("utf-8")
         finally:
             del src.list_machines
         self.assertEqual(page.count("<div class=grp>"), 2)
@@ -222,14 +230,19 @@ class Oct11DesignsTest(unittest.TestCase):
         import threading
         import urllib.parse
 
-        from spm_report import auth, web
+        from spm_report import (
+            auth,
+            config,
+            web,
+            web_state,
+        )
 
         with tempfile.TemporaryDirectory() as d:
             auth.USERS_PATH = Path(d) / "users.json"
             auth.set_password("admin", "pw-123456", role="admin")
             web.Handler.open_after = False
-            orig_load = web.load_report
-            web.load_report = lambda: dataclasses.replace(
+            orig_load = config.load_report
+            config.load_report = lambda: dataclasses.replace(
                 orig_load(), picture_dir=Path(d) / "pics"
             )
             httpd = web.serve("csv", port=0, open_browser=False)
@@ -257,7 +270,7 @@ class Oct11DesignsTest(unittest.TestCase):
                 )
                 self.assertIn("data-no='YM-7001' title=选测点图>＋</em>", home)
                 b = "----x"
-                db = web.STATE["source"].list_databases()[0]
+                db = web_state.STATE["source"].list_databases()[0]
                 body = (
                     (
                         f'--{b}\r\nContent-Disposition: form-data; name="db"\r\n\r\n{db}\r\n'
@@ -299,7 +312,7 @@ class Oct11DesignsTest(unittest.TestCase):
                 self.assertIn("class='thumb has' data-no='YM-7001'", home)
             finally:
                 httpd.shutdown()
-                web.load_report = orig_load
+                config.load_report = orig_load
                 auth.USERS_PATH = auth.ROOT / "users.json"
 
     def test_picture_for_device_in_second_database(self):
@@ -309,14 +322,19 @@ class Oct11DesignsTest(unittest.TestCase):
         import threading
         import urllib.parse
 
-        from spm_report import auth, web
+        from spm_report import (
+            auth,
+            config,
+            web,
+            web_state,
+        )
 
         with tempfile.TemporaryDirectory() as d:
             auth.USERS_PATH = Path(d) / "users.json"
             auth.set_password("admin", "pw-123456", role="admin")
             web.Handler.open_after = False
-            orig_load = web.load_report
-            web.load_report = lambda: dataclasses.replace(
+            orig_load = config.load_report
+            config.load_report = lambda: dataclasses.replace(
                 orig_load(), picture_dir=Path(d) / "pics"
             )
             httpd = web.serve("mock", port=0, open_browser=False)
@@ -343,7 +361,7 @@ class Oct11DesignsTest(unittest.TestCase):
                     {"Content-Type": "application/x-www-form-urlencoded"},
                 )
                 self.assertEqual(
-                    web.STATE["source"].list_databases()[1], "BONM"
+                    web_state.STATE["source"].list_databases()[1], "BONM"
                 )
                 self.assertIn("accept='image/*'", home.decode("utf-8"))
                 b = "----x"
@@ -376,7 +394,7 @@ class Oct11DesignsTest(unittest.TestCase):
                 self.assertEqual((st, img), (200, tiny_png()))
             finally:
                 httpd.shutdown()
-                web.load_report = orig_load
+                config.load_report = orig_load
                 auth.USERS_PATH = auth.ROOT / "users.json"
 
 
