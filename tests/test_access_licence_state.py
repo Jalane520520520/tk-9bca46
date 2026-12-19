@@ -87,8 +87,10 @@ class MachineCode(unittest.TestCase):
         seen = []
 
         def read(self, *a, **k):
-            seen.append(str(self))
-            if str(self) == "/etc/machine-id":
+            seen.append(
+                self.as_posix()
+            )  # a Windows Path spells it with backslashes
+            if self.as_posix() == "/etc/machine-id":
                 raise OSError
             return "  dbus-id-1\n"
 
@@ -304,6 +306,9 @@ class LastSeenState(Isolated):
         self.assertEqual(lic._read_state(self.folder, A), "2026-03-04")
         self.assertEqual(lic._read_state(self.folder, B), "")
 
+    @mock.patch.object(
+        sys, "platform", "linux"
+    )  # the two files only; the registry copy has its own tests below
     def test_the_latest_good_date_wins_and_edited_or_broken_records_are_ignored(
         self,
     ):
@@ -341,14 +346,22 @@ class LastSeenState(Isolated):
     ):
         lic._write_code_file(self.folder, "请发给供应商")
         self.assertEqual(
-            (self.folder / "机器码.txt").read_bytes().decode("utf-8"),
+            (self.folder / "机器码.txt").read_text(
+                "utf-8"
+            ),  # Windows writes the line end as CR LF
             "请发给供应商\n",
         )
         lic._write_code_file(self.folder / "gone", "x")
 
     def test_off_windows_the_registry_is_not_used(self):
-        self.assertIsNone(lic._reg_read())
-        self.assertIsNone(lic._reg_write("x"))
+        reg = self.fake_reg("stored-text")
+        with (
+            mock.patch.object(sys, "platform", "linux"),
+            mock.patch.dict(sys.modules, {"winreg": reg}),
+        ):
+            self.assertIsNone(lic._reg_read())
+            self.assertIsNone(lic._reg_write("x"))
+        self.assertEqual(reg.calls, [])
 
     def fake_reg(self, value="v", fail=False):
         mod = types.ModuleType("winreg")

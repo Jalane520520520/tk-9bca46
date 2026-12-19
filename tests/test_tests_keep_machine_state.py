@@ -1,0 +1,44 @@
+"""A test starts on a machine that has nothing of the app's state, and leaves nothing behind (tests/machine_state.py).
+
+Windows CI failed 12 tests that pass on the Mac (PR 24, run 50432450098): the accounts and the licence date
+that one test saved under ProgramData, LOCALAPPDATA and in the registry were found by the next test.
+Each case runs twice: the second run is the next test, which must not see what the first one saved.
+"""
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from spm_report import auth
+from spm_report import license as lic
+from tests.access_support import A
+
+TEMP = Path(os.path.realpath(tempfile.gettempdir()))
+TWICE = pytest.mark.parametrize("run", ["first", "second"])
+
+
+@TWICE
+def test_the_licence_date_copy_in_the_registry_is_the_tests_own(
+    run, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert lic._reg_read() is None
+    lic._write_state(tmp_path, A, "2026-03-04")
+    assert lic._reg_read() is not None
+
+
+@TWICE
+def test_the_account_copies_outside_the_app_folder_are_the_tests_own(
+    run, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(auth, "USERS_PATH", tmp_path / "users.json")
+    monkeypatch.delenv("SPM_STATE_DIR", raising=False)
+    copies = auth._mirrors(auth.USERS_PATH)
+    assert copies
+    assert not any(c.exists() for c in copies)
+    auth.save({"users": {"a": {"role": "admin", "salt": "00", "hash": "x"}}})
+    assert all(c.exists() for c in copies)
+    assert all(Path(os.path.realpath(c)).is_relative_to(TEMP) for c in copies)

@@ -3,7 +3,7 @@
 import pytest
 
 from spm_report.sources import csvdump
-from tests import real_database, real_export
+from tests import machine_state, real_database, real_export
 
 
 def pytest_terminal_summary(terminalreporter):
@@ -19,3 +19,9 @@ def _csv_source_reads_the_recorded_export(tmp_path_factory):
     csvdump.NOTES = notes
     yield
     csvdump.NOTES = saved
+
+
+@pytest.fixture(autouse=True)
+def _each_test_has_its_own_machine_state(monkeypatch, tmp_path_factory):
+    """ProgramData, LOCALAPPDATA and the licence date in the registry: new for every test (tests/machine_state.py)."""
+    machine_state.use_own_state(monkeypatch, tmp_path_factory.mktemp("machine"))

@@ -51,9 +51,10 @@ class LauncherDirsTest(unittest.TestCase):
             )
 
     def test_env_override_wins(self):
-        os.environ["SPM_LAUNCHER_DIR"] = "/tmp/xyz"
+        folder = str(Path(tempfile.gettempdir()) / "xyz")
+        os.environ["SPM_LAUNCHER_DIR"] = folder
         self.addCleanup(lambda: os.environ.pop("SPM_LAUNCHER_DIR", None))
-        self.assertEqual([str(p) for p in web.launcher_dirs()], ["/tmp/xyz"])
+        self.assertEqual([str(p) for p in web.launcher_dirs()], [folder])
 
 
 class ServeWritesLauncherTest(unittest.TestCase):
