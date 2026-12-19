@@ -6,10 +6,12 @@ import datetime
 import http.client
 import http.server
 import json
+import subprocess
 import sys
 import threading
 import unittest
 import urllib.parse
+from pathlib import Path
 from unittest import mock
 
 from spm_report import (
@@ -253,3 +255,15 @@ class TheConsole(unittest.TestCase):
         with mock.patch("builtins.print") as shown:
             web_server.say("hello")
         shown.assert_called_once_with("hello", flush=True)
+
+
+class StartedAsAProgram(unittest.TestCase):
+    def test_python_dash_m_spm_report_web_starts_the_program(self):
+        got = subprocess.run(
+            [sys.executable, "-B", "-m", "spm_report.web", "--help"],
+            capture_output=True,
+            text=True,
+            cwd=Path(__file__).resolve().parents[1],
+        )
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertIn("--no-browser", got.stdout)
