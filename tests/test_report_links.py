@@ -100,6 +100,34 @@ class ReportLinks(LiveApp):
                 )
                 self.assertIs(got["ok"], ok)
 
+    def test_a_file_in_the_report_folder_nobody_made_gives_nothing(self):
+        """No fallback to the folder: a name the app has no record of is not a link (story 49)."""
+        (self.d / "out" / "stray.docx").write_bytes(b"x")
+        for who in ("op", "admin"):
+            with self.subTest(who):
+                got = self.req("GET", "/download?f=stray.docx", who=who)
+                self.assertEqual(got.status, 404)
+
+    def test_a_link_is_dead_after_a_restart_for_everyone_and_the_file_stays(
+        self,
+    ):
+        link = self.make("op")
+        report = (self.d / "out" / "日报.docx").read_bytes()
+        self.httpd.shutdown()
+        self.start(restart=True)
+        for who in ("op", "op2", "admin"):
+            with self.subTest(who):
+                self.assertEqual(self.req("GET", link, who=who).status, 404)
+        self.assertEqual((self.d / "out" / "日报.docx").read_bytes(), report)
+
+    def test_the_demo_report_is_for_the_account_that_asked(self):
+        got = self.req("GET", "/demo", who="op")
+        self.assertEqual(got.status, 302)
+        link = got.location
+        self.assertEqual(self.req("GET", link, who="op").status, 200)
+        self.assertEqual(self.req("GET", link, who="op2").status, 404)
+        self.assertEqual(self.req("GET", link, who="admin").status, 404)
+
     def test_only_the_newest_links_are_kept(self):
         with mock.patch.object(web_report, "MAX_LINKS", 2):
             links = [

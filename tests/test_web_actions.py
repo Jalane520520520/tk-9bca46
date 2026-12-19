@@ -193,18 +193,13 @@ class MakeReport(Web):
         self.assertIsNone(web.made_file("../a.docx", self.USER))
         self.assertIsNone(web.made_file(str(self.tmp / "a.docx"), self.USER))
 
-    def test_made_file_also_looks_in_the_default_folder(self):
+    def test_made_file_does_not_look_in_the_report_folder(self):
+        """A file nobody registered is not a link, whatever its name (spec story 49)."""
         out = self.tmp / "out"
         out.mkdir()
-        (out / "x.pdf").write_bytes(b"1")
-        (out / "X.DOCX").write_bytes(b"1")
-        (out / "x.txt").write_bytes(b"1")
-        (out / "dir.docx").mkdir()
-        self.assertEqual(web.made_file("x.pdf", self.USER), out / "x.pdf")
-        self.assertEqual(web.made_file("X.DOCX", self.USER), out / "X.DOCX")
-        self.assertIsNone(web.made_file("x.txt", self.USER))
-        self.assertIsNone(web.made_file("dir.docx", self.USER))
-        self.assertIsNone(web.made_file("none.docx", self.USER))
+        for name in ("x.pdf", "X.DOCX"):
+            (out / name).write_bytes(b"1")
+            self.assertIsNone(web.made_file(name, self.USER), name)
 
 
 class Printing(unittest.TestCase):

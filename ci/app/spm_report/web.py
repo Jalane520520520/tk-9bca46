@@ -10,7 +10,7 @@ if __name__ == "__main__":
 
 import argparse  # noqa: F401, V104
 import dataclasses  # noqa: F401, V104
-import datetime
+import datetime  # noqa: F401, V104
 import email.policy  # noqa: F401, V104
 import html  # noqa: F401, V104
 import json  # noqa: F401, V104
@@ -159,6 +159,7 @@ from spm_report.web_quick_js import (
 from spm_report.web_report import (
     _startfile,  # noqa: F401, V104
     made_file,
+    make_demo,
     make_report,  # noqa: F401, V104
     open_file,  # noqa: F401, V104
     print_file,  # noqa: F401, V104
@@ -317,14 +318,9 @@ class Handler(PostLoginMixin, PostReportMixin, PostAdminMixin):
                 )
             )
         if u.path == "/demo":
-            from spm_report.demo import build_demo
-
-            now = datetime.datetime.now()  # noqa: TID251
-            name = f"演示报告_测试文字行_{now.strftime('%Y%m%d-%H%M%S')}.docx"
-            build_demo(STATE["settings"].output_dir / name, now)
             self.send_response(302)
             self.send_header(
-                "Location", "/download?f=" + urllib.parse.quote(name)
+                "Location", "/download?f=" + urllib.parse.quote(make_demo(user))
             )
             self.end_headers()
             return

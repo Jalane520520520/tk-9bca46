@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import os
 import subprocess
 import sys
@@ -103,24 +104,32 @@ def register_made(path: Path, owner: str) -> str:
     return key
 
 
-def made_file(name: str, user):
-    """The Report that link `name` stands for, if `user` made it; else None.
+def make_demo(user) -> str:
+    """Build the demo Report; returns its link name. Only the account that asked may fetch it."""
+    from spm_report.demo import build_demo
 
-    A name the app has no record of is looked up in the default report folder (the demo Report is
-    written there; so is a Report made before a restart)."""
+    now = datetime.datetime.now()  # noqa: TID251
+    out = web.STATE["settings"].output_dir / (
+        f"演示报告_测试文字行_{now.strftime('%Y%m%d-%H%M%S')}.docx"
+    )
+    build_demo(out, now)
+    return register_made(out, user[0])
+
+
+def made_file(name: str, user):
+    """The Report that link `name` stands for, if `user` made it in this run; else None.
+
+    There is no look in the report folder: a file nobody registered (an old Report from before a
+    restart, another account's file, any other file in the folder) is not a link (spec story 49)."""
     if not name or name != os.path.basename(name):
         return None
-    made = web.STATE.get("made", {})
-    if name in made:
-        entry = made[name]
-        path = entry.path if entry.owner == user[0] else None
-    else:
-        path = web.STATE["settings"].output_dir / name
-        if any(m.path == path and m.owner != user[0] for m in made.values()):
-            path = None  # a Report another account made this run
+    entry = web.STATE.get("made", {}).get(name)
+    if not entry or entry.owner != user[0]:
+        return None
+    path = entry.path
     return (
         path
-        if path and path.suffix.lower() in (".docx", ".pdf") and path.is_file()
+        if path.suffix.lower() in (".docx", ".pdf") and path.is_file()
         else None
     )
 

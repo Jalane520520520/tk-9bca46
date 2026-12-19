@@ -34,6 +34,7 @@ class Reply(NamedTuple):
     cookie: str  # the Set-Cookie value of the reply, "" when none
     text: str
     body: bytes
+    location: str = ""  # the Location header of a redirect, "" when none
 
 
 class LiveApp(unittest.TestCase):
@@ -73,6 +74,9 @@ class LiveApp(unittest.TestCase):
 
     def start(self, restart: bool = False):
         """Start the server; restart=True is a new run of the program: the state in memory is gone."""
+        if restart:  # a new process: what the old one kept in memory is gone
+            web.STATE.pop("made", None)
+            web.SESSIONS.clear()
         serve = web.serve.real if restart else web.serve
         self.httpd = serve("mock", port=0, open_browser=False)
         web.STATE["settings"].output_dir = self.d / "out"
@@ -113,6 +117,7 @@ class LiveApp(unittest.TestCase):
             (r.getheader("Set-Cookie") or "").split(";")[0],
             got.decode("utf-8", "replace"),
             got,
+            r.getheader("Location") or "",
         )
 
     def download_link(self, page: str) -> str:
