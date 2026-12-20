@@ -11,7 +11,9 @@ from tests.test_page_script import WARN, PageScript
 
 class LimitReading(PageScript):
     def message(self):
-        return self.p.inner_text("table.th")
+        """The line under the limits table, '' when there is none."""
+        el = self.p.locator("table.th + .fieldmsg")
+        return el.inner_text() if el.count() else ""
 
     def test_code_that_looks_like_a_number_says_so_at_the_box(self):
         for text in ("0x10", "1e3", "0b11", "1E-3", "0o7"):
@@ -20,7 +22,7 @@ class LimitReading(PageScript):
                 self.p.locator(WARN).blur()
                 self.type_limit(text)
                 self.assertEqual(self.saved(), 4.6)
-                self.assertIn("请填数字", self.message())
+                self.assertIn("请输入数字", self.message())
 
     def test_the_page_and_the_server_read_the_same_text_the_same_way(self):
         texts = (
@@ -32,7 +34,7 @@ class LimitReading(PageScript):
                 self.type_limit("9")
                 self.p.locator(WARN).blur()
                 self.type_limit(text)
-                shown = "请填数字" in self.message()
+                shown = "请输入数字" in self.message()
                 self.assertEqual(
                     shown, ui_settings.parse_number(text) is None, text
                 )
