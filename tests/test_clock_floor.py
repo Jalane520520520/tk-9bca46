@@ -244,7 +244,7 @@ class ThePcClockIsTurnedBack(unittest.TestCase):
         self.jump_back("2026-07-10T08:00:00", "2026-05-01T08:00:00")
         ok, why = self.chk(D(2026, 5, 2))
         self.assertFalse(ok)
-        self.assertIn("调早", why)
+        self.assertIn("系统日期早于本机已记录的日期", why)
 
     def test_the_same_pc_works_again_once_the_clock_is_right(self):
         self.jump_back("2026-07-10T08:00:00", "2026-05-01T08:00:00")
@@ -273,13 +273,13 @@ class ThePcClockIsTurnedBack(unittest.TestCase):
         self.log.cleared.append(datetime.datetime(2026, 7, 5, 10))
         ok, why = self.chk(D(2026, 5, 2))
         self.assertFalse(ok)
-        self.assertIn("调早", why)
+        self.assertIn("系统日期早于本机已记录的日期", why)
 
     def test_the_newest_file_date_stops_a_clock_turned_back_too(self):
         self.set_file_date(D(2026, 7, 1))
         ok, why = self.chk(D(2026, 5, 2))
         self.assertFalse(ok)
-        self.assertIn("调早", why)
+        self.assertIn("系统日期早于本机已记录的日期", why)
         self.assertTrue(self.chk(D(2026, 7, 1))[1].startswith("安装证书已过期"))
 
     def test_a_file_dated_far_in_the_future_is_not_believed(self):

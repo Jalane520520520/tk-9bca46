@@ -355,7 +355,7 @@ class Handler(PostLoginMixin, PostReportMixin, PostAdminMixin):
             ADMIN_ROUTE if u.path.startswith("/admin/") else None
         )
         if route is None:
-            return self._send(page("没有这个页面"), 404)
+            return self._send(page("页面不存在"), 404)
         return route.send(self, u, f, user)
 
 

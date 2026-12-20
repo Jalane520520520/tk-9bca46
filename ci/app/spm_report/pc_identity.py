@@ -26,7 +26,9 @@ from spm_report.sealed import (
     unseal,
 )
 
-M_UNREADABLE = "无法读取本机信息，请重新打开软件，仍不行请联系供应商"
+M_UNREADABLE = (
+    "无法读取本机硬件信息。请重新启动软件；如问题仍然存在，请联系供应商。"
+)
 SAVED_UUID_NAME = "pc_hardware_uuid.json"
 SAVED_UUID = Slot("spm-hardware-uuid|", "uuid")
 # What versions before 12-19 wrote on client PCs. Read once on the first start after the update, then moved.

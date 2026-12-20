@@ -60,7 +60,7 @@ class Checking(Isolated):
         ok, why = self.chk(datetime.date(2026, 6, 2))
         self.assertEqual(
             (ok, why),
-            (False, "安装证书已过期（到期日 2026-06-01），请联系供应商续期"),
+            (False, "安装证书已过期（到期日 2026-06-01），请联系供应商续期。"),
         )
 
     def test_turning_the_clock_back_does_not_bring_an_expired_certificate_back(
@@ -144,7 +144,10 @@ class Checking(Isolated):
                 ok, why = self.chk()
                 self.assertEqual(
                     (ok, why),
-                    (False, f"证书到期日 {bad} 无效，请联系供应商重新签发"),
+                    (
+                        False,
+                        f"证书到期日（{bad}）无效，请联系供应商重新签发证书。",
+                    ),
                 )
 
     def test_the_checks_use_the_program_folder_when_none_is_given(self):
@@ -238,7 +241,7 @@ class Importing(Isolated):
         )
         self.assertEqual(
             expired,
-            (False, "安装证书已过期（到期日 2020-01-01），请联系供应商续期"),
+            (False, "安装证书已过期（到期日 2020-01-01），请联系供应商续期。"),
         )
         self.assertEqual((self.dir / "license.lic").read_bytes(), before)
         self.assertEqual(

@@ -34,7 +34,9 @@ PUBLIC_KEY_B64 = "cEOPnXLXPwZn44+/rUA4MVAK/27FrBn5QotEYdvJtdw="
 M_NO = "未找到安装证书。请将以下机器码发送给供应商："
 M_BAD = "安装证书无效（文件已被修改），请联系供应商"
 M_OTHER = "该证书与本机不匹配，请联系供应商"
-M_CLOCK_BACK = "电脑的日期被调早了（系统记录显示已到过 {seen}），请把日期改回正确日期后重新打开软件"
+M_BAD_END = "证书到期日（{exp}）无效，请联系供应商重新签发证书。"
+M_EXPIRED = "安装证书已过期（到期日 {exp}），请联系供应商续期。"
+M_CLOCK_BACK = "系统日期早于本机已记录的日期（{seen}），无法验证证书。请将系统日期改为当前日期，然后重新启动软件。"
 LAST_SEEN = Slot("spm-last-seen|", "last_seen")
 OLD_LAST_SEEN = Slot("spmstate|", "last_seen", OLD_SEAL_FIELD)
 # A saved "latest date seen" more than this past the certificate's end date is a wrong clock, not a real expiry
@@ -255,9 +257,7 @@ def _judge(  # noqa: PLR0913
     try:
         end = _end_date(exp)
     except ValueError:
-        return Verdict(
-            False, f"证书到期日 {exp} 无效，请联系供应商重新签发", None, None
-        )
+        return Verdict(False, M_BAD_END.format(exp=exp), None, None)
     limit = _state_limit(end)
     last = read_last_seen(folder, machine, limit)
     proven = clock_floor.known_floor(limit)
@@ -270,12 +270,7 @@ def _judge(  # noqa: PLR0913
     if end is not None and seen > end and today <= end:
         return Verdict(False, M_CLOCK_BACK.format(seen=seen), data, save_as)
     if end is not None and seen > end:
-        return Verdict(
-            False,
-            f"安装证书已过期（到期日 {exp}），请联系供应商续期",
-            data,
-            save_as,
-        )
+        return Verdict(False, M_EXPIRED.format(exp=exp), data, save_as)
     return Verdict(
         True,
         f"安装证书有效：{data.get('customer')}"

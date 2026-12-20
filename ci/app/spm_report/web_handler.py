@@ -41,7 +41,7 @@ def _back_to_get(path: str, body: bytes) -> bytes:
     )
 
 
-FAULT_MESSAGE = "程序出错了，这次操作没有完成。请重试；仍然出错，请将本机 desktop.log 交给供应商检查。"
+FAULT_MESSAGE = "程序发生错误，本次操作未完成。请重试；如问题仍然存在，请将本机的 desktop.log 文件发送给供应商。"
 
 
 class HandlerBase(BaseHTTPRequestHandler):
@@ -154,7 +154,7 @@ class HandlerBase(BaseHTTPRequestHandler):
         if self.has_reply_started:
             return  # the reply has begun; a second one would only corrupt it
         self._drop_queued_headers()
-        text = FAULT_MESSAGE + (f"（编号 {number}）" if number else "")
+        text = FAULT_MESSAGE + (f"（错误编号：{number}）" if number else "")
         try:
             if self._replies_in_json():
                 return self._json(
@@ -169,7 +169,7 @@ class HandlerBase(BaseHTTPRequestHandler):
                 )
             return self._send(
                 page(
-                    f"<div class='wrap acc'><h2>程序出错</h2><div class=err>{html.escape(text)}</div>"
+                    f"<div class='wrap acc'><h2>程序错误</h2><div class=err>{html.escape(text)}</div>"
                     "<p><a href=/>返回</a></p></div>"
                 ),
                 500,

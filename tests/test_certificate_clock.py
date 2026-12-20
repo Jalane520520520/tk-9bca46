@@ -123,7 +123,7 @@ class ClockTest(unittest.TestCase):
             D(2026, 1, 1)
         )  # the wrong date is ignored, the good copy still blocks the rewind
         self.assertFalse(ok)
-        self.assertIn("调早", why)
+        self.assertIn("系统日期早于本机已记录的日期", why)
 
     # ---- protection that must still hold ----
 
@@ -151,7 +151,7 @@ class ClockTest(unittest.TestCase):
         self.assertFalse(self.chk(late)[0])
         ok, why = self.chk(D(2026, 1, 1))
         self.assertFalse(ok)
-        self.assertIn("调早", why)
+        self.assertIn("系统日期早于本机已记录的日期", why)
 
     def test_a_certificate_for_another_pc_is_still_refused_with_a_stuck_state(
         self,
@@ -182,7 +182,7 @@ class ClockTest(unittest.TestCase):
             D(2026, 1, 1)
         )  # the copy under ProgramData still holds 2026-01-05
         self.assertFalse(ok)
-        self.assertIn("调早", why)
+        self.assertIn("系统日期早于本机已记录的日期", why)
 
     def test_end_date_at_the_end_of_the_calendar_does_not_crash(self):
         self.put(issue(self.key, "测试", A, expires="9999-12-31"))
