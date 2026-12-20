@@ -5,49 +5,17 @@ do (same rule file, --disable-nosem), and reads the exit code and the rule id.
 Run: python3 -m unittest discover -s tools/precommit/tests -p "test_state_writes_rule.py"
 """
 
-import os
-import shutil
 import subprocess
-import tempfile
 import unittest
-from pathlib import Path
 
-from support import PROJECT
+from support import PROJECT, SEMGREP, semgrep_exe, semgrep_on
 
 RULE_ID = "state-file-written-in-place"
-SEMGREP = ["--metrics=off", "--disable-version-check", "--quiet", "--error"]
-
-
-def semgrep_exe():
-    tools = os.environ.get("TOOLS_BIN", "")
-    found = shutil.which(
-        "semgrep", path=os.pathsep.join([tools, os.environ["PATH"]])
-    )
-    assert found, "semgrep is not installed (requirements-check.txt; TOOLS_BIN)"
-    return found
 
 
 def run(source, name="x.py"):
     """(exit code, output) of the rule on one file named `name` inside a scratch folder."""
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(source, encoding="utf-8")
-        r = subprocess.run(
-            [
-                semgrep_exe(),
-                "--config",
-                str(PROJECT / "semgrep-rules.yml"),
-                "--disable-nosem",
-                *SEMGREP,
-                name,
-            ],
-            cwd=tmp,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    return r.returncode, r.stdout + r.stderr
+    return semgrep_on(source, name, PROJECT / "semgrep-rules.yml")
 
 
 class RuleTest(unittest.TestCase):
@@ -215,7 +183,6 @@ class RealPackageTest(unittest.TestCase):
                 semgrep_exe(),
                 "--config",
                 "semgrep-rules.yml",
-                "--disable-nosem",
                 *SEMGREP,
                 "spm_report",
             ],

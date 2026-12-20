@@ -22,7 +22,8 @@ def B2():
     if ok:
         appA = W / "appA"
         shutil.rmtree(appA, ignore_errors=True); shutil.unpack_archive(str(d / "app.zip"), str(appA))
-        (appA / "license_state.json").unlink(missing_ok=True)
+        for name in ("license_state.json", "last_seen.json"):
+            (appA / name).unlink(missing_ok=True)
         block_outbound(appA / "SPMReport.exe")
         r = run_exe(appA); res = {**r, "bcode": bcode}
     (OUT / "B-result").mkdir(exist_ok=True); (OUT / "B-result" / "result.json").write_text(json.dumps(res, ensure_ascii=False), "utf-8")

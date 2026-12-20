@@ -96,6 +96,8 @@ class InstallerTest(unittest.TestCase):
             "license_state.json",
             "report_db.json",
             "machine_id.json",
+            "last_seen.json",
+            "pc_hardware_uuid.json",
         ):
             self.assertIn(f, t.split("Excludes:")[1].split("\n")[0], f)
 

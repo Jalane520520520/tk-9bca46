@@ -32,6 +32,8 @@ SITE_FILES = {
     "license_state.json",
     "report_db.json",
     "machine_id.json",
+    "last_seen.json",
+    "pc_hardware_uuid.json",
     "机器码.txt",
 }
 # Folders and file kinds that must never reach a customer PC.

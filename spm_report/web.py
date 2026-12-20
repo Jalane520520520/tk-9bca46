@@ -27,7 +27,7 @@ from email.parser import BytesParser  # noqa: F401, V104
 from http import cookies  # noqa: F401, V104
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: F401, V104
 from pathlib import Path  # noqa: F401, V104
-from typing import Any, Dict
+from typing import Any, Callable, Dict, NamedTuple
 
 from spm_report import auth, output, quick, ui_settings  # noqa: F401, V104
 from spm_report._version import __version__  # noqa: F401, V104
@@ -194,35 +194,19 @@ def _is_trial(user) -> bool:
 STATE: Dict[str, Any] = {"source": None, "settings": None}
 PREVIEW_MAX_PAGES = 30
 
-FAULT = "程序发生错误，本次操作未完成。请重试；如问题仍然存在，请将本机的 desktop.log 文件发送给供应商。"
-
-# Routes the page's own script calls and reads as JSON.
-JSON_ROUTES = (
-    "/devices",
-    "/estimate",
-    "/preview",
-    "/quick/save",
-    "/quick/print",
-    "/print",
-    "/pickdir",
-    "/open",
-)
-
 
 class Handler(PostLoginMixin, PostReportMixin, PostAdminMixin):
     activity: Any = None
     open_after = True
     print_after = True
-    log_folder = (
-        None  # where desktop.log goes; None = the desktop window's folder
-    )
-    _started = False
+    # where desktop.log goes; None = the desktop window's folder
+    log_folder = None
 
     def log_message(self, *args):
         pass
 
     def do_GET(self):
-        self._guard(self._do_GET)
+        self.guard(self._do_GET)
 
     def _do_GET(self):
         u = urllib.parse.urlparse(self.path)
@@ -327,7 +311,7 @@ class Handler(PostLoginMixin, PostReportMixin, PostAdminMixin):
         return self._send(main_page(user))
 
     def do_POST(self):
-        self._guard(self._do_POST)
+        self.guard(self._do_POST)
 
     def _do_POST(self):
         u = urllib.parse.urlparse(self.path)
@@ -362,26 +346,42 @@ class Handler(PostLoginMixin, PostReportMixin, PostAdminMixin):
                 return self._send(
                     page("仅管理员可更换测点图。<a href=/>返回</a>"), 403
                 )
-        if u.path == "/devices":
-            return self._post_devices(f, user)
-        if u.path in ("/estimate", "/preview"):
-            return self._post_preview(u, f, user)
-        if u.path == "/generate":
-            return self._post_generate(f, user)
-        if u.path == "/quick/save":
-            return self._post_quick_save(f)
-        if u.path == "/quick/print":
-            return self._post_quick_print(f, user)
-        if u.path == "/print":
-            return self._post_print(f, user)
-        if u.path == "/pickdir":
-            return self._post_pickdir(f)
-        if u.path == "/open":
-            return self._post_open(f)
-        if u.path == "/pictures/upload":
-            return self._post_picture_upload(f, user)
-        if u.path in ("/db/test", "/db/save"):
-            return self._post_db(u, f, user)
-        if u.path.startswith("/admin/"):
-            return self._post_admin(u, f, user)
-        return self._send(page("页面不存在"), 404)
+        route = POST_ROUTES.get(u.path) or (
+            ADMIN_ROUTE if u.path.startswith("/admin/") else None
+        )
+        if route is None:
+            return self._send(page("页面不存在"), 404)
+        return route.send(self, u, f, user)
+
+
+class PostRoute(NamedTuple):
+    send: Callable[[Handler, Any, dict, Any], Any]  # (handler, url, form, user)
+    replies_in_json: bool  # the page's own script reads the reply as JSON, so an unplanned error must answer in JSON
+
+
+# Every route that needs a signed-in user. Whether it replies in JSON is kept here, with the route.
+POST_ROUTES = {
+    "/devices": PostRoute(lambda h, u, f, user: h._post_devices(f, user), True),
+    "/estimate": PostRoute(
+        lambda h, u, f, user: h._post_preview(u, f, user), True
+    ),
+    "/preview": PostRoute(
+        lambda h, u, f, user: h._post_preview(u, f, user), True
+    ),
+    "/generate": PostRoute(
+        lambda h, u, f, user: h._post_generate(f, user), False
+    ),
+    "/quick/save": PostRoute(lambda h, u, f, user: h._post_quick_save(f), True),
+    "/quick/print": PostRoute(
+        lambda h, u, f, user: h._post_quick_print(f, user), True
+    ),
+    "/print": PostRoute(lambda h, u, f, user: h._post_print(f, user), True),
+    "/pickdir": PostRoute(lambda h, u, f, user: h._post_pickdir(f), True),
+    "/open": PostRoute(lambda h, u, f, user: h._post_open(f), True),
+    "/pictures/upload": PostRoute(  # answers in JSON only when the script sends X-Inline
+        lambda h, u, f, user: h._post_picture_upload(f, user), False
+    ),
+    "/db/test": PostRoute(lambda h, u, f, user: h._post_db(u, f, user), False),
+    "/db/save": PostRoute(lambda h, u, f, user: h._post_db(u, f, user), False),
+}
+ADMIN_ROUTE = PostRoute(lambda h, u, f, user: h._post_admin(u, f, user), False)

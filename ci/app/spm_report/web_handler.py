@@ -11,7 +11,7 @@ from http import cookies
 from http.server import BaseHTTPRequestHandler
 from typing import Any
 
-from spm_report import auth, web
+from spm_report import auth, faultlog, web
 from spm_report.sources.sql import DbError
 from spm_report.web_admin import (
     pictures_page,
@@ -41,11 +41,15 @@ def _back_to_get(path: str, body: bytes) -> bytes:
     )
 
 
+FAULT_MESSAGE = "程序发生错误，本次操作未完成。请重试；如问题仍然存在，请将本机的 desktop.log 文件发送给供应商。"
+
+
 class HandlerBase(BaseHTTPRequestHandler):
     activity: Any
     open_after: bool
     print_after: bool
     log_folder: Any
+    has_reply_started = False
 
     def _tok(self):
         tok = cookies.SimpleCookie(self.headers.get("Cookie", "")).get("s")
@@ -75,7 +79,7 @@ class HandlerBase(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def end_headers(self):
-        self._started = True
+        self.has_reply_started = True
         super().end_headers()
 
     def _json(self, data):
@@ -125,37 +129,48 @@ class HandlerBase(BaseHTTPRequestHandler):
             form["title"] = [""]
         return form
 
+    def _drop_queued_headers(self):
+        # http.server keeps the status line and headers of a reply in this list until end_headers() sends them,
+        # and has no public way to take them back. An error between send_response() and end_headers() would
+        # otherwise put the error page's status line behind the half-made one. (tests/test_unexpected_errors.py
+        # fails if a Python version renames it.)
+        self._headers_buffer = []
+
+    def _replies_in_json(self) -> bool:
+        route = web.POST_ROUTES.get(urllib.parse.urlparse(self.path).path)
+        return bool(
+            self.headers.get("X-Inline")
+            or (self.command == "POST" and route and route.replies_in_json)
+        )
+
     def _fault(self, error):
         route = f"{self.command} {urllib.parse.urlparse(self.path).path}"
+        number = ""
         try:
-            from spm_report import desktop
-
-            desktop.log_fault(
-                self.log_folder or desktop.profile_dir(), route, error
+            number = faultlog.log_fault(
+                self.log_folder or faultlog.profile_dir(), route, error
             )
         except Exception:  # noqa: BLE001, S110
-            pass
-        if self._started:
+            pass  # the log is where a fault is told; if it cannot be written, the user still gets the page below
+        if self.has_reply_started:
             return  # the reply has begun; a second one would only corrupt it
-        self._headers_buffer = []
+        self._drop_queued_headers()
+        text = FAULT_MESSAGE + (f"（错误编号：{number}）" if number else "")
         try:
-            if self.headers.get("X-Inline") or (
-                self.command == "POST"
-                and urllib.parse.urlparse(self.path).path in web.JSON_ROUTES
-            ):
+            if self._replies_in_json():
                 return self._json(
                     {
                         "ok": False,
-                        "text": web.FAULT,
+                        "text": text,
                         "warn": True,
                         "total": 0,
                         "per": {},
-                        "html": f"<div class=hint>{html.escape(web.FAULT)}</div>",
+                        "html": f"<div class=hint>{html.escape(text)}</div>",
                     }
                 )
             return self._send(
                 page(
-                    f"<div class='wrap acc'><h2>程序错误</h2><div class=err>{html.escape(web.FAULT)}</div>"
+                    f"<div class='wrap acc'><h2>程序错误</h2><div class=err>{html.escape(text)}</div>"
                     "<p><a href=/>返回</a></p></div>"
                 ),
                 500,
@@ -163,9 +178,9 @@ class HandlerBase(BaseHTTPRequestHandler):
         except OSError:
             pass
 
-    def _guard(self, fn):
+    def guard(self, fn):
         activity = self.activity
-        self._started = False
+        self.has_reply_started = False
         if activity is not None and not activity.enter():
             if self.command == "POST":
                 self.rfile.read(int(self.headers.get("Content-Length", 0)))

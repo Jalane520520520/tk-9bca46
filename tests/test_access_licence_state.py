@@ -1,4 +1,5 @@
 import base64
+import datetime
 import hashlib
 import json
 import os
@@ -12,37 +13,45 @@ from unittest import mock
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from spm_report import license as lic
+from spm_report import pc_identity as identity
+from spm_report.sealed import seal
 from tests.access_support import A, B, Isolated, pub_of, tmp
 
 
 class MachineCode(unittest.TestCase):
     def test_groups_of_four_upper_case_joined_by_dashes(self):
         self.assertEqual(
-            lic._fmt("abcdef0123456789zzzz"), "ABCD-EF01-2345-6789"
+            identity._fmt("abcdef0123456789zzzz"), "ABCD-EF01-2345-6789"
         )
-        self.assertEqual(lic._fmt("abcdef0123456789", 2), "ABCD-EF01")
+        self.assertEqual(identity._fmt("abcdef0123456789", 2), "ABCD-EF01")
 
     def test_the_code_is_hashed_from_the_hardware_id_and_cached_for_the_run(
         self,
     ):
         with (
-            mock.patch.object(lic, "_CODE", None),
+            mock.patch.object(identity, "_CODE", None),
             mock.patch.object(
-                lic, "_raw_machine_id", return_value="hw-1"
+                identity,
+                "read_identity",
+                return_value=identity.Identity("hw-1", "", ""),
             ) as raw,
         ):
-            code = lic.machine_code()
+            code = identity.machine_code()
             self.assertEqual(
-                code, lic._fmt(hashlib.sha256(b"SPM-v1|hw-1").hexdigest())
+                code, identity._fmt(hashlib.sha256(b"SPM-v1|hw-1").hexdigest())
             )
             self.assertRegex(code, r"^[0-9A-F]{4}(-[0-9A-F]{4}){3}$")
-            self.assertEqual(lic.machine_code(), code)
+            self.assertEqual(identity.machine_code(), code)
             raw.assert_called_once()
         with (
-            mock.patch.object(lic, "_CODE", None),
-            mock.patch.object(lic, "_raw_machine_id", return_value="hw-2"),
+            mock.patch.object(identity, "_CODE", None),
+            mock.patch.object(
+                identity,
+                "read_identity",
+                return_value=identity.Identity("hw-2", "", ""),
+            ),
         ):
-            self.assertNotEqual(lic.machine_code(), code)
+            self.assertNotEqual(identity.machine_code(), code)
 
     def test_on_a_mac_it_is_the_hardware_uuid_in_lower_case(self):
         out = types.SimpleNamespace(
@@ -50,10 +59,13 @@ class MachineCode(unittest.TestCase):
         )
         with (
             mock.patch.object(sys, "platform", "darwin"),
-            mock.patch.object(lic.subprocess, "run", return_value=out) as run,
+            mock.patch.object(
+                identity.subprocess, "run", return_value=out
+            ) as run,
         ):
             self.assertEqual(
-                lic._raw_machine_id(), "abcdef01-2345-6789-abcd-ef0123456789"
+                identity.raw_machine_id(),
+                "abcdef01-2345-6789-abcd-ef0123456789",
             )
         self.assertEqual(
             run.call_args.args[0],
@@ -67,21 +79,23 @@ class MachineCode(unittest.TestCase):
         # ticket 31: no shared "unknown" id any more; an empty id means no machine code
         with mock.patch.object(sys, "platform", "darwin"):
             with mock.patch.object(
-                lic.subprocess,
+                identity.subprocess,
                 "run",
                 return_value=types.SimpleNamespace(stdout="nothing"),
             ):
-                self.assertEqual(lic._raw_machine_id(), "")
-            with mock.patch.object(lic.subprocess, "run", side_effect=OSError):
-                self.assertEqual(lic._raw_machine_id(), "")
+                self.assertEqual(identity.raw_machine_id(), "")
             with mock.patch.object(
-                lic.subprocess,
+                identity.subprocess, "run", side_effect=OSError
+            ):
+                self.assertEqual(identity.raw_machine_id(), "")
+            with mock.patch.object(
+                identity.subprocess,
                 "run",
                 return_value=types.SimpleNamespace(
                     stdout='"IOPlatformUUID" = "short"'
                 ),
             ):
-                self.assertEqual(lic._raw_machine_id(), "")
+                self.assertEqual(identity.raw_machine_id(), "")
 
     def test_on_linux_the_first_readable_machine_id_file_wins(self):
         seen = []
@@ -98,7 +112,7 @@ class MachineCode(unittest.TestCase):
             mock.patch.object(sys, "platform", "linux"),
             mock.patch.object(Path, "read_text", read),
         ):
-            self.assertEqual(lic._raw_machine_id(), "dbus-id-1")
+            self.assertEqual(identity.raw_machine_id(), "dbus-id-1")
         self.assertEqual(seen, ["/etc/machine-id", "/var/lib/dbus/machine-id"])
         with (
             mock.patch.object(sys, "platform", "linux"),
@@ -106,7 +120,7 @@ class MachineCode(unittest.TestCase):
                 Path, "read_text", lambda self, *a, **k: "first\n"
             ),
         ):
-            self.assertEqual(lic._raw_machine_id(), "first")
+            self.assertEqual(identity.raw_machine_id(), "first")
 
     def test_on_linux_without_any_id_file_the_network_address_is_used(self):
         with (
@@ -114,7 +128,7 @@ class MachineCode(unittest.TestCase):
             mock.patch.object(Path, "read_text", side_effect=OSError),
             mock.patch("uuid.getnode", return_value=123456789),
         ):
-            self.assertEqual(lic._raw_machine_id(), "123456789")
+            self.assertEqual(identity.raw_machine_id(), "123456789")
 
     def fake_winreg(self, guid="ABCD-GUID", fail=False):
         mod = types.ModuleType("winreg")
@@ -145,10 +159,12 @@ class MachineCode(unittest.TestCase):
         with (
             mock.patch.object(sys, "platform", "win32"),
             mock.patch.dict(sys.modules, {"winreg": reg}),
-            mock.patch.object(lic.subprocess, "run", return_value=out) as run,
+            mock.patch.object(
+                identity.subprocess, "run", return_value=out
+            ) as run,
         ):
             self.assertEqual(
-                lic._raw_machine_id(),
+                identity.raw_machine_id(),
                 "abcd-guid|aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
             )
         self.assertEqual(
@@ -184,12 +200,12 @@ class MachineCode(unittest.TestCase):
                     sys.modules, {"winreg": self.fake_winreg("g1")}
                 ),
                 mock.patch.object(
-                    lic.subprocess,
+                    identity.subprocess,
                     "run",
                     return_value=types.SimpleNamespace(stdout=text),
                 ),
             ):
-                self.assertEqual(lic._raw_machine_id(), "g1")
+                self.assertEqual(identity.raw_machine_id(), "g1")
 
     def test_a_32_hex_board_uuid_without_dashes_is_accepted(self):
         with (
@@ -198,12 +214,12 @@ class MachineCode(unittest.TestCase):
                 sys.modules, {"winreg": self.fake_winreg(fail=True)}
             ),
             mock.patch.object(
-                lic.subprocess,
+                identity.subprocess,
                 "run",
                 return_value=types.SimpleNamespace(stdout="a" * 32),
             ),
         ):
-            self.assertEqual(lic._raw_machine_id(), "a" * 32)
+            self.assertEqual(identity.raw_machine_id(), "a" * 32)
 
     def test_on_windows_when_both_fail_there_is_no_id(self):
         with (
@@ -211,9 +227,9 @@ class MachineCode(unittest.TestCase):
             mock.patch.dict(
                 sys.modules, {"winreg": self.fake_winreg(fail=True)}
             ),
-            mock.patch.object(lic.subprocess, "run", side_effect=OSError),
+            mock.patch.object(identity.subprocess, "run", side_effect=OSError),
         ):
-            self.assertEqual(lic._raw_machine_id(), "")
+            self.assertEqual(identity.raw_machine_id(), "")
 
 
 class Signing(unittest.TestCase):
@@ -283,28 +299,36 @@ class LastSeenState(Isolated):
         self.assertEqual(
             lic._state_paths(self.folder),
             [
-                self.folder / "license_state.json",
-                self.pd / "SPMReport" / "license_state.json",
+                self.folder / "last_seen.json",
+                self.pd / "SPMReport" / "last_seen.json",
             ],
         )
         os.environ.pop("ProgramData")
         self.assertEqual(
-            lic._state_paths(self.folder), [self.folder / "license_state.json"]
+            lic._state_paths(self.folder), [self.folder / "last_seen.json"]
         )
 
     def test_the_check_value_depends_on_machine_and_date(self):
-        m = lic._mac(A, "2026-01-01")
+        m = seal(lic.LAST_SEEN, A, "2026-01-01")
         self.assertRegex(m, r"^[0-9a-f]{64}$")
-        self.assertEqual(m, lic._mac(A, "2026-01-01"))
-        self.assertNotEqual(m, lic._mac(B, "2026-01-01"))
-        self.assertNotEqual(m, lic._mac(A, "2026-01-02"))
+        self.assertEqual(m, seal(lic.LAST_SEEN, A, "2026-01-01"))
+        self.assertNotEqual(m, seal(lic.LAST_SEEN, B, "2026-01-01"))
+        self.assertNotEqual(m, seal(lic.LAST_SEEN, A, "2026-01-02"))
 
     def test_what_is_written_is_read_back_from_either_place(self):
-        lic._write_state(self.folder, A, "2026-03-04")
-        self.assertEqual(lic._read_state(self.folder, A), "2026-03-04")
-        (self.folder / "license_state.json").unlink()
-        self.assertEqual(lic._read_state(self.folder, A), "2026-03-04")
-        self.assertEqual(lic._read_state(self.folder, B), "")
+        lic.write_last_seen(
+            self.folder, A, datetime.date.fromisoformat("2026-03-04")
+        )
+        self.assertEqual(
+            lic.read_last_seen(self.folder, A, None),
+            datetime.date.fromisoformat("2026-03-04"),
+        )
+        (self.folder / "last_seen.json").unlink()
+        self.assertEqual(
+            lic.read_last_seen(self.folder, A, None),
+            datetime.date.fromisoformat("2026-03-04"),
+        )
+        self.assertIsNone(lic.read_last_seen(self.folder, B, None))
 
     @mock.patch.object(
         sys, "platform", "linux"
@@ -312,33 +336,52 @@ class LastSeenState(Isolated):
     def test_the_latest_good_date_wins_and_edited_or_broken_records_are_ignored(
         self,
     ):
-        lic._write_state(self.folder, A, "2026-03-04")
-        pd_file = self.pd / "SPMReport" / "license_state.json"
-        pd_file.write_text(
-            json.dumps({"last_seen": "2026-09-09", "mac": "forged"}), "utf-8"
+        lic.write_last_seen(
+            self.folder, A, datetime.date.fromisoformat("2026-03-04")
         )
-        self.assertEqual(lic._read_state(self.folder, A), "2026-03-04")
+        pd_file = self.pd / "SPMReport" / "last_seen.json"
+        pd_file.write_text(
+            json.dumps({"last_seen": "2026-09-09", "seal": "forged"}), "utf-8"
+        )
+        self.assertEqual(
+            lic.read_last_seen(self.folder, A, None),
+            datetime.date.fromisoformat("2026-03-04"),
+        )
         pd_file.write_text(
             json.dumps(
-                {"last_seen": "2026-05-05", "mac": lic._mac(A, "2026-05-05")}
+                {
+                    "last_seen": "2026-05-05",
+                    "seal": seal(lic.LAST_SEEN, A, "2026-05-05"),
+                }
             ),
             "utf-8",
         )
-        self.assertEqual(lic._read_state(self.folder, A), "2026-05-05")
-        (self.folder / "license_state.json").write_text("garbage", "utf-8")
+        self.assertEqual(
+            lic.read_last_seen(self.folder, A, None),
+            datetime.date.fromisoformat("2026-05-05"),
+        )
+        (self.folder / "last_seen.json").write_text("garbage", "utf-8")
         pd_file.write_text("{}", "utf-8")
-        self.assertEqual(lic._read_state(self.folder, A), "")
+        self.assertIsNone(lic.read_last_seen(self.folder, A, None))
 
     def test_a_missing_folder_does_not_stop_the_write_and_missing_parents_are_made(
         self,
     ):
-        lic._write_state(self.folder / "not" / "there", A, "2026-01-01")
-        self.assertTrue((self.pd / "SPMReport" / "license_state.json").exists())
+        lic.write_last_seen(
+            self.folder / "not" / "there",
+            A,
+            datetime.date.fromisoformat("2026-01-01"),
+        )
+        self.assertTrue((self.pd / "SPMReport" / "last_seen.json").exists())
         body = json.loads(
-            (self.pd / "SPMReport" / "license_state.json").read_text("utf-8")
+            (self.pd / "SPMReport" / "last_seen.json").read_text("utf-8")
         )
         self.assertEqual(
-            body, {"last_seen": "2026-01-01", "mac": lic._mac(A, "2026-01-01")}
+            body,
+            {
+                "last_seen": "2026-01-01",
+                "seal": seal(lic.LAST_SEEN, A, "2026-01-01"),
+            },
         )
 
     def test_the_machine_code_note_is_written_with_a_line_end_and_a_missing_folder_is_ignored(
@@ -421,15 +464,23 @@ class LastSeenState(Isolated):
         self,
     ):
         body = json.dumps(
-            {"last_seen": "2026-12-12", "mac": lic._mac(A, "2026-12-12")}
+            {
+                "last_seen": "2026-12-12",
+                "seal": seal(lic.LAST_SEEN, A, "2026-12-12"),
+            }
         )
         reg = self.fake_reg(body)
         with (
             mock.patch.object(sys, "platform", "win32"),
             mock.patch.dict(sys.modules, {"winreg": reg}),
         ):
-            self.assertEqual(lic._read_state(self.folder, A), "2026-12-12")
-            lic._write_state(self.folder, A, "2026-01-01")
+            self.assertEqual(
+                lic.read_last_seen(self.folder, A, None),
+                datetime.date.fromisoformat("2026-12-12"),
+            )
+            lic.write_last_seen(
+                self.folder, A, datetime.date.fromisoformat("2026-01-01")
+            )
         self.assertIn(
             (
                 "set",
@@ -440,7 +491,7 @@ class LastSeenState(Isolated):
                 json.dumps(
                     {
                         "last_seen": "2026-01-01",
-                        "mac": lic._mac(A, "2026-01-01"),
+                        "seal": seal(lic.LAST_SEEN, A, "2026-01-01"),
                     }
                 ),
             ),

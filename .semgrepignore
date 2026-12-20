@@ -1,0 +1,5 @@
+# Replaces Semgrep's built-in ignore list, which skips tests/ when a folder is scanned:
+# semgrep-mechanical.yml checks the tests too. Each rule names its own paths.
+.git/
+node_modules/
+tests/fixtures/
