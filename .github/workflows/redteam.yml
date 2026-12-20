@@ -1,5 +1,5 @@
 # Goes into the SPM repo as .github/workflows/redteam.yml on a new branch redteam-1220
-# (made from spm-1219-base-26-27-28-30). Pushing that branch starts one scan.
+# (made from spm-1219-base-26-27-28-30: PRs 26, 27, 28 and 30). Each push to the branch starts one scan.
 name: Red team (ticket 60)
 
 on:
@@ -15,12 +15,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Add PR 25 (licence fixes) so the scan sees PRs 25-28 together
-        run: |
-          git config user.name redteam
-          git config user.email redteam@local
-          git fetch origin spm-1219-b2-licence
-          git merge --no-edit origin/spm-1219-b2-licence
+      # PR 25 (licence fixes) is not merged in: it conflicts with this branch in 5 files
+      # (run 50619530985). Licence findings are checked against PR 25 before they become tickets.
 
       - name: Install Strix
         run: pipx install strix-agent==1.8.0
