@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from spm_report.atomic import write_atomic
+from spm_report.console import say_error
 from spm_report.faultlog import append_log, profile_dir
 
 TITLE = "振动测量报告"
@@ -40,7 +41,7 @@ def notify(message):
             messagebox.showerror(TITLE, message, parent=root)
             root.destroy()
         except Exception:  # noqa: BLE001
-            print(message, file=sys.stderr)  # noqa: T201
+            say_error(message)
 
 
 ERROR_ALREADY_EXISTS = 183

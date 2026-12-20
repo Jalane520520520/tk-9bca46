@@ -12,6 +12,7 @@ from typing import NamedTuple, Optional, Tuple
 from spm_report import clock_floor
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
+from spm_report.console import say
 from spm_report.pc_identity import M_UNREADABLE, PcCodeUnreadable, machine_code
 from spm_report.sealed import (
     OLD_SEAL_FIELD,
@@ -436,7 +437,7 @@ def notify(why: str, folder: Optional[Path] = None) -> bool:
             write_atomic(Path(folder or ROOT) / "弹窗错误.txt", text)
         except Exception:  # noqa: BLE001, S110
             pass
-        print(text, flush=True)  # noqa: T201
+        say(text)
         try:
             input("请将上方机器码发送给供应商，按回车键关闭")
         except Exception:  # noqa: BLE001, S110

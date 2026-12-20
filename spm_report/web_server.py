@@ -62,14 +62,6 @@ def write_launcher(url, dirs=None):
     return written
 
 
-def say(text: str) -> None:
-    """A line for the console window. The windowed program has none (stdout is None)."""
-    if sys.stdout is None:
-        return
-    sys.stdout.write(text + "\n")
-    sys.stdout.flush()
-
-
 def safe_console():
     """Windows 控制台不是中文编码时（英文系统、输出重定向），打印中文会崩溃；改成 UTF-8。"""
     for st in (sys.stdout, sys.stderr):

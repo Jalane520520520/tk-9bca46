@@ -8,6 +8,7 @@ from tkinter import ttk
 
 from spm_report.cli import generate
 from spm_report.config import load_settings
+from spm_report.console import say
 from spm_report.host import is_windows, start_in_windows
 from spm_report.sources import make_source
 
@@ -103,7 +104,7 @@ def main(argv=None):
     app = App(root)
     if "--selftest" in argv:
         app.make()
-        print("selftest:", app.status.cget("text"))  # noqa: T201
+        say("selftest: " + app.status.cget("text"))
         root.after(300, root.destroy)
     root.mainloop()
     app.source.close()

@@ -12,6 +12,7 @@ from typing import Any
 from spm_report import auth, state_files, web_state
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_settings
+from spm_report.console import say
 from spm_report.host import is_windows
 from spm_report.sources import make_source
 from spm_report.web_dispatch import RouteMixin
@@ -26,7 +27,6 @@ from spm_report.web_server import (
     launcher_dirs,
     running_url,
     safe_console,
-    say,
 )
 
 

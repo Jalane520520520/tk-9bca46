@@ -25,6 +25,7 @@ from typing import Optional
 from spm_report import secret, state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
+from spm_report.console import say
 
 USERS_PATH = ROOT / "users.json"
 ITERATIONS = 200_000
@@ -278,19 +279,19 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["init"]:
         pw = init_admin()
-        print(  # noqa: T201
+        say(
             "已有账号，没有新建"
             if pw is None
             else f"已建管理员 admin，初始密码：{pw}（只在这里显示一次）"
         )
     elif argv[:1] == ["passwd"] and len(argv) == 2:
         set_password(argv[1], getpass.getpass("新密码："))
-        print("已改")  # noqa: T201
+        say("已改")
     elif argv[:1] == ["trial"] and len(argv) == 3:
         add_trial(argv[1], getpass.getpass("试用账号的密码："), int(argv[2]))
-        print(f"已建试用账号 {argv[1]}，{argv[2]} 天，从第一次登录开始算")  # noqa: T201
+        say(f"已建试用账号 {argv[1]}，{argv[2]} 天，从第一次登录开始算")
     else:
-        print(__doc__)  # noqa: T201
+        say(__doc__ or "")
 
 
 if __name__ == "__main__":

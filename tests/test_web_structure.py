@@ -17,13 +17,13 @@ from unittest import mock
 
 from spm_report import (
     auth,
+    console,
     host,
     roles,
     web,
     web_form,
     web_report,
     web_routes,
-    web_server,
     web_state,
 )
 from tests.web_support import F, Web, save_admin_limits
@@ -261,17 +261,17 @@ class TheConsole(unittest.TestCase):
 
         out = Console()
         with mock.patch.object(sys, "stdout", out):
-            web_server.say("打开浏览器")
+            console.say("打开浏览器")
         self.assertEqual(out.getvalue(), "打开浏览器\n")
         self.assertGreaterEqual(out.flushed, 1)
 
     def test_a_windowed_program_has_no_console_and_says_nothing(self):
         with mock.patch.object(sys, "stdout", None):
-            web_server.say("hello")
+            console.say("hello")
 
     def test_say_does_not_use_print(self):
         with mock.patch("builtins.print", side_effect=AssertionError):
-            web_server.say("hello")
+            console.say("hello")
 
 
 class StartedAsAProgram(unittest.TestCase):

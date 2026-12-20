@@ -14,6 +14,7 @@ from typing import Callable, Iterable, List, Optional, Sequence, Tuple
 from spm_report import desktop
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_settings
+from spm_report.console import say
 from spm_report.host import is_windows, start_in_windows
 
 CREATE_NO_WINDOW = 0x08000000
@@ -395,4 +396,4 @@ if __name__ == "__main__":
     out = None
     if len(sys.argv) > 1 and sys.argv[1] == "--out":
         out = Path(sys.argv[2])
-    print(main(out_dir=out, open_file=out is None))  # noqa: T201
+    say(str(main(out_dir=out, open_file=out is None)))
