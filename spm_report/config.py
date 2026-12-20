@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from spm_report.atomic import write_atomic
 from spm_report.host import is_windows
 
 ROOT = (
@@ -132,8 +133,6 @@ def save_db_settings(
     )
     if "数据库" in values:
         sec["数据库"] = values["数据库"]
-    from spm_report.atomic import write_atomic
-
     buf = io.StringIO()
     cp.write(buf)
     write_atomic(path, buf.getvalue())

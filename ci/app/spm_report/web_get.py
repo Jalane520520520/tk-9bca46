@@ -13,7 +13,7 @@ from spm_report.web_dbchoice import operator_db, picture_of
 from spm_report.web_handler import HandlerBase
 from spm_report.web_login import forgot_page, login_page, page
 from spm_report.web_main_page import main_page
-from spm_report.web_report import made_file
+from spm_report.web_report import made_file, make_demo
 from spm_report.web_server import PING
 
 PICTURE_KINDS = {
@@ -47,7 +47,7 @@ class GetMixin(HandlerBase):
         name = os.path.basename(
             urllib.parse.parse_qs(u.query).get("f", [""])[0]
         )
-        path = made_file(name)
+        path = made_file(name, user)
         if not path:
             return self._send(page("找不到文件"), 404)
         data = path.read_bytes()
@@ -106,13 +106,11 @@ class GetMixin(HandlerBase):
         )
 
     def _get_demo(self, u, user):
-        from spm_report.demo import build_demo
-
-        now = self.clock()
-        name = f"演示报告_测试文字行_{now.strftime('%Y%m%d-%H%M%S')}.docx"
-        build_demo(web_state.STATE["settings"].output_dir / name, now)
         self.send_response(302)
-        self.send_header("Location", "/download?f=" + urllib.parse.quote(name))
+        self.send_header(
+            "Location",
+            "/download?f=" + urllib.parse.quote(make_demo(user, self.clock())),
+        )
         self.end_headers()
 
     def _get_main(self, u, user):

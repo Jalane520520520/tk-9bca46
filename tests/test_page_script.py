@@ -111,7 +111,7 @@ class TypedLimits(PageScript):
                 self.type_limit("9")
                 self.type_limit(text)
                 self.assertEqual(self.saved(), 4.6)
-                self.assertNotIn("请填数字", self.message())
+                self.assertNotIn("请输入数字", self.message())
 
     def test_other_text_says_so_at_the_box_and_the_last_limit_stays(self):
         for text in ("4.5 mm/s", "abc", "4.5.1", "1,000"):
@@ -122,10 +122,10 @@ class TypedLimits(PageScript):
                 self.assertEqual(self.saved(), 4.6)
                 self.assertIn("⚠", self.p.inner_text("#preview"))
                 self.assertIn(
-                    "请填数字",
+                    "请输入数字",
                     self.p.locator("td", has=self.p.locator(WARN)).inner_text(),
                 )
-                self.assertIn("仍用 4.6", self.message())
+                self.assertIn("仍使用上次的值：4.6", self.message())
         self.p.reload()
         self.ready()
         self.assertEqual(self.p.input_value(WARN), "4.6")
@@ -155,7 +155,7 @@ class TypedLimits(PageScript):
         self.type_limit("x")
         self.type_limit("")
         self.assertIsNone(self.saved())
-        self.assertNotIn("请填数字", self.message())
+        self.assertNotIn("请输入数字", self.message())
 
     def test_a_wrong_text_for_one_device_keeps_what_that_device_used(self):
         self.type_limit("4.6")
@@ -166,7 +166,7 @@ class TypedLimits(PageScript):
         self.assertEqual((self.saved("M-1"), self.saved()), (3, 4.6))
         self.p.select_option("#thfor", "")
         self.assertEqual(self.p.input_value(WARN), "4.6")
-        self.assertNotIn("请填数字", self.message())
+        self.assertNotIn("请输入数字", self.message())
 
 
 class LimitsPerDatabase(PageScript):
@@ -414,6 +414,14 @@ class NewestPreview(PageScript):
         )
         self.p.wait_for_timeout(400)
 
+    def drawn(self, pages):
+        """Wait until the newest answer is on screen; a fixed wait is too short on a busy runner."""
+        self.p.wait_for_function(
+            "t => document.querySelector('#pages').textContent === t",
+            arg=pages,
+            timeout=1500,
+        )
+
     def on_screen(self):
         counts = self.p.eval_on_selector_all(
             "span[data-m]", "e => e.map(x => [x.dataset.m, x.textContent])"
@@ -428,6 +436,7 @@ class NewestPreview(PageScript):
         self.answer((2, "ok"), (0, "ok"))
         self.tick("M-1")
         self.tick("M-2")
+        self.drawn("共 1 页")
         now = self.on_screen()
         self.assertEqual(now, (True, {"M-1": "", "M-2": "1 页"}, "共 1 页"))
         self.p.wait_for_timeout(2500)
@@ -446,6 +455,7 @@ class NewestPreview(PageScript):
         self.answer((2, "ok"), (0, "fail"))
         self.tick("M-1")
         self.tick("M-2")
+        self.drawn("预览加载失败，请稍后重试")
         self.assertEqual(
             self.p.inner_text("#pages"), "预览加载失败，请稍后重试"
         )

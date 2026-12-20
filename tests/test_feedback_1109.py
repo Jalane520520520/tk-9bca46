@@ -230,7 +230,9 @@ class OutputChoicesTest(unittest.TestCase):
         self.assertEqual(why, "")
         self.assertEqual(got[0], mine / "三号机月报.docx")
         self.assertTrue(got[0].exists())
-        self.assertEqual(web_report.made_file("三号机月报.docx"), got[0])
+        self.assertEqual(
+            web_report.made_file("三号机月报.docx", ("admin", "admin")), got[0]
+        )
 
     def test_missing_folder_is_refused_not_redirected(self):
         got, why = make_report(
@@ -267,7 +269,7 @@ class OutputChoicesTest(unittest.TestCase):
     def test_made_file_rejects_other_files(self):
         (self.d / "default" / "users.json").write_text("{}")
         for bad in ("users.json", "../x.docx", ""):
-            self.assertIsNone(web_report.made_file(bad))
+            self.assertIsNone(web_report.made_file(bad, ("admin", "admin")))
 
     def test_printer_passed_through(self):
         from unittest.mock import patch

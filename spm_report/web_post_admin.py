@@ -130,7 +130,7 @@ class PostAdminMixin(HandlerBase):
     def _post_admin(self, u, f, user):
         one = functools.partial(_first, f)
         if u.path not in ("/admin/save", "/admin/delete", "/admin/adduser"):
-            return self._send(page("没有这个页面"), 404)
+            return self._send(page("页面不存在"), 404)
         if not self._sudo():
             pw = one("confirm_pw")
             if pw and auth.verify(user[0], pw):
@@ -213,4 +213,4 @@ class PostAdminMixin(HandlerBase):
                 )
             auth.set_password(name, pw, role="operator")
             return done(msg=f"已添加操作员 {name}")
-        return self._send(page("没有这个页面"), 404)
+        return self._send(page("页面不存在"), 404)

@@ -148,6 +148,7 @@ class RealPackageJson(unittest.TestCase):
             "check:lines",
             "check:suppressions",
             "check:state-writes",
+            "check:mechanical",
             "check:requirements-trace",
             "check:dead-code",
             "check:style",

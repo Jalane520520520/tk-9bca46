@@ -12,7 +12,7 @@ from http import cookies
 from http.server import BaseHTTPRequestHandler
 from typing import Any, Callable
 
-from spm_report import auth, web_state
+from spm_report import auth, faultlog, web_state
 from spm_report.sources import DbError
 from spm_report.web_admin import (
     pictures_page,
@@ -43,12 +43,16 @@ def _back_to_get(path: str, body: bytes) -> bytes:
     )
 
 
+FAULT_MESSAGE = "程序发生错误，本次操作未完成。请重试；如问题仍然存在，请将本机的 desktop.log 文件发送给供应商。"
+
+
 class HandlerBase(BaseHTTPRequestHandler):
     activity: Any
     open_after: bool
     print_after: bool
     log_folder: Any
     clock: Callable[[], datetime.datetime]
+    has_reply_started = False
 
     def _tok(self):
         tok = cookies.SimpleCookie(self.headers.get("Cookie", "")).get("s")
@@ -78,7 +82,7 @@ class HandlerBase(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def end_headers(self):
-        self._started = True
+        self.has_reply_started = True
         super().end_headers()
 
     def _json(self, data):
@@ -118,44 +122,58 @@ class HandlerBase(BaseHTTPRequestHandler):
             self.files = files
             return form
         self.files = {}
-        form = urllib.parse.parse_qs(raw.decode("utf-8"))
+        text = raw.decode("utf-8")
+        form = urllib.parse.parse_qs(text)
         if "title" not in form and "title" in urllib.parse.parse_qs(
-            raw.decode("utf-8"), keep_blank_values=True
+            text, keep_blank_values=True
         ):
             form["title"] = [""]
         return form
 
-    def _fault(self, error):
-        route = f"{self.command} {urllib.parse.urlparse(self.path).path}"
-        try:
-            from spm_report import desktop
-
-            desktop.log_fault(
-                self.log_folder or desktop.profile_dir(), route, error
-            )
-        except Exception:  # noqa: BLE001, S110
-            pass
-        if self._started:
-            return  # the reply has begun; a second one would only corrupt it
+    def _drop_queued_headers(self):
+        # http.server keeps the status line and headers of a reply in this list until end_headers() sends them,
+        # and has no public way to take them back. An error between send_response() and end_headers() would
+        # otherwise put the error page's status line behind the half-made one. (tests/test_unexpected_errors.py
+        # fails if a Python version renames it.)
         self._headers_buffer = []
-        try:
-            if self.headers.get("X-Inline") or (
+
+    def _replies_in_json(self) -> bool:
+        return bool(
+            self.headers.get("X-Inline")
+            or (
                 self.command == "POST"
                 and urllib.parse.urlparse(self.path).path in JSON_ROUTES
-            ):
+            )
+        )
+
+    def _fault(self, error):
+        route = f"{self.command} {urllib.parse.urlparse(self.path).path}"
+        number = ""
+        try:
+            number = faultlog.log_fault(
+                self.log_folder or faultlog.profile_dir(), route, error
+            )
+        except Exception:  # noqa: BLE001, S110
+            pass  # the log is where a fault is told; if it cannot be written, the user still gets the page below
+        if self.has_reply_started:
+            return  # the reply has begun; a second one would only corrupt it
+        self._drop_queued_headers()
+        text = FAULT_MESSAGE + (f"（错误编号：{number}）" if number else "")
+        try:
+            if self._replies_in_json():
                 return self._json(
                     {
                         "ok": False,
-                        "text": web_state.FAULT,
+                        "text": text,
                         "warn": True,
                         "total": 0,
                         "per": {},
-                        "html": f"<div class=hint>{html.escape(web_state.FAULT)}</div>",
+                        "html": f"<div class=hint>{html.escape(text)}</div>",
                     }
                 )
             return self._send(
                 page(
-                    f"<div class='wrap acc'><h2>程序出错</h2><div class=err>{html.escape(web_state.FAULT)}</div>"
+                    f"<div class='wrap acc'><h2>程序错误</h2><div class=err>{html.escape(text)}</div>"
                     "<p><a href=/>返回</a></p></div>"
                 ),
                 500,
@@ -163,9 +181,9 @@ class HandlerBase(BaseHTTPRequestHandler):
         except OSError:
             pass
 
-    def _guard(self, fn):
+    def guard(self, fn):
         activity = self.activity
-        self._started = False
+        self.has_reply_started = False
         if activity is not None and not activity.enter():
             if self.command == "POST":
                 self.rfile.read(int(self.headers.get("Content-Length", 0)))

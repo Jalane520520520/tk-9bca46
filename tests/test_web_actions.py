@@ -24,6 +24,7 @@ from spm_report import (
     web_server,
     web_state,
 )
+from spm_report.web_report import Made
 from tests.web_support import D, F, Web, make_report, save_admin_limits
 
 
@@ -82,12 +83,13 @@ class MakeReport(Web):
         (self.tmp / "out").mkdir()
         got, problem = make_report(self.USER, F())
         self.assertEqual(problem, "")
-        path, n, pages, decimals = got
+        path, n, pages, decimals, key = got
         self.assertEqual(path.parent, self.tmp / "out")
         self.assertRegex(path.name, r"^报告_\d{8}-\d{6}\.docx$")
         self.assertEqual((n, pages, decimals), (1, 1, 2))
         self.assertTrue(path.exists())
-        self.assertEqual(web_state.STATE["made"][path.name], path)
+        self.assertEqual(key, path.name)
+        self.assertEqual(web_state.STATE["made"][key], Made(path, "admin"))
 
     def test_the_chosen_folder_and_file_name(self):
         got, _ = make_report(
@@ -193,24 +195,21 @@ class MakeReport(Web):
     def test_made_file_only_finds_reports_this_program_made(self):
         (self.tmp / "out").mkdir()
         got, _ = make_report(self.USER, F(outdir=str(self.tmp), fname="a"))
-        self.assertEqual(web_report.made_file("a.docx"), got[0])
-        self.assertIsNone(web_report.made_file("b.docx"))
-        self.assertIsNone(web_report.made_file(""))
-        self.assertIsNone(web_report.made_file("../a.docx"))
-        self.assertIsNone(web_report.made_file(str(self.tmp / "a.docx")))
+        self.assertEqual(web_report.made_file("a.docx", self.USER), got[0])
+        self.assertIsNone(web_report.made_file("b.docx", self.USER))
+        self.assertIsNone(web_report.made_file("", self.USER))
+        self.assertIsNone(web_report.made_file("../a.docx", self.USER))
+        self.assertIsNone(
+            web_report.made_file(str(self.tmp / "a.docx"), self.USER)
+        )
 
-    def test_made_file_also_looks_in_the_default_folder(self):
+    def test_made_file_does_not_look_in_the_report_folder(self):
+        """A file nobody registered is not a link, whatever its name (spec story 49)."""
         out = self.tmp / "out"
         out.mkdir()
-        (out / "x.pdf").write_bytes(b"1")
-        (out / "X.DOCX").write_bytes(b"1")
-        (out / "x.txt").write_bytes(b"1")
-        (out / "dir.docx").mkdir()
-        self.assertEqual(web_report.made_file("x.pdf"), out / "x.pdf")
-        self.assertEqual(web_report.made_file("X.DOCX"), out / "X.DOCX")
-        self.assertIsNone(web_report.made_file("x.txt"))
-        self.assertIsNone(web_report.made_file("dir.docx"))
-        self.assertIsNone(web_report.made_file("none.docx"))
+        for name in ("x.pdf", "X.DOCX"):
+            (out / name).write_bytes(b"1")
+            self.assertIsNone(web_report.made_file(name, self.USER), name)
 
 
 class Printing(unittest.TestCase):

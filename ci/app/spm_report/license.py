@@ -2,167 +2,45 @@ from __future__ import annotations
 
 import base64
 import datetime
-import hashlib
-import hmac
 import json
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import NamedTuple, Optional, Tuple
 
+from spm_report import clock_floor
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
+from spm_report.pc_identity import M_UNREADABLE, PcCodeUnreadable, machine_code
+from spm_report.sealed import (
+    OLD_SEAL_FIELD,
+    Slot,
+    delete_all,
+    read_texts,
+    save_everywhere,
+    sealed_text,
+    unseal,
+)
 
 LICENSE_NAME = "license.lic"
 CODE_NAME = "机器码.txt"
-STATE_NAME = "license_state.json"
+STATE_NAME = "last_seen.json"
+OLD_STATE_NAME = (
+    "license_state.json"  # written by older versions; read once, then moved
+)
 PUBLIC_KEY_B64 = "cEOPnXLXPwZn44+/rUA4MVAK/27FrBn5QotEYdvJtdw="
 
 M_NO = "未找到安装证书。请将以下机器码发送给供应商："
 M_BAD = "安装证书无效（文件已被修改），请联系供应商"
 M_OTHER = "该证书与本机不匹配，请联系供应商"
-M_UNREADABLE = "无法读取本机信息，请重新打开软件，仍不行请联系供应商"
-ID_NAME = "machine_id.json"
+M_BAD_END = "证书到期日（{exp}）无效，请联系供应商重新签发证书。"
+M_EXPIRED = "安装证书已过期（到期日 {exp}），请联系供应商续期。"
+M_CLOCK_BACK = "系统日期早于本机已记录的日期（{seen}），无法验证证书。请将系统日期改为当前日期，然后重新启动软件。"
+LAST_SEEN = Slot("spm-last-seen|", "last_seen")
+OLD_LAST_SEEN = Slot("spmstate|", "last_seen", OLD_SEAL_FIELD)
 # A saved "latest date seen" more than this past the certificate's end date is a wrong clock, not a real expiry
 MAX_PAST_END = datetime.timedelta(days=366)
-
-
-def _fmt(h: str, groups: int = 4) -> str:
-    return "-".join(h[i * 4 : i * 4 + 4] for i in range(groups)).upper()
-
-
-_UUID_RE = re.compile(r"[0-9a-f-]{32,36}")
-
-
-def _id_key(guid: str) -> bytes:
-    return hashlib.sha256(("spmid|" + guid).encode()).digest()
-
-
-def _id_mac(guid: str, uuid: str) -> str:
-    return hmac.new(
-        _id_key(guid), json.dumps(uuid).encode(), "sha256"
-    ).hexdigest()
-
-
-def _id_paths():
-    ps = [Path(ROOT) / ID_NAME]
-    pd = os.environ.get("ProgramData")
-    if pd:
-        ps.append(Path(pd) / "SPMReport" / ID_NAME)
-    return ps
-
-
-def _recall_uuid(guid: str) -> Optional[str]:
-    """The hardware UUID read earlier on this PC. Counts only if it is sealed with this PC's MachineGuid,
-    so a copy from another PC or a hand-edited file is ignored."""
-    for p in _id_paths():
-        try:
-            d = json.loads(p.read_text("utf-8"))
-            if hmac.compare_digest(
-                d["mac"], _id_mac(guid, d["uuid"])
-            ) and _UUID_RE.fullmatch(d["uuid"]):
-                return d["uuid"]
-        except Exception:  # noqa: BLE001, S112
-            continue
-    return None
-
-
-def _remember_uuid(guid: str, uuid: str) -> None:
-    if _recall_uuid(guid) == uuid:
-        return
-    body = json.dumps({"uuid": uuid, "mac": _id_mac(guid, uuid)})
-    for p in _id_paths():
-        try:
-            p.parent.mkdir(parents=True, exist_ok=True)
-            write_atomic(p, body)
-        except Exception:  # noqa: BLE001, S110
-            pass
-
-
-def _raw_machine_id() -> str:
-    parts = []
-    if sys.platform == "win32":
-        guid = hw = ""
-        try:
-            import winreg
-
-            k = winreg.OpenKey(
-                winreg.HKEY_LOCAL_MACHINE,
-                r"SOFTWARE\Microsoft\Cryptography",
-                0,
-                winreg.KEY_READ | winreg.KEY_WOW64_64KEY,
-            )
-            guid = str(winreg.QueryValueEx(k, "MachineGuid")[0]).lower()
-        except Exception:  # noqa: BLE001, S110
-            pass
-        try:
-            out = subprocess.run(
-                [
-                    "powershell",
-                    "-NoProfile",
-                    "-Command",
-                    "(Get-CimInstance Win32_ComputerSystemProduct).UUID",
-                ],
-                capture_output=True,
-                text=True,
-                timeout=20,
-                creationflags=0x08000000,
-            ).stdout.strip()
-            if re.fullmatch(r"[0-9A-Fa-f-]{32,36}", out) and set(
-                out.replace("-", "").lower()
-            ) - {"f", "0"}:
-                hw = out.lower()
-        except Exception:  # noqa: BLE001, S110
-            pass
-        if guid and hw:
-            _remember_uuid(guid, hw)
-        elif guid:  # PowerShell slow, blocked or empty: use the UUID this PC gave last time, so the code does not change
-            hw = _recall_uuid(guid) or ""
-        parts = [p for p in (guid, hw) if p]
-    elif (
-        sys.platform == "darwin"
-    ):  # 开发机：硬件 UUID；uuid.getnode() 是会变的私有网卡地址（10-31 三天换 3 次码）
-        try:
-            out = subprocess.run(
-                ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            ).stdout
-            m = re.search(r'"IOPlatformUUID" = "([0-9A-Fa-f-]{36})"', out)
-            if m:
-                parts.append(m.group(1).lower())
-        except Exception:  # noqa: BLE001, S110
-            pass
-    else:
-        for p in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
-            try:
-                parts.append(Path(p).read_text().strip())
-                break
-            except Exception:  # noqa: BLE001, S110
-                pass
-        if not parts:
-            import uuid
-
-            parts.append(str(uuid.getnode()))
-    return "|".join(parts)
-
-
-_CODE: Optional[str] = None
-
-
-def machine_code() -> str:
-    global _CODE
-    if _CODE is None:
-        raw = _raw_machine_id()
-        _CODE = (
-            _fmt(hashlib.sha256(("SPM-v1|" + raw).encode()).hexdigest())
-            if raw
-            else ""
-        )  # nothing readable: no shared code
-    return _CODE
 
 
 def payload_bytes(data: dict) -> bytes:
@@ -194,17 +72,12 @@ def _verify(
         return False
 
 
-def _state_paths(folder: Path):
-    ps = [folder / STATE_NAME]
-    pd = os.environ.get("ProgramData")
-    if pd:
-        ps.append(Path(pd) / "SPMReport" / STATE_NAME)
-    return ps
-
-
-def _mac(machine: str, last_seen: str) -> str:
-    key = hashlib.sha256(("spmstate|" + machine).encode()).digest()
-    return hmac.new(key, json.dumps(last_seen).encode(), "sha256").hexdigest()
+def _state_paths(folder: Path, name: str = STATE_NAME) -> list[Path]:
+    paths = [folder / name]
+    program_data = os.environ.get("ProgramData")
+    if program_data:
+        paths.append(Path(program_data) / "SPMReport" / name)
+    return paths
 
 
 def _reg_read() -> Optional[str]:
@@ -238,52 +111,80 @@ def _reg_write(text: str) -> None:
         pass
 
 
-def _state_limit(exp: Optional[str]) -> Optional[datetime.date]:
-    if not exp:
+def _end_date(expires) -> Optional[datetime.date]:
+    """The certificate's end date; None when it has none (permanent). ValueError if it is not YYYY-MM-DD."""
+    if not expires:
+        return None
+    if not (
+        isinstance(expires, str)
+        and len(expires) == 10
+        and expires[4] == "-"
+        and expires[7] == "-"
+    ):
+        raise ValueError(expires)
+    return datetime.date.fromisoformat(expires)
+
+
+def _state_limit(end: Optional[datetime.date]) -> Optional[datetime.date]:
+    if end is None:
         return None
     try:
-        return datetime.date.fromisoformat(exp) + MAX_PAST_END
+        return end + MAX_PAST_END
     except OverflowError:  # an end date in the last year the calendar has
         return datetime.date.max
 
 
-def _read_state(
-    folder: Path, machine: str, limit: Optional[datetime.date] = None
-) -> str:
-    last = ""
-    texts = []
-    for p in _state_paths(folder):
+def _saved_dates(
+    folder: Path, machine: str, old_kind: bool
+) -> list[datetime.date]:
+    """Every date a copy of this kind holds that is sealed for this PC (the registry copy is read as both kinds:
+    it keeps its name, only what is inside changed)."""
+    slot = OLD_LAST_SEEN if old_kind else LAST_SEEN
+    texts = read_texts(
+        _state_paths(folder, OLD_STATE_NAME if old_kind else STATE_NAME)
+    )
+    registry = _reg_read()
+    if registry:
+        texts.append(registry)
+    dates = []
+    for text in texts:
         try:
-            texts.append(p.read_text("utf-8"))
-        except Exception:  # noqa: BLE001, S110
-            pass
-    r = _reg_read()
-    if r:
-        texts.append(r)
-    for t in texts:
-        try:
-            d = json.loads(t)
-            if hmac.compare_digest(
-                d["mac"], _mac(machine, d["last_seen"])
-            ) and (
-                limit is None
-                or datetime.date.fromisoformat(d["last_seen"]) <= limit
-            ):
-                last = max(last, d["last_seen"])
-        except Exception:  # noqa: BLE001, S112
+            dates.append(
+                datetime.date.fromisoformat(unseal(text, slot, machine))
+            )
+        except (ValueError, TypeError):  # NotSealed is a ValueError
             continue
-    return last
+    return dates
 
 
-def _write_state(folder: Path, machine: str, last_seen: str) -> None:
-    body = {"last_seen": last_seen, "mac": _mac(machine, last_seen)}
-    _reg_write(json.dumps(body))
-    for p in _state_paths(folder):
-        try:
-            p.parent.mkdir(parents=True, exist_ok=True)
-            write_atomic(p, json.dumps(body))
-        except Exception:  # noqa: BLE001, S110
-            pass
+def read_last_seen(
+    folder: Path, machine: str, limit: Optional[datetime.date]
+) -> Optional[datetime.date]:
+    """The latest date any saved copy holds. A copy that is not sealed for this PC, or holds a date past
+    `limit` (a wrong clock, see MAX_PAST_END), does not count. `limit=None` means no end date to bound by.
+    Copies of the old kind count until they are moved (move_old_last_seen)."""
+    dates = _saved_dates(folder, machine, False) + _saved_dates(
+        folder, machine, True
+    )
+    return max((d for d in dates if limit is None or d <= limit), default=None)
+
+
+def move_old_last_seen(folder: Path, machine: str) -> None:
+    """The one-time move: the latest date of the old kind is written again in the new kind (files and registry),
+    and the old files are deleted."""
+    old = _saved_dates(folder, machine, True)
+    if not old:
+        return
+    write_last_seen(folder, machine, max(old))
+    delete_all(_state_paths(folder, OLD_STATE_NAME))
+
+
+def write_last_seen(
+    folder: Path, machine: str, last_seen: datetime.date
+) -> None:
+    text = sealed_text(LAST_SEEN, machine, last_seen.isoformat())
+    _reg_write(text)
+    save_everywhere(_state_paths(folder), text)
 
 
 def _write_code_file(folder: Path, text: str) -> None:
@@ -293,6 +194,17 @@ def _write_code_file(folder: Path, text: str) -> None:
         pass
 
 
+class Verdict(NamedTuple):
+    ok: bool
+    why: str
+    data: Optional[
+        dict
+    ]  # the certificate; None when refused before its dates were looked at
+    save_as: Optional[
+        datetime.date
+    ]  # the latest date to save for this start; None = do not save
+
+
 def check(  # noqa: PLR0913
     folder: Optional[Path] = None,
     today: Optional[datetime.date] = None,
@@ -300,30 +212,24 @@ def check(  # noqa: PLR0913
     machine: Optional[str] = None,
 ) -> Tuple[bool, str]:
     folder = Path(folder or ROOT)
-    machine = machine or machine_code()
     today = today or datetime.date.today()  # noqa: TID251
-    if not machine:
+    try:
+        machine = machine or machine_code()
+    except PcCodeUnreadable:
         return False, M_UNREADABLE
+    move_old_last_seen(folder, machine)
     path = folder / LICENSE_NAME
     if not path.exists():
         msg = M_NO + machine
         _write_code_file(folder, msg)
         return False, msg
-    ok, why, data = _judge(
-        path.read_bytes(), folder, machine, today, public_key_b64
-    )
-    if why == M_OTHER_FULL:
+    verdict = _judge(path.read_bytes(), folder, machine, today, public_key_b64)
+    if verdict.why == M_OTHER_FULL:
         _write_code_file(folder, M_NO + machine)
         return False, M_OTHER + "\n这台电脑的机器码：" + machine
-    if data is not None:
-        limit = _state_limit(data.get("expires"))
-        last = _read_state(folder, machine, limit)
-        seen = max(today, datetime.date.fromisoformat(last)) if last else today
-        if (
-            limit is None or seen <= limit
-        ):  # a far-off date is not saved: it would expire the certificate for good
-            _write_state(folder, machine, seen.isoformat())
-    return ok, why
+    if verdict.save_as is not None:
+        write_last_seen(folder, machine, verdict.save_as)
+    return verdict.ok, verdict.why
 
 
 M_OTHER_FULL = "__other_machine__"
@@ -335,40 +241,42 @@ def _judge(  # noqa: PLR0913
     machine: str,
     today: datetime.date,
     public_key_b64: Optional[str],
-) -> Tuple[bool, str, Optional[dict]]:
+) -> Verdict:
     try:
         data = json.loads(raw.decode("utf-8-sig"))
         valid = _verify(data["signature"], payload_bytes(data), public_key_b64)
     except Exception:  # noqa: BLE001
-        return False, M_BAD, None
+        return Verdict(False, M_BAD, None, None)
     if not valid:
-        return False, M_BAD, None
+        return Verdict(False, M_BAD, None, None)
     if data.get("machine") != machine:
-        return False, M_OTHER_FULL, None
+        return Verdict(False, M_OTHER_FULL, None, None)
     if not isinstance(data.get("serial"), (str, type(None))):
-        return False, M_BAD, None
+        return Verdict(False, M_BAD, None, None)
     exp = data.get("expires")
     try:
-        if exp and not (
-            isinstance(exp, str)
-            and len(exp) == 10
-            and exp[4] == "-"
-            and exp[7] == "-"
-        ):
-            raise ValueError
-        if exp:
-            datetime.date.fromisoformat(exp)
+        end = _end_date(exp)
     except ValueError:
-        return False, f"证书到期日 {exp} 无效，请联系供应商重新签发", None
-    last = _read_state(folder, machine, _state_limit(exp))
-    seen = max(today, datetime.date.fromisoformat(last)) if last else today
-    if exp and seen > datetime.date.fromisoformat(exp):
-        return False, f"安装证书已过期（到期日 {exp}），请联系供应商续期", data
-    return (
+        return Verdict(False, M_BAD_END.format(exp=exp), None, None)
+    limit = _state_limit(end)
+    last = read_last_seen(folder, machine, limit)
+    proven = clock_floor.known_floor(limit)
+    # the PC is at least as late as anything it remembers or proves; a small difference is Windows' time sync
+    if proven and proven - today <= clock_floor.TOLERANCE:
+        proven = None
+    seen = max(d for d in (today, last, proven) if d)
+    # a far-off date is not saved: it would expire the certificate for good; a permanent one needs no date
+    save_as = seen if limit is not None and seen <= limit else None
+    if end is not None and seen > end and today <= end:
+        return Verdict(False, M_CLOCK_BACK.format(seen=seen), data, save_as)
+    if end is not None and seen > end:
+        return Verdict(False, M_EXPIRED.format(exp=exp), data, save_as)
+    return Verdict(
         True,
         f"安装证书有效：{data.get('customer')}"
         + (f"，到期日 {exp}" if exp else "，长期有效"),
         data,
+        save_as,
     )
 
 
@@ -382,27 +290,28 @@ def import_license(  # noqa: PLR0913
     machine: Optional[str] = None,
 ) -> Tuple[bool, str]:
     folder = Path(folder or ROOT)
-    machine = machine or machine_code()
-    if not machine:
+    try:
+        machine = machine or machine_code()
+    except PcCodeUnreadable:
         return False, M_UNREADABLE
     target = folder / LICENSE_NAME
     try:
         raw = Path(src).read_bytes()
     except Exception:  # noqa: BLE001
         return False, "无法读取该文件，请重新选择"
-    ok, why, data = _judge(
+    verdict = _judge(
         raw,
         folder,
         machine,
         datetime.date.today(),  # noqa: TID251
         public_key_b64,  # noqa: RUF100, TID251
     )
-    if ok and data.get("reset_admin"):  # pyright: ignore[reportOptionalMemberAccess]
+    if verdict.ok and verdict.data.get("reset_admin"):  # pyright: ignore[reportOptionalMemberAccess]
         return False, "此文件为重设管理员证书，请在登录页点击「忘记密码」导入"
-    if not ok:
+    if not verdict.ok:
         return False, (
             M_OTHER + "\n这台电脑的机器码：" + machine
-        ) if why == M_OTHER_FULL else why
+        ) if verdict.why == M_OTHER_FULL else verdict.why
     try:
         old = target.read_bytes() if target.exists() else None
         if old is not None and old != raw:
@@ -547,9 +456,9 @@ def check_reset(
         raise ValueError("证书无效（已被修改或非供应商签发）") from None
     if not good:
         raise ValueError("证书无效（已被修改或非供应商签发）")
-    machine = machine or machine_code()
-    if not machine:
-        raise ValueError(M_UNREADABLE)
+    machine = (
+        machine or machine_code()
+    )  # PcCodeUnreadable is a ValueError with M_UNREADABLE
     if data.get("machine") != machine:
         raise ValueError("该证书与本机不匹配，请将机器码发送给供应商重新签发")
     if not data.get("reset_admin"):

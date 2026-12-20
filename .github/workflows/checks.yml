@@ -1,7 +1,7 @@
 # CI runs the same checks as the local git hooks, with the same settings (ticket 46).
 #   Commit-hook checks: tools/precommit/run.py, unchanged. In CI the PR's changes are made
-#     the "staged files" by `git reset --soft <base>`, so each check sees exactly what a
-#     one-commit version of the PR would stage locally.
+#     the "staged files" by `git reset --soft <base>` (tools/precommit/stage_for_ci.sh), so
+#     each check sees exactly what a one-commit version of the PR would stage locally.
 #   Then scripts/check-commit.sh as a whole, so a check added there runs here unedited
 #     (among them Semgrep with semgrep-rules.yml, the no-in-place-writes rule, ticket 51).
 #   The hook's own tests (tools/precommit/tests), which run-suite.sh leaves to the hook tools'
@@ -69,8 +69,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          # The first push of a branch has no BASE (all zeros): every tracked file is new.
-          if [ -z "${BASE//0/}" ]; then git update-ref -d HEAD; else git reset --soft "$BASE"; fi
+          # A branch's first push has no BASE (all zeros): the script uses where it left main.
+          sh tools/precommit/stage_for_ci.sh "$BASE"
           git status --short
           PATH="$TOOLS_BIN:$PATH" SPM_HOOK_PYTHON="$TOOLS_BIN/python" "$TOOLS_BIN/python" tools/precommit/run.py
       - name: Hook tests (tools/precommit/tests)

@@ -38,6 +38,7 @@ from spm_report.render_report import ITEMS, WARN
 from spm_report.sources import sql
 from tests import real_export
 from tests.real_export import DATABASE, DAY_1, DAY_2, MACHINE
+from tests.sql_support import odbc_fields
 from tests.test_upload_alldb import PNG
 
 TODAY = datetime.date.today()
@@ -319,30 +320,6 @@ class Pictures(RoundTrip):
 class Passwords(RoundTrip):
     """Row 2.5: a SQL password with ; } = is saved, read back and sent to the driver unchanged (PR 7)."""
 
-    @staticmethod
-    def braced(text, i):  # "}}" inside braces is one "}"
-        val = ""
-        while not (text[i] == "}" and text[i + 1 : i + 2] != "}"):
-            val += text[i]
-            i += 2 if text[i] == "}" else 1
-        return val, i + 1
-
-    @classmethod
-    def read_back(cls, text):  # the ODBC reading, after PR 7's test
-        out, i = {}, 0
-        while i < len(text):
-            j = text.index("=", i)
-            key, i = text[i:j], j + 1
-            if text[i : i + 1] == "{":
-                val, i = cls.braced(text, i + 1)
-            else:
-                k = text.find(";", i)
-                k = len(text) if k < 0 else k
-                val, i = text[i:k], k
-            out[key] = val
-            i += 1
-        return out
-
     def test_the_saved_password_reaches_the_driver_unchanged(self):
         # No driver here, so no 测试连接 (the page saves only after a test that connects):
         # the page's own save and load of settings.ini, then sql.connection_string, which is
@@ -360,7 +337,7 @@ class Passwords(RoundTrip):
                     },
                     self.ini,
                 )
-                got = self.read_back(
+                got = odbc_fields(
                     sql.connection_string(
                         read_settings_file(self.ini),
                         DATABASE,

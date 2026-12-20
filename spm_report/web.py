@@ -39,17 +39,16 @@ class Handler(
     log_folder = (
         None  # where desktop.log goes; None = the desktop window's folder
     )
-    _started = False
     clock = staticmethod(web_state.now)
 
     def log_message(self, *args):
         pass
 
     def do_GET(self):
-        self._guard(self._do_GET)
+        self.guard(self._do_GET)
 
     def do_POST(self):
-        self._guard(self._do_POST)
+        self.guard(self._do_POST)
 
 
 def _page_server():
@@ -79,7 +78,7 @@ def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
     for note in state_files.notices():
         say(note)
     if auth.needs_setup():
-        say("第一次运行：请在浏览器里给管理员设一个密码")
+        say("首次运行：请在浏览器中设置管理员密码。")
     try:
         httpd = _page_server()(("127.0.0.1", port), Handler)
     except OSError:

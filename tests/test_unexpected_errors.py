@@ -3,6 +3,7 @@
 import http.client
 import io
 import json
+import re
 import sys
 import tempfile
 import threading
@@ -15,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import (
     auth,
     config,
+    faultlog,
     quick,
     render_report,
     ui_settings,
@@ -26,7 +28,7 @@ from spm_report import (
 from spm_report.sources.sql import DbError
 
 SECRET = "Secret-Value-9137"
-MESSAGE = "程序出错了，这次操作没有完成"
+MESSAGE = "程序发生错误，本次操作未完成"
 FORM = {"db": "CNTV", "machine": ["A-0002"], "item": "HDm", "period": "latest"}
 
 
@@ -93,6 +95,85 @@ class Base(unittest.TestCase):
         self.assertIn("Traceback", text)
         self.assertIn(kind, text)
         self.assertNotIn(SECRET, text)
+
+
+NUMBER = re.compile(r"错误编号：([0-9A-F]{6})")
+
+
+class TheLogCannotBeWritten(Base):
+    """Ticket 59 item 4: the error page shows a short number; the same number is in desktop.log, at once or at
+    the next start when the log folder could not be written."""
+
+    def setUp(self):
+        super().setUp()
+        self.second_place = self.dir / "second"
+        patch = mock.patch.object(
+            faultlog.tempfile, "gettempdir", return_value=str(self.second_place)
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
+        memory = mock.patch.object(faultlog, "kept_in_memory", [])
+        memory.start()
+        self.addCleanup(memory.stop)
+
+    def fail_once(self):
+        with mock.patch.object(
+            render_report,
+            "build_report",
+            side_effect=OSError(28, "No space left"),
+        ):
+            status, _, body = self.req("POST", "/generate", dict(FORM), self.ck)
+        self.assertEqual(status, 500)
+        found = NUMBER.search(body)
+        self.assertTrue(found, body)
+        return found.group(1), body
+
+    def test_the_page_number_is_the_one_in_the_log(self):
+        number, body = self.fail_once()
+        self.assertIn(f"fault {number} POST /generate", self.log())
+        self.assertIn(MESSAGE, body)
+
+    def test_a_json_reply_carries_the_number_too(self):
+        with mock.patch.object(
+            web_post_report, "preview_data", side_effect=KeyError("x")
+        ):
+            _, _, body = self.req("POST", "/preview", dict(FORM), self.ck)
+        number = NUMBER.search(json.loads(body)["text"]).group(1)
+        self.assertIn(f"fault {number} POST /preview", self.log())
+
+    def test_a_log_folder_that_cannot_be_written_is_told_at_the_next_start(
+        self,
+    ):
+        (self.dir / "log").write_text(
+            "a file where the folder should be", "utf-8"
+        )
+        number, _ = self.fail_once()
+        kept = list(self.second_place.rglob("*"))
+        self.assertTrue(
+            any(number in p.read_text("utf-8") for p in kept if p.is_file())
+        )
+        (
+            self.dir / "log"
+        ).unlink()  # the next start: the folder can be made again
+        faultlog.append_log(self.dir / "log", "window_start")
+        text = self.log()
+        self.assertIn(f"fault {number} POST /generate", text)
+        self.assertLess(text.index(number), text.index("window_start"))
+        self.assertFalse(any(p.is_file() for p in self.second_place.rglob("*")))
+        faultlog.append_log(self.dir / "log", "window_start")
+        self.assertEqual(
+            self.log().count(number), 1
+        )  # moved once, not copied again
+
+    def test_when_the_second_place_cannot_be_written_either_it_is_kept_in_memory(
+        self,
+    ):
+        (self.dir / "log").write_text("blocked", "utf-8")
+        self.second_place.write_text("blocked too", "utf-8")
+        number, _ = self.fail_once()
+        (self.dir / "log").unlink()
+        faultlog.append_log(self.dir / "log", "window_start")
+        self.assertIn(f"fault {number} POST /generate", self.log())
 
 
 class DamagedSettingsFiles(Base):
@@ -267,13 +348,37 @@ class ReplyAlreadyStarted(unittest.TestCase):
             raise ValueError("died half way")
 
         with mock.patch.object(web_state, "STATE", {}):
-            h._guard(half_sent)
+            h.guard(half_sent)
         sent = h.wfile.getvalue()
         self.assertEqual(sent.count(b"HTTP/1.0 "), 1)
         self.assertNotIn(MESSAGE.encode(), sent)
         self.assertIn(
             "ValueError", (folder / "desktop.log").read_text(encoding="utf-8")
         )
+
+    def test_a_reply_that_was_only_queued_is_replaced_not_doubled(self):
+        h = web.Handler.__new__(web.Handler)
+        h.command, h.path, h.headers = "GET", "/download?f=x", {}
+        h.request_version, h.requestline, h.client_address = (
+            "HTTP/1.0",
+            "GET /download HTTP/1.0",
+            ("127.0.0.1", 1),
+        )
+        h.wfile = io.BytesIO()
+        h.log_folder = Path(tempfile.mkdtemp())
+
+        def died_before_the_headers_were_sent():
+            h.send_response(
+                200
+            )  # queued, not sent: end_headers() was never reached
+            raise ValueError("died early")
+
+        with mock.patch.object(web_state, "STATE", {}):
+            h.guard(died_before_the_headers_were_sent)
+        sent = h.wfile.getvalue()
+        self.assertEqual(sent.count(b"HTTP/1.0 "), 1)
+        self.assertIn(b"HTTP/1.0 500", sent)
+        self.assertIn(MESSAGE.encode(), sent)
 
 
 if __name__ == "__main__":

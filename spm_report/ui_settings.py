@@ -62,14 +62,14 @@ def load(path: Optional[Path] = None) -> dict:
 REPORT_DB_PATH = ROOT / "report_db.json"
 
 
-def report_db() -> str:
-    """管理员最后选定的数据库，操作员都用它；存在文件里，重启后还在。没选过就是空串。"""
+def operators_db_choice() -> str:
+    """管理员最后选定的数据库（操作员数据库）；存在 report_db.json 里，重启后还在。没选过就是空串。"""
     got = state_files.read_json(REPORT_DB_PATH, {}, dict).get("db", "")
     return got if isinstance(got, str) else ""
 
 
-def set_report_db(db: str) -> None:
-    if db and db != report_db():
+def save_operators_db_choice(db: str) -> None:
+    if db and db != operators_db_choice():
         with _FILE_LOCK:
             write_atomic(
                 REPORT_DB_PATH, json.dumps({"db": db}, ensure_ascii=False)

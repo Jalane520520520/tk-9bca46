@@ -1,15 +1,15 @@
 {
-  "noqa:BLE001": 60,
+  "noqa:BLE001": 56,
   "noqa:F401": 4,
   "noqa:PLR0913": 41,
-  "noqa:PLR1702": 10,
+  "noqa:PLR1702": 9,
   "noqa:RUF100": 1,
-  "noqa:S110": 22,
-  "noqa:S112": 4,
+  "noqa:S110": 19,
+  "noqa:S112": 2,
   "noqa:S606": 4,
   "noqa:T201": 12,
   "noqa:TID251": 18,
   "noqa:V104": 3,
   "noqa:V107": 1,
-  "pyright: ignore": 22
+  "pyright: ignore": 20
 }
