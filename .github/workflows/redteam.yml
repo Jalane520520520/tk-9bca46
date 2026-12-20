@@ -1,0 +1,46 @@
+# Goes into the SPM repo as .github/workflows/redteam.yml on a new branch redteam-1220
+# (made from spm-1219-base-26-27-28-30). Pushing that branch starts one scan.
+name: Red team (ticket 60)
+
+on:
+  push:
+    branches: [redteam-*]
+
+jobs:
+  strix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Add PR 25 (licence fixes) so the scan sees PRs 25-28 together
+        run: |
+          git config user.name redteam
+          git config user.email redteam@local
+          git fetch origin spm-1219-b2-licence
+          git merge --no-edit origin/spm-1219-b2-licence
+
+      - name: Install Strix
+        run: pipx install strix-agent==1.8.0
+
+      - name: Scan (quick, 5 US dollar cap)
+        env:
+          STRIX_LLM: deepseek/deepseek-v4-pro
+          LLM_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          STRIX_TELEMETRY: "0"
+        run: |
+          cp .github/redteam/rules.md "$RUNNER_TEMP/rules.md"
+          set +e
+          strix -n -t ./ -m quick --scope-mode full --max-budget 5 \
+            --instruction-file "$RUNNER_TEMP/rules.md"
+          echo "strix exit code: $? (0 = nothing found, 2 = findings, 1 = error)"
+          exit 0
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strix-runs
+          path: strix_runs/
