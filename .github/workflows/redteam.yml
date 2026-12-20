@@ -10,6 +10,8 @@ jobs:
   strix:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,9 +36,20 @@ jobs:
           echo "strix exit code: $? (0 = nothing found, 2 = findings, 1 = error)"
           exit 0
 
+      # Artifact storage is full (run 50619644962), so the report goes back onto this branch
+      # ([skip ci] so it does not start another scan) and onto the run's summary page.
       - name: Keep the results
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: strix-runs
-          path: strix_runs/
+        run: |
+          out="redteam-results/run-${GITHUB_RUN_ID}"
+          mkdir -p "$out"
+          for f in penetration_test_report.md vulnerabilities.csv coverage.json; do
+            find strix_runs -name "$f" -exec cp {} "$out/" \; 2>/dev/null || true
+          done
+          ls -la "$out"
+          { echo "## Strix run ${GITHUB_RUN_ID}"; cat "$out/penetration_test_report.md" 2>/dev/null || echo "No report written."; echo; echo '```'; cat "$out/vulnerabilities.csv" 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          git config user.name redteam
+          git config user.email redteam@local
+          git add "$out"
+          git commit -m "Strix results for run ${GITHUB_RUN_ID} [skip ci]" || exit 0
+          git push origin HEAD:${GITHUB_REF_NAME}
