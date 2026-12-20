@@ -119,7 +119,7 @@ jobs:
           npm ci --prefix tools/precommit
           echo "TOOLS_BIN=$RUNNER_TEMP/tools/bin" >> "$GITHUB_ENV"
       - name: Hook tests
-        run: PATH="$TOOLS_BIN:$PATH" "$TOOLS_BIN/python" -m pytest -q -p no:cacheprovider --durations=20 tools/precommit/tests
+        run: PATH="$TOOLS_BIN:$PATH" "$TOOLS_BIN/python" -m pytest -q -p no:cacheprovider --durations=0 -n auto --dist loadscope tools/precommit/tests
 
   windows:
     name: windows (${{ matrix.shard }}/5)
@@ -145,7 +145,7 @@ jobs:
         run: |
           uv venv --python "$(cat .python-version)" "$RUNNER_TEMP/app"
           uv pip install --python "$RUNNER_TEMP/app/Scripts/python.exe" --require-hashes -r requirements.txt
-          grep -E '^(pytest|pytest-cov|pytest-timeout|hypothesis|coverage|playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          grep -E '^(pytest|pytest-cov|pytest-timeout|pytest-xdist|hypothesis|coverage|playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
           uv pip install --python "$RUNNER_TEMP/app/Scripts/python.exe" -r "$RUNNER_TEMP/test-pins.txt"
           echo "PYTHON=$RUNNER_TEMP/app/Scripts/python" >> "$GITHUB_ENV"
       - name: Full suite, part ${{ matrix.shard }} of 5
@@ -159,4 +159,7 @@ jobs:
         #   printing at 64 % and the 30-minute limit cancelled it). "thread" is the one method
         #   that works on Windows; it ends the whole run, and the log above it has the names.
         # -pshard --shard=I/5 (SHARD): this job's part (ticket 61); the five parts add up to the suite.
-        run: bash scripts/run-suite.sh -vv --timeout=300 --timeout-method=thread --durations=20 -pshard --shard="$SHARD"
+        # -nauto --dist=loadscope: the part runs on all the runner's cores, one test class per
+        #   worker at a time (one word each, so the line stays options-only).
+        #   --durations=0: every test's time is in the log.
+        run: bash scripts/run-suite.sh -vv --timeout=300 --timeout-method=thread --durations=0 -pshard --shard="$SHARD" -nauto --dist=loadscope
