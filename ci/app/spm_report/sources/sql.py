@@ -424,7 +424,9 @@ class SqlSource:
                     "master" if name == "databases" else database, name
                 )
                 lines.append(f"{name}：{len(rows)} 行")
-            except Exception as e:  # noqa: BLE001
+            except (
+                DbError
+            ) as e:  # _run turns every driver failure into a DbError
                 lines.append(f"{name}：出错 {e}")
         return lines
 

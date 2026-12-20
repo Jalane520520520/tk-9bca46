@@ -6,6 +6,7 @@ Windows, falls back to the hardware UUID saved earlier); `machine_code` is the o
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import re
@@ -124,12 +125,14 @@ def _windows_guid() -> str:
             winreg.KEY_READ | winreg.KEY_WOW64_64KEY,
         )
         return str(winreg.QueryValueEx(key, "MachineGuid")[0]).lower()
-    except Exception:  # noqa: BLE001
+    except (ImportError, OSError):  # no registry, or no value
         return ""
 
 
 def _windows_hardware_uuid() -> str:
-    try:
+    with contextlib.suppress(
+        OSError, subprocess.SubprocessError
+    ):  # no PowerShell, or timed out
         out = subprocess.run(
             [
                 "powershell",
@@ -146,8 +149,6 @@ def _windows_hardware_uuid() -> str:
             out.replace("-", "").lower()
         ) - {"f", "0"}:
             return out.lower()
-    except Exception:  # noqa: BLE001, S110
-        pass
     return ""
 
 
@@ -165,7 +166,9 @@ def _windows_identity() -> Identity:
 def _mac_os_identity() -> Identity:
     """Development Mac: the hardware UUID. uuid.getnode() is a private network-card address that changes
     (10-31: three different codes in three days)."""
-    try:
+    with contextlib.suppress(
+        OSError, subprocess.SubprocessError
+    ):  # no ioreg, or timed out
         out = subprocess.run(
             ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
             capture_output=True,
@@ -175,17 +178,15 @@ def _mac_os_identity() -> Identity:
         found = re.search(r'"IOPlatformUUID" = "([0-9A-Fa-f-]{36})"', out)
         if found:
             return Identity(found.group(1).lower(), "", "")
-    except Exception:  # noqa: BLE001, S110
-        pass
     return Identity("", "", "")
 
 
 def _linux_identity() -> Identity:
     for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
-        try:
+        with contextlib.suppress(
+            OSError
+        ):  # not there on this system: try the next
             return Identity(Path(path).read_text().strip(), "", "")
-        except Exception:  # noqa: BLE001, S110
-            pass
     import uuid
 
     return Identity(str(uuid.getnode()), "", "")

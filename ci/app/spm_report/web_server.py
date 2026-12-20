@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 import urllib.request
@@ -33,7 +34,7 @@ def running_url(folder=None):
         url = f"http://127.0.0.1:{int(f.read_text('utf-8').strip())}/"
         with urllib.request.urlopen(url + "ping", timeout=1.5) as r:
             return url if r.read() == PING else None
-    except Exception:  # noqa: BLE001
+    except (ValueError, OSError):  # no port file, a bad one, or nothing answers
         return None
 
 
@@ -73,9 +74,9 @@ def safe_console():
             reconfigure = getattr(st, "reconfigure", None)
             if reconfigure is None:
                 continue  # only a real console stream can change its encoding
-            try:
+            with contextlib.suppress(
+                ValueError, OSError
+            ):  # keep the old encoding
                 reconfigure(
                     encoding="utf-8", errors="replace", line_buffering=True
                 )
-            except Exception:  # noqa: BLE001, S110
-                pass

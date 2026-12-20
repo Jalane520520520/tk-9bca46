@@ -101,7 +101,7 @@ def technique_names(src, db) -> dict:
     get = getattr(src, "techniques", None)
     try:
         names = get(db) if get and db else {}
-    except Exception:  # noqa: BLE001
+    except DbError:  # the names are a help, not needed to choose
         names = {}
     return names
 

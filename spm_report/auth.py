@@ -54,14 +54,14 @@ def _unseal(outer, folder: Path) -> Optional[dict]:
     try:
         data = json.loads(secret.unprotect(outer["sealed"], folder))
         return data if isinstance(data.get("users"), dict) else None
-    except Exception:  # noqa: BLE001
-        return None
+    except (KeyError, TypeError, AttributeError, ValueError, OSError):
+        return None  # not sealed by this PC, or not an accounts file
 
 
 def _open(file: Path) -> Optional[dict]:
     try:
         outer = json.loads(file.read_text("utf-8-sig"))
-    except Exception:  # noqa: BLE001
+    except (OSError, ValueError):  # missing, unreadable, or not JSON
         return None
     return _unseal(outer, file.parent)
 

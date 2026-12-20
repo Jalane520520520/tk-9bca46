@@ -10,7 +10,7 @@ from spm_report.cli import generate
 from spm_report.config import load_settings
 from spm_report.console import say
 from spm_report.host import is_windows, start_in_windows
-from spm_report.sources import make_source
+from spm_report.sources import DbError, make_source
 
 
 class App:
@@ -51,7 +51,7 @@ class App:
     def load_databases(self):
         try:
             dbs = self.source.list_databases()
-        except Exception as e:  # noqa: BLE001
+        except DbError as e:
             self.say(f"连不上数据库：{e}")
             return
         self.db["values"] = dbs
@@ -62,7 +62,7 @@ class App:
     def load_machines(self):
         try:
             self.machines = self.source.list_machines(self.db.get())
-        except Exception as e:  # noqa: BLE001
+        except DbError as e:
             self.say(f"读设备列表出错：{e}")
             return
         self.machine["values"] = [f"{m.no}  {m.name}" for m in self.machines]
@@ -83,7 +83,11 @@ class App:
                 self.machines[i].no,
                 self.settings.output_dir,
             )
-        except Exception as e:  # noqa: BLE001
+        except (
+            DbError,
+            OSError,
+            ValueError,
+        ) as e:  # the database, the folder, or the data
             self.say(f"生成失败：{e}")
             return
         self.last_file = path

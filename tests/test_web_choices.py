@@ -15,6 +15,7 @@ from spm_report import (
 )
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
+from spm_report.sources import DbError
 from tests.web_support import VELOCITY, D, F, Web, png, save_admin_limits, vel
 
 
@@ -239,7 +240,7 @@ class TechniqueNames(unittest.TestCase):
     def test_a_source_without_names_or_a_read_error_gives_nothing(self):
         class Boom:
             def techniques(self, db):
-                raise RuntimeError("x")
+                raise DbError("x")
 
         self.assertEqual(web_dbchoice.technique_names(object(), "d"), {})
         self.assertEqual(web_dbchoice.technique_names(Boom(), "d"), {})

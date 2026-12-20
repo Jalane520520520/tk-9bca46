@@ -124,8 +124,14 @@ def printers(max_age: float = 60) -> List[str]:
         got = [got] if isinstance(got, dict) else got
         got.sort(key=lambda p: not p.get("Default"))
         names = [str(p["Name"]) for p in got if p.get("Name")]
-    except Exception:  # noqa: BLE001
-        names = []
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        ValueError,
+        AttributeError,
+        TypeError,
+    ):
+        names = []  # no PowerShell, a timeout, or an answer that is not a printer list
     _PRINTERS.update(at=time.monotonic(), list=names)
     return names
 
@@ -222,7 +228,10 @@ def pick_folder(initial: str = "") -> Tuple[Optional[str], str]:
         try:
             import tkinter as tk
             from tkinter import filedialog
-
+        except ImportError as e:
+            err.append(e)
+            return
+        try:
             root = tk.Tk()
             root.withdraw()
             root.attributes("-topmost", True)
@@ -236,7 +245,7 @@ def pick_folder(initial: str = "") -> Tuple[Optional[str], str]:
                 )
             )
             root.destroy()
-        except Exception as e:  # noqa: BLE001
+        except tk.TclError as e:  # Tk cannot start on this screen
             err.append(e)
 
     th = threading.Thread(target=run, daemon=True)

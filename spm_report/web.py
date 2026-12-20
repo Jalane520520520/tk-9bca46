@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import threading
 import webbrowser
 from http.server import ThreadingHTTPServer
@@ -86,15 +87,15 @@ def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
     port = httpd.server_address[1]
     url = f"http://127.0.0.1:{port}/"
     say("打开浏览器：" + url)
-    try:
+    with contextlib.suppress(
+        OSError
+    ):  # a read-only folder: a second start opens a new port
         write_atomic(ROOT / PORT_FILE, str(port))
-    except Exception:  # noqa: BLE001, S110
-        pass
     for d in launcher_dirs():
-        try:
+        with contextlib.suppress(
+            OSError
+        ):  # an old shortcut that cannot be removed
             (Path(d) / LAUNCHER_NAME).unlink(missing_ok=True)
-        except Exception:  # noqa: BLE001, S110
-            pass
     if open_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     return httpd

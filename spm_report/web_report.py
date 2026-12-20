@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import os
 import subprocess
@@ -148,7 +149,7 @@ def print_file(path: str, printer: str = ""):
     def run():
         try:
             start_in_windows(path, "print")
-        except Exception as e:  # noqa: BLE001
+        except OSError as e:  # no program for the file, or no default printer
             err.append(e)
 
     th = threading.Thread(target=run, daemon=True)
@@ -166,15 +167,15 @@ def open_file(path: str) -> None:
         # 后台打开：电脑上没有能开 .docx 的软件时，startfile 会一直等「选择应用」窗口关掉，页面就卡着不回（无影真机 11-02）
         threading.Thread(target=_startfile, args=(path,), daemon=True).start()
         return
-    try:
-        if is_mac():
+    if is_mac():
+        with contextlib.suppress(
+            OSError
+        ):  # opening is a convenience; the page has the link
             subprocess.Popen(["open", path])
-    except Exception:  # noqa: BLE001, S110
-        pass
 
 
 def _startfile(path: str) -> None:
-    try:
+    with contextlib.suppress(
+        OSError
+    ):  # no program for the file: the page has the link
         start_in_windows(path)
-    except Exception:  # noqa: BLE001, S110
-        pass

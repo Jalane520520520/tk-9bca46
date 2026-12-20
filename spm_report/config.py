@@ -160,7 +160,10 @@ def load_settings(path: Optional[Path] = None) -> Settings:
 
         try:
             s.password = unprotect(sec.get("密码密文", ""), path.parent)
-        except Exception:  # noqa: BLE001
+        except (
+            ValueError,
+            OSError,
+        ):  # sealed on another PC, or damaged: ask again
             s.password = ""
     s.mode = sec.get("模式", "").strip()
     s.host = sec.get("主机", "").strip()

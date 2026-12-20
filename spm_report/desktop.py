@@ -35,12 +35,15 @@ def notify(message):
         try:
             import tkinter as tk
             from tkinter import messagebox
-
+        except ImportError:
+            say_error(message)
+            return
+        try:
             root = tk.Tk()
             root.withdraw()
             messagebox.showerror(TITLE, message, parent=root)
             root.destroy()
-        except Exception:  # noqa: BLE001
+        except tk.TclError:  # no screen to show it on
             say_error(message)
 
 

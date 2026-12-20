@@ -282,6 +282,10 @@ class PrintTo(unittest.TestCase):
         com.assert_not_called()
 
 
+class TclError(Exception):
+    """The fake tkinter's TclError: what a real Tk raises when it cannot open a window."""
+
+
 class FakeTk:
     def __init__(self, chosen=None, fail=None):
         self.chosen, self.fail, self.calls, self.root = (
@@ -300,7 +304,9 @@ class FakeTk:
                     raise outer.fail
                 return outer.chosen
 
-        self.tkinter = SimpleNamespace(Tk=lambda: self.root, filedialog=Dialog)
+        self.tkinter = SimpleNamespace(
+            Tk=lambda: self.root, filedialog=Dialog, TclError=TclError
+        )
         self.modules = {"tkinter": self.tkinter, "tkinter.filedialog": Dialog}
 
 
@@ -376,7 +382,7 @@ class PickFolder(unittest.TestCase):
                 self.assertEqual(output.pick_folder(), (None, ""))
 
     def test_a_window_that_cannot_open_says_to_type_the_path(self):
-        tk = FakeTk(fail=RuntimeError("no display"))
+        tk = FakeTk(fail=TclError("no display"))
         with (
             patch.object(output, "FOLDER_PICKER", None),
             patch.object(output, "IS_WIN", True),

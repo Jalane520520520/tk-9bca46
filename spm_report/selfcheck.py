@@ -371,7 +371,10 @@ def desktop_dir() -> Path:
         path = Path(os.path.expandvars(raw))
         if path.is_dir():
             return path
-    except Exception:  # noqa: BLE001, S110
+    except (
+        ImportError,
+        OSError,
+    ):  # no registry, or no such value: the home folder below
         pass
     home = Path.home() / "Desktop"
     return home if home.is_dir() else ROOT
