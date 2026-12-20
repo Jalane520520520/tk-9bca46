@@ -143,7 +143,12 @@ class ClockTest(unittest.TestCase):
         for back in (D(2026, 1, 1), D(2025, 6, 1), D(2026, 1, 4)):
             ok, why = self.chk(back)
             self.assertFalse(ok, back)
-            self.assertIn("已过期" if back > D(2026, 1, 2) else "调早", why)
+            self.assertIn(
+                "已过期"
+                if back > D(2026, 1, 2)
+                else "系统日期早于本机已记录的日期",
+                why,
+            )
 
     def test_clock_back_is_still_refused_up_to_a_year_after_the_end_date(self):
         self.put(issue(self.key, "测试", A, expires="2026-01-02"))
@@ -225,7 +230,7 @@ class ClockTest(unittest.TestCase):
         ok, why = self.chk(D(2026, 6, 1))
         self.assertFalse(ok)
         self.assertIn(
-            "调早", why
+            "系统日期早于本机已记录的日期", why
         )  # the clock is before the end date but after a saved later date: set back, not expired
 
 
