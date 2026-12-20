@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import datetime
 import json
 import os
@@ -91,14 +92,14 @@ def _reg_read() -> Optional[str]:
             winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\SPMReport"),
             "state",
         )[0]
-    except Exception:  # noqa: BLE001
+    except (ImportError, OSError):  # no registry here, or no value yet
         return None
 
 
 def _reg_write(text: str) -> None:
     if sys.platform != "win32":
         return
-    try:
+    with contextlib.suppress(ImportError, OSError):  # the files keep the copy
         import winreg
 
         winreg.SetValueEx(
@@ -108,8 +109,6 @@ def _reg_write(text: str) -> None:
             winreg.REG_SZ,
             text,
         )
-    except Exception:  # noqa: BLE001, S110
-        pass
 
 
 def _end_date(expires) -> Optional[datetime.date]:
@@ -189,10 +188,10 @@ def write_last_seen(
 
 
 def _write_code_file(folder: Path, text: str) -> None:
-    try:
+    with contextlib.suppress(
+        OSError
+    ):  # a read-only folder: the popup still shows the code
         write_atomic(folder / CODE_NAME, text + "\n")
-    except Exception:  # noqa: BLE001, S110
-        pass
 
 
 class Verdict(NamedTuple):
@@ -246,7 +245,12 @@ def _judge(  # noqa: PLR0913
     try:
         data = json.loads(raw.decode("utf-8-sig"))
         valid = _verify(data["signature"], payload_bytes(data), public_key_b64)
-    except Exception:  # noqa: BLE001
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ):  # not a certificate
         return Verdict(False, M_BAD, None, None)
     if not valid:
         return Verdict(False, M_BAD, None, None)
@@ -298,7 +302,7 @@ def import_license(  # noqa: PLR0913
     target = folder / LICENSE_NAME
     try:
         raw = Path(src).read_bytes()
-    except Exception:  # noqa: BLE001
+    except OSError:
         return False, "无法读取该文件，请重新选择"
     verdict = _judge(
         raw,
@@ -320,7 +324,10 @@ def import_license(  # noqa: PLR0913
                 serial = (
                     json.loads(old.decode("utf-8-sig")).get("serial") or "未知"
                 )
-            except Exception:  # noqa: BLE001
+            except (
+                ValueError,
+                AttributeError,
+            ):  # the old file is not readable JSON
                 serial = "未知"
             write_atomic(folder / f"license_旧_{serial}.lic", old)
         write_atomic(target, raw)
@@ -346,13 +353,13 @@ def _build_popup(root, why: str) -> dict:
 
     root.title("振动测量报告 · 安装证书")
     root.resizable(False, False)
-    try:
+    with contextlib.suppress(
+        tk.TclError
+    ):  # an icon Tk cannot read: keep its own
         from spm_report.config import ROOT
 
         if (ROOT / "spm.ico").exists():
             root.iconbitmap(str(ROOT / "spm.ico"))
-    except Exception:  # noqa: BLE001, S110
-        pass
     sentence0, code0 = _popup_lines(why)
     msg = tk.StringVar(root, value=sentence0)
     codev = tk.StringVar(root, value=code0)
@@ -422,7 +429,9 @@ def notify(why: str, folder: Optional[Path] = None) -> bool:
         return False
     try:
         import tkinter as tk
-
+    except ImportError as e:
+        return _console_notice(why, folder, e)
+    try:
         root = tk.Tk()
         try:
             ui = _build_popup(root, why)
@@ -431,18 +440,21 @@ def notify(why: str, folder: Optional[Path] = None) -> bool:
             raise
         root.mainloop()
         return ui["state"]["imported"]
-    except Exception as e:  # noqa: BLE001
-        text = f"无法打开安装证书窗口：{type(e).__name__}: {e}\n{why}\n"
-        try:
-            write_atomic(Path(folder or ROOT) / "弹窗错误.txt", text)
-        except Exception:  # noqa: BLE001, S110
-            pass
-        say(text)
-        try:
-            input("请将上方机器码发送给供应商，按回车键关闭")
-        except Exception:  # noqa: BLE001, S110
-            pass
-        return False
+    except (tk.TclError, OSError) as e:  # no screen, or Tk cannot start
+        return _console_notice(why, folder, e)
+
+
+def _console_notice(why: str, folder: Optional[Path], error: Exception) -> bool:
+    """The popup could not open: leave the reason in a file and say it on the console."""
+    text = f"无法打开安装证书窗口：{type(error).__name__}: {error}\n{why}\n"
+    with contextlib.suppress(OSError):
+        write_atomic(Path(folder or ROOT) / "弹窗错误.txt", text)
+    say(text)
+    with contextlib.suppress(
+        EOFError, RuntimeError, OSError
+    ):  # no console to wait on
+        input("请将上方机器码发送给供应商，按回车键关闭")
+    return False
 
 
 def check_reset(
@@ -453,7 +465,12 @@ def check_reset(
     try:
         data = json.loads(raw.decode("utf-8-sig"))
         good = _verify(data["signature"], payload_bytes(data), public_key_b64)
-    except Exception:  # noqa: BLE001
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ):  # not a certificate
         raise ValueError("证书无效（已被修改或非供应商签发）") from None
     if not good:
         raise ValueError("证书无效（已被修改或非供应商签发）")

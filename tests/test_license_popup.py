@@ -39,9 +39,7 @@ class PopupErrorTest(unittest.TestCase):
     def test_popup_error_leaves_trace(self):
         with (
             tempfile.TemporaryDirectory() as d,
-            mock.patch.object(
-                lic, "_build_popup", side_effect=RuntimeError("boom")
-            ),
+            mock.patch.object(lic, "_build_popup", side_effect=OSError("boom")),
             mock.patch.dict(os.environ, {"SPM_NO_GUI": ""}),
             mock.patch("builtins.input", return_value=""),
         ):
