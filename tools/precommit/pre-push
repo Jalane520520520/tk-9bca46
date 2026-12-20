@@ -7,7 +7,9 @@
 #   <local ref> <local sha> <remote ref> <remote sha>
 here=$(cd "$(dirname "$0")" && pwd -P) || exit 1
 proj=$(cd "$here/../.." && pwd -P) || exit 1
-top=$(git -C "$here" rev-parse --show-toplevel) || exit 1
+# Git sets GIT_DIR for a push from a linked worktree; with it set, `git -C`
+# would take $here itself as the repo top.
+top=$(env -u GIT_DIR -u GIT_WORK_TREE git -C "$here" rev-parse --show-toplevel) || exit 1
 top=$(cd "$top" && pwd -P) || exit 1
 # The project is either the repo top (a clone of the GitHub repo) or a
 # subfolder of it (Galaxy); rel is the pathspec for it in both layouts.

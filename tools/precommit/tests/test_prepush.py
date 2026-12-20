@@ -264,6 +264,20 @@ class StandalonePrePushTests(PushCase):
             self.remote_has("main"), "the blocked push reached the remote"
         )
 
+    def test_push_from_a_linked_worktree_runs_the_checks(self):
+        tree = self.repo.top.parent / "linked"
+        self.repo.git("worktree", "add", "-q", "-b", "wt", str(tree))
+        r = subprocess.run(
+            ["git", "push", "-q", "origin", "wt"],
+            cwd=tree,
+            env=self.repo.env,
+            capture_output=True,
+        )
+        out = (r.stdout + r.stderr).decode()
+        self.assertPasses(r.returncode, out)
+        self.assertIn("stub-check-ran", out)
+        self.assertNotIn("is not inside", out)
+
     def test_push_of_a_later_commit_runs_the_checks(self):
         self.assertPasses(*self.push("main"))
         self.repo.write("f.txt", "x\n")
