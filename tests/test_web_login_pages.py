@@ -64,6 +64,18 @@ class Pages(unittest.TestCase):
                 web.forgot_page("证书 <不对>").decode("utf-8"),
             )
 
+    def test_forgot_page_says_so_when_the_machine_code_cannot_be_read(self):
+        from spm_report import license as lic
+
+        def unreadable():
+            raise lic.PcCodeUnreadable(lic.M_UNREADABLE)
+
+        with mock.patch.object(lic, "machine_code", unreadable):
+            got = web.forgot_page().decode("utf-8")
+        self.assertIn(lic.M_UNREADABLE, got)
+        self.assertNotIn("机器码：<b></b>", got)
+        self.assertIn("action=/forgot", got)
+
     def test_machine_code_comes_from_the_licence_module(self):
         from spm_report import license as lic
 

@@ -279,7 +279,7 @@ class OperatorDbTest(unittest.TestCase):
 
     def test_nothing_chosen_with_several_databases_gives_a_message(self):
         page = self.req("GET", "/", cookie=self.op)[2]
-        self.assertIn("管理员还没有选定数据库", page)
+        self.assertIn("管理员尚未选择数据库", page)
         self.assertNotIn("A-ONLY", page)
         seen = self.spy_reports()
         self.req("POST", "/generate", self.form(), self.op)
@@ -296,7 +296,7 @@ class OperatorDbTest(unittest.TestCase):
             self.req("POST", "/quick/print", {"i": "0"}, self.op)[2]
         )
         self.assertFalse(got["ok"])
-        self.assertIn("管理员还没有选定数据库", got["text"])
+        self.assertIn("管理员尚未选择数据库", got["text"])
         self.assertEqual(seen, [])
 
     def test_nothing_chosen_with_one_database_uses_it(self):

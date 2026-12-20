@@ -31,10 +31,10 @@ def operator_db():
     if chosen in dbs:
         return chosen, ""
     if chosen:
-        return "", f"数据库「{chosen}」不存在，请联系管理员重新选定"
+        return "", f"数据库「{chosen}」不存在，请联系管理员重新选择。"
     if len(dbs) == 1:
         return dbs[0], ""
-    return "", "管理员还没有选定数据库，请联系管理员"
+    return "", "管理员尚未选择数据库，请联系管理员。"
 
 
 def choose_db(user, db):
