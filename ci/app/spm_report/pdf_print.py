@@ -24,7 +24,7 @@ def print_pdf(path, printer="", output_file=None):
         started = True
         with pdfium.PdfDocument(str(path)) as pdf:
             for page in pdf:
-                bitmap = page.render(scale=200 / 72)  # pyright: ignore[reportArgumentType]
+                bitmap = page.render(scale=3)  # 216 dpi
                 try:
                     image = bitmap.to_pil().convert("RGB")
                     try:

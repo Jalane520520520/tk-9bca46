@@ -73,7 +73,7 @@ class PostAdminMixin(HandlerBase):
         tested = DB_TESTED.get(self._tok())
         vals = db_values(
             f,
-            keep_password=(tested or {}).get("密码")  # pyright: ignore[reportArgumentType]
+            keep_password=tested.get("密码", "")
             if u.path == "/db/save" and tested
             else web_state.STATE["settings"].password,
         )

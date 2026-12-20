@@ -307,7 +307,7 @@ def import_license(  # noqa: PLR0913
         clock.today(),
         public_key_b64,
     )
-    if verdict.ok and verdict.data.get("reset_admin"):  # pyright: ignore[reportOptionalMemberAccess]
+    if verdict.ok and (verdict.data or {}).get("reset_admin"):
         return False, "此文件为重设管理员证书，请在登录页点击「忘记密码」导入"
     if not verdict.ok:
         return False, (

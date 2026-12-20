@@ -218,11 +218,14 @@ def check_computer() -> Result:
     host = socket.gethostname()
     try:
         ips = sorted(
-            {a[4][0] for a in socket.getaddrinfo(host, None, socket.AF_INET)}
+            {
+                str(a[4][0])
+                for a in socket.getaddrinfo(host, None, socket.AF_INET)
+            }
         )
     except OSError:
         ips = []
-    return OK, f"{host}；IP {'、'.join(ips) or '读不到'}"  # pyright: ignore[reportArgumentType, reportCallIssue]
+    return OK, f"{host}；IP {'、'.join(ips) or '读不到'}"
 
 
 LOCAL = {".", "(local)", "localhost", "127.0.0.1"}

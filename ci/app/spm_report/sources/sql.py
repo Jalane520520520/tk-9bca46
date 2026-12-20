@@ -410,12 +410,13 @@ class SqlSource:
 
     def check(self, database: str) -> List[str]:
         lines = []
-        ver = (
-            self._connect(database)  # pyright: ignore[reportOptionalSubscript]
+        row = (
+            self._connect(database)
             .cursor()
             .execute("SELECT @@VERSION")
-            .fetchone()[0]
+            .fetchone()
         )
+        ver = row[0] if row else "（未返回版本号）"
         lines.append("连接成功：" + ver.splitlines()[0])
         for name in ("databases", "machines"):
             try:

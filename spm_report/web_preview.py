@@ -134,7 +134,7 @@ def preview_data(f, now, trial: bool = False):
     sheets, per = [], {}
     for i, (m, readings) in enumerate(devices):  # noqa: PLR1702
         th = th_of(thresholds, m.no)
-        limits = limit_lines(th, decimals)
+        limits = cfg.limits if th is None else limit_lines(th, decimals)
         rows = table_rows(readings, items, decimals, every, th)
         hs = row_heights(rows)
         counts, alone = paginate_device(

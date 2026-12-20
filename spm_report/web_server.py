@@ -70,8 +70,11 @@ def safe_console():
         try:
             "测".encode(st.encoding or "ascii")
         except (UnicodeEncodeError, LookupError):
+            reconfigure = getattr(st, "reconfigure", None)
+            if reconfigure is None:
+                continue  # only a real console stream can change its encoding
             try:
-                st.reconfigure(  # pyright: ignore[reportAttributeAccessIssue]
+                reconfigure(
                     encoding="utf-8", errors="replace", line_buffering=True
                 )
             except Exception:  # noqa: BLE001, S110

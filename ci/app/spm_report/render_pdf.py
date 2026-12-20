@@ -98,7 +98,7 @@ def build_pdf(  # noqa: PLR0913
         for di, (machine, readings) in enumerate(devices):
             th = rr.th_of(thresholds, machine.no)
             limits = (
-                rr.limit_lines(th, decimals) if th is not None else cfg.limits  # pyright: ignore[reportArgumentType]
+                rr.limit_lines(th, decimals) if th is not None else cfg.limits
             )
             rows = rr.table_rows(readings, items, decimals, every, th)
             hs = rl.row_heights(rows)

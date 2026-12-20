@@ -374,14 +374,11 @@ UNITS = dict(ITEMS)
 
 
 # One set of limits for every device, or a callable giving each device its own.
-ThresholdsArg = Union[
-    Dict[str, Dict[str, float]],
-    Callable[[str], Dict[str, Dict[str, float]]],
-    None,
-]
+Thresholds = Dict[str, Dict[str, float]]  # measurement → level → limit
+ThresholdsArg = Union[Thresholds, Callable[[str], Thresholds], None]
 
 
-def th_of(thresholds, no: str):
+def th_of(thresholds: ThresholdsArg, no: str) -> Optional[Thresholds]:
     return thresholds(no) if callable(thresholds) else thresholds
 
 

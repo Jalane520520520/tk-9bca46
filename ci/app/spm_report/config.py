@@ -17,6 +17,13 @@ ROOT = (
 )
 
 
+class CaseKeptParser(configparser.ConfigParser):
+    """settings.ini keys are Chinese words and kept as written (the standard parser lowercases them)."""
+
+    def optionxform(self, optionstr: str) -> str:
+        return optionstr
+
+
 def _read(path: Path) -> Optional[configparser.ConfigParser]:
     """None when the file is missing, or damaged and set aside as <name>.bad (ticket 50)."""
     from spm_report import state_files
@@ -25,8 +32,7 @@ def _read(path: Path) -> Optional[configparser.ConfigParser]:
     if got is None:
         return None
     raw, text = got
-    cp = configparser.ConfigParser(interpolation=None)
-    cp.optionxform = str  # pyright: ignore[reportAttributeAccessIssue]
+    cp = CaseKeptParser(interpolation=None)
     try:
         cp.read_string(text, str(path))
     except configparser.Error:
@@ -114,8 +120,7 @@ def save_db_settings(
     path = path or ROOT / "settings.ini"
     cp = _read(path)
     if cp is None:
-        cp = configparser.ConfigParser(interpolation=None)
-    cp.optionxform = str  # pyright: ignore[reportAttributeAccessIssue]
+        cp = CaseKeptParser(interpolation=None)
     if not cp.has_section("数据源"):
         cp.add_section("数据源")
     sec = cp["数据源"]
