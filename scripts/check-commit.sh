@@ -24,6 +24,10 @@ run "${B}ruff" check --output-format=concise
 run "$PY" scripts/check_sizes.py spm_report --baseline scripts/sizes_baseline.json
 run "$PY" scripts/check_requirements_trace.py 需求.json --baseline scripts/requirements_trace_baseline.json
 run "${B}semgrep" --config semgrep-rules.yml --disable-nosem --metrics=off --disable-version-check --quiet --error spm_report
+# Mechanical mistakes (semgrep-mechanical.yml): only what is new since HEAD is reported.
+# In CI, HEAD is the PR's base here (the hook step's reset), so this judges the whole PR.
+run "${B}semgrep" --config semgrep-mechanical.yml --baseline-commit HEAD --disable-nosem --metrics=off --disable-version-check --quiet --error \
+  spm_report tests tools/precommit/tests report.ini settings.example.ini ci/app/report.ini ci/app/settings.example.ini
 run "${B}vulture" spm_report --min-confidence 80
 run "$PY" -m pytest -q tests/test_style_lint.py
 run "$PY" -m pytest -q tests/test_package_contents.py
