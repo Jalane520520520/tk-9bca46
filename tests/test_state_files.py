@@ -206,5 +206,16 @@ class SaysSavedOnlyWhenSaved(unittest.TestCase):
         self.assertIn("report_db.json 已损坏", " ".join(state_files.notices()))
 
 
+class NoticesStayInTheirTest(unittest.TestCase):
+    """A damaged-file notice one test leaves must not show on a later test's pages:
+    CI runs tests in parallel parts, so their order changes (ticket 61)."""
+
+    def test_1_a_test_leaves_a_notice_behind(self):
+        state_files.DAMAGED["accounts.json"] = "accounts.json 已损坏"
+
+    def test_2_the_next_test_starts_without_it(self):
+        self.assertEqual(state_files.notices(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

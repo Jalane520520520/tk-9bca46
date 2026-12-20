@@ -2,6 +2,7 @@
 
 import pytest
 
+from spm_report import state_files
 from spm_report.sources import csvdump
 from tests import machine_state, real_database, real_export
 
@@ -25,3 +26,12 @@ def _csv_source_reads_the_recorded_export(tmp_path_factory):
 def _each_test_has_its_own_machine_state(monkeypatch, tmp_path_factory):
     """ProgramData, LOCALAPPDATA and the licence date in the registry: new for every test (tests/machine_state.py)."""
     machine_state.use_own_state(monkeypatch, tmp_path_factory.mktemp("machine"))
+
+
+@pytest.fixture(autouse=True)
+def _each_test_starts_with_no_damaged_file_notice():
+    """state_files.DAMAGED lives for the whole process; a notice one test leaves showed as
+    the damaged-file bar on a later test's pages once CI split the suite (ticket 61)."""
+    state_files.forget()
+    yield
+    state_files.forget()
