@@ -52,7 +52,7 @@ class FromTheAdminsForm(SavedSettings):
             (datetime.date(2026, 12, 1), datetime.date(2026, 12, 18)),
         )
         self.assertEqual(
-            (r.file.pdf, r.file.folder, r.file.name),
+            (r.file.is_pdf, r.file.folder, r.file.name),
             (True, "D:/报告", "十二月"),
         )
         self.assertEqual(r.title, "一号泵房月报")
@@ -65,10 +65,10 @@ class FromTheAdminsForm(SavedSettings):
         )
 
     def test_it_says_that_the_admins_settings_came_with_it(self):
-        self.assertTrue(web_form.read_request(ADMIN_FORM).saves_settings)
+        self.assertTrue(web_form.read_request(ADMIN_FORM).has_admin_settings)
         plain = {k: v for k, v in ADMIN_FORM.items() if not k.startswith("th")}
         plain.pop("title")
-        self.assertFalse(web_form.read_request(plain).saves_settings)
+        self.assertFalse(web_form.read_request(plain).has_admin_settings)
 
 
 class FromAnOperatorsForm(SavedSettings):
@@ -85,7 +85,7 @@ class FromAnOperatorsForm(SavedSettings):
 
     def test_an_operator_never_saves_settings_and_prints_two_decimals(self):
         r = self.request()
-        self.assertFalse(r.saves_settings)
+        self.assertFalse(r.has_admin_settings)
         self.assertEqual(r.decimals, 2)
 
 
@@ -104,9 +104,9 @@ class FromAQuickReportCard(SavedSettings):
 
     def test_a_card_prints_a_pdf_with_the_saved_title_and_alarm_values(self):
         r = quick.card_request(self.card(), today=TODAY)
-        self.assertTrue(r.file.pdf)
+        self.assertTrue(r.file.is_pdf)
         self.assertIsNone(r.title)
-        self.assertFalse(r.saves_settings)
+        self.assertFalse(r.has_admin_settings)
         self.assertEqual(
             web_form.alarm_values(r)("M-1")["速度 RMS"],
             {"预警": 2.8, "停机": 4.5},

@@ -12,7 +12,6 @@ from reportlab.pdfgen import canvas
 
 from spm_report import render_layout as rl
 from spm_report import render_report as rr
-from spm_report.measurement_catalog import DEFAULT_ITEMS
 from spm_report.page_plan import COLS, WARN, Selection, plan_report
 from spm_report.render_word import find_picture, picture_for_report
 
@@ -49,15 +48,11 @@ def title_fitted(line, font, size):
 
 
 def build_pdf(  # noqa: PLR0913
-    devices,
+    sel: Selection,
     cfg,
     out_path,
-    items=DEFAULT_ITEMS,
     now=None,
-    decimals=2,
     title=None,
-    thresholds=None,
-    shows_every_reading=False,
     trial=False,
 ):
     font = register_font()
@@ -94,20 +89,15 @@ def build_pdf(  # noqa: PLR0913
             text(25.95 + 0.76 * i, 1.8, line, 10.5)
 
     try:  # noqa: PLR1702
-        plans = plan_report(
-            Selection(
-                devices, items, decimals, shows_every_reading, thresholds
-            ),
-            cfg,
-        )
+        plans = plan_report(sel, cfg)
         for di, plan in enumerate(plans):
-            machine, rows, limits, hs = (
-                plan.machine,
+            rows, limits, hs, dense = (
                 plan.rows,
-                plan.limits,
+                plan.alarm_lines,
                 plan.heights,
+                plan.is_dense,
             )
-            counts, alone, dense = plan.pages, plan.end_alone, plan.dense
+            counts, alone = plan.rows_per_page, plan.has_lone_end_page
             pitch, _, next_y, _ = rl.GEOM[dense]
             shown = plan.shown
             k = 0
@@ -115,11 +105,7 @@ def build_pdf(  # noqa: PLR0913
                 header()
                 y = next_y
                 if pi == 0:
-                    one = rl.page_one(
-                        cfg.title if title is None else title,
-                        machine,
-                        rl.PageShape(len(limits), dense),
-                    )
+                    one = plan.first_page(cfg.title if title is None else title)
                     for top, line in zip(one.title_tops, one.title_lines):
                         text(
                             top,
@@ -140,7 +126,7 @@ def build_pdf(  # noqa: PLR0913
                         box_h * CM,
                     )
                     picture = find_picture(
-                        cfg.picture_dir, machine.no, machine.db
+                        cfg.picture_dir, plan.machine.no, plan.machine.db
                     )
                     if picture:
                         try:
@@ -221,18 +207,14 @@ def build_pdf(  # noqa: PLR0913
                                 text(top, left, line, size)
                     y += h
                 k += count
-                if (
-                    di == len(devices) - 1
-                    and pi == len(counts) - 1
-                    and not alone
-                ):
+                if di == len(plans) - 1 and pi == len(counts) - 1 and not alone:
                     ending()
                 c.showPage()
             if alone:
                 header()
                 ending()
                 c.showPage()
-        if not devices:
+        if not plans:
             header()
             ending()
             c.showPage()

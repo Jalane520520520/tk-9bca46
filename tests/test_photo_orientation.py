@@ -21,6 +21,7 @@ from spm_report.config import ReportConfig, load_report
 from spm_report.render_pdf import build_pdf
 from tests import real_export
 from tests.real_export import DATABASE, MACHINE
+from tests.report_support import selection_of
 
 PLACEHOLDER = "无法读取，请重新上传"
 
@@ -70,7 +71,9 @@ class PhotoWithRotationFlag(unittest.TestCase):
 
     def test_pdf_picture_is_portrait(self):
         out = build_pdf(
-            one_device(), self.cfg, self.dir / "r.pdf", items=["速度 RMS"]
+            selection_of(one_device(), items=["速度 RMS"]),
+            self.cfg,
+            self.dir / "r.pdf",
         )
         info = pdf_images(out)
         self.assertEqual(len(info), 1)
@@ -79,7 +82,9 @@ class PhotoWithRotationFlag(unittest.TestCase):
         self.assertLess(width, height)
 
     def test_word_picture_is_portrait(self):
-        out = rr.build_report(one_device(), self.cfg, self.dir / "r.docx")
+        out = rr.build_report(
+            selection_of(one_device()), self.cfg, self.dir / "r.docx"
+        )
         with zipfile.ZipFile(out) as z:
             xml = z.read("word/document.xml").decode("utf-8")
             media = [n for n in z.namelist() if n.startswith("word/media/")]
@@ -114,12 +119,16 @@ class UnreadablePicture(unittest.TestCase):
             d = Path(d)
             (d / f"{MACHINE}.png").write_bytes(b"not a picture")
             cfg = dataclasses.replace(load_report(), picture_dir=d)
-            pdf = build_pdf(one_device(), cfg, d / "r.pdf", items=["速度 RMS"])
+            pdf = build_pdf(
+                selection_of(one_device(), items=["速度 RMS"]), cfg, d / "r.pdf"
+            )
             text = (
                 pdfium.PdfDocument(str(pdf))[0].get_textpage().get_text_range()
             )
             self.assertIn(f"［测点图 {MACHINE}.png {PLACEHOLDER}］", text)
-            docx = rr.build_report(one_device(), cfg, d / "r.docx")
+            docx = rr.build_report(
+                selection_of(one_device()), cfg, d / "r.docx"
+            )
             with zipfile.ZipFile(docx) as z:
                 self.assertIn(
                     f"［测点图 {MACHINE}.png {PLACEHOLDER}］",

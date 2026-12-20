@@ -7,6 +7,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import (
+    page_plan,
     render_layout,
     ui_settings,
     web_dbchoice,
@@ -26,7 +27,7 @@ class Thresholds(Web):
     def test_a_device_with_its_own_numbers_uses_them_and_the_rest_use_the_shared_set(
         self,
     ):
-        th = web_form.Thresholds({"all": 1}, {"M-1": {"own": 2}})
+        th = page_plan.AlarmValues({"all": 1}, {"M-1": {"own": 2}})
         self.assertEqual(th("M-1"), {"own": 2})
         self.assertEqual(th("M-2"), {"all": 1})
         self.assertEqual((th.glob, th.per), ({"all": 1}, {"M-1": {"own": 2}}))
@@ -114,10 +115,12 @@ class Thresholds(Web):
 class Estimate(Web):
     def test_pages_for_one_and_for_several_devices(self):
         self.assertEqual(
-            web_form.estimate_text(F()),
+            web_form.estimate_text(web_form.read_request(F())),
             {"text": "预计 1 页", "warn": False, "total": 1},
         )
-        got = web_form.estimate_text(F(machine=("M-1", "M-2")))
+        got = web_form.estimate_text(
+            web_form.read_request(F(machine=("M-1", "M-2")))
+        )
         self.assertEqual(
             got,
             {
@@ -129,11 +132,11 @@ class Estimate(Web):
 
     def test_a_problem_becomes_the_text_with_no_pages(self):
         self.assertEqual(
-            web_form.estimate_text(F(db="")),
+            web_form.estimate_text(web_form.read_request(F(db=""))),
             {"text": "预计页数：请先选择数据库", "warn": False, "total": 0},
         )
         self.assertEqual(
-            web_form.estimate_text(F(machine=())),
+            web_form.estimate_text(web_form.read_request(F(machine=()))),
             {
                 "text": "预计页数：请至少选择一台设备和一个测量值",
                 "warn": False,
@@ -143,7 +146,9 @@ class Estimate(Web):
 
     def test_more_pages_than_the_warning_limit_adds_the_reminder(self):
         with mock.patch.object(render_layout, "PAGE_WARN", 1):
-            got = web_form.estimate_text(F(machine=("M-1", "M-2")))
+            got = web_form.estimate_text(
+                web_form.read_request(F(machine=("M-1", "M-2")))
+            )
         self.assertTrue(got["warn"])
         self.assertEqual(
             got["text"],
@@ -152,7 +157,9 @@ class Estimate(Web):
 
     def test_exactly_the_limit_is_still_fine(self):
         with mock.patch.object(render_layout, "PAGE_WARN", 2):
-            got = web_form.estimate_text(F(machine=("M-1", "M-2")))
+            got = web_form.estimate_text(
+                web_form.read_request(F(machine=("M-1", "M-2")))
+            )
         self.assertFalse(got["warn"])
         self.assertEqual(got["text"], "预计 2 页（M-1 1 页，M-2 1 页）")
 
@@ -166,7 +173,9 @@ class Estimate(Web):
         ]
         self.src.by_no["M-1"] = many
         got = web_form.estimate_text(
-            F(date_from="2026/11/01", date_to="2026/12/31")
+            web_form.read_request(
+                F(date_from="2026/11/01", date_to="2026/12/31")
+            )
         )
         self.assertGreater(got["total"], 10)
         self.assertTrue(got["warn"])

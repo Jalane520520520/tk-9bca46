@@ -125,7 +125,7 @@ def card_request(
         period=period,
         decimals=0 if card.get("decimals") == "0" else 2,
         period_problem=problem,
-        file=ReportFile(pdf=True),
+        file=ReportFile(is_pdf=True),
     )
 
 

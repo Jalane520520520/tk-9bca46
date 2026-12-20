@@ -16,6 +16,7 @@ from tests.report_support import (
     WordSignOff,
     rd,
     runs,
+    selection_of,
     table_texts,
 )
 
@@ -32,8 +33,15 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
 
     def build(self, devices, cfg=None, **kw):
         cfg = cfg or ReportConfig(picture_dir=self.dir / "pics", limits=[])
+        drawing = {k: kw.pop(k) for k in ("title", "trial") if k in kw}
+        if "thresholds" in kw:
+            kw["alarm_values"] = kw.pop("thresholds")
         out = rr.build_report(
-            devices, cfg, self.dir / "out" / "r.docx", now=self.NOW, **kw
+            selection_of(devices, **kw),
+            cfg,
+            self.dir / "out" / "r.docx",
+            now=self.NOW,
+            **drawing,
         )
         return Document(str(out)), out
 
@@ -56,7 +64,7 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
     def test_a_folder_several_levels_deep_that_does_not_exist_yet_is_made(self):
         deep = self.dir / "新的" / "报告" / "r.docx"
         out = rr.build_report(
-            self.one(),
+            selection_of(self.one()),
             ReportConfig(picture_dir=self.dir / "pics", limits=[]),
             deep,
             now=self.NOW,

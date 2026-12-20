@@ -269,7 +269,7 @@ class Names(unittest.TestCase):
 
 class Selection(Web):
     def problem(self, f):
-        sel, text = web_form.selection(f)
+        sel, text = web_form.select(web_form.read_request(f))
         self.assertIsNone(sel)
         return text
 
@@ -323,7 +323,9 @@ class Selection(Web):
         )
 
     def test_blank_dates_are_not_errors(self):
-        sel, text = web_form.selection(F(date_from="   ", date_to=""))
+        sel, text = web_form.select(
+            web_form.read_request(F(date_from="   ", date_to=""))
+        )
         self.assertEqual(text, "")
         self.assertFalse(sel.shows_every_reading)
 
@@ -338,7 +340,9 @@ class Selection(Web):
             ("2026/11/25", "2026/11/25"),
             ("2026/11/24", "2026/11/25"),
         ):
-            sel, text = web_form.selection(F(date_from=a, date_to=b))
+            sel, text = web_form.select(
+                web_form.read_request(F(date_from=a, date_to=b))
+            )
             self.assertEqual(text, "")
             self.assertIsNotNone(sel)
 
@@ -356,11 +360,11 @@ class Selection(Web):
         self,
     ):
         f = F(date_from="2026/11/25", time_from="25:00")
-        self.assertEqual(web_form.selection(f)[1], "")
+        self.assertEqual(web_form.select(web_form.read_request(f))[1], "")
         f = F(with_time="1", time_from="25:00")
-        self.assertEqual(web_form.selection(f)[1], "")
+        self.assertEqual(web_form.select(web_form.read_request(f))[1], "")
         f = F(with_time="", date_from="2026/11/25", time_from="25:00")
-        self.assertEqual(web_form.selection(f)[1], "")
+        self.assertEqual(web_form.select(web_form.read_request(f))[1], "")
 
     def test_a_time_with_only_an_end_day_still_counts(self):
         f = F(date_to="2026/11/25", with_time="1", time_to="x")
@@ -384,7 +388,7 @@ class Selection(Web):
             time_from="10:00",
             time_to="09:00",
         )
-        self.assertEqual(web_form.selection(apart)[1], "")
+        self.assertEqual(web_form.select(web_form.read_request(apart))[1], "")
         equal = F(
             date_from="2026/11/25",
             date_to="2026/11/25",
@@ -392,7 +396,7 @@ class Selection(Web):
             time_from="09:00",
             time_to="09:00",
         )
-        self.assertEqual(web_form.selection(equal)[1], "")
+        self.assertEqual(web_form.select(web_form.read_request(equal))[1], "")
 
     def test_midnight_start_time_still_checked_against_the_end_time(self):
         f = F(
@@ -402,7 +406,7 @@ class Selection(Web):
             time_from="00:00",
             time_to="00:00",
         )
-        self.assertEqual(web_form.selection(f)[1], "")
+        self.assertEqual(web_form.select(web_form.read_request(f))[1], "")
 
     def test_devices_not_in_the_database_ask_for_a_refresh(self):
         self.assertEqual(
@@ -415,47 +419,71 @@ class Selection(Web):
         )
 
     def test_a_good_selection(self):
-        sel, text = web_form.selection(F(machine=("M-2", "M-1")))
+        sel, text = web_form.select(
+            web_form.read_request(F(machine=("M-2", "M-1")))
+        )
         self.assertEqual(text, "")
-        self.assertEqual([m.no for m, _ in sel.devices], ["M-1", "M-2"])
+        self.assertEqual([m.no for m, _ in sel.machines], ["M-1", "M-2"])
         self.assertEqual(sel.items, ["速度 RMS"])
         self.assertEqual((sel.decimals, sel.shows_every_reading), (2, False))
-        self.assertEqual(len(sel.devices[0][1]), 2)
+        self.assertEqual(len(sel.machines[0][1]), 2)
 
     def test_the_other_databases_are_not_asked_for_devices(self):
-        web_form.selection(F())
+        web_form.select(web_form.read_request(F()))
         self.assertEqual(self.src.asked, ["db1"])
 
     def test_decimals_are_zero_only_for_the_integer_choice(self):
-        self.assertEqual(web_form.selection(F(decimals="0"))[0].decimals, 0)
-        self.assertEqual(web_form.selection(F(decimals="2"))[0].decimals, 2)
-        self.assertEqual(web_form.selection(F(decimals="1"))[0].decimals, 2)
-        self.assertEqual(web_form.selection(F(decimals=""))[0].decimals, 2)
+        self.assertEqual(
+            web_form.select(web_form.read_request(F(decimals="0")))[0].decimals,
+            0,
+        )
+        self.assertEqual(
+            web_form.select(web_form.read_request(F(decimals="2")))[0].decimals,
+            2,
+        )
+        self.assertEqual(
+            web_form.select(web_form.read_request(F(decimals="1")))[0].decimals,
+            2,
+        )
+        self.assertEqual(
+            web_form.select(web_form.read_request(F(decimals="")))[0].decimals,
+            2,
+        )
 
     def test_a_period_lists_every_measurement(self):
         self.assertTrue(
-            web_form.selection(F(date_from="2026/11/01"))[0].shows_every_reading
+            web_form.select(web_form.read_request(F(date_from="2026/11/01")))[
+                0
+            ].shows_every_reading
         )
         self.assertTrue(
-            web_form.selection(F(date_to="2026/11/30"))[0].shows_every_reading
+            web_form.select(web_form.read_request(F(date_to="2026/11/30")))[
+                0
+            ].shows_every_reading
         )
-        self.assertFalse(web_form.selection(F())[0].shows_every_reading)
+        self.assertFalse(
+            web_form.select(web_form.read_request(F()))[0].shows_every_reading
+        )
 
     def test_the_period_trims_readings_to_the_days(self):
-        sel, _ = web_form.selection(
-            F(date_from="2026/11/22", date_to="2026/11/25")
+        sel, _ = web_form.select(
+            web_form.read_request(
+                F(date_from="2026/11/22", date_to="2026/11/25")
+            )
         )
-        got = sel.devices[0][1]
+        got = sel.machines[0][1]
         self.assertEqual([r.value for r in got], [None, 4.0])
         self.assertEqual(got[0].point_no, "P1")
 
     def test_latest_only_ignores_the_dates(self):
-        sel, text = web_form.selection(
-            F(date_from="2026/11/22", date_to="2026/11/25", period="latest")
+        sel, text = web_form.select(
+            web_form.read_request(
+                F(date_from="2026/11/22", date_to="2026/11/25", period="latest")
+            )
         )
         self.assertEqual(text, "")
         self.assertFalse(sel.shows_every_reading)
-        self.assertEqual([r.value for r in sel.devices[0][1]], [3.5, 4.0])
+        self.assertEqual([r.value for r in sel.machines[0][1]], [3.5, 4.0])
 
     def test_times_narrow_the_first_and_last_day(self):
         f = F(
@@ -466,7 +494,12 @@ class Selection(Web):
             time_to="23:00",
         )
         self.assertEqual(
-            [r.value for r in web_form.selection(f)[0].devices[0][1]],
+            [
+                r.value
+                for r in web_form.select(web_form.read_request(f))[0].machines[
+                    0
+                ][1]
+            ],
             [None, None],
         )
         f = F(
@@ -477,13 +510,18 @@ class Selection(Web):
             time_to="09:30",
         )
         self.assertEqual(
-            [r.value for r in web_form.selection(f)[0].devices[0][1]],
+            [
+                r.value
+                for r in web_form.select(web_form.read_request(f))[0].machines[
+                    0
+                ][1]
+            ],
             [None, 4.0],
         )
 
     def test_saved_alarm_values_come_along(self):
         save_admin_limits()
-        th = web_form.selection(F())[0].thresholds
+        th = web_form.select(web_form.read_request(F()))[0].alarm_values
         self.assertEqual(
             th("M-1")["速度 RMS"], {"正常": 2.8, "预警": 4.5, "停机": 7.2}
         )

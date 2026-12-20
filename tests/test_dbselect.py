@@ -136,13 +136,15 @@ class SelectionDbGuardTest(unittest.TestCase):
         return [m.no for m in src.list_machines(dbs[0])]
 
     def _problem(self, db, machines):
-        sel, prob = web_form.selection(
-            {
-                "db": [db],
-                "machine": machines,
-                "item": ["HDm"],
-                "period": ["latest"],
-            }
+        sel, prob = web_form.select(
+            web_form.read_request(
+                {
+                    "db": [db],
+                    "machine": machines,
+                    "item": ["HDm"],
+                    "period": ["latest"],
+                }
+            )
         )
         self.assertIsNone(sel)
         return prob
@@ -171,9 +173,9 @@ class SelectionDbGuardTest(unittest.TestCase):
             "item": ["HDm"],
             "period": ["latest"],
         }
-        sel, prob = web_form.selection(f)
+        sel, prob = web_form.select(web_form.read_request(f))
         self.assertIsNotNone(sel, prob)
-        self.assertEqual(len(sel.devices), len(chosen))
+        self.assertEqual(len(sel.machines), len(chosen))
 
 
 class GenerateGuardHttpTest(DbSelectTest):

@@ -9,6 +9,7 @@ from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import load_report
 from spm_report.model import Machine, Reading
+from tests.report_support import selection_of
 from tests.web_support import preview_data
 
 LONG = "大雷" + "1324567890" * 6
@@ -86,10 +87,11 @@ class PreviewAndWordTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "r.docx"
             rr.build_report(
-                [(Machine("M1", "M1", "设备"), readings())],
+                selection_of(
+                    [(Machine("M1", "M1", "设备"), readings())], items=["HDm"]
+                ),
                 load_report(),
                 out,
-                items=["HDm"],
                 title=LONG,
             )
             run = Document(str(out)).paragraphs[0].runs[0]

@@ -24,10 +24,12 @@ from spm_report.web_handler import HandlerBase
 from spm_report.web_main_page import main_page
 from spm_report.web_preview import preview_data
 from spm_report.web_report import (
+    draw_report,
     made_file,
     make_report,
     open_file,
     print_file,
+    ready_report,
 )
 
 _SAVE_ORDER = threading.Lock()
@@ -48,16 +50,27 @@ def _is_newest(user: str, seq: str) -> bool:
     return True
 
 
-def _save_choices(user, f) -> None:
+def _save_choices(user, f, request) -> None:
     """What a preview remembers: the chosen database, the last selection and, for
     the admin, the title and limits. Only the newest preview saves."""
     with _SAVE_ORDER:
         if not _is_newest(user[0], f.get("seq", [""])[0]):
             return
-        choose_operators_db(user, f.get("db", [""])[0])
+        choose_operators_db(user, request.db)
         quick.remember(user[0], f)
-        if is_admin(user) and read_request(f).saves_settings:
-            save_admin_settings(f)
+        if is_admin(user) and request.has_admin_settings:
+            save_admin_settings(request)
+
+
+def _make_saving_settings(user, request, now):
+    """Make the Report; the Admin's settings sent with it are saved once it is ready
+    to draw (request checked, folder there), before the drawing, as always."""
+    ready, problem = ready_report(request, now)
+    if ready is None:
+        return None, problem
+    if is_admin(user) and request.has_admin_settings:
+        save_admin_settings(request)
+    return draw_report(user, ready, now)
 
 
 def _shown_range(period) -> dict:
@@ -118,21 +131,22 @@ class PostReportMixin(HandlerBase):
         return self._json(out)
 
     def _post_preview(self, u, f, user):
+        request = read_request(f)
         data = (
-            estimate_text(f)
+            estimate_text(request)
             if u.path == "/estimate"
-            else preview_data(f, self.clock(), trial=web_state.is_trial(user))
+            else preview_data(
+                request, self.clock(), trial=web_state.is_trial(user)
+            )
         )
         if u.path == "/preview":
-            _save_choices(user, f)
+            _save_choices(user, f, request)
         return self._json(data)
 
     def _post_generate(self, u, f, user):
-        choose_operators_db(user, f.get("db", [""])[0])
         request = read_request(f)
-        got, problem = make_report(user, request, self.clock())
-        if got is not None and is_admin(user) and request.saves_settings:
-            save_admin_settings(f)
+        choose_operators_db(user, request.db)
+        got, problem = _make_saving_settings(user, request, self.clock())
         if got is None:
             return self._send(main_page(user, problem, form=f))
         out = got.path
@@ -239,13 +253,11 @@ class PostReportMixin(HandlerBase):
         )
 
     def _post_print(self, u, f, user):
-        choose_operators_db(user, f.get("db", [""])[0])
         request = dataclasses.replace(
-            read_request(f), file=ReportFile(pdf=True)
+            read_request(f), file=ReportFile(is_pdf=True)
         )
-        got, problem = make_report(user, request, self.clock())
-        if got is not None and is_admin(user) and request.saves_settings:
-            save_admin_settings(f)
+        choose_operators_db(user, request.db)
+        got, problem = _make_saving_settings(user, request, self.clock())
         if got is None:
             return self._json({"ok": False, "text": f"没打印：{problem}"})
         pages = got.pages

@@ -6,24 +6,17 @@ from pathlib import Path
 
 from PIL import Image
 
-from spm_report import page_plan as pp
 from spm_report import render_layout
 from spm_report.config import ReportConfig
 from spm_report.model import Machine
 from spm_report.render_word import PictureUnreadable, word_picture
-from tests.report_support import T1, rd
+from tests.report_support import T1, plan_pages, rd
 
 
 def device_pages(n_rows, n_limits, last=False, box=True):
     """Pages one Machine takes: its rows' pages, plus one when the signatures fall alone."""
     counts, alone = render_layout.paginate_device(n_rows, n_limits, last, box)
     return len(counts) + (1 if alone else 0)
-
-
-def pages_of(devices, cfg, items, thresholds=None, shows_every_reading=False):
-    """(Machine number, pages) for each Machine, from the Report page plan."""
-    sel = pp.Selection(devices, items, 2, shows_every_reading, thresholds)
-    return [(p.machine.no, p.page_count) for p in pp.plan_report(sel, cfg)]
 
 
 class Wrapping(unittest.TestCase):
@@ -327,7 +320,7 @@ class ReportPages(unittest.TestCase):
     def test_each_device_has_its_own_count_and_only_the_last_one_makes_room_for_the_sign_off(
         self,
     ):
-        got = pages_of(self.devices(), self.CFG, ["HDm"])
+        got = plan_pages(self.devices(), self.CFG, ["HDm"])
         self.assertEqual(got, [("YM-7001", 1), ("PG-7006", 2)])
 
     def test_the_limit_lines_come_from_the_typed_limits_when_there_are_any_else_from_the_config(
@@ -340,15 +333,15 @@ class ReportPages(unittest.TestCase):
             )
         ]
         self.assertEqual(
-            pages_of(many, ReportConfig(limits=[]), ["HDm"]),
+            plan_pages(many, ReportConfig(limits=[]), ["HDm"]),
             [("PG-7006", 2)],
         )
         self.assertEqual(
-            pages_of(many, ReportConfig(limits=[]), ["HDm"], thresholds={}),
+            plan_pages(many, ReportConfig(limits=[]), ["HDm"], alarm_values={}),
             [("PG-7006", 2)],
         )
         four = ReportConfig(limits=["1", "2", "3", "4", "5", "6", "7", "8"])
-        self.assertEqual(pages_of(many, four, ["HDm"]), [("PG-7006", 2)])
+        self.assertEqual(plan_pages(many, four, ["HDm"]), [("PG-7006", 2)])
         none = ReportConfig(limits=[])
         full = [
             (
@@ -356,7 +349,7 @@ class ReportPages(unittest.TestCase):
                 [rd(f"P-{i:02d}", "HDm", 1.0) for i in range(44)],
             )
         ]
-        self.assertEqual(pages_of(full, none, ["HDm"]), [("PG-7006", 2)])
+        self.assertEqual(plan_pages(full, none, ["HDm"]), [("PG-7006", 2)])
 
     def test_per_device_limits_are_asked_for_each_device(self):
         asked = []
@@ -365,7 +358,7 @@ class ReportPages(unittest.TestCase):
             asked.append(no)
             return {}
 
-        pages_of(self.devices(), self.CFG, ["HDm"], thresholds=per_device)
+        plan_pages(self.devices(), self.CFG, ["HDm"], alarm_values=per_device)
         self.assertEqual(asked, ["YM-7001", "PG-7006"])
 
     def test_every_measurement_and_decimals_reach_the_row_count(self):
@@ -374,9 +367,9 @@ class ReportPages(unittest.TestCase):
             for i in range(50)
         ]
         one = [(Machine("1", "YM-7001", "甲"), series)]
-        self.assertEqual(pages_of(one, self.CFG, ["HDm"]), [("YM-7001", 1)])
+        self.assertEqual(plan_pages(one, self.CFG, ["HDm"]), [("YM-7001", 1)])
         self.assertEqual(
-            pages_of(one, self.CFG, ["HDm"], shows_every_reading=True),
+            plan_pages(one, self.CFG, ["HDm"], shows_every_reading=True),
             [("YM-7001", 2)],
         )
 

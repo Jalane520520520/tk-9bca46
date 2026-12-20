@@ -60,8 +60,15 @@ class MakeReport(Web):
         super().setUp()
         self.calls = []
 
-        def fake(devices, cfg, out, **kw):
-            self.calls.append((devices, out, kw))
+        def fake(sel, cfg, out, **kw):
+            told = dict(
+                kw,
+                items=sel.items,
+                decimals=sel.decimals,
+                shows_every_reading=sel.shows_every_reading,
+                alarm_values=sel.alarm_values,
+            )
+            self.calls.append((sel.machines, out, told))
             Path(out).write_bytes(b"x")
 
         p = mock.patch.object(render_report, "build_report", fake)
@@ -115,7 +122,7 @@ class MakeReport(Web):
 
         seen = []
 
-        def fake_pdf(devices, cfg, out, **kw):
+        def fake_pdf(sel, cfg, out, **kw):
             seen.append(out)
             Path(out).write_bytes(b"x")
 
@@ -147,12 +154,12 @@ class MakeReport(Web):
         )
         self.assertIsInstance(kw["now"], D)
         self.assertEqual(kw["title"], ui_settings.load()["title"])
-        self.assertEqual(kw["thresholds"]("M-1")["速度 RMS"]["停机"], 7.2)
+        self.assertEqual(kw["alarm_values"]("M-1")["速度 RMS"]["停机"], 7.2)
 
     def test_a_fresh_install_tells_the_builder_no_alarm_values(self):
         make_report(self.USER, F(outdir=str(self.tmp), fname="a"))
         _devices, _out, kw = self.calls[0]
-        self.assertEqual(kw["thresholds"]("M-1")["速度 RMS"], {})
+        self.assertEqual(kw["alarm_values"]("M-1")["速度 RMS"], {})
 
     def test_a_trial_account_gets_the_trial_mark(self):
         make_report(("trial", "operator"), F(outdir=str(self.tmp), fname="a"))

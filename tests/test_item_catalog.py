@@ -29,24 +29,24 @@ class OneItemTable(unittest.TestCase):
     def test_an_item_gives_its_unit_and_measuring_technique(self):
         hdm = catalog.item("HDm")
         self.assertEqual(
-            (hdm.unit, hdm.technique, hdm.takes_alarm),
+            (hdm.unit, hdm.technique, hdm.can_have_alarm_values),
             ("HDn", "冲击脉冲", True),
         )
         rms = catalog.item("速度 RMS")
         self.assertEqual(
-            (rms.unit, rms.technique, rms.takes_alarm),
+            (rms.unit, rms.technique, rms.can_have_alarm_values),
             ("mm/sec", "振动速度", True),
         )
         hdrp = catalog.item("HDrp")
         self.assertEqual(
-            (hdrp.unit, hdrp.technique, hdrp.takes_alarm),
+            (hdrp.unit, hdrp.technique, hdrp.can_have_alarm_values),
             ("dB", "高清包络", True),
         )
 
     def test_an_acceleration_item_can_be_ticked_but_takes_no_alarm_value(self):
         acc = catalog.item("速度 RMS（加速度）")
         self.assertEqual(
-            (acc.unit, acc.technique, acc.takes_alarm),
+            (acc.unit, acc.technique, acc.can_have_alarm_values),
             ("mm/sec", "振动加速度", False),
         )
 
@@ -58,7 +58,7 @@ class OneItemTable(unittest.TestCase):
             catalog.DEFAULT_ITEMS, ("HDm", "HDc", "速度 RMS", "HDrp")
         )
         for label in catalog.DEFAULT_ITEMS:
-            self.assertTrue(catalog.item(label).takes_alarm, label)
+            self.assertTrue(catalog.item(label).can_have_alarm_values, label)
 
 
 def _value(label, unit, supported=True):

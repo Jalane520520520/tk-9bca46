@@ -112,41 +112,29 @@ class TwoSetupsTest(unittest.TestCase):
     def report(self, f, src):
         """Rows of the table, after checking that the page, the Word file and the PDF carry the same text."""
         with patch.dict(web_state.STATE, {"source": src}):
-            picked, problem = web_form.selection(f)
+            picked, problem = web_form.select(web_form.read_request(f))
             self.assertEqual(problem, "")
             page = preview_data(f)["html"]
         devices, items, decimals, every, th = (
-            picked.devices,
+            picked.machines,
             picked.items,
             picked.decimals,
             picked.shows_every_reading,
-            picked.thresholds,
+            picked.alarm_values,
         )
         rows = table_rows(
             devices[0][1], items, decimals, every, th(devices[0][0].no)
         )
         with tempfile.TemporaryDirectory() as tmp:
-            kw = dict(
-                items=items,
-                decimals=decimals,
-                shows_every_reading=every,
-                thresholds=th,
-            )
             word = Document(
-                str(
-                    build_report(
-                        devices, load_report(), Path(tmp) / "a.docx", **kw
-                    )
-                )
+                str(build_report(picked, load_report(), Path(tmp) / "a.docx"))
             )
             self.assertEqual(
                 [[c.text for c in r.cells] for r in word.tables[1].rows][1:],
                 rows,
             )
             reader = pypdf.PdfReader(
-                str(
-                    build_pdf(devices, load_report(), Path(tmp) / "a.pdf", **kw)
-                )
+                str(build_pdf(picked, load_report(), Path(tmp) / "a.pdf"))
             )
             pdf_text = "".join(
                 "\n".join(p.extract_text() for p in reader.pages).split()

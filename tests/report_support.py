@@ -320,13 +320,28 @@ class WordSignOff:
 
 
 def plan_pages(
-    devices,
+    machines,
     cfg,
     items=DEFAULT_ITEMS,
     decimals=2,
-    thresholds=None,
+    alarm_values=None,
     shows_every_reading=False,
 ):
     """(Machine number, pages) for each Machine, as the Report page plan sets them."""
-    sel = Selection(devices, items, decimals, shows_every_reading, thresholds)
+    sel = Selection(
+        machines, items, decimals, shows_every_reading, alarm_values
+    )
     return [(p.machine.no, p.page_count) for p in plan_report(sel, cfg)]
+
+
+def selection_of(
+    machines,
+    items=DEFAULT_ITEMS,
+    decimals=2,
+    alarm_values=None,
+    shows_every_reading=False,
+):
+    """A Report's Selection with the defaults the page uses, for tests that draw one."""
+    return Selection(
+        machines, items, decimals, shows_every_reading, alarm_values
+    )

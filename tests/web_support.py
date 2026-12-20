@@ -38,7 +38,9 @@ def make_report(user, f, now=None):
 
 
 def preview_data(f, now=None, trial=False):
-    return web_preview.preview_data(f, now or clock(), trial=trial)
+    return web_preview.preview_data(
+        web_form.read_request(f), now or clock(), trial=trial
+    )
 
 
 def png(w, h):

@@ -21,7 +21,14 @@ from typing import (
 from spm_report.config import ReportConfig
 from spm_report.measurement_catalog import alarm_items
 from spm_report.model import Machine, Reading
-from spm_report.render_layout import is_dense, paginate_device, row_heights
+from spm_report.render_layout import (
+    PageOne,
+    PageShape,
+    is_dense,
+    page_one,
+    paginate_device,
+    row_heights,
+)
 
 NO_DATA = "..."
 ABNORMAL = "..."
@@ -139,8 +146,19 @@ def table_rows(  # noqa: PLR0913
     return rows
 
 
-# One set of limits for every device, or a callable giving each device its own.
-ThresholdsArg = Union[
+class AlarmValues:
+    """The Alarm values a Report prints with: one set for every Machine (glob), and the
+    Machines that have their own (per, by Machine number)."""
+
+    def __init__(self, glob, per):
+        self.glob, self.per = glob, per
+
+    def __call__(self, no):
+        return self.per.get(no, self.glob)
+
+
+# One set of Alarm values for every Machine, or a callable giving each Machine its own.
+AlarmValuesArg = Union[
     Dict[str, Dict[str, float]],
     Callable[[str], Dict[str, Dict[str, float]]],
     None,
@@ -172,11 +190,11 @@ def limit_lines(
 class Selection(NamedTuple):
     """What a Report is made of: the Machines with their Readings, and how to print them."""
 
-    devices: List[Tuple[Machine, List[Reading]]]
+    machines: List[Tuple[Machine, List[Reading]]]
     items: Sequence[str]
     decimals: int
     shows_every_reading: bool
-    thresholds: ThresholdsArg
+    alarm_values: AlarmValuesArg
 
 
 @dataclasses.dataclass(frozen=True)
@@ -185,11 +203,11 @@ class MachinePlan:
 
     machine: Machine
     rows: List[List[str]]  # the table; empty when the Machine has no Readings
-    limits: List[str]  # the Alarm-value lines in the picture box
+    alarm_lines: List[str]  # the Alarm-value lines in the picture box
     heights: List[float]  # each table row's height in cm
-    pages: List[int]  # how many table rows each page holds
-    end_alone: (
-        bool  # the signatures need a page of their own (last Machine only)
+    rows_per_page: List[int]
+    has_lone_end_page: (
+        bool  # the signatures need a page of their own (last Machine)
     )
 
     @property
@@ -198,30 +216,39 @@ class MachinePlan:
         return self.rows or [NO_RESULTS_ROW]
 
     @property
-    def dense(self) -> bool:
+    def is_dense(self) -> bool:
         return is_dense(len(self.rows))
 
     @property
     def page_count(self) -> int:
-        return len(self.pages) + (1 if self.end_alone else 0)
+        return len(self.rows_per_page) + (1 if self.has_lone_end_page else 0)
+
+    def first_page(self, title: str) -> PageOne:
+        """Where the title, the info lines, the Point picture box and the table head go
+        on this Machine's first page (the PDF and the preview draw from it)."""
+        return page_one(
+            title, self.machine, PageShape(len(self.alarm_lines), self.is_dense)
+        )
 
 
 def plan_report(sel: Selection, cfg: ReportConfig) -> List[MachinePlan]:
     out = []
-    for i, (machine, readings) in enumerate(sel.devices):
-        th = th_of(sel.thresholds, machine.no)
-        limits = limit_lines(th, sel.decimals) if th is not None else cfg.limits
+    for i, (machine, readings) in enumerate(sel.machines):
+        own = th_of(sel.alarm_values, machine.no)
+        lines = (
+            limit_lines(own, sel.decimals) if own is not None else cfg.limits
+        )
         rows = table_rows(
-            readings, sel.items, sel.decimals, sel.shows_every_reading, th
+            readings, sel.items, sel.decimals, sel.shows_every_reading, own
         )
         heights = row_heights(rows)
-        pages, end_alone = paginate_device(
+        per_page, lone_end = paginate_device(
             len(rows),
-            len(limits),
-            last=i == len(sel.devices) - 1,
+            len(lines),
+            last=i == len(sel.machines) - 1,
             heights=heights,
         )
         out.append(
-            MachinePlan(machine, rows, limits, heights, pages, end_alone)
+            MachinePlan(machine, rows, lines, heights, per_page, lone_end)
         )
     return out

@@ -22,11 +22,11 @@ from spm_report.render_word import (
     find_picture,
     picture_for_report,
 )
+from spm_report.report_request import ReportRequest
 from spm_report.web_form import (
     period_label,
-    read_request,
     report_title,
-    selection,
+    select,
 )
 
 _COL_X = [1.8 + 0.19 + sum(WIDTHS[:i]) for i in range(len(WIDTHS))]
@@ -94,10 +94,9 @@ def _page_head(n, stamp, trial):
     )
 
 
-def preview_data(f, now, trial: bool = False):
-    request = read_request(f)
+def preview_data(request: ReportRequest, now, trial: bool = False):
     label = period_label(request)
-    sel, problem = selection(f, request)
+    sel, problem = select(request)
     if sel is None:
         return {
             "html": f"<div class=hint>{html.escape(problem)}</div>",
@@ -112,16 +111,14 @@ def preview_data(f, now, trial: bool = False):
     stamp = now.strftime("%Y-%m-%d %H:%M")
     sheets, per = [], {}
     for i, plan in enumerate(plan_report(sel, cfg)):  # noqa: PLR1702
-        m, rows, limits, hs = plan.machine, plan.rows, plan.limits, plan.heights
-        counts, alone, dense = plan.pages, plan.end_alone, plan.dense
-        per[m.no] = plan.page_count
-        pitch, _, y_next, _ = GEOM[dense]
+        per[plan.machine.no] = plan.page_count
+        pitch, _, y_next, _ = GEOM[plan.is_dense]
         shown = plan.shown
         k = 0
-        for pi, c in enumerate(counts):
+        for pi, c in enumerate(plan.rows_per_page):
             parts = []
             if pi == 0:
-                one = rl.page_one(title, m, rl.PageShape(len(limits), dense))
+                one = plan.first_page(title)
                 y = one.first_row
                 parts += [
                     f"<div class=ttl style='font-size:{one.title_size:g}pt{f';top:{top:.3f}cm' if li else ''}'>{html.escape(line)}</div>"
@@ -133,9 +130,9 @@ def preview_data(f, now, trial: bool = False):
                     _at(top, 1.8, line, size=f"{one.info_size:g}")
                     for top, line in zip(one.info_tops, one.info_lines)
                 ]
-                box = _picture_box(m, cfg) + "".join(
+                box = _picture_box(plan.machine, cfg) + "".join(
                     f"<div class=lim style='top:{off:.3f}cm'>{html.escape(line)}</div>"
-                    for off, line in zip(one.limit_offsets, limits)
+                    for off, line in zip(one.limit_offsets, plan.alarm_lines)
                 )
                 parts.append(
                     f"<div class=box style='height:{one.box_h:.3f}cm'>{box}</div>"
@@ -150,13 +147,15 @@ def preview_data(f, now, trial: bool = False):
             else:
                 y = y_next
             for ri, r in enumerate(shown[k : k + c]):
-                h = hs[k + ri] if rows else pitch
+                h = plan.heights[k + ri] if plan.rows else pitch
                 mid = y - pitch / 2 + h / 2
                 for j, (x, v) in enumerate(zip(_COL_X, r)):
                     if not v:
                         continue
                     sz, placed = rl.cell_text(
-                        v, j, rl.RowSlot(mid, dense, wrap=bool(rows))
+                        v,
+                        j,
+                        rl.RowSlot(mid, plan.is_dense, wrap=bool(plan.rows)),
                     )
                     for top, line in placed:
                         parts.append(
@@ -165,13 +164,13 @@ def preview_data(f, now, trial: bool = False):
                 y += h
             k += c
             if (
-                i == len(sel.devices) - 1
-                and pi == len(counts) - 1
-                and not alone
+                i == len(sel.machines) - 1
+                and pi == len(plan.rows_per_page) - 1
+                and not plan.has_lone_end_page
             ):
                 parts.append(_end_lines(END_TOP))
             sheets.append(parts)
-        if alone:
+        if plan.has_lone_end_page:
             sheets.append([_end_lines(END_TOP)])
     total = len(sheets)
     out = []

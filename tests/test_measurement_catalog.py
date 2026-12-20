@@ -440,13 +440,15 @@ class DatabaseChoicesTest(unittest.TestCase):
     def test_manually_submitted_unverified_or_stale_field_is_rejected(self):
         web_state.STATE["source"] = self.Source()
         for db, label in [("LR", "LR"), ("LR", "HDm"), ("EMPTY", "HDrp")]:
-            result, why = web_form.selection(
-                {
-                    "db": [db],
-                    "machine": ["M"],
-                    "item": [label],
-                    "period": ["latest"],
-                }
+            result, why = web_form.select(
+                web_form.read_request(
+                    {
+                        "db": [db],
+                        "machine": ["M"],
+                        "item": [label],
+                        "period": ["latest"],
+                    }
+                )
             )
             self.assertIsNone(result)
             self.assertIn("无数据", why)

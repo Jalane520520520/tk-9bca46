@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from spm_report import measurement_catalog as catalog
+from tests.report_support import selection_of
 
 
 class PageEstimateTest(unittest.TestCase):
@@ -72,19 +73,21 @@ class PageEstimateTest(unittest.TestCase):
             "machine": ["YM-7001", "YM-7001A", "PG-7006"],
             "item": ["HDm", "HDc", "速度 RMS", "HDrp"],
         }
-        got = web_form.estimate_text(form)
+        got = web_form.estimate_text(web_form.read_request(form))
         self.assertEqual(got["total"], 4)
         self.assertIn("预计 4 页", got["text"])
         self.assertIn("YM-7001A 2 页", got["text"])
         self.assertFalse(got["warn"])
         self.assertEqual(
-            web_form.estimate_text({"db": ["BONM"]})["text"],
+            web_form.estimate_text(web_form.read_request({"db": ["BONM"]}))[
+                "text"
+            ],
             "预计页数：请至少选择一台设备和一个测量值",
         )
         old = render_layout.PAGE_WARN
         try:
             render_layout.PAGE_WARN = 2
-            got = web_form.estimate_text(form)
+            got = web_form.estimate_text(web_form.read_request(form))
             self.assertTrue(got["warn"])
             self.assertIn("超过 2 页", got["text"])
         finally:
@@ -108,7 +111,7 @@ class EndBlockAtBottomTest(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as d:
             out = render_report.build_report(
-                [(m, s.readings("BONM", m)) for m in ms],
+                selection_of([(m, s.readings("BONM", m)) for m in ms]),
                 load_report(),
                 Path(d) / "r.docx",
             )
@@ -200,11 +203,11 @@ class WarnTriangleTest(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as d:
             out = rr.build_report(
-                [(m, rd)],
+                selection_of(
+                    [(m, rd)], items=["HDm", "速度 RMS"], alarm_values=th
+                ),
                 load_report(),
                 Path(d) / "r.docx",
-                items=["HDm", "速度 RMS"],
-                thresholds=th,
             )
             runs = [
                 r
@@ -271,7 +274,7 @@ class PictureOnFirstPageOnlyTest(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as d:
             out = rr.build_report(
-                [(m, s.readings("BONM", m)) for m in ms],
+                selection_of([(m, s.readings("BONM", m)) for m in ms]),
                 load_report(),
                 Path(d) / "r.docx",
             )

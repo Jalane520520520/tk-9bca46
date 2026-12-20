@@ -56,7 +56,7 @@ class Item(NamedTuple):
     label: str
     unit: str
     technique: str  # its Measuring technique, as the page names it
-    takes_alarm: (
+    can_have_alarm_values: (
         bool  # an Admin can set Alarm values on it, so it gets Warning marks
     )
 
@@ -74,7 +74,7 @@ def item(label: str) -> Optional[Item]:
 
 def alarm_items() -> List[Item]:
     """The Items that take Alarm values, in the order the Reports list them."""
-    return [i for i in _ITEMS.values() if i.takes_alarm]
+    return [i for i in _ITEMS.values() if i.can_have_alarm_values]
 
 
 def category(assignment, title=""):

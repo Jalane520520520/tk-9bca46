@@ -5,10 +5,15 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from spm_report.config import load_report
+from spm_report.measurement_catalog import DEFAULT_ITEMS, alarm_items
 from spm_report.model import Machine, Reading
+from spm_report.page_plan import Selection
 from spm_report.render_report import build_report
 
-DEMO_ITEMS = ["HDm", "HDc", "速度 RMS", "HDrp"]
+DEMO_ITEMS = (
+    DEFAULT_ITEMS  # HDm, HDc, 速度 RMS, HDrp: one value each in _VALUES
+)
+UNITS = {i.label: i.unit for i in alarm_items()}
 DEMO_LIMITS = {"速度 RMS": {"正常": 2.8, "预警": 4.5, "停机": 7.1}}
 DEMO_TITLE = "演示报告（测试文字，非真实数据）"
 _VALUES = {
@@ -39,28 +44,13 @@ def demo_devices(now: datetime.datetime) -> List[Tuple[Machine, List[Reading]]]:
             if vals is None:
                 rd.append(Reading(no, name, "", None, "", None))
                 continue
-            for (label, unit), v in zip(
-                (
-                    ("HDm", "HDn"),
-                    ("HDc", "HDn"),
-                    ("速度 RMS", "mm/sec"),
-                    ("HDrp", "dB"),
-                ),
-                vals,
-            ):
-                rd.append(Reading(no, name, label, float(v), unit, t))
+            for label, v in zip(DEMO_ITEMS, vals):
+                rd.append(Reading(no, name, label, float(v), UNITS[label], t))
         out.append((m, rd))
     return out
 
 
 def build_demo(out_path: Path, now: Optional[datetime.datetime] = None) -> Path:
     now = now or datetime.datetime.now()  # noqa: TID251
-    return build_report(
-        demo_devices(now),
-        load_report(),
-        out_path,
-        items=DEMO_ITEMS,
-        now=now,
-        title=DEMO_TITLE,
-        thresholds=DEMO_LIMITS,
-    )
+    sel = Selection(demo_devices(now), DEMO_ITEMS, 2, False, DEMO_LIMITS)
+    return build_report(sel, load_report(), out_path, now=now, title=DEMO_TITLE)

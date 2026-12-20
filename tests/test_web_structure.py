@@ -210,6 +210,50 @@ class TheAdminsSettingsAreSavedByTheRoute(LiveHandler):
         self.assertEqual(status, 200)
         self.assertEqual(ui_settings.load()["title"], "新表头")
 
+    def test_printing_saves_an_admins_title_too(self):
+        save_admin_limits()
+        (self.tmp / "out").mkdir(exist_ok=True)
+        with mock.patch.object(web.Handler, "print_after", False):
+            status, _, _ = self.ask(
+                "POST",
+                "/print",
+                {
+                    "db": "db1",
+                    "machine": "M-1",
+                    "item": "速度 RMS",
+                    "title": "打印表头",
+                },
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(ui_settings.load()["title"], "打印表头")
+
+    def test_the_preview_saves_an_admins_title(self):
+        save_admin_limits()
+        status, _, _ = self.ask(
+            "POST",
+            "/preview",
+            {
+                "db": "db1",
+                "machine": "M-1",
+                "item": "速度 RMS",
+                "title": "预览表头",
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(ui_settings.load()["title"], "预览表头")
+
+    def test_a_request_that_fails_its_checks_saves_nothing(self):
+        save_admin_limits()
+        before = ui_settings.load()["title"]
+        status, _, body = self.ask(
+            "POST",
+            "/generate",
+            {"db": "db1", "item": "速度 RMS", "title": "不该保存"},
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("请至少选择一台设备和一个测量值", body)
+        self.assertEqual(ui_settings.load()["title"], before)
+
     def test_an_operators_title_is_neither_printed_nor_saved(self):
         save_admin_limits()
         before = ui_settings.load()["title"]
@@ -264,20 +308,25 @@ class OneJsonHelper(LiveHandler):
 class TheFormIsReadOnce(Web):
     def test_selection_returns_one_named_request(self):
         save_admin_limits()
-        request, problem = web_form.selection(F(decimals="0"))
+        request, problem = web_form.select(
+            web_form.read_request(F(decimals="0"))
+        )
         self.assertEqual(problem, "")
         self.assertIsInstance(request, web_form.Selection)
         self.assertEqual(
             (request.decimals, request.shows_every_reading, request.items),
             (0, False, ["速度 RMS"]),
         )
-        self.assertEqual([m.no for m, _ in request.devices], ["M-1"])
+        self.assertEqual([m.no for m, _ in request.machines], ["M-1"])
 
     def test_its_page_counts_are_what_the_estimate_text_shows(self):
         save_admin_limits()
-        request, _ = web_form.selection(F())
+        request, _ = web_form.select(web_form.read_request(F()))
         total = sum(n for _, n in web_form.page_counts(request))
-        self.assertIn(f"预计 {total} 页", web_form.estimate_text(F())["text"])
+        self.assertIn(
+            f"预计 {total} 页",
+            web_form.estimate_text(web_form.read_request(F()))["text"],
+        )
 
 
 class OneWayToAskThePlatform(unittest.TestCase):

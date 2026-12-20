@@ -52,7 +52,7 @@ class PagesAsWordSetsThem(unittest.TestCase):
         for n, lines, pages in self.MEASURED:
             with self.subTest(rows=n, limits=lines):
                 (one,) = plan([(machine(), quiet_rows(n))], LIMITS[lines])
-                self.assertEqual(len(one.limits), lines)
+                self.assertEqual(len(one.alarm_lines), lines)
                 self.assertEqual(one.page_count, pages)
 
     def test_only_the_last_machine_can_need_a_page_for_the_signatures(self):
@@ -60,33 +60,35 @@ class PagesAsWordSetsThem(unittest.TestCase):
             [(machine("A"), quiet_rows(38)), (machine("B"), quiet_rows(38))],
             {},
         )
-        self.assertEqual((first.page_count, first.end_alone), (1, False))
-        self.assertEqual((last.page_count, last.end_alone), (2, True))
+        self.assertEqual(
+            (first.page_count, first.has_lone_end_page), (1, False)
+        )
+        self.assertEqual((last.page_count, last.has_lone_end_page), (2, True))
 
     def test_a_machine_without_readings_still_gets_one_page(self):
         (one,) = plan([(machine(), [])], {})
         self.assertEqual((one.rows, one.page_count), ([], 1))
 
     def test_more_than_thirty_rows_are_set_small(self):
-        self.assertFalse(plan([(machine(), quiet_rows(30))], {})[0].dense)
-        self.assertTrue(plan([(machine(), quiet_rows(31))], {})[0].dense)
+        self.assertFalse(plan([(machine(), quiet_rows(30))], {})[0].is_dense)
+        self.assertTrue(plan([(machine(), quiet_rows(31))], {})[0].is_dense)
 
     def test_the_rows_on_the_pages_add_up_to_the_table(self):
         (one,) = plan([(machine(), quiet_rows(150))], {})
-        self.assertEqual(sum(one.pages), 150)
-        self.assertEqual(len(one.pages), 3)
+        self.assertEqual(sum(one.rows_per_page), 150)
+        self.assertEqual(len(one.rows_per_page), 3)
 
 
 class AlarmValues(unittest.TestCase):
     def test_a_machine_with_alarm_values_lists_them_with_two_decimals(self):
         (one,) = plan([(machine(), quiet_rows(1))], SPEED, decimals=0)
         self.assertEqual(
-            one.limits, ["速度 RMS（mm/sec）：预警 4.50　停机 7.10"]
+            one.alarm_lines, ["速度 RMS（mm/sec）：预警 4.50　停机 7.10"]
         )
 
     def test_without_alarm_values_the_report_keeps_its_own_lines(self):
         (one,) = plan([(machine(), quiet_rows(1))], None)
-        self.assertEqual(one.limits, CFG.limits)
+        self.assertEqual(one.alarm_lines, CFG.limits)
 
     def test_alarm_values_per_machine(self):
         per = {"A": SPEED, "B": {}}
@@ -94,8 +96,8 @@ class AlarmValues(unittest.TestCase):
             [(machine("A"), quiet_rows(1)), (machine("B"), quiet_rows(1))],
             lambda no: per[no],
         )
-        self.assertEqual(len(a.limits), 1)
-        self.assertEqual(b.limits, [])
+        self.assertEqual(len(a.alarm_lines), 1)
+        self.assertEqual(b.alarm_lines, [])
 
     def test_a_reading_at_an_alarm_value_carries_the_warning_mark(self):
         (one,) = plan([(machine(), [rd("P1", "速度 RMS", 5.0)])], SPEED)

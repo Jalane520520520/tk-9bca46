@@ -4,10 +4,7 @@ import dataclasses
 import datetime
 from pathlib import Path
 from typing import (
-    List,
     Optional,
-    Sequence,
-    Tuple,
 )
 
 from docx import Document
@@ -18,13 +15,11 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 from spm_report.config import ReportConfig
-from spm_report.measurement_catalog import DEFAULT_ITEMS
-from spm_report.model import Machine, Reading
 from spm_report.page_plan import (
     COLS,
     WARN,
+    MachinePlan,
     Selection,
-    ThresholdsArg,
     plan_report,
 )
 from spm_report.render_layout import (
@@ -38,7 +33,6 @@ from spm_report.render_layout import (
     WIDTHS,
     info_lines,
     info_text,
-    is_dense,
     picture_unreadable,
     row_twips,
     title_size,
@@ -88,14 +82,8 @@ def _cant_split(row):
     trPr.append(OxmlElement("w:cantSplit"))
 
 
-def _device_page(  # noqa: PLR0913
-    doc,
-    machine: Machine,
-    rows: List[List[str]],
-    cfg: ReportConfig,
-    now,
-    first: bool,
-):
+def _device_page(doc, plan: MachinePlan, cfg: ReportConfig, first: bool):  # noqa: PLR0913
+    machine, rows = plan.machine, plan.rows
     t = doc.add_paragraph()
     # 另起一页用“段前分页”，不用单独的分页符：上一台刚好排满一页时，分页符会掉到下一页，多出一张白页
     t.paragraph_format.page_break_before = not first
@@ -165,7 +153,7 @@ def _device_page(  # noqa: PLR0913
         _cell_border(hc, "bottom")
     for row in rows:
         new = tb.add_row()
-        dense = is_dense(len(rows))
+        dense = plan.is_dense
         row_height(new, row_twips(row, dense), exact=True)
         _cant_split(new)
         for j, v in enumerate(row):
@@ -265,35 +253,26 @@ def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
 
 
 def build_report(  # noqa: PLR0913
-    devices: List[Tuple[Machine, List[Reading]]],
+    sel: Selection,
     cfg: ReportConfig,
     out_path: Path,
-    items: Sequence[str] = tuple(DEFAULT_ITEMS),
     now: Optional[datetime.datetime] = None,
-    decimals: int = 2,
     title: Optional[str] = None,
-    thresholds: ThresholdsArg = None,
-    shows_every_reading: bool = False,
     trial: bool = False,
 ) -> Path:
     now = now or datetime.datetime.now()  # noqa: TID251
     doc = new_document(now, trial)
     if title is not None:
         cfg = dataclasses.replace(cfg, title=title)
-    plans = plan_report(
-        Selection(devices, items, decimals, shows_every_reading, thresholds),
-        cfg,
-    )
+    plans = plan_report(sel, cfg)
     for i, plan in enumerate(plans):
         _device_page(
             doc,
-            plan.machine,
-            plan.rows,
-            dataclasses.replace(cfg, limits=plan.limits),
-            now,
+            plan,
+            dataclasses.replace(cfg, limits=plan.alarm_lines),
             first=(i == 0),
         )
-    _end_block(doc, plans[-1].end_alone if plans else False)
+    _end_block(doc, plans[-1].has_lone_end_page if plans else False)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out_path))

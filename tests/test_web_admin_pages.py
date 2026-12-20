@@ -400,11 +400,11 @@ class SmallHelpers(Web):
             "plan_report",
             lambda sel, cfg: seen.append((sel, cfg)) or [],
         ):
-            web_form.estimate_text(F())
+            web_form.estimate_text(web_form.read_request(F()))
         sel, cfg = seen[0]
         self.assertEqual(cfg.picture_dir, self.tmp / "pics")
         self.assertEqual(sel.items, ["速度 RMS"])
-        self.assertEqual(sel.thresholds("M-1")["速度 RMS"]["停机"], 7.2)
+        self.assertEqual(sel.alarm_values("M-1")["速度 RMS"]["停机"], 7.2)
 
     def test_no_licence_stops_the_program_with_code_2_and_keeps_the_reason(
         self,
