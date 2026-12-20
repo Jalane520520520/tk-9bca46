@@ -9,10 +9,16 @@ here=$(cd "$(dirname "$0")" && pwd -P) || exit 1
 proj=$(cd "$here/../.." && pwd -P) || exit 1
 top=$(git -C "$here" rev-parse --show-toplevel) || exit 1
 top=$(cd "$top" && pwd -P) || exit 1
-rel=${proj#"$top"/}
-if [ "$rel" = "$proj" ]; then
-    echo "pre-push: $proj is not inside $top" >&2
-    exit 1
+# The project is either the repo top (a clone of the GitHub repo) or a
+# subfolder of it (Galaxy); rel is the pathspec for it in both layouts.
+if [ "$proj" = "$top" ]; then
+    rel=.
+else
+    rel=${proj#"$top"/}
+    if [ "$rel" = "$proj" ]; then
+        echo "pre-push: $proj is not inside $top" >&2
+        exit 1
+    fi
 fi
 remote=${1:-}
 zero=0000000000000000000000000000000000000000

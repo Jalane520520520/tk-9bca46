@@ -13,7 +13,9 @@ FAILING = (
 )
 
 
-class PrePushTests(HookCase):
+class PushCase(HookCase):
+    """A repo with a bare remote and a stand-in check script."""
+
     with_prettier = False
 
     def setUp(self):
@@ -28,9 +30,6 @@ class PrePushTests(HookCase):
         r.git("remote", "add", "origin", str(self.remote))
         self.set_check(PASSING)
         r.write("spm.txt", "one\n")
-        r.write("other/a.txt", "one\n", project=False)
-        r.base_commit()
-        self.push("main")
 
     def set_check(self, body):
         self.repo.write("scripts/check-push.sh", body)
@@ -58,6 +57,14 @@ class PrePushTests(HookCase):
             capture_output=True,
         )
         return r.returncode == 0
+
+
+class PrePushTests(PushCase):
+    def setUp(self):
+        super().setUp()
+        self.repo.write("other/a.txt", "one\n", project=False)
+        self.repo.base_commit()
+        self.push("main")
 
     def test_push_touching_the_project_runs_the_checks(self):
         self.commit_on("main", True)
@@ -226,6 +233,43 @@ class PrePushTests(HookCase):
             for line in code.splitlines():
                 if not line.lstrip().startswith(("#", "echo")):
                     self.assertNotIn(word, line)
+
+
+class StandalonePrePushTests(PushCase):
+    """The project is the repo top, as in a clone of the GitHub repo."""
+
+    proj_rel = ""
+
+    def setUp(self):
+        super().setUp()
+        self.repo.base_commit()
+
+    def test_push_runs_the_checks(self):
+        rc, out = self.push("main")
+        self.assertPasses(rc, out)
+        self.assertIn("stub-check-ran", out)
+        self.assertNotIn("is not inside", out)
+
+    def test_failing_check_blocks_the_push(self):
+        self.set_check(FAILING)
+        self.repo.add("scripts/check-push.sh")
+        self.repo.commit()
+        rc, out = self.push("main")
+        self.assertBlocked(
+            rc, out, "test_x failed: boom", "blocked the push: suite"
+        )
+        self.assertFalse(
+            self.remote_has("main"), "the blocked push reached the remote"
+        )
+
+    def test_push_of_a_later_commit_runs_the_checks(self):
+        self.assertPasses(*self.push("main"))
+        self.repo.write("f.txt", "x\n")
+        self.repo.add("f.txt")
+        self.repo.commit()
+        rc, out = self.push("main")
+        self.assertPasses(rc, out)
+        self.assertIn("stub-check-ran", out)
 
 
 if __name__ == "__main__":
