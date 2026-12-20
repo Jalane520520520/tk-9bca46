@@ -123,3 +123,12 @@ def test_the_server_tests_do_not_depend_on_the_mac_tool():
     # They run on Windows, where the mark above keeps tools/ship_mac.py's tests out.
     text = (ROOT / "tests/test_ship_to_server.py").read_text("utf-8")
     assert "ship_mac" not in text
+
+
+def test_the_windows_parts_are_all_run():
+    # Ticket 61: the suite runs as N parallel parts (--shard=I/N); each part 1..N is a job.
+    job = jobs()["windows"]
+    assert '--shard="$SHARD"' in job
+    count = int(re.search(r"SHARD: \$\{\{ matrix\.shard \}\}/(\d+)", job)[1])
+    listed = re.search(r"shard:\s*\[([^\]]*)\]", job)[1]
+    assert [int(x) for x in listed.split(",")] == list(range(1, count + 1))

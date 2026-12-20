@@ -20,7 +20,7 @@
 # No channel to the factory exists here: SPM_TEST_DATABASE=local makes the tests use the
 # recorded copy of real Database rows in tests/fixtures (committed to this private repo,
 # never shipped), and each run prints which source it used (ticket 34). No secrets.
-# Ticket 61 (under 3 minutes from push to result): the Windows suite runs as WIN_SHARDS
+# Ticket 61 (under 3 minutes from push to result): the Windows suite runs as five
 #   parallel jobs (scripts/pytest_plugins/shard.py deals the test classes out by the seconds
 #   in scripts/test_seconds.json; every job collects the whole suite, so no test drops out),
 #   the hook tests run in their own Linux job, and uv (with its download and Python caches)
@@ -152,12 +152,11 @@ jobs:
         shell: bash
         env:
           REQUIRE_UI: tkinter,playwright
+          SHARD: ${{ matrix.shard }}/5
         # -vv: every test is named as it runs, so the log shows each failing test and the one
         #   that is running when output stops. --timeout: a test that runs over 300 s is
         #   stopped, with the stack of every thread printed (ticket 55: the first run stopped
         #   printing at 64 % and the 30-minute limit cancelled it). "thread" is the one method
         #   that works on Windows; it ends the whole run, and the log above it has the names.
-        # -p shard --shard=I/5: this job's part (ticket 61); the five parts add up to the suite.
-        run: >-
-          bash scripts/run-suite.sh -vv --timeout=300 --timeout-method=thread
-          --durations=20 -p shard --shard=${{ matrix.shard }}/5
+        # -pshard --shard=I/5 (SHARD): this job's part (ticket 61); the five parts add up to the suite.
+        run: bash scripts/run-suite.sh -vv --timeout=300 --timeout-method=thread --durations=20 -pshard --shard="$SHARD"
