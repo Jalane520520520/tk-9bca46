@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import csv
 from datetime import datetime
-from pathlib import Path
 from typing import Dict, List
 
 from spm_report.config import ROOT
@@ -37,7 +36,7 @@ class CsvSource:
     is_mock = False
     label = "演示数据源：10/8 导出的 BONM 真实数据"
 
-    def __init__(self, notes: Path = NOTES):  # noqa: V107 (argument is ignored, the folder is read from NOTES)
+    def __init__(self):
         self.points = {r["MpIntno"]: r for r in _rows("测点表.csv")}
         self.comps = {
             r["CompNumber"]: r["CompName"] for r in _rows("设备表.csv")

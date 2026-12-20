@@ -14,7 +14,7 @@ from typing import Callable, Iterable, List, Optional, Sequence, Tuple
 from spm_report import desktop
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_settings
-from spm_report.host import is_windows
+from spm_report.host import is_windows, start_in_windows
 
 CREATE_NO_WINDOW = 0x08000000
 ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME = 2, 4
@@ -387,7 +387,7 @@ def main(out_dir: Optional[Path] = None, open_file: bool = True) -> Path:
         encoding="utf-8-sig",
     )
     if open_file and is_windows():
-        os.startfile(path)  # noqa: S606
+        start_in_windows(path)
     return path
 
 

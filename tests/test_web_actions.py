@@ -343,12 +343,15 @@ class Opening(unittest.TestCase):
     def test_startfile_swallows_errors(self):
         calls = []
         with mock.patch.object(
-            os, "startfile", lambda p: calls.append(p), create=True
+            os,
+            "startfile",
+            lambda p, verb: calls.append((p, verb)),
+            create=True,
         ):
             web_report._startfile("p")
-        self.assertEqual(calls, ["p"])
+        self.assertEqual(calls, [("p", "open")])
 
-        def boom(p):
+        def boom(p, verb):
             raise OSError("x")
 
         with mock.patch.object(os, "startfile", boom, create=True):

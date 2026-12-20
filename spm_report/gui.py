@@ -8,7 +8,7 @@ from tkinter import ttk
 
 from spm_report.cli import generate
 from spm_report.config import load_settings
-from spm_report.host import is_windows
+from spm_report.host import is_windows, start_in_windows
 from spm_report.sources import make_source
 
 
@@ -92,7 +92,7 @@ class App:
         folder = str(self.settings.output_dir)
         os.makedirs(folder, exist_ok=True)
         if is_windows():
-            os.startfile(folder)  # noqa: S606
+            start_in_windows(folder)
         else:
             subprocess.run(["open", folder], check=False)
 

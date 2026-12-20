@@ -416,7 +416,7 @@ class OpenFileNoBlock(unittest.TestCase):
             mock.patch.object(
                 os,
                 "startfile",
-                side_effect=lambda p: gate.wait(5),
+                side_effect=lambda p, verb: gate.wait(5),
                 create=True,
             ),
         ):

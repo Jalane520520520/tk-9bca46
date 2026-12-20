@@ -16,7 +16,7 @@ from spm_report import (
     ui_settings,
     web_state,
 )
-from spm_report.host import is_mac, is_windows
+from spm_report.host import is_mac, is_windows, start_in_windows
 from spm_report.web_form import (
     save_admin_settings,
     selection,
@@ -147,7 +147,7 @@ def print_file(path: str, printer: str = ""):
 
     def run():
         try:
-            os.startfile(path, "print")  # noqa: S606
+            start_in_windows(path, "print")
         except Exception as e:  # noqa: BLE001
             err.append(e)
 
@@ -175,6 +175,6 @@ def open_file(path: str) -> None:
 
 def _startfile(path: str) -> None:
     try:
-        os.startfile(path)  # noqa: S606
+        start_in_windows(path)
     except Exception:  # noqa: BLE001, S110
         pass

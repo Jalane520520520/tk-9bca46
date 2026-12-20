@@ -57,7 +57,7 @@ def write_launcher(url, dirs=None):
             f = Path(d) / LAUNCHER_NAME
             write_atomic(f, content)
             written.append(f)
-        except Exception:  # noqa: BLE001, S112
+        except OSError:  # a folder that cannot be written: skip it
             continue
     return written
 

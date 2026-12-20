@@ -6,12 +6,8 @@ from unittest.mock import patch
 from spm_report import decode
 from spm_report.model import Machine, Reading
 from spm_report.sources import sql
-from spm_report.sources.sql import (
-    DbError,
-    ReadOnlyViolation,
-    SqlSource,
-    check_read_only,
-)
+from spm_report.sources.sql import DbError, SqlSource
+from spm_report.sources.sql_queries import ReadOnlyViolation, check_read_only
 from tests.records import record
 from tests.sql_support import (
     FakeConn,

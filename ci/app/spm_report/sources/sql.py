@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import importlib
 import threading
 import time
 from typing import Any, Dict, List, Optional
@@ -20,11 +21,8 @@ from spm_report.sources.sql_errors import (
     port_hint,
 )
 from spm_report.sources.sql_queries import (
-    QUERIES_PATH,  # noqa: F401, V104
-    ReadOnlyViolation,  # noqa: F401, V104
     check_read_only,
     load_queries,
-    parse_queries,  # noqa: F401, V104
 )
 
 CACHE_SECONDS = 20
@@ -437,7 +435,7 @@ class SqlSource:
 
 def test_connection(settings: Settings) -> List[str]:
     try:
-        import pyodbc  # noqa: F401
+        importlib.import_module("pyodbc")  # is the driver there at all
     except ImportError:
         raise RuntimeError(
             "本机缺少数据库组件（pyodbc），请重新安装软件"

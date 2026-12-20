@@ -10,7 +10,7 @@ from spm_report.collect import latest_only, table_rows
 from spm_report.config import ReportConfig, load_report
 from spm_report.model import Reading
 from spm_report.sources.mock import MockSource
-from spm_report.sources.sql import (
+from spm_report.sources.sql_queries import (
     ReadOnlyViolation,
     check_read_only,
     load_queries,

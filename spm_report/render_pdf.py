@@ -7,7 +7,7 @@ from pathlib import Path
 
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfbase.ttfonts import TTFError, TTFont
 from reportlab.pdfgen import canvas
 
 from spm_report import render_layout as rl
@@ -33,7 +33,10 @@ def register_font():
             try:
                 pdfmetrics.registerFont(TTFont(FONT, str(path), subfontIndex=0))
                 return FONT
-            except Exception:  # noqa: BLE001, S112
+            except (
+                TTFError,
+                OSError,
+            ):  # a damaged or unreadable font file: try the next one
                 continue
     raise RuntimeError("找不到可用的中文字体")
 
