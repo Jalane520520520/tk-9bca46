@@ -9,7 +9,7 @@ from spm_report import decode, web_dbchoice, web_form, web_state
 from spm_report import measurement_catalog as catalog
 from spm_report.config import load_settings
 from spm_report.model import Machine, Reading
-from spm_report.render_report import table_rows
+from spm_report.page_plan import table_rows
 from spm_report.sources.csvdump import CsvSource
 from tests import real_export
 from tests.measurement_catalog_support import SHOCK

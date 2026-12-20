@@ -7,6 +7,7 @@ from pathlib import Path
 
 from docx import Document
 
+from spm_report import page_plan as pp
 from spm_report import (
     render_layout,
     web_form,
@@ -96,16 +97,17 @@ class WrapTest(unittest.TestCase):
                 self.assertAlmostEqual(column.width.cm, expected, places=2)
 
     def test_long_names_take_more_pages(self):
-        short = rr.estimate_device_pages(
-            24,
-            1,
-            heights=render_layout.row_heights(
-                rr.table_rows(readings(24), ["HDm"])
-            ),
+        short_rows = pp.table_rows(readings(24), ["HDm"])
+        short = len(
+            render_layout.paginate_device(
+                24, 1, heights=render_layout.row_heights(short_rows)
+            )[0]
         )
-        long_rows = rr.table_rows(readings(24, LONG), ["HDm"])
-        long = rr.estimate_device_pages(
-            len(long_rows), 1, heights=render_layout.row_heights(long_rows)
+        long_rows = pp.table_rows(readings(24, LONG), ["HDm"])
+        long = len(
+            render_layout.paginate_device(
+                len(long_rows), 1, heights=render_layout.row_heights(long_rows)
+            )[0]
         )
         self.assertEqual(short, 1)
         self.assertGreater(long, short)
@@ -165,7 +167,7 @@ class FeedbackWebTest(unittest.TestCase):
 
     def test_integer_rounds_every_value(self):
         t = datetime.datetime(2026, 8, 11)
-        rows = rr.table_rows(
+        rows = pp.table_rows(
             [
                 Reading("P", "n", "速度 RMS", 0.02, "mm/sec", t),
                 Reading("P", "n", "HDm", -18.7, "HDn", t),

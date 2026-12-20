@@ -10,7 +10,6 @@ import urllib.request
 
 from spm_report import (
     auth,
-    render_report,
     web,
     web_admin,
     web_dbchoice,
@@ -397,15 +396,15 @@ class SmallHelpers(Web):
         save_admin_limits()
         seen = []
         with mock.patch.object(
-            render_report,
-            "estimate_report_pages",
-            lambda *a: seen.append(a) or [("M-1", 1)],
+            web_form,
+            "plan_report",
+            lambda sel, cfg: seen.append((sel, cfg)) or [],
         ):
             web_form.estimate_text(F())
-        devices, cfg, items, decimals, thresholds, every = seen[0]
+        sel, cfg = seen[0]
         self.assertEqual(cfg.picture_dir, self.tmp / "pics")
-        self.assertEqual(items, ["速度 RMS"])
-        self.assertEqual(thresholds("M-1")["速度 RMS"]["停机"], 7.2)
+        self.assertEqual(sel.items, ["速度 RMS"])
+        self.assertEqual(sel.thresholds("M-1")["速度 RMS"]["停机"], 7.2)
 
     def test_no_licence_stops_the_program_with_code_2_and_keeps_the_reason(
         self,

@@ -34,7 +34,7 @@ from spm_report import config
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, decode, output, quick, ui_settings, web, web_state
 from spm_report.config import ReportConfig
-from spm_report.render_report import WARN, fmt2, table_rows
+from spm_report.page_plan import WARN, fmt2, table_rows
 from tests import real_export
 from tests.real_database import SITEDB, open_database
 from tests.real_export import DATABASE, MACHINE

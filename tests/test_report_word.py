@@ -6,6 +6,7 @@ from pathlib import Path
 from docx import Document
 from docx.oxml.ns import qn
 
+from spm_report import page_plan as pp
 from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import ReportConfig
@@ -200,7 +201,7 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
         self.assertEqual(
             table_texts(table),
             [
-                list(rr.COLS),
+                list(pp.COLS),
                 ["A-01", "高速轴", "HDm", "HDn", "30.00", "2026-08-11 14:35"],
                 ["", "", "HDc", "HDn", "20.00", "2026-08-11 14:35"],
             ],
@@ -279,10 +280,10 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
         )
         table = [t for t in doc.tables if len(t.columns) == 6][0]
         cell = table.rows[1].cells[4]
-        self.assertEqual(cell.text, "30.00 " + rr.WARN)
+        self.assertEqual(cell.text, "30.00 " + pp.WARN)
         value, triangle = runs(cell.paragraphs[0])
         self.assertEqual(value.text, "30.00")
-        self.assertEqual(triangle.text, " " + rr.WARN)
+        self.assertEqual(triangle.text, " " + pp.WARN)
         self.assertEqual(str(triangle.font.color.rgb), "F5A600")
         self.assertEqual(triangle.font.name, "Segoe UI Symbol")
         self.assertEqual(triangle.font.size.pt, 9)

@@ -15,6 +15,7 @@ import pypdfium2 as pdfium
 from docx import Document
 from PIL import ImageOps
 
+from spm_report import page_plan as pp
 from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import load_report
@@ -146,7 +147,7 @@ class WordSignaturePageMatchesPdf(unittest.TestCase):
                     forced = bool(
                         re.search(r"<w:pageBreakBefore/><w:framePr", xml)
                     )
-                    rows = rr.table_rows(devices[0][1], ITEMS)
+                    rows = pp.table_rows(devices[0][1], ITEMS)
                     counts, alone = render_layout.paginate_device(
                         len(rows),
                         len(load_report().limits),

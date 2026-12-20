@@ -35,7 +35,7 @@ from spm_report.config import load_report as read_report_file
 from spm_report.config import load_settings as read_settings_file
 from spm_report.config import save_db_settings as write_db_settings
 from spm_report.measurement_catalog import alarm_items
-from spm_report.render_report import WARN
+from spm_report.page_plan import WARN
 from spm_report.sources import sql
 from tests import real_export
 from tests.real_export import DATABASE, DAY_1, DAY_2, MACHINE

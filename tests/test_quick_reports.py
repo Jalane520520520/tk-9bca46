@@ -18,7 +18,8 @@ from spm_report import (
     web_post_report,
     web_state,
 )
-from spm_report.render_report import build_report, estimate_report_pages
+from spm_report.render_report import build_report
+from tests.report_support import plan_pages
 
 
 class CardRequestTest(unittest.TestCase):
@@ -143,7 +144,7 @@ class PerDeviceThresholdTest(unittest.TestCase):
         self.assertIn("停机 7.2", text)
         self.assertIn("停机 11", text)
         self.assertEqual(
-            len(estimate_report_pages(devices, load_report(), thresholds=th)), 2
+            len(plan_pages(devices, load_report(), thresholds=th)), 2
         )
 
 

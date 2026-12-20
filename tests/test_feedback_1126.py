@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from spm_report import config, render_layout, web_dbchoice
-from spm_report import render_report as rr
+from spm_report import page_plan as pp
 from spm_report.model import Machine
 from spm_report.sources import mock as ms
 
@@ -56,11 +56,11 @@ class LimitDecimalsTest(unittest.TestCase):
     ):  # Jalane 12-18, was 11-26
         th = {"HDm": {"正常": 20, "预警": 35.5, "停机": 40.256}}
         self.assertEqual(
-            rr.limit_lines(th, 0),
+            pp.limit_lines(th, 0),
             ["HDm（HDn）：正常 20.00　预警 35.50　停机 40.26"],
         )
         self.assertEqual(
-            rr.limit_lines(th, 2),
+            pp.limit_lines(th, 2),
             ["HDm（HDn）：正常 20.00　预警 35.50　停机 40.26"],
         )
 

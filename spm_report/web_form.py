@@ -4,17 +4,17 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from typing import NamedTuple, Optional
+from typing import Optional
 
 from spm_report import (
     config,
     render_layout,
-    render_report,
     ui_settings,
     web_state,
 )
 from spm_report.dates import parse_day
 from spm_report.measurement_catalog import alarm_items, tickable_items
+from spm_report.page_plan import Selection, plan_report
 from spm_report.report_request import Period, RawPeriod, ReportRequest
 from spm_report.web_dbchoice import (
     stored_readings,
@@ -47,16 +47,6 @@ def in_period(readings, period: Period):
             continue
         out.append(r)
     return out
-
-
-class Selection(NamedTuple):
-    """What a request picked: the machines with their readings, and how to print."""
-
-    devices: list
-    items: list
-    decimals: int
-    shows_every_reading: bool
-    thresholds: "Thresholds"
 
 
 def read_request(f) -> ReportRequest:
@@ -181,14 +171,10 @@ def form_thresholds(f, db: Optional[str] = None) -> Thresholds:
 
 def page_counts(sel: Selection):
     """(machine number, pages) for each machine of a selection."""
-    return render_report.estimate_report_pages(
-        sel.devices,
-        config.load_report(),
-        sel.items,
-        sel.decimals,
-        sel.thresholds,
-        sel.shows_every_reading,
-    )
+    return [
+        (plan.machine.no, plan.page_count)
+        for plan in plan_report(sel, config.load_report())
+    ]
 
 
 def estimate_text(f):

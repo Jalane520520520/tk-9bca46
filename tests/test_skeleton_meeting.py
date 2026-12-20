@@ -9,7 +9,7 @@ from tests.skeleton_support import tiny_png
 
 class DemoFeaturesTest(unittest.TestCase):
     def test_decimals(self):
-        from spm_report.render_report import fmt2
+        from spm_report.page_plan import fmt2
 
         self.assertEqual(fmt2(-18.7, 2), "-18.70")
         self.assertEqual(fmt2(-18.7, 0), "-19")

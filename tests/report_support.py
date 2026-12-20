@@ -3,10 +3,12 @@ import struct
 
 from docx.oxml.ns import qn
 
+from spm_report import page_plan as pp
 from spm_report import render_report as rr
 from spm_report.config import ReportConfig
-from spm_report.measurement_catalog import alarm_items, item
+from spm_report.measurement_catalog import DEFAULT_ITEMS, alarm_items, item
 from spm_report.model import Machine, Reading
+from spm_report.page_plan import Selection, plan_report
 
 T1, T2, T3 = (
     datetime.datetime(2026, 8, 11, 14, 35),
@@ -271,7 +273,7 @@ class WordSignOff:
             [p.text for p in second.rows[0].cells[0].paragraphs][1:], []
         )
         values = [t for t in doc.tables if len(t.columns) == 6]
-        self.assertTrue(values[0].rows[1].cells[4].text.endswith(rr.WARN))
+        self.assertTrue(values[0].rows[1].cells[4].text.endswith(pp.WARN))
         self.assertEqual(values[1].rows[1].cells[4].text, "99.00")
 
     def test_the_limits_in_the_config_are_used_when_none_were_typed(self):
@@ -302,7 +304,7 @@ class WordSignOff:
             "HDm（HDn）：预警 7.60",  # Jalane 12-18, was 11-26
         )
         table = [t for t in doc.tables if len(t.columns) == 6][0]
-        self.assertEqual(table.rows[1].cells[4].text, "30 " + rr.WARN)
+        self.assertEqual(table.rows[1].cells[4].text, "30 " + pp.WARN)
 
     def test_every_measurement_is_listed_when_asked(self):
         series = [rd("A", "HDm", 1, T1), rd("A", "HDm", 2, T2)]
@@ -315,3 +317,16 @@ class WordSignOff:
         self.assertEqual(
             [r[4] for r in table_texts(table)[1:]], ["2.00", "1.00"]
         )
+
+
+def plan_pages(
+    devices,
+    cfg,
+    items=DEFAULT_ITEMS,
+    decimals=2,
+    thresholds=None,
+    shows_every_reading=False,
+):
+    """(Machine number, pages) for each Machine, as the Report page plan sets them."""
+    sel = Selection(devices, items, decimals, shows_every_reading, thresholds)
+    return [(p.machine.no, p.page_count) for p in plan_report(sel, cfg)]

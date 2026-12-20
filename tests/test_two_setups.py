@@ -11,6 +11,7 @@ from docx import Document
 
 from spm_report import decode, web_form, web_preview, web_state
 from spm_report.config import load_report
+from spm_report.page_plan import WARN, table_rows
 from spm_report.render_layout import (
     ROW_SIZE,
     WIDTHS,
@@ -19,7 +20,7 @@ from spm_report.render_layout import (
     wrap_text,
 )
 from spm_report.render_pdf import build_pdf
-from spm_report.render_report import WARN, build_report, table_rows
+from spm_report.render_report import build_report
 from tests.records import record
 from tests.rows_per_point_support import form, source
 from tests.web_support import preview_data

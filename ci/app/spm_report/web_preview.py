@@ -9,23 +9,14 @@ from docx.image.exceptions import UnrecognizedImageError
 
 from spm_report import config, ui_settings, web_state
 from spm_report import render_layout as rl
+from spm_report.page_plan import COLS, WARN, plan_report
 from spm_report.render_layout import (
     BOX_H,
     BOX_W,
     GEOM,
     WIDTHS,
-    paginate_device,
-    row_heights,
 )
-from spm_report.render_report import (
-    COLS,
-    END_LINES,
-    TRIAL_MARK,
-    WARN,
-    limit_lines,
-    table_rows,
-    th_of,
-)
+from spm_report.render_report import END_LINES, TRIAL_MARK
 from spm_report.render_word import (
     PictureUnreadable,
     find_picture,
@@ -123,24 +114,12 @@ def preview_data(f, now, trial: bool = False):
     )
     stamp = now.strftime("%Y-%m-%d %H:%M")
     sheets, per = [], {}
-    for i, (m, readings) in enumerate(sel.devices):  # noqa: PLR1702
-        th = th_of(sel.thresholds, m.no)
-        limits = limit_lines(th, sel.decimals)
-        rows = table_rows(
-            readings, sel.items, sel.decimals, sel.shows_every_reading, th
-        )
-        hs = row_heights(rows)
-        counts, alone = paginate_device(
-            len(rows),
-            len(limits),
-            i == len(sel.devices) - 1,
-            box=True,
-            heights=hs,
-        )
-        per[m.no] = len(counts) + (1 if alone else 0)
-        dense = rl.is_dense(len(rows))
+    for i, plan in enumerate(plan_report(sel, cfg)):  # noqa: PLR1702
+        m, rows, limits, hs = plan.machine, plan.rows, plan.limits, plan.heights
+        counts, alone, dense = plan.pages, plan.end_alone, plan.dense
+        per[m.no] = plan.page_count
         pitch, _, y_next, _ = GEOM[dense]
-        shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
+        shown = plan.shown
         k = 0
         for pi, c in enumerate(counts):
             parts = []

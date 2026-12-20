@@ -254,7 +254,7 @@ class GenerateGuardHttpTest(DbSelectTest):
 class DemoDataTest(unittest.TestCase):
     def test_every_demo_point_shows_all_default_values(self):
         from spm_report.measurement_catalog import DEFAULT_ITEMS
-        from spm_report.render_report import table_rows
+        from spm_report.page_plan import table_rows
         from spm_report.sources.mock import MockSource
 
         src = MockSource()

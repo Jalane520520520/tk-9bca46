@@ -27,7 +27,7 @@ from PIL import ImageOps
 from spm_report import config, ui_settings, web_state
 from spm_report.config import Settings, load_report
 from spm_report.measurement_catalog import alarm_items
-from spm_report.render_report import WARN
+from spm_report.page_plan import WARN
 from spm_report.render_word import picture_folder
 from tests import real_export
 from tests.real_export import DATABASE, MACHINE

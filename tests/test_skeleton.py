@@ -171,7 +171,7 @@ class RealDataTest(unittest.TestCase):
         self.assertEqual(round(got[("PG-7006-01", "速度 RMS")], 2), 0.02)
 
     def test_report_rows_one_value_per_row(self):
-        from spm_report.render_report import table_rows
+        from spm_report.page_plan import table_rows
         from spm_report.sources.csvdump import CsvSource
 
         s = CsvSource()
@@ -303,7 +303,7 @@ class ThreeTechniquesTest(unittest.TestCase):
         import datetime as dt
 
         from spm_report.measurement_catalog import alarm_items
-        from spm_report.render_report import table_rows
+        from spm_report.page_plan import table_rows
         from spm_report.sources.csvdump import CsvSource
         from spm_report.web_form import in_period
 
@@ -335,7 +335,7 @@ class ThreeTechniquesTest(unittest.TestCase):
     def test_every_measurement_in_period(self):
         import datetime as dt
 
-        from spm_report.render_report import table_rows
+        from spm_report.page_plan import table_rows
         from spm_report.sources.csvdump import CsvSource
         from spm_report.web_form import in_period
 

@@ -11,14 +11,11 @@ from docx import Document
 
 from spm_report import decode, quick, web_dbchoice, web_form, web_state
 from spm_report.config import load_report
+from spm_report.page_plan import WARN, table_rows
 from spm_report.render_pdf import build_pdf
-from spm_report.render_report import (
-    WARN,
-    build_report,
-    estimate_report_pages,
-    table_rows,
-)
+from spm_report.render_report import build_report
 from spm_report.sources import sql
+from tests.report_support import plan_pages
 from tests.rows_per_point_support import (
     ENVELOPE,
     ITEMS,
@@ -103,7 +100,7 @@ class RowsPerPointTest(unittest.TestCase):
                 estimate,
                 sum(
                     n
-                    for _, n in estimate_report_pages(
+                    for _, n in plan_pages(
                         devices, load_report(), items, decimals, th, every
                     )
                 ),
