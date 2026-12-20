@@ -109,7 +109,7 @@ class TypedLimits(PageScript):
                 self.type_limit("9")
                 self.type_limit(text)
                 self.assertEqual(self.saved(), 4.6)
-                self.assertNotIn("请填数字", self.message())
+                self.assertNotIn("请输入数字", self.message())
 
     def test_other_text_says_so_at_the_box_and_the_last_limit_stays(self):
         for text in ("4.5 mm/s", "abc", "4.5.1", "1,000"):
@@ -120,10 +120,10 @@ class TypedLimits(PageScript):
                 self.assertEqual(self.saved(), 4.6)
                 self.assertIn("⚠", self.p.inner_text("#preview"))
                 self.assertIn(
-                    "请填数字",
+                    "请输入数字",
                     self.p.locator("td", has=self.p.locator(WARN)).inner_text(),
                 )
-                self.assertIn("仍用 4.6", self.message())
+                self.assertIn("仍使用上次的值：4.6", self.message())
         self.p.reload()
         self.ready()
         self.assertEqual(self.p.input_value(WARN), "4.6")
@@ -153,7 +153,7 @@ class TypedLimits(PageScript):
         self.type_limit("x")
         self.type_limit("")
         self.assertIsNone(self.saved())
-        self.assertNotIn("请填数字", self.message())
+        self.assertNotIn("请输入数字", self.message())
 
     def test_a_wrong_text_for_one_device_keeps_what_that_device_used(self):
         self.type_limit("4.6")
@@ -164,7 +164,7 @@ class TypedLimits(PageScript):
         self.assertEqual((self.saved("M-1"), self.saved()), (3, 4.6))
         self.p.select_option("#thfor", "")
         self.assertEqual(self.p.input_value(WARN), "4.6")
-        self.assertNotIn("请填数字", self.message())
+        self.assertNotIn("请输入数字", self.message())
 
 
 class LimitsPerDatabase(PageScript):
