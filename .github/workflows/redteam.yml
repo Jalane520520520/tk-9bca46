@@ -1,17 +1,26 @@
-# Goes into the SPM repo as .github/workflows/redteam.yml on a new branch redteam-1220
-# (made from spm-1219-base-26-27-28-30: PRs 26, 27, 28 and 30). Each push to the branch starts one scan.
+# Goes into the SPM repo as .github/workflows/redteam.yml on branch redteam-1220
+# (made from spm-1219-base-26-27-28-30: PRs 26, 27, 28 and 30). Each push to the branch starts one review.
+# 2026-12-20: Strix on DeepSeek dropped (runs 2 and 3 used up 1.93 US dollars and never finished).
+# Claude Code now runs on Jalane's Claude subscription through Anthropic's official action, which
+# takes the token from `claude setup-token` (secret CLAUDE_CODE_OAUTH_TOKEN). No API spend.
 name: Red team (ticket 60)
 
 on:
   push:
     branches: [redteam-*]
+  workflow_dispatch:
+
+env:
+  SPM_TEST_DATABASE: local
+  PYTHONUTF8: "1"
 
 jobs:
-  strix:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+  claude:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,36 +29,67 @@ jobs:
       # PR 25 (licence fixes) is not merged in: it conflicts with this branch in 5 files
       # (run 50619530985). Licence findings are checked against PR 25 before they become tickets.
 
-      - name: Install Strix
-        run: pipx install strix-agent==1.8.0
-
-      - name: Scan (quick, 5 US dollar cap)
-        env:
-          STRIX_LLM: deepseek/deepseek-v4-pro
-          LLM_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-          STRIX_TELEMETRY: "0"
+      # The app's own environment, as in checks.yml, so Claude can start the app and run pytest.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: App environment
         run: |
-          cp .github/redteam/rules.md "$RUNNER_TEMP/rules.md"
-          set +e
-          strix -n -t ./ -m quick --scope-mode full --max-budget 5 \
-            --instruction-file "$RUNNER_TEMP/rules.md"
-          echo "strix exit code: $? (0 = nothing found, 2 = findings, 1 = error)"
-          exit 0
+          python -m venv .venv-app
+          .venv-app/bin/pip install --require-hashes -r requirements.txt
+          grep -E '^(pytest|hypothesis|pypdf)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          .venv-app/bin/pip install -r "$RUNNER_TEMP/test-pins.txt"
+
+      - name: Red-team review (Claude Code, subscription)
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          claude_args: >-
+            --max-turns 300
+            --allowedTools "Bash,Read,Write,Edit,Glob,Grep,Task"
+          prompt: |
+            You are a penetration tester. Read .github/redteam/rules.md first: it describes the app,
+            the attacker, the areas to attack, and the hard limits. Obey the limits exactly: attack only
+            this checkout and processes you start on this runner; never contact the factory server,
+            a client PC, or any host on the internet.
+
+            The app's Python is .venv-app/bin/python (SPM_TEST_DATABASE=local is set). You may start the
+            app's web server locally and attack it, and run any code you write.
+
+            Do not change any file outside redteam-results/. Write everything to
+            redteam-results/claude-${{ github.run_id }}/:
+            1. report.md, with a table: Finding | Area | Severity (critical/high/medium/low) | File:line |
+               How an attacker does it | Proof (the test below, or the command and its output).
+               Then a list of what you attacked and found safe, so a "nothing here" is checkable.
+            2. tests/test_<finding>.py: one pytest per finding that FAILS on today's code because of the
+               hole. Run each one with .venv-app/bin/python -m pytest and paste the failing output into
+               report.md. A finding without a failing test or a reproduced command is listed as
+               "unproven".
+            Only report what you proved or can point to exact lines for. No generic advice.
+
+            Keep redteam-results/claude-${{ github.run_id }}/attack-log.md as you go, one entry per attack,
+            written BEFORE you start the next one (so a run that stops early still has every finished step):
+            ## <n>. <time> <area> - <what you tried, in one line>
+            - Target: file:line or URL
+            - Command or input: the exact command / request / file you used
+            - Result: the output in short, and whether it is a hole, safe, or unclear
 
       # Artifact storage is full (run 50619644962), so the report goes back onto this branch
-      # ([skip ci] so it does not start another scan) and onto the run's summary page.
+      # ([skip ci] so it does not start another run) and onto the run's summary page.
       - name: Keep the results
         if: always()
         run: |
-          out="redteam-results/run-${GITHUB_RUN_ID}"
+          out="redteam-results/claude-${GITHUB_RUN_ID}"
           mkdir -p "$out"
-          for f in penetration_test_report.md vulnerabilities.csv coverage.json; do
-            find strix_runs -name "$f" -exec cp {} "$out/" \; 2>/dev/null || true
-          done
-          ls -la "$out"
-          { echo "## Strix run ${GITHUB_RUN_ID}"; cat "$out/penetration_test_report.md" 2>/dev/null || echo "No report written."; echo; echo '```'; cat "$out/vulnerabilities.csv" 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # The full transcript (every tool call and its output). Run 3 lost its step-by-step record
+          # because only three summary files were kept; this keeps all of it.
+          cp "${{ steps.claude.outputs.execution_file }}" "$out/transcript.json" 2>/dev/null || echo "No transcript file."
+          ls -laR "$out"
+          { echo "## Claude red-team run ${GITHUB_RUN_ID}"; cat "$out/report.md" 2>/dev/null || echo "No report written."; } >> "$GITHUB_STEP_SUMMARY"
           git config user.name redteam
           git config user.email redteam@local
           git add "$out"
-          git commit -m "Strix results for run ${GITHUB_RUN_ID} [skip ci]" || exit 0
+          git commit -m "Red-team results for run ${GITHUB_RUN_ID} [skip ci]" || exit 0
           git push origin HEAD:${GITHUB_REF_NAME}
