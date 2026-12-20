@@ -9,7 +9,7 @@
     "check:prettier": "python3 tools/precommit/check_prettier.py",
     "check:lines": "python3 scripts/check_sizes.py spm_report --baseline scripts/sizes_baseline.json",
     "check:state-writes": "semgrep --config semgrep-rules.yml --disable-nosem --metrics=off --disable-version-check --quiet --error {files}",
-    "check:mechanical": "semgrep --config semgrep-mechanical.yml --baseline-commit HEAD --disable-nosem --metrics=off --disable-version-check --quiet --error {files}",
+    "check:mechanical": "python3 tools/precommit/check_mechanical.py {files}",
     "check:requirements-trace": "python3 scripts/check_requirements_trace.py 需求.json --baseline scripts/requirements_trace_baseline.json",
     "check:dead-code": "vulture spm_report --min-confidence 80",
     "check:style": "${PYTHON:-python3} -m pytest -q -p no:cacheprovider tests/test_style_lint.py",
@@ -57,7 +57,8 @@
         "settings.example.ini",
         "ci/app/report.ini",
         "ci/app/settings.example.ini",
-        "semgrep-mechanical.yml"
+        "semgrep-mechanical.yml",
+        "tools/precommit/check_mechanical.py"
       ],
       "check:dead-code": [
         "spm_report/*.py"

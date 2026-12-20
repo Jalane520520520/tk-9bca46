@@ -1,79 +1,60 @@
-"""The mechanical-mistake rules, semgrep-mechanical.yml.
+"""The mechanical-mistake rules, semgrep-mechanical.yml, and the one command that runs them.
 
-Each reported case is a line that really shipped in a PR or a commit and was caught
-only by a person; each clean case is the accepted way to write it, copied from the
-project. Semgrep runs on a file at the path the line came from, as the hook and CI
-run it (--disable-nosem).
+Each reported case is a line that really shipped and was caught only by a person; each
+clean case is the accepted way to write it, copied from the project. Semgrep runs on a
+file at the path the line came from, with the flags the hook and CI use.
 Run: python3 -m unittest discover -s tools/precommit/tests -p "test_mechanical_rules.py"
 """
 
+import json
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from support import PRECOMMIT, PROJECT
-from test_state_writes_rule import SEMGREP, semgrep_exe
-
-sys.path.insert(0, str(PRECOMMIT))
-import run
+from support import PRECOMMIT, PROJECT, check_mechanical, run, semgrep_on
 
 RULES = PROJECT / "semgrep-mechanical.yml"
-COMMENT = "comment-with-date-or-ticket"
-SKIP = "skip-without-platform-reason"
-MADE_UP = "test-makes-up-data"
-RULE_IDS = (COMMENT, SKIP, MADE_UP)
+COMMENT_RULE = "comment-with-date-or-ticket"
+SKIP_RULE = "skip-without-platform-reason"
+MADE_UP_DATA_RULE = "test-makes-up-data"
+ALL_RULES = (COMMENT_RULE, SKIP_RULE, MADE_UP_DATA_RULE)
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+NO_BASE = "0" * 40
 
 
 def rule_ids(source, name):
     """Rule ids Semgrep reports on `source` saved as `name` in a scratch project."""
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(source, encoding="utf-8")
-        r = subprocess.run(
-            [
-                semgrep_exe(),
-                "--config",
-                str(RULES),
-                "--disable-nosem",
-                *SEMGREP,
-                name,
-            ],
-            cwd=tmp,
-            capture_output=True,
-            text=True,
-            check=False,
+    exit_code, output = semgrep_on(source, name, RULES)
+    found = {rule for rule in ALL_RULES if rule in output}
+    if exit_code != (1 if found else 0):
+        raise AssertionError(
+            f"exit code {exit_code} for {sorted(found)}:\n{output}"
         )
-    found = {i for i in RULE_IDS if i in r.stdout}
-    expected_rc = 1 if found else 0
-    assert r.returncode == expected_rc, r.stdout + r.stderr
     return found
 
 
 class Comments(unittest.TestCase):
     def test_a_dated_comment_in_the_clients_ini_is_reported(self):
-        # report.ini line 10 as shipped in PR 24 ("This word is so in-professional")
-        src = "; 报警值由管理员在软件里填；新装好时没有（2026-12-18）\n限值说明 =\n"
+        # The client's staff read these comments, so a date there reads as unprofessional.
+        source = "; 报警值由管理员在软件里填；新装好时没有（2026-12-18）\n限值说明 =\n"
         for name in ("report.ini", "ci/app/report.ini"):
             with self.subTest(name):
-                self.assertEqual(rule_ids(src, name), {COMMENT})
+                self.assertEqual(rule_ids(source, name), {COMMENT_RULE})
 
     def test_ticket_numbers_and_short_dates_in_code_comments_are_reported(self):
-        # spm_report/auth.py:73 and spm_report/license.py:126 on the base branch
         for line in (
             "outer = read_json(path)  # damaged: set aside (ticket 50)\n",
             "x = 1  # 开发机：硬件 UUID；uuid.getnode() 是会变的私有网卡地址（10-31 三天换 3 次码）\n",
         ):
             with self.subTest(line):
                 self.assertEqual(
-                    rule_ids(line, "spm_report/auth.py"), {COMMENT}
+                    rule_ids(line, "spm_report/auth.py"), {COMMENT_RULE}
                 )
 
     def test_point_names_ranges_and_plain_comments_are_clean(self):
-        # report.ini line 12; the Client's point BT-12-02 and its 预警 range
+        # Point names like BT-12-02 and ranges like 4.5–7.1 look like dates but are not.
         ini = "; 测点示意图：把“设备编号.png”（例如 A-0002.png）放进这个文件夹，报告自动插入\n"
         self.assertEqual(rule_ids(ini, "report.ini"), set())
         code = "x = 1  # point BT-12-02, 预警 4.5–7.1\n"
@@ -82,77 +63,84 @@ class Comments(unittest.TestCase):
 
 class Skips(unittest.TestCase):
     def test_a_skip_on_a_missing_tool_or_file_is_reported(self):
-        # tests/test_skeleton_accounts.py:343 and tests/test_handover_key.py:19 on the
-        # base branch, and the Chrome skip a reviewer removed from the UI tests
         for call in (
             'self.skipTest("这台电脑装了 pyodbc")',
             'self.skipTest("没有交付文件夹")',
             'self.skipTest(f"没有 Chrome：{e}")',
         ):
             with self.subTest(call):
-                src = f"def test_x(self):\n    {call}\n"
-                self.assertEqual(rule_ids(src, "tests/test_x.py"), {SKIP})
+                source = f"def test_x(self):\n    {call}\n"
+                self.assertEqual(
+                    rule_ids(source, "tests/test_x.py"), {SKIP_RULE}
+                )
 
     def test_a_skip_condition_that_is_not_the_platform_is_reported(self):
-        # tests/test_e2e_dbswitch.py:21, tests/test_license_popup.py:20 and
-        # tests/test_page_script.py:37 on the base branch
         for skip in (
             '@unittest.skipIf(sync_playwright is None, "没有 Playwright")\n',
             '@unittest.skipUnless(HAS_TK, "没有 tkinter：用 /usr/bin/python3 跑")\n',
         ):
             with self.subTest(skip):
-                src = f"import unittest\n\n\n{skip}class T(unittest.TestCase):\n    pass\n"
-                self.assertEqual(rule_ids(src, "tests/test_x.py"), {SKIP})
-        src = "def test_x(self):\n    raise unittest.SkipTest(NO_CHROME.format(e))\n"
-        self.assertEqual(rule_ids(src, "tests/test_page_script.py"), {SKIP})
+                source = f"import unittest\n\n\n{skip}class T(unittest.TestCase):\n    pass\n"
+                self.assertEqual(
+                    rule_ids(source, "tests/test_x.py"), {SKIP_RULE}
+                )
+        source = "def test_x(self):\n    raise unittest.SkipTest(NO_CHROME.format(e))\n"
+        self.assertEqual(
+            rule_ids(source, "tests/test_page_script.py"), {SKIP_RULE}
+        )
 
     def test_a_platform_skip_is_clean(self):
-        # tests/test_machine_code_mac.py:12, tests/test_tests_keep_machine_state.py:79
-        src = (
+        source = (
             "import sys\nimport unittest\n\nimport pytest\n\n\n"
             '@unittest.skipUnless(sys.platform == "darwin", "只管 Mac")\n'
             "class T(unittest.TestCase):\n    pass\n\n\n"
             '@pytest.mark.skipif(sys.platform != "win32", reason="asks the Windows shell")\n'
             "def test_y():\n    pass\n"
         )
-        self.assertEqual(rule_ids(src, "tests/test_x.py"), set())
+        self.assertEqual(rule_ids(source, "tests/test_x.py"), set())
 
 
 class MadeUpData(unittest.TestCase):
-    def test_hand_made_readings_machines_and_a_mock_source_are_reported(self):
-        # tests/test_roundtrip.py as first written, before review
-        src = (
-            "def vel(value, at):\n"
-            '    return Reading("P1", "驱动端", "速度 RMS", value, "mm/sec", at)\n'
-            "\n\nclass Source:\n"
-            '    """Two Databases; machine M-9 is only in db2."""\n\n'
-            "    is_mock = True\n\n"
-            "    def __init__(self):\n"
-            '        self.machines = {"db1": [Machine("1", "M-1", "泵一")]}\n'
+    def test_the_real_hand_made_round_trip_test_is_reported_on_each_made_up_line(
+        self,
+    ):
+        # The round-trip test as it was first written, byte for byte: a hand-made Reading,
+        # a mock Source class and two hand-made Machines, each a separate finding.
+        source = (FIXTURES / "ticket48_test_roundtrip.py.txt").read_text(
+            encoding="utf-8"
         )
-        self.assertEqual(rule_ids(src, "tests/test_roundtrip.py"), {MADE_UP})
+        exit_code, output = semgrep_on(
+            source, "tests/test_roundtrip.py", RULES, "--json"
+        )
+        self.assertEqual(exit_code, 1, output)
+        findings = [
+            (finding["check_id"].rsplit(".", 1)[-1], finding["start"]["line"])
+            for finding in json.loads(output)["results"]
+        ]
+        self.assertEqual(
+            sorted(findings),
+            [(MADE_UP_DATA_RULE, line) for line in (34, 37, 44, 45)],
+        )
 
     def test_a_made_up_database_is_reported(self):
-        # tests/test_rows_per_point.py:204 on the base branch
-        src = (
+        source = (
             "db.execute(\"INSERT INTO COMPREG VALUES ('   Z-0009', '水泵')\")\n"
         )
         self.assertEqual(
-            rule_ids(src, "tests/test_rows_per_point.py"), {MADE_UP}
+            rule_ids(source, "tests/test_rows_per_point.py"),
+            {MADE_UP_DATA_RULE},
         )
 
     def test_one_value_changed_in_the_recorded_export_is_clean(self):
-        # tests/test_edges.py:141, the accepted way
-        src = (
+        source = (
             "from tests import real_export\n\n"
             "real_export.one_value_changed(\n"
             '    web.STATE["source"], MACHINE, POINT, "速度 RMS", 4.8\n'
             ")\n"
         )
-        self.assertEqual(rule_ids(src, "tests/test_edges.py"), set())
+        self.assertEqual(rule_ids(source, "tests/test_edges.py"), set())
 
 
-# spm_report/auth.py:71-75 and tests/test_handover_key.py:16-19 on the base branch
 AUTH_OLD = (
     "def load(path):\n"
     "    outer = state_files.read_json(\n"
@@ -166,34 +154,35 @@ HANDOVER_OLD = (
     "    if not keys:\n"
     "        return\n"
 )
+NEW_DATED_LINE = "    x = 1  # 开发机：硬件 UUID；uuid.getnode() 是会变的私有网卡地址（10-31 三天换 3 次码）\n"
+NEW_SKIP = HANDOVER_OLD.replace("return", 'self.skipTest("没有交付文件夹")')
+COPIED = (
+    "semgrep-mechanical.yml",
+    ".semgrepignore",
+    "report.ini",
+    "settings.example.ini",
+    "ci/app/report.ini",
+    "ci/app/settings.example.ini",
+    "tools/precommit/check_mechanical.py",
+    "tools/precommit/stage_for_ci.sh",
+    "tools/precommit/tests/support.py",
+)
 
 
-class OnlyNewLinesBlock(unittest.TestCase):
-    """The hook's own check:mechanical command, in a git repo whose last commit
-    already holds a dated comment."""
+class ScratchRepo(unittest.TestCase):
+    """A git repo whose files already hold old violations, as the project does until
+    they are cleaned; it runs the check with the hook's environment."""
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.repo = Path(tmp.name)
-        for name in (
-            "semgrep-mechanical.yml",
-            ".semgrepignore",
-            "report.ini",
-            "settings.example.ini",
-            "ci/app/report.ini",
-            "ci/app/settings.example.ini",
-            "tools/precommit/tests/support.py",
-        ):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.repo = Path(scratch.name)
+        for name in COPIED:
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(PROJECT / name, self.repo / name)
         self.write("spm_report/auth.py", AUTH_OLD)
         self.write("tests/test_handover_key.py", HANDOVER_OLD)
-        self.git("init", "-q")
-        self.git("add", ".")
-        self.git(
-            "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"
-        )
+        self.git("init", "-q", "-b", "main")
 
     def write(self, name, text):
         path = self.repo / name
@@ -201,77 +190,202 @@ class OnlyNewLinesBlock(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
 
     def git(self, *args):
-        subprocess.run(["git", *args], cwd=self.repo, check=True)
+        return subprocess.run(
+            ["git", *args],
+            cwd=self.repo,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
-    def hook(self, *files):
+    def commit(self, message):
         self.git("add", "-A")
-        commands, globs = run.load_config(PRECOMMIT / "package.json")
-        todo = {
-            key: cmd for key, cmd, _ in run.plan(commands, globs, list(files))
-        }
-        r = subprocess.run(
-            ["sh", "-c", todo["check:mechanical"]],
+        self.git(
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qm",
+            message,
+        )
+
+    def shell(self, command):
+        result = subprocess.run(
+            ["sh", "-c", command],
             cwd=self.repo,
             env=run.tool_env(),
             capture_output=True,
             text=True,
             check=False,
         )
-        return r.returncode, r.stdout + r.stderr
+        return result.returncode, result.stdout + result.stderr
+
+    def hook(self, *files):
+        """The hook's own check:mechanical command on the staged `files`."""
+        self.git("add", "-A")
+        commands, globs = run.load_config(PRECOMMIT / "package.json")
+        todo = {
+            key: command
+            for key, command, _ in run.plan(commands, globs, list(files))
+        }
+        return self.shell(todo["check:mechanical"])
+
+    def whole_project(self):
+        """What check-commit.sh runs: the script with no files scans every path."""
+        self.git("add", "-A")
+        return self.shell("python3 tools/precommit/check_mechanical.py")
+
+
+class OnlyNewLinesBlock(ScratchRepo):
+    def setUp(self):
+        super().setUp()
+        self.commit("base")
 
     def test_an_edit_beside_an_old_dated_comment_passes(self):
         self.write(
             "spm_report/auth.py",
             AUTH_OLD.replace("return outer", "return outer or {}"),
         )
-        rc, out = self.hook("spm_report/auth.py")
-        self.assertEqual(rc, 0, out)
+        exit_code, output = self.hook("spm_report/auth.py")
+        self.assertEqual(exit_code, 0, output)
+
+    def test_editing_the_line_that_carries_an_old_dated_comment_blocks(self):
+        # Whoever touches a line cleans it; the old comment is no excuse to keep it.
+        self.write(
+            "spm_report/auth.py", AUTH_OLD.replace("    )  #", "    ) or {}  #")
+        )
+        exit_code, output = self.hook("spm_report/auth.py")
+        self.assertEqual(exit_code, 1, output)
+        self.assertIn(COMMENT_RULE, output)
 
     def test_a_new_dated_comment_is_blocked(self):
-        line = "    x = 1  # 开发机：硬件 UUID；uuid.getnode() 是会变的私有网卡地址（10-31 三天换 3 次码）\n"
-        self.write("spm_report/auth.py", AUTH_OLD + line)
-        rc, out = self.hook("spm_report/auth.py")
-        self.assertEqual(rc, 1, out)
-        self.assertIn(COMMENT, out)
+        self.write("spm_report/auth.py", AUTH_OLD + NEW_DATED_LINE)
+        exit_code, output = self.hook("spm_report/auth.py")
+        self.assertEqual(exit_code, 1, output)
+        self.assertIn(COMMENT_RULE, output)
 
     def test_a_new_skip_in_a_test_file_is_blocked(self):
-        self.write(
-            "tests/test_handover_key.py",
-            HANDOVER_OLD.replace("return", 'self.skipTest("没有交付文件夹")'),
-        )
-        rc, out = self.hook("tests/test_handover_key.py")
-        self.assertEqual(rc, 1, out)
-        self.assertIn(SKIP, out)
+        self.write("tests/test_handover_key.py", NEW_SKIP)
+        exit_code, output = self.hook("tests/test_handover_key.py")
+        self.assertEqual(exit_code, 1, output)
+        self.assertIn(SKIP_RULE, output)
 
-    def ci(self):
-        """The check-commit.sh line for semgrep-mechanical.yml, which scans whole folders.
-        In CI, HEAD is the PR's base there and the PR's changes are staged."""
-        self.git("add", "-A")
-        text = (PROJECT / "scripts" / "check-commit.sh").read_text(
+    def test_the_whole_project_check_blocks_a_new_skip_and_passes_old_lines(
+        self,
+    ):
+        exit_code, output = self.whole_project()
+        self.assertEqual(exit_code, 0, output)
+        self.write("tests/test_handover_key.py", NEW_SKIP)
+        exit_code, output = self.whole_project()
+        self.assertEqual(exit_code, 1, output)
+        self.assertIn(SKIP_RULE, output)
+
+
+class FirstPushInCi(ScratchRepo):
+    """A branch's first push has no base commit in the push event; CI must still judge
+    only what the branch adds over main."""
+
+    def setUp(self):
+        super().setUp()
+        self.commit("main")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "-b", "feature")
+
+    def stage_for_ci(self, base):
+        exit_code, output = self.shell(
+            f"sh tools/precommit/stage_for_ci.sh {base}"
+        )
+        self.assertEqual(exit_code, 0, output)
+
+    def test_old_lines_pass_and_a_new_skip_blocks(self):
+        self.write(
+            "spm_report/auth.py",
+            AUTH_OLD.replace("return outer", "return outer or {}"),
+        )
+        self.commit("clean edit")
+        self.stage_for_ci(NO_BASE)
+        exit_code, output = self.whole_project()
+        self.assertEqual(exit_code, 0, output)
+        self.write("tests/test_handover_key.py", NEW_SKIP)
+        exit_code, output = self.whole_project()
+        self.assertEqual(exit_code, 1, output)
+        self.assertIn(SKIP_RULE, output)
+
+    def test_a_pull_request_is_judged_against_its_base(self):
+        base = self.git("rev-parse", "HEAD")
+        self.write("tests/test_handover_key.py", NEW_SKIP)
+        self.commit("new skip")
+        self.stage_for_ci(base)
+        self.assertEqual(self.git("rev-parse", "HEAD"), base)
+        exit_code, output = self.whole_project()
+        self.assertEqual(exit_code, 1, output)
+        self.assertIn(SKIP_RULE, output)
+
+
+class NoCommitYet(ScratchRepo):
+    def test_every_finding_counts_in_a_repo_with_no_commit(self):
+        # Without a commit there is nothing old, so every finding is new.
+        exit_code, output = self.whole_project()
+        self.assertEqual(exit_code, 1, output)
+        self.assertIn(COMMENT_RULE, output)
+
+
+class OneCommand(unittest.TestCase):
+    """The hook and check-commit.sh call one script, which alone holds the paths and the
+    Semgrep flags; a second copy would drift."""
+
+    def test_the_hook_calls_the_script_on_its_files(self):
+        package = json.loads(
+            (PRECOMMIT / "package.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            package["scripts"]["check:mechanical"],
+            "python3 tools/precommit/check_mechanical.py {files}",
+        )
+
+    def test_the_hooks_file_patterns_stay_inside_the_scanned_paths(self):
+        package = json.loads(
+            (PRECOMMIT / "package.json").read_text(encoding="utf-8")
+        )
+        patterns = package["spm-precommit"]["globs"]["check:mechanical"]
+        config_files = {
+            "semgrep-mechanical.yml",
+            "tools/precommit/check_mechanical.py",
+        }
+        for pattern in patterns:
+            if pattern in config_files:
+                continue
+            with self.subTest(pattern):
+                self.assertTrue(
+                    any(
+                        pattern == path or pattern.startswith(path + "/")
+                        for path in check_mechanical.PATHS
+                    )
+                )
+        self.assertTrue(config_files <= set(patterns))
+
+    def test_check_commit_runs_the_script_and_holds_no_flags_of_its_own(self):
+        lines = (
+            (PROJECT / "scripts" / "check-commit.sh")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        )
+        self.assertIn('run "$PY" tools/precommit/check_mechanical.py', lines)
+        self.assertFalse(
+            any(
+                "semgrep-mechanical.yml" in line
+                for line in lines
+                if line.startswith("run ")
+            )
+        )
+
+    def test_ci_stages_through_the_script(self):
+        ci = (PROJECT / ".github" / "workflows" / "checks.yml").read_text(
             encoding="utf-8"
         )
-        start = text.index('run "${B}semgrep" --config semgrep-mechanical.yml')
-        command = text[start : text.index("\nrun ", start)].replace("\\\n", " ")
-        r = subprocess.run(
-            ["bash", "-c", f'B="$TOOLS_BIN/"; run() {{ "$@"; }}; {command}'],
-            cwd=self.repo,
-            env=run.tool_env(),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        return r.returncode, r.stdout + r.stderr
-
-    def test_ci_blocks_a_new_skip_and_passes_old_lines(self):
-        rc, out = self.ci()
-        self.assertEqual(rc, 0, out)
-        self.write(
-            "tests/test_handover_key.py",
-            HANDOVER_OLD.replace("return", 'self.skipTest("没有交付文件夹")'),
-        )
-        rc, out = self.ci()
-        self.assertEqual(rc, 1, out)
-        self.assertIn(SKIP, out)
+        self.assertIn('sh tools/precommit/stage_for_ci.sh "$BASE"', ci)
+        self.assertNotIn("update-ref -d HEAD", ci)
 
 
 if __name__ == "__main__":
