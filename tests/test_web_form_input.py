@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import web
 from spm_report.model import Reading
+from tests.live_app import LiveApp
 from tests.web_support import D, F, Web, save_admin_limits, vel
 
 
@@ -457,6 +458,25 @@ class Selection(Web):
         self.assertEqual(
             th("M-1")["速度 RMS"], {"正常": 2.8, "预警": 4.5, "停机": 7.2}
         )
+
+
+class BadFormBody(LiveApp):
+    """A form body that is not valid UTF-8 (a normal browser never sends one) gets a 400 reply."""
+
+    def test_a_form_body_that_is_not_utf8_gets_a_400_reply(self):
+        for path in ("/generate", "/login", "/estimate"):
+            with self.subTest(path):
+                got = self.req(
+                    "POST", path, who="admin", body=b"fname=\xff\xfe&db=x"
+                )
+                self.assertEqual(got.status, 400)
+                self.assertIn("无法识别", got.text)
+
+    def test_a_normal_body_is_still_read(self):
+        got = self.req(
+            "POST", "/login", body=b"user=nobody&password=wrong-pass"
+        )
+        self.assertEqual(got.status, 401)
 
 
 if __name__ == "__main__":

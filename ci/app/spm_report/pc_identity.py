@@ -31,7 +31,7 @@ M_UNREADABLE = (
 )
 SAVED_UUID_NAME = "pc_hardware_uuid.json"
 SAVED_UUID = Slot("spm-hardware-uuid|", "uuid")
-# What versions before 12-19 wrote on client PCs. Read once on the first start after the update, then moved.
+# What older versions wrote on client PCs. Read once on the first start after the update, then moved.
 OLD_SAVED_UUID_NAME = "machine_id.json"
 OLD_SAVED_UUID = Slot("spmid|", "uuid", OLD_SEAL_FIELD)
 UUID_SHAPE = r"[0-9A-Fa-f-]{32,36}"

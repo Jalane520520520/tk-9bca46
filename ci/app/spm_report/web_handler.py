@@ -121,9 +121,10 @@ class HandlerBase(BaseHTTPRequestHandler):
             self.files = files
             return form
         self.files = {}
-        form = urllib.parse.parse_qs(raw.decode("utf-8"))
+        text = raw.decode("utf-8")
+        form = urllib.parse.parse_qs(text)
         if "title" not in form and "title" in urllib.parse.parse_qs(
-            raw.decode("utf-8"), keep_blank_values=True
+            text, keep_blank_values=True
         ):
             form["title"] = [""]
         return form

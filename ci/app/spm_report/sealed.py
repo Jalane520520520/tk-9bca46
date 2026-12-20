@@ -15,7 +15,7 @@ from typing import Iterable, NamedTuple
 from spm_report.atomic import write_atomic
 
 SEAL_FIELD = "seal"  # the name of the seal inside the file
-OLD_SEAL_FIELD = "mac"  # what versions before 12-19 called it; read once, then moved (see move_old_saved)
+OLD_SEAL_FIELD = "mac"  # what older versions called it; read once, then moved (see move_old_saved)
 
 
 class NotSealed(ValueError):

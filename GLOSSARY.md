@@ -47,6 +47,10 @@ _Avoid_: 重置码, 恢复码
 **Database (数据库)**:
 One Condmaster database at a Site, such as SITEDB.
 
+**Operators' Database (操作员数据库)**:
+The one Database every Operator reads, chosen by the Admin (选定 on the page, or the Admin's own preview, generate or print) and kept across restarts. With several Databases and none chosen, or the chosen one gone, Operators get a message and no Report; the app never falls back to another Database.
+_Avoid_: report db, default database, 默认数据库
+
 **Machine (设备)**:
 A machine in the plant, such as YM-7001 主齿轮箱.
 _Avoid_: device, component, 机器

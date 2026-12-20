@@ -27,7 +27,7 @@ LICENSE_NAME = "license.lic"
 CODE_NAME = "机器码.txt"
 STATE_NAME = "last_seen.json"
 OLD_STATE_NAME = (
-    "license_state.json"  # versions before 12-19; read once, then moved
+    "license_state.json"  # written by older versions; read once, then moved
 )
 PUBLIC_KEY_B64 = "cEOPnXLXPwZn44+/rUA4MVAK/27FrBn5QotEYdvJtdw="
 

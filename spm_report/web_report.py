@@ -2,17 +2,36 @@
 
 from __future__ import annotations
 
+import datetime
 import os
 import subprocess
 import sys
 import threading
 from pathlib import Path
+from typing import NamedTuple
 
 from spm_report import output, ui_settings, web
 from spm_report.web_form import (
     save_admin_settings,
     selection,
 )
+
+MAX_LINKS = 500  # the newest download links kept; an older link stops working
+
+
+class Made(NamedTuple):
+    """One Report the app made: where it is and which account made it. Only that account may fetch it."""
+
+    path: Path
+    owner: str
+
+
+class NewReport(NamedTuple):
+    path: Path
+    devices: int
+    pages: int
+    decimals: int
+    key: str  # the name its download link carries
 
 
 def make_report(user, f):
@@ -58,34 +77,56 @@ def make_report(user, f):
             None,
             f"无法保存到「{folder}」：同名文件已打开，或文件夹无写入权限",
         )
-    made, key, k = web.STATE.setdefault("made", {}), out.name, 2
-    while made.get(key, out) != out:
-        key = f"{out.stem}~{k}{out.suffix}"
-        k += 1
-    made[key] = out
+    key = register_made(out, user[0])
     pages = sum(
         n
         for _, n in web.estimate_report_pages(
             devices, web.load_report(), items, decimals, thresholds, every
         )
     )
-    return (out, len(devices), pages, decimals), ""
+    return NewReport(out, len(devices), pages, decimals, key), ""
 
 
-def made_key(path: Path) -> str:
-    return next(
-        (k for k, v in web.STATE.get("made", {}).items() if v == path),
-        path.name,
+def register_made(path: Path, owner: str) -> str:
+    """Remember a Report for its owner; returns the name its download link carries.
+
+    Two Reports with one file name (two folders) must not share a link, so the second gets
+    `name~2.docx`, the third `name~3.docx` and so on."""
+    made = web.STATE.setdefault("made", {})
+    key, k = path.name, 2
+    entry = Made(path, owner)
+    while made.get(key, entry) != entry:
+        key = f"{path.stem}~{k}{path.suffix}"
+        k += 1
+    made[key] = entry
+    while len(made) > MAX_LINKS:
+        del made[next(iter(made))]
+    return key
+
+
+def make_demo(user) -> str:
+    """Build the demo Report; returns its link name. Only the account that asked may fetch it."""
+    from spm_report.demo import build_demo
+
+    now = datetime.datetime.now()  # noqa: TID251
+    out = web.STATE["settings"].output_dir / (
+        f"演示报告_测试文字行_{now.strftime('%Y%m%d-%H%M%S')}.docx"
     )
+    build_demo(out, now)
+    return register_made(out, user[0])
 
 
-def made_file(name: str):
+def made_file(name: str, user):
+    """The Report that link `name` stands for, if `user` made it in this run; else None.
+
+    There is no look in the report folder: a file nobody registered (an old Report from before a
+    restart, another account's file, any other file in the folder) is not a link (spec story 49)."""
     if not name or name != os.path.basename(name):
         return None
-    path = (
-        web.STATE.get("made", {}).get(name)
-        or web.STATE["settings"].output_dir / name
-    )
+    entry = web.STATE.get("made", {}).get(name)
+    if not entry or entry.owner != user[0]:
+        return None
+    path = entry.path
     return (
         path
         if path.suffix.lower() in (".docx", ".pdf") and path.is_file()
