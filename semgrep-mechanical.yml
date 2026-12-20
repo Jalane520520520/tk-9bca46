@@ -1,0 +1,83 @@
+# Mechanical mistakes that people kept catching by hand in review.
+# Run with --baseline-commit, so only what a change ADDS is reported: what is already in
+# the project is not a pass, it is waiting to be cleaned (count: semgrep without the baseline).
+# Run with --disable-nosem: no comment can silence these rules.
+rules:
+  # A date or ticket number says when or why code was written: that is git history.
+  # In report.ini the comments are read by the client's staff.
+  - id: comment-with-date-or-ticket
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A comment carries a date or a ticket number. Say what the code does;
+      when and why it changed belongs in the commit message.
+    paths:
+      include:
+        - /spm_report/*.py
+        - /report.ini
+        - /settings.example.ini
+        - /ci/app/report.ini
+        - /ci/app/settings.example.ini
+    # A date (2026-12-18, 12-18, 1-05), "ticket 51" or a requirement tag like P-12, after
+    # "#" in Python or a leading ";" in an .ini. Point names such as BT-12-02 are not dates.
+    pattern-regex: '(?m)(?:#|^\s*;).*?(?:\b20\d\d-\d\d-\d\d\b|(?<![\w.\-])(?:1[0-2]|0?[1-9])-[0-3]\d(?![\w.\-])|\bticket\s*\d+|\bP-\d+\b)'
+
+  # A skip hides a test that never ran. The one accepted reason is a platform the test
+  # cannot run on, written as a condition on sys.platform / os.name / platform.system().
+  # A missing tool or file is a failure (REQUIRE_UI does this for browsers and tkinter).
+  - id: skip-without-platform-reason
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A test skips for a reason other than the platform. Make the missing tool or file a
+      failure, or skip only with a condition on sys.platform, os.name or platform.system().
+    paths:
+      include:
+        - /tests/
+        - /tools/precommit/tests/
+    pattern-either:
+      - pattern: $T.skipTest(...)
+      - pattern: raise unittest.SkipTest(...)
+      - pattern: raise SkipTest(...)
+      - pattern: pytest.skip(...)
+      - pattern: pytest.importorskip(...)
+      - pattern: unittest.skip(...)
+      - pattern: pytest.mark.skip(...)
+      - pattern: pytest.mark.skip
+      - patterns:
+          - pattern-either:
+              - pattern: unittest.skipIf($C, ...)
+              - pattern: unittest.skipUnless($C, ...)
+              - pattern: pytest.mark.skipif($C, ...)
+          - metavariable-pattern:
+              metavariable: $C
+              patterns:
+                - pattern-not-inside: <... sys.platform ...>
+                - pattern-not-inside: <... os.name ...>
+                - pattern-not-inside: <... platform.system() ...>
+                - pattern: $C
+
+  # Test data starts from the Client's recorded export (tests/real_export.py), never from
+  # rows, machines or a Database a test makes up.
+  - id: test-makes-up-data
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A test makes up its own readings, machines, source or Database. Start from the
+      Client's recorded export (tests/real_export.py) and change only the value under test.
+    paths:
+      include:
+        - /tests/
+    pattern-either:
+      - pattern: Reading(...)
+      - pattern: Machine(...)
+      - pattern: |
+          class $C:
+            ...
+            is_mock = True
+            ...
+      - patterns:
+          - pattern: '"$SQL"'
+          - metavariable-regex:
+              metavariable: $SQL
+              regex: '(?i)^\s*(insert\s+into|create\s+table)\b'

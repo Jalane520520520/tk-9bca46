@@ -21,6 +21,8 @@ SHARED = (
     "pyproject.toml",
     "requirements-check.txt",
     "semgrep-rules.yml",
+    "semgrep-mechanical.yml",
+    ".semgrepignore",
     "scripts/check-commit.sh",
     "scripts/check-push.sh",
     "scripts/check_github_copy.py",

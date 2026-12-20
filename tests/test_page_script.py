@@ -412,6 +412,14 @@ class NewestPreview(PageScript):
         )
         self.p.wait_for_timeout(400)
 
+    def drawn(self, pages):
+        """Wait until the newest answer is on screen; a fixed wait is too short on a busy runner."""
+        self.p.wait_for_function(
+            "t => document.querySelector('#pages').textContent === t",
+            arg=pages,
+            timeout=1500,
+        )
+
     def on_screen(self):
         counts = self.p.eval_on_selector_all(
             "span[data-m]", "e => e.map(x => [x.dataset.m, x.textContent])"
@@ -426,6 +434,7 @@ class NewestPreview(PageScript):
         self.answer((2, "ok"), (0, "ok"))
         self.tick("M-1")
         self.tick("M-2")
+        self.drawn("共 1 页")
         now = self.on_screen()
         self.assertEqual(now, (True, {"M-1": "", "M-2": "1 页"}, "共 1 页"))
         self.p.wait_for_timeout(2500)
@@ -444,6 +453,7 @@ class NewestPreview(PageScript):
         self.answer((2, "ok"), (0, "fail"))
         self.tick("M-1")
         self.tick("M-2")
+        self.drawn("预览加载失败，请稍后重试")
         self.assertEqual(
             self.p.inner_text("#pages"), "预览加载失败，请稍后重试"
         )

@@ -9,12 +9,39 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 PRECOMMIT = Path(__file__).resolve().parent.parent
 PROJECT = PRECOMMIT.parent.parent
+sys.path.insert(0, str(PRECOMMIT))
+
+import check_mechanical  # noqa: E402
+import run as run  # noqa: E402  (the tests take it from here)
+
+SEMGREP = check_mechanical.FLAGS
+semgrep_exe = check_mechanical.semgrep_exe
+
+
+def semgrep_on(source, name, config, *extra):
+    """(exit code, output) of Semgrep with `config` on `source`, saved as `name` in a
+    scratch folder, with the flags the hook and CI use."""
+    with tempfile.TemporaryDirectory() as scratch:
+        path = Path(scratch) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+        result = subprocess.run(
+            [semgrep_exe(), "--config", str(config), *SEMGREP, *extra, name],
+            cwd=scratch,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    return result.returncode, result.stdout + result.stderr
+
+
 PROJ_REL = "Project/deal_0929_SPM客户"
 LIMIT_BYTES = 5000 * 4
 
