@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import email.policy
 import html
 import json
@@ -9,17 +10,18 @@ import urllib.parse
 from email.parser import BytesParser
 from http import cookies
 from http.server import BaseHTTPRequestHandler
-from typing import Any
+from typing import Any, Callable
 
-from spm_report import auth, web
-from spm_report.sources.sql import DbError
+from spm_report import auth, web_state
+from spm_report.sources import DbError
 from spm_report.web_admin import (
     pictures_page,
 )
 from spm_report.web_login import (
-    _db_down_page,
+    db_down_page,
     page,
 )
+from spm_report.web_routes import JSON_ROUTES
 
 
 def _back_to_get(path: str, body: bytes) -> bytes:
@@ -46,22 +48,23 @@ class HandlerBase(BaseHTTPRequestHandler):
     open_after: bool
     print_after: bool
     log_folder: Any
+    clock: Callable[[], datetime.datetime]
 
     def _tok(self):
         tok = cookies.SimpleCookie(self.headers.get("Cookie", "")).get("s")
         return tok.value if tok else ""
 
     def _user(self):
-        user = web.SESSIONS.get(self._tok())
+        user = web_state.SESSIONS.get(self._tok())
         if user and auth.check_access(user[0]):
-            web.SESSIONS.pop(self._tok(), None)
+            web_state.SESSIONS.pop(self._tok(), None)
             return None
         return user
 
     def _sudo(self) -> bool:
         return (
-            web.SUDO.get(self._tok(), web.datetime.datetime.min)
-            > web.datetime.datetime.now()
+            web_state.SUDO.get(self._tok(), datetime.datetime.min)
+            > self.clock()
         )
 
     def _send(self, body: bytes, status=200, headers=None):
@@ -89,10 +92,8 @@ class HandlerBase(BaseHTTPRequestHandler):
         self, user, msg: str = "", error: str = "", show: bool = False
     ):
         if self.headers.get("X-Inline"):
-            return self._send(
-                json.dumps(
-                    {"ok": not error, "text": error or msg, "show": show}
-                ).encode("utf-8")
+            return self._json(
+                {"ok": not error, "text": error or msg, "show": show}
             )
         return self._send(pictures_page(user, msg=msg, error=error))
 
@@ -141,21 +142,21 @@ class HandlerBase(BaseHTTPRequestHandler):
         try:
             if self.headers.get("X-Inline") or (
                 self.command == "POST"
-                and urllib.parse.urlparse(self.path).path in web.JSON_ROUTES
+                and urllib.parse.urlparse(self.path).path in JSON_ROUTES
             ):
                 return self._json(
                     {
                         "ok": False,
-                        "text": web.FAULT,
+                        "text": web_state.FAULT,
                         "warn": True,
                         "total": 0,
                         "per": {},
-                        "html": f"<div class=hint>{html.escape(web.FAULT)}</div>",
+                        "html": f"<div class=hint>{html.escape(web_state.FAULT)}</div>",
                     }
                 )
             return self._send(
                 page(
-                    f"<div class='wrap acc'><h2>程序出错</h2><div class=err>{html.escape(web.FAULT)}</div>"
+                    f"<div class='wrap acc'><h2>程序出错</h2><div class=err>{html.escape(web_state.FAULT)}</div>"
                     "<p><a href=/>返回</a></p></div>"
                 ),
                 500,
@@ -177,16 +178,14 @@ class HandlerBase(BaseHTTPRequestHandler):
                 return self._json(
                     {"ok": False, "text": f"无法连接到数据库：{e}"}
                 )
-            return self._send(_db_down_page(self._user(), str(e)), 503)
+            return self._send(db_down_page(self._user(), str(e)), 503)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return  # the browser closed the connection: nothing to answer, not a fault of the app
         except Exception as e:  # noqa: BLE001
             return self._fault(e)
         finally:
             try:
-                close = getattr(web.STATE.get("source"), "close", None)
-                if close:
-                    close()
+                web_state.close_source()
             finally:
                 if activity is not None:
                     activity.leave()

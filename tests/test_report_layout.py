@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import ReportConfig
 from spm_report.model import Machine
@@ -18,10 +19,10 @@ class Wrapping(unittest.TestCase):
     EM = SIZE * 2.54 / 72
 
     def four_em(self):
-        return rr.CELL_PAD + 4 * self.EM
+        return render_layout.CELL_PAD + 4 * self.EM
 
     def wrap(self, text):
-        return rr.wrap_text(text, self.four_em(), self.SIZE)
+        return render_layout.wrap_text(text, self.four_em(), self.SIZE)
 
     def test_full_width_characters_are_one_width_and_the_last_that_fits_stays(
         self,
@@ -71,19 +72,27 @@ class Wrapping(unittest.TestCase):
     def test_a_bigger_font_holds_fewer_characters_and_a_wider_cell_more(self):
         text = "一" * 10
         self.assertEqual(
-            rr.wrap_text(text, self.four_em(), 5.0), ["一" * 8, "一" * 2]
+            render_layout.wrap_text(text, self.four_em(), 5.0),
+            ["一" * 8, "一" * 2],
         )
         self.assertEqual(
-            rr.wrap_text(text, rr.CELL_PAD + 10 * self.EM, self.SIZE), [text]
+            render_layout.wrap_text(
+                text, render_layout.CELL_PAD + 10 * self.EM, self.SIZE
+            ),
+            [text],
         )
         self.assertEqual(
-            rr.wrap_text(text, rr.CELL_PAD + 10 * self.EM - 0.01, self.SIZE),
+            render_layout.wrap_text(
+                text, render_layout.CELL_PAD + 10 * self.EM - 0.01, self.SIZE
+            ),
             ["一" * 9, "一"],
         )
 
     def test_the_cell_padding_is_taken_off_the_width(self):
         self.assertEqual(
-            rr.wrap_text("一二三", rr.CELL_PAD + 2.9 * self.EM, self.SIZE),
+            render_layout.wrap_text(
+                "一二三", render_layout.CELL_PAD + 2.9 * self.EM, self.SIZE
+            ),
             ["一二", "三"],
         )
 
@@ -92,62 +101,90 @@ class TitleSize(unittest.TestCase):
     def test_a_short_or_empty_title_keeps_the_normal_size(self):
         for title in ("", None, "   ", "月报", "甲" * 25):
             with self.subTest(title=title):
-                self.assertEqual(rr.title_size(title), 18.0)
-                self.assertIsInstance(rr.title_size(title), float)
+                self.assertEqual(render_layout.title_size(title), 18.0)
+                self.assertIsInstance(render_layout.title_size(title), float)
 
     def test_a_longer_title_gets_the_biggest_size_that_still_fits_on_one_line(
         self,
     ):
-        self.assertEqual(rr.title_size("甲" * 26), 17.0)
-        self.assertEqual(rr.title_size("甲" * 28), 16.0)
-        self.assertEqual(rr.title_size("  " + "甲" * 26 + "  "), 17.0)
+        self.assertEqual(render_layout.title_size("甲" * 26), 17.0)
+        self.assertEqual(render_layout.title_size("甲" * 28), 16.0)
+        self.assertEqual(
+            render_layout.title_size("  " + "甲" * 26 + "  "), 17.0
+        )
 
     def test_every_size_it_picks_fits_and_the_next_bigger_one_did_not(self):
         for n in range(26, 56, 3):
             title = "振动测试报告" * (n // 6) + "甲" * (n % 6)
-            size = rr.title_size(title)
+            size = render_layout.title_size(title)
             with self.subTest(n=len(title)):
                 self.assertEqual(
                     len(
-                        rr.wrap_text(title, rr.TITLE_FIT_W + rr.CELL_PAD, size)
+                        render_layout.wrap_text(
+                            title,
+                            render_layout.TITLE_FIT_W + render_layout.CELL_PAD,
+                            size,
+                        )
                     ),
                     1,
                 )
-                if size < rr.TITLE_PT:
+                if size < render_layout.TITLE_PT:
                     self.assertGreater(
                         len(
-                            rr.wrap_text(
-                                title, rr.TITLE_FIT_W + rr.CELL_PAD, size + 1
+                            render_layout.wrap_text(
+                                title,
+                                render_layout.TITLE_FIT_W
+                                + render_layout.CELL_PAD,
+                                size + 1,
                             )
                         ),
                         1,
                     )
 
     def test_a_title_that_never_fits_gets_the_smallest_size(self):
-        self.assertEqual(rr.title_size("甲" * 500), 8.0)
+        self.assertEqual(render_layout.title_size("甲" * 500), 8.0)
 
 
 class RowHeights(unittest.TestCase):
     def test_a_short_row_is_one_line_high(self):
         row = ["A-01", "高速轴", "HDm", "HDn", "30.00", "2026-08-11 14:35"]
-        self.assertEqual(rr.row_lines(row, False), 1)
-        self.assertEqual(rr.row_twips(row, False), 270)
-        self.assertEqual(rr.row_twips(row, True), 225)
+        self.assertEqual(render_layout.row_lines(row, False), 1)
+        self.assertEqual(render_layout.row_twips(row, False), 270)
+        self.assertEqual(render_layout.row_twips(row, True), 225)
 
     def test_each_column_wraps_at_its_own_width(self):
         blank = [""] * 6
-        self.assertEqual(rr.row_lines(["A" * 12] + blank[1:], False), 1)
-        self.assertEqual(rr.row_lines(["A" * 13] + blank[1:], False), 2)
-        self.assertEqual(rr.row_lines(["", "名" * 19] + blank[2:], False), 1)
-        self.assertEqual(rr.row_lines(["", "名" * 20] + blank[2:], False), 2)
-        self.assertEqual(rr.row_lines(["", "A" * 39] + blank[2:], False), 1)
-        self.assertEqual(rr.row_lines(["", "A" * 40] + blank[2:], False), 2)
-        self.assertEqual(rr.row_lines(blank[:4] + ["1" * 10, ""], False), 1)
-        self.assertEqual(rr.row_lines(blank[:4] + ["1" * 11, ""], False), 2)
+        self.assertEqual(
+            render_layout.row_lines(["A" * 12] + blank[1:], False), 1
+        )
+        self.assertEqual(
+            render_layout.row_lines(["A" * 13] + blank[1:], False), 2
+        )
+        self.assertEqual(
+            render_layout.row_lines(["", "名" * 19] + blank[2:], False), 1
+        )
+        self.assertEqual(
+            render_layout.row_lines(["", "名" * 20] + blank[2:], False), 2
+        )
+        self.assertEqual(
+            render_layout.row_lines(["", "A" * 39] + blank[2:], False), 1
+        )
+        self.assertEqual(
+            render_layout.row_lines(["", "A" * 40] + blank[2:], False), 2
+        )
+        self.assertEqual(
+            render_layout.row_lines(blank[:4] + ["1" * 10, ""], False), 1
+        )
+        self.assertEqual(
+            render_layout.row_lines(blank[:4] + ["1" * 11, ""], False), 2
+        )
 
     def test_the_row_is_as_high_as_its_tallest_cell(self):
         self.assertEqual(
-            rr.row_lines(["A" * 13, "名" * 41, "", "", "", ""], False), 3
+            render_layout.row_lines(
+                ["A" * 13, "名" * 41, "", "", "", ""], False
+            ),
+            3,
         )
 
     def test_every_extra_line_adds_the_same_height(self):
@@ -156,75 +193,103 @@ class RowHeights(unittest.TestCase):
         three = ["", "名" * 39, "", "", "", ""]
         self.assertEqual(
             (
-                rr.row_twips(one, False),
-                rr.row_twips(two, False),
-                rr.row_twips(three, False),
+                render_layout.row_twips(one, False),
+                render_layout.row_twips(two, False),
+                render_layout.row_twips(three, False),
             ),
             (270, 478, 686),
         )
         d1, d2, d3 = (["", "名" * n, "", "", "", ""] for n in (21, 22, 43))
         self.assertEqual(
             (
-                rr.row_twips(d1, True),
-                rr.row_twips(d2, True),
-                rr.row_twips(d3, True),
+                render_layout.row_twips(d1, True),
+                render_layout.row_twips(d2, True),
+                render_layout.row_twips(d3, True),
             ),
             (225, 420, 615),
         )
 
     def test_heights_are_in_centimetres_and_get_tighter_above_thirty_rows(self):
         row = ["A", "", "", "", "", ""]
-        self.assertEqual(rr.row_heights([row] * 30), [270 / 567] * 30)
-        self.assertEqual(rr.row_heights([row] * 31), [225 / 567] * 31)
-        self.assertEqual(rr.row_heights([]), [])
+        self.assertEqual(
+            render_layout.row_heights([row] * 30), [270 / 567] * 30
+        )
+        self.assertEqual(
+            render_layout.row_heights([row] * 31), [225 / 567] * 31
+        )
+        self.assertEqual(render_layout.row_heights([]), [])
 
 
 class Paging(unittest.TestCase):
     def test_a_small_table_fits_on_the_first_page(self):
-        self.assertEqual(rr.paginate_device(10, 0), ([10], False))
-        self.assertEqual(rr.paginate_device(30, 5), ([30], False))
-        self.assertEqual(rr.paginate_device(0, 0), ([1], False))
+        self.assertEqual(render_layout.paginate_device(10, 0), ([10], False))
+        self.assertEqual(render_layout.paginate_device(30, 5), ([30], False))
+        self.assertEqual(render_layout.paginate_device(0, 0), ([1], False))
 
     def test_a_dense_table_holds_44_rows_on_the_first_page_and_64_on_every_next_one(
         self,
     ):
-        self.assertEqual(rr.paginate_device(44, 0)[0], [44])
-        self.assertEqual(rr.paginate_device(45, 0)[0], [44, 1])
-        self.assertEqual(rr.paginate_device(108, 0)[0], [44, 64])
-        self.assertEqual(rr.paginate_device(109, 0)[0], [44, 64, 1])
+        self.assertEqual(render_layout.paginate_device(44, 0)[0], [44])
+        self.assertEqual(render_layout.paginate_device(45, 0)[0], [44, 1])
+        self.assertEqual(render_layout.paginate_device(108, 0)[0], [44, 64])
+        self.assertEqual(render_layout.paginate_device(109, 0)[0], [44, 64, 1])
 
     def test_every_line_of_limit_text_takes_a_little_room_from_the_first_page(
         self,
     ):
-        self.assertEqual(rr.paginate_device(44, 0)[0], [44])
-        self.assertEqual(rr.paginate_device(44, 4)[0], [39, 5])
-        self.assertEqual(rr.paginate_device(44, 8)[0], [34, 10])
+        self.assertEqual(render_layout.paginate_device(44, 0)[0], [44])
+        self.assertEqual(render_layout.paginate_device(44, 4)[0], [39, 5])
+        self.assertEqual(render_layout.paginate_device(44, 8)[0], [34, 10])
 
     def test_without_the_picture_box_the_table_starts_higher(self):
-        self.assertEqual(rr.paginate_device(60, 0, box=False)[0], [57, 3])
-        self.assertEqual(rr.paginate_device(60, 0, box=True)[0], [44, 16])
+        self.assertEqual(
+            render_layout.paginate_device(60, 0, box=False)[0], [57, 3]
+        )
+        self.assertEqual(
+            render_layout.paginate_device(60, 0, box=True)[0], [44, 16]
+        )
 
     def test_the_sign_off_block_needs_room_after_the_last_row_only_on_the_last_device(
         self,
     ):
-        self.assertEqual(rr.paginate_device(10, 0, last=True)[1], False)
-        self.assertEqual(rr.paginate_device(44, 0, last=True)[1], True)
-        self.assertEqual(rr.paginate_device(44, 0, last=False)[1], False)
-        self.assertEqual(rr.paginate_device(31, 0, last=True)[1], False)
-        self.assertEqual(rr.paginate_device(37, 0, last=True)[1], False)
-        self.assertEqual(rr.paginate_device(38, 0, last=True)[1], True)
-        self.assertEqual(rr.paginate_device(30, 8, last=True)[1], False)
-        self.assertEqual(rr.paginate_device(31, 8, last=True)[1], True)
+        self.assertEqual(
+            render_layout.paginate_device(10, 0, last=True)[1], False
+        )
+        self.assertEqual(
+            render_layout.paginate_device(44, 0, last=True)[1], True
+        )
+        self.assertEqual(
+            render_layout.paginate_device(44, 0, last=False)[1], False
+        )
+        self.assertEqual(
+            render_layout.paginate_device(31, 0, last=True)[1], False
+        )
+        self.assertEqual(
+            render_layout.paginate_device(37, 0, last=True)[1], False
+        )
+        self.assertEqual(
+            render_layout.paginate_device(38, 0, last=True)[1], True
+        )
+        self.assertEqual(
+            render_layout.paginate_device(30, 8, last=True)[1], False
+        )
+        self.assertEqual(
+            render_layout.paginate_device(31, 8, last=True)[1], True
+        )
 
     def test_rows_of_different_heights_are_paged_by_their_own_height(self):
         self.assertEqual(
-            rr.paginate_device(3, 0, heights=[10, 10, 10])[0], [1, 2]
+            render_layout.paginate_device(3, 0, heights=[10, 10, 10])[0], [1, 2]
         )
-        self.assertEqual(rr.paginate_device(3, 0, heights=[10])[0], [3])
-        self.assertEqual(rr.paginate_device(3, 0, heights=[0.4756] * 3)[0], [3])
+        self.assertEqual(
+            render_layout.paginate_device(3, 0, heights=[10])[0], [3]
+        )
+        self.assertEqual(
+            render_layout.paginate_device(3, 0, heights=[0.4756] * 3)[0], [3]
+        )
 
     def test_a_row_taller_than_a_page_is_still_placed_so_paging_ends(self):
-        counts, _ = rr.paginate_device(3, 0, heights=[10, 40, 10])
+        counts, _ = render_layout.paginate_device(3, 0, heights=[10, 40, 10])
         self.assertEqual(sum(counts), 3)
 
     def test_the_page_count_includes_the_page_the_sign_off_block_is_pushed_to(

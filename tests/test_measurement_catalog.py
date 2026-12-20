@@ -5,7 +5,7 @@ import re
 import unittest
 from pathlib import Path
 
-from spm_report import decode, web
+from spm_report import decode, web_dbchoice, web_form, web_state
 from spm_report import measurement_catalog as catalog
 from spm_report.config import load_settings
 from spm_report.model import Machine, Reading
@@ -333,12 +333,12 @@ class CatalogTest(unittest.TestCase):
                     [{"assignment": 9, "tech_name": "现场新技术"}], []
                 )
 
-        _, html = web._db_section(Unknown(), "HD", {}, "admin")
+        _, html = web_dbchoice.db_section(Unknown(), "HD", {}, "admin")
         self.assertNotIn("（0 项）", html)
         self.assertIn("无记录", html)
 
     def test_window_uses_fang_category_names_and_plain_value_names(self):
-        _, html = web._db_section(CsvSource(), "BONM", {}, "admin")
+        _, html = web_dbchoice.db_section(CsvSource(), "BONM", {}, "admin")
         heads = re.findall(r"<div class=cap><b>([^<]+)</b>", html)
         self.assertEqual(
             heads, ["冲击脉冲", "振动速度", "振动加速度", "高清包络"]
@@ -385,13 +385,13 @@ class CatalogTest(unittest.TestCase):
 
 class DatabaseChoicesTest(unittest.TestCase):
     def setUp(self):
-        self.old = dict(web.STATE)
+        self.old = dict(web_state.STATE)
         self.addCleanup(self.restore)
-        web.STATE["settings"] = load_settings()
+        web_state.STATE["settings"] = load_settings()
 
     def restore(self):
-        web.STATE.clear()
-        web.STATE.update(self.old)
+        web_state.STATE.clear()
+        web_state.STATE.update(self.old)
 
     class Source:
         def list_databases(self):
@@ -424,8 +424,8 @@ class DatabaseChoicesTest(unittest.TestCase):
 
     def test_database_switch_changes_choices_not_just_header(self):
         src = self.Source()
-        _, hd = web._db_section(src, "HD", {}, "admin")
-        _, lr = web._db_section(src, "LR", {}, "admin")
+        _, hd = web_dbchoice.db_section(src, "HD", {}, "admin")
+        _, lr = web_dbchoice.db_section(src, "LR", {}, "admin")
         self.assertIn("value='HDm' checked", hd)
         self.assertIn("value='HDm' disabled", lr)
         for label in ("LR", "HR", "dBm", "dBc"):
@@ -433,14 +433,14 @@ class DatabaseChoicesTest(unittest.TestCase):
             self.assertIn(f"value='{label}' disabled", hd)
         self.assertIn("不支持", lr)
         self.assertNotIn("value='HDm' checked", lr)
-        _, empty = web._db_section(src, "EMPTY", {}, "admin")
+        _, empty = web_dbchoice.db_section(src, "EMPTY", {}, "admin")
         self.assertNotIn("name=item", empty)
         self.assertIn("未配置测量技术", empty)
 
     def test_manually_submitted_unverified_or_stale_field_is_rejected(self):
-        web.STATE["source"] = self.Source()
+        web_state.STATE["source"] = self.Source()
         for db, label in [("LR", "LR"), ("LR", "HDm"), ("EMPTY", "HDrp")]:
-            result, why = web.selection(
+            result, why = web_form.selection(
                 {
                     "db": [db],
                     "machine": ["M"],
@@ -461,7 +461,7 @@ class DatabaseChoicesTest(unittest.TestCase):
             def techniques(self, db):
                 return {}
 
-        self.assertEqual(web.measurement_catalog(Empty(), "x"), [])
+        self.assertEqual(web_dbchoice.measurement_catalog(Empty(), "x"), [])
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, web
+from spm_report import auth, web, web_form, web_state
 
 
 class DbSelectTest(unittest.TestCase):
@@ -17,7 +17,7 @@ class DbSelectTest(unittest.TestCase):
         auth.set_password("admin", "pw-123456", role="admin")
         web.Handler.open_after = False
         self.httpd = web.serve("mock", port=0, open_browser=False)
-        web.STATE["settings"].output_dir = d
+        web_state.STATE["settings"].output_dir = d
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.shutdown)
@@ -45,7 +45,7 @@ class DbSelectTest(unittest.TestCase):
         )
 
     def test_refresh_keeps_chosen_db(self):
-        web.STATE.pop("last_db", None)
+        web_state.STATE.pop("last_db", None)
         self.req("POST", "/devices", {"db": "BONM"}, self.ck)
         home = self.req("GET", "/", None, self.ck)[2]
         self.assertIn("<option value='BONM' selected>", home)
@@ -127,16 +127,16 @@ class SelectionDbGuardTest(unittest.TestCase):
         from spm_report.config import Settings
         from spm_report.sources.mock import MockSource
 
-        web.STATE["source"] = MockSource()
-        web.STATE["settings"] = Settings()
+        web_state.STATE["source"] = MockSource()
+        web_state.STATE["settings"] = Settings()
 
     def _chosen(self):
-        src = web.STATE["source"]
+        src = web_state.STATE["source"]
         dbs = src.list_databases()
         return [m.no for m in src.list_machines(dbs[0])]
 
     def _problem(self, db, machines):
-        sel, prob = web.selection(
+        sel, prob = web_form.selection(
             {
                 "db": [db],
                 "machine": machines,
@@ -162,7 +162,7 @@ class SelectionDbGuardTest(unittest.TestCase):
         )
 
     def test_valid_db_is_respected(self):
-        src = web.STATE["source"]
+        src = web_state.STATE["source"]
         cntv = src.list_databases()[0]
         chosen = [m.no for m in src.list_machines(cntv)]
         f = {
@@ -171,17 +171,17 @@ class SelectionDbGuardTest(unittest.TestCase):
             "item": ["HDm"],
             "period": ["latest"],
         }
-        sel, prob = web.selection(f)
+        sel, prob = web_form.selection(f)
         self.assertIsNotNone(sel, prob)
-        self.assertEqual(len(sel[0]), len(chosen))
+        self.assertEqual(len(sel.devices), len(chosen))
 
 
 class GenerateGuardHttpTest(DbSelectTest):
     def _docx(self):
-        return list(web.STATE["settings"].output_dir.glob("*.docx"))
+        return list(web_state.STATE["settings"].output_dir.glob("*.docx"))
 
     def _machines(self):
-        src = web.STATE["source"]
+        src = web_state.STATE["source"]
         return [m.no for m in src.list_machines("CNTV")]
 
     def test_generate_writes_no_file_when_stale(self):
@@ -243,7 +243,7 @@ class GenerateGuardHttpTest(DbSelectTest):
         self.assertIn("已生成 2 台", body)
 
     def test_option_value_keeps_exact_db_name(self):
-        src = web.STATE["source"]
+        src = web_state.STATE["source"]
         real = src.list_databases
         src.list_databases = lambda: ["SPM  2"]
         self.addCleanup(setattr, src, "list_databases", real)
@@ -279,15 +279,15 @@ class DemoLabelAndDateTest(DbSelectTest):
         self.assertIn("id=demobar", self.req("GET", "/", cookie=self.ck)[2])
 
     def test_real_source_has_no_banner(self):
-        web.STATE["source"].is_mock = False
-        self.addCleanup(delattr, web.STATE["source"], "is_mock")
+        web_state.STATE["source"].is_mock = False
+        self.addCleanup(delattr, web_state.STATE["source"], "is_mock")
         self.assertNotIn("id=demobar", self.req("GET", "/", cookie=self.ck)[2])
 
     def test_demo_report_is_marked(self):
         from docx import Document
 
         self._gen(period="latest")
-        f = list(web.STATE["settings"].output_dir.glob("*.docx"))[0]
+        f = list(web_state.STATE["settings"].output_dir.glob("*.docx"))[0]
         self.assertIn(
             "【演示数据】",
             "\n".join(p.text for p in Document(str(f)).paragraphs),
@@ -297,7 +297,9 @@ class DemoLabelAndDateTest(DbSelectTest):
         for kw in ({"date_from": "abc"}, {"date_to": "2026-13-45"}):
             self.assertNotIn("已生成", self._gen(**kw))
             self.assertIn("日期", self._gen(**kw))
-        self.assertFalse(list(web.STATE["settings"].output_dir.glob("*.docx")))
+        self.assertFalse(
+            list(web_state.STATE["settings"].output_dir.glob("*.docx"))
+        )
 
     def test_demo_banner_links_to_connection_page(self):
         self.assertIn("<a href=/db", self.req("GET", "/", cookie=self.ck)[2])
@@ -357,7 +359,7 @@ class AccountNameTest(DbSelectTest):
 
 class PostRefresh(unittest.TestCase):
     def test_post_pages_reset_address(self):
-        from spm_report.web import _back_to_get
+        from spm_report.web_handler import _back_to_get
 
         b = b"<html><body>x</body></html>"
         for path, home in (
@@ -401,23 +403,25 @@ class ResultVisible(unittest.TestCase):
 
 class OpenFileNoBlock(unittest.TestCase):
     def test_windows_open_does_not_wait_for_app_picker(self):
+        import os
+        import sys
         import time
         from unittest import mock
 
-        import spm_report.web as w
+        from spm_report import web_report
 
         gate = threading.Event()
         with (
-            mock.patch.object(w.sys, "platform", "win32"),
+            mock.patch.object(sys, "platform", "win32"),
             mock.patch.object(
-                w.os,
+                os,
                 "startfile",
                 side_effect=lambda p: gate.wait(5),
                 create=True,
             ),
         ):
             t0 = time.time()
-            w.open_file("x.docx")
+            web_report.open_file("x.docx")
             self.assertLess(time.time() - t0, 1)
         gate.set()
 

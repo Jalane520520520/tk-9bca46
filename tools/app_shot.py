@@ -47,7 +47,7 @@ class _App:
 def app(source="csv", limit=60):
     t0 = time.time()
     faulthandler.dump_traceback_later(limit, exit=True)
-    from spm_report import auth, quick, ui_settings, web
+    from spm_report import auth, quick, ui_settings, web, web_state
 
     d = Path(tempfile.mkdtemp())
     auth.USERS_PATH = d / "users.json"
@@ -59,7 +59,7 @@ def app(source="csv", limit=60):
     auth.set_password("admin", "pw-123456", role="admin")
     web.Handler.open_after = web.Handler.print_after = False
     httpd = web.serve(source, port=0, open_browser=False)
-    web.STATE["settings"].output_dir = d
+    web_state.STATE["settings"].output_dir = d
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     from playwright.sync_api import sync_playwright
 

@@ -203,7 +203,7 @@ def setup():
 def copy_source(work):
     ci = DEAL / "ci"
     skip = shutil.ignore_patterns("__pycache__", "*.pyc", "dist", "build")
-    for top in ("app", "checks", "lic", "installer"):
+    for top in ("app", "checks", "installer"):
         shutil.copytree(ci / top, work / top, ignore=skip)
     shutil.copy2(ci / "patch_key.py", work)
     for d in ("vendor", "out"):

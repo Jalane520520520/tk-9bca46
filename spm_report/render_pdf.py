@@ -42,7 +42,7 @@ def title_fitted(line, font, size):
     """The layout counts a Latin letter as half a Chinese one, which is true of
     宋体 only; with another font a title line can be wider, so shrink it."""
     wide = pdfmetrics.stringWidth(line, font, size)
-    room = rr.TITLE_FIT_W * CM
+    room = rl.TITLE_FIT_W * CM
     return size if wide <= room else size * room / wide
 
 
@@ -100,12 +100,12 @@ def build_pdf(  # noqa: PLR0913
             rows = rr.table_rows(
                 readings, items, decimals, shows_every_reading, th
             )
-            hs = rr.row_heights(rows)
-            counts, alone = rr.paginate_device(
+            hs = rl.row_heights(rows)
+            counts, alone = rl.paginate_device(
                 len(rows), len(limits), di == len(devices) - 1, heights=hs
             )
             dense = rl.is_dense(len(rows))
-            pitch, _, next_y, _ = rr._GEOM[dense]
+            pitch, _, next_y, _ = rl.GEOM[dense]
             shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
             k = 0
             for pi, count in enumerate(counts):
@@ -145,12 +145,12 @@ def build_pdf(  # noqa: PLR0913
                                 io.BytesIO(picture_for_report(picture).data)
                             )
                             iw, ih = image.getSize()
-                            w = min(rr.BOX_W, rr.BOX_H * iw / ih)
+                            w = min(rl.BOX_W, rl.BOX_H * iw / ih)
                             h = w * ih / iw
                             c.drawImage(
                                 image,
                                 (1.8 + (17.4 - w) / 2) * CM,
-                                (29.7 - rl.BOX_TOP - (rr.BOX_H + h) / 2) * CM,
+                                (29.7 - rl.BOX_TOP - (rl.BOX_H + h) / 2) * CM,
                                 width=w * CM,
                                 height=h * CM,
                                 mask="auto",
@@ -179,7 +179,7 @@ def build_pdf(  # noqa: PLR0913
                     for j, col in enumerate(rr.COLS):
                         text(
                             one.head_top,
-                            1.8 + 0.19 + sum(rr.WIDTHS[:j]),
+                            1.8 + 0.19 + sum(rl.WIDTHS[:j]),
                             col,
                             10,
                         )
@@ -197,7 +197,7 @@ def build_pdf(  # noqa: PLR0913
                             value, j, rl.RowSlot(mid, dense, wrap=bool(rows))
                         )
                         for top, line in placed:
-                            left = 1.8 + 0.19 + sum(rr.WIDTHS[:j])
+                            left = 1.8 + 0.19 + sum(rl.WIDTHS[:j])
                             if rr.WARN in line:
                                 normal = line.replace(rr.WARN, "").rstrip()
                                 text(top, left, normal, size)

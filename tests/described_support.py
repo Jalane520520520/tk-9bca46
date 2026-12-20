@@ -10,7 +10,7 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from spm_report import auth, quick, ui_settings, web
+from spm_report import auth, config, quick, ui_settings, web, web_state
 from spm_report.config import ReportConfig, Settings
 from tests.fakes import Src
 
@@ -36,18 +36,20 @@ class Live(unittest.TestCase):
         self.addCleanup(env.stop)
         os.environ.pop("LOCALAPPDATA", None)
         self.src = Src()
-        old = dict(web.STATE)
-        web.STATE["source"] = self.src
-        web.STATE["settings"] = Settings(output_dir=self.tmp / "out")
-        web.STATE.pop("made", None)
-        self.addCleanup(lambda: (web.STATE.clear(), web.STATE.update(old)))
-        web.SESSIONS.clear()
-        web.SUDO.clear()
+        old = dict(web_state.STATE)
+        web_state.STATE["source"] = self.src
+        web_state.STATE["settings"] = Settings(output_dir=self.tmp / "out")
+        web_state.STATE.pop("made", None)
+        self.addCleanup(
+            lambda: (web_state.STATE.clear(), web_state.STATE.update(old))
+        )
+        web_state.SESSIONS.clear()
+        web_state.SUDO.clear()
         for p in (
             mock.patch.object(auth, "USERS_PATH", self.tmp / "users.json"),
             mock.patch.object(ui_settings, "PATH", self.tmp / "ui.json"),
             mock.patch.object(
-                web,
+                config,
                 "load_report",
                 lambda: ReportConfig(picture_dir=self.tmp / "pics"),
             ),

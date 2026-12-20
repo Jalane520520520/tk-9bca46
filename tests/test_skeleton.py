@@ -208,14 +208,14 @@ class WebFlowTest(unittest.TestCase):
 
         from docx import Document
 
-        from spm_report import auth, web
+        from spm_report import auth, web, web_state
 
         with tempfile.TemporaryDirectory() as d:
             auth.USERS_PATH = Path(d) / "users.json"
             auth.set_password("admin", "pw-123", role="admin")
             web.Handler.open_after = False
             httpd = web.serve("csv", port=0, open_browser=False)
-            web.STATE["settings"].output_dir = Path(d)
+            web_state.STATE["settings"].output_dir = Path(d)
             port = httpd.server_address[1]
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
             try:
@@ -304,7 +304,7 @@ class ThreeTechniquesTest(unittest.TestCase):
 
         from spm_report.render_report import ITEMS, table_rows
         from spm_report.sources.csvdump import CsvSource
-        from spm_report.web import in_period
+        from spm_report.web_form import in_period
 
         s = CsvSource()
         m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
@@ -336,7 +336,7 @@ class ThreeTechniquesTest(unittest.TestCase):
 
         from spm_report.render_report import table_rows
         from spm_report.sources.csvdump import CsvSource
-        from spm_report.web import in_period
+        from spm_report.web_form import in_period
 
         s = CsvSource()
         m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]

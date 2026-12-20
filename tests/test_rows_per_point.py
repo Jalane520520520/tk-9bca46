@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pypdf
 from docx import Document
 
-from spm_report import decode, quick, web
+from spm_report import decode, quick, web_dbchoice, web_form, web_state
 from spm_report.config import load_report
 from spm_report.render_pdf import build_pdf
 from spm_report.render_report import (
@@ -32,6 +32,7 @@ from tests.rows_per_point_support import (
     preview_rows,
     source,
 )
+from tests.web_support import preview_data
 
 OLD_T, NEW_T = "2024-07-17 10:23", "2024-07-23 09:53"
 
@@ -54,12 +55,18 @@ SPEED_ROWS = [
 class RowsPerPointTest(unittest.TestCase):
     def report(self, f, src=None):
         src = src or source()
-        with patch.dict(web.STATE, {"source": src}):
-            picked, problem = web.selection(f)
+        with patch.dict(web_state.STATE, {"source": src}):
+            picked, problem = web_form.selection(f)
             self.assertEqual(problem, "")
-            page = web.preview_data(f)
-            estimate = web.estimate_text(f)["total"]
-        devices, items, decimals, every, th = picked
+            page = preview_data(f)
+            estimate = web_form.estimate_text(f)["total"]
+        devices, items, decimals, every, th = (
+            picked.devices,
+            picked.items,
+            picked.decimals,
+            picked.shows_every_reading,
+            picked.thresholds,
+        )
         with tempfile.TemporaryDirectory() as tmp:
             kw = dict(
                 items=items,
@@ -336,7 +343,7 @@ class RowsPerPointTest(unittest.TestCase):
         add_old(src, 11, [(SPEED, MAY)])
         tj = src.list_machines("SITEDB")[-1]
         self.assertEqual(tj.no, "TJ")
-        self.assertTrue(web.has_data(src, "SITEDB", tj))
+        self.assertTrue(web_dbchoice.has_data(src, "SITEDB", tj))
         self.assertEqual(
             self.seen(
                 self.report(dict(form(["速度 RMS"]), machine=["TJ"]), src)
@@ -404,7 +411,7 @@ class RowsPerPointTest(unittest.TestCase):
         )
         self.assertEqual(self.states(src), {"HDm": "可选", "HDc": "可选"})
         self.assertTrue(
-            web.has_data(src, "SITEDB", src.list_machines("SITEDB")[0])
+            web_dbchoice.has_data(src, "SITEDB", src.list_machines("SITEDB")[0])
         )
 
     def test_item_first_recorded_after_the_search_can_be_ticked_within_ten_minutes(
@@ -458,9 +465,9 @@ class RowsPerPointTest(unittest.TestCase):
             }
         )
         request = quick.card_request(card, today=datetime.date(2024, 7, 25))
-        with patch.dict(web.STATE, {"source": source()}):
-            from_card, _ = web.selection({"th_all": ['{"": {}}']}, request)
-            from_page, _ = web.selection(
+        with patch.dict(web_state.STATE, {"source": source()}):
+            from_card, _ = web_form.selection({"th_all": ['{"": {}}']}, request)
+            from_page, _ = web_form.selection(
                 dict(form(day_from="2024/07/20", day_to="2024/07/25"))
             )
         self.assertEqual(from_card.devices, from_page.devices)

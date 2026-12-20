@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 from spm_report.decode import (
     ENVELOPE,
@@ -175,6 +176,14 @@ def user_unit(point_data, name):
         return ""
     unit = raw.decode("utf-16le", "replace").strip()
     return unit if unit.isprintable() and "\ufffd" not in unit else ""
+
+
+def technique_names(pairs):
+    """{assignment: the name most Measuring points give it}, from (assignment, name) pairs."""
+    seen = {}
+    for assignment, name in pairs:
+        seen.setdefault(int(assignment), Counter())[str(name).strip()] += 1
+    return {a: c.most_common(1)[0][0] for a, c in sorted(seen.items())}
 
 
 def build_catalog(techniques, records):

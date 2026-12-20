@@ -5,10 +5,11 @@ from __future__ import annotations
 import html
 import urllib.parse
 
-from spm_report import auth, web
+from spm_report import auth, config, web_state
 from spm_report.render_word import (
     find_picture,
 )
+from spm_report.roles import ADMIN
 from spm_report.web_form import (
     ACCEPT,
 )
@@ -19,7 +20,7 @@ from spm_report.web_login import (
 BAD_NAME = "账号名不超过 30 个字符，且不能换行"
 
 
-def _bad_name(name: str) -> bool:
+def bad_name(name: str) -> bool:
     return len(name) > 30 or any(ord(c) < 32 for c in name)
 
 
@@ -37,10 +38,10 @@ def _notes(msg, error):
 
 
 def pictures_page(user, msg: str = "", error: str = "") -> bytes:
-    src = web.STATE["source"]
+    src = web_state.STATE["source"]
     dbs = src.list_databases()
     db = dbs[0] if dbs else ""
-    folder = web.load_report().picture_dir
+    folder = config.load_report().picture_dir
     rows = ""
     for m in src.list_machines(db) if db else []:
         has = "已有图片 ✓" if find_picture(folder, m.no, db) else "还没有图片"
@@ -76,7 +77,7 @@ def admin_page(  # noqa: PLR0913
     rows = ""
     for n, u in users.items():
         me = n == user[0]
-        role = ("管理员" if u.get("role") == "admin" else "操作员") + (
+        role = ("管理员" if u.get("role") == ADMIN else "操作员") + (
             " · 我" if me else ""
         )
         left = auth.trial_left(u)
@@ -118,7 +119,7 @@ def admin_page(  # noqa: PLR0913
             f"<input type=text name=name placeholder=账号 value='{esc(values.get('name', ''))}'{'' if pending else ' autofocus'}>"
             f"<input type=password name=password placeholder='密码（至少 6 位）' autocomplete=new-password>"
             f"<select name=trial title=账号类型><option value=''>正式</option>"
-            f"{''.join(f'<option value={d}>试用 {d} 天</option>' for d in web.TRIAL_CHOICES)}</select>"
+            f"{''.join(f'<option value={d}>试用 {d} 天</option>' for d in web_state.TRIAL_CHOICES)}</select>"
             f"<a class=b href=/admin>取消</a><button class=go>添加</button></form></div>"
         )
     else:
@@ -158,7 +159,7 @@ def admin_page(  # noqa: PLR0913
 DB_TESTED = {}
 
 
-def _db_values(f, keep_password: str = "") -> dict:
+def db_values(f, keep_password: str = "") -> dict:
     def one(k):
         return f.get(k, [""])[0].strip()
 
@@ -182,7 +183,7 @@ def db_page(  # noqa: PLR0913
     found=None,
     tested: bool = False,
 ) -> bytes:
-    s = web.STATE["settings"]
+    s = web_state.STATE["settings"]
     v = values or {
         "模式": s.mode
         or ("本机" if not s.server or s.server.startswith(".") else "远端"),

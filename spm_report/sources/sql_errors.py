@@ -4,22 +4,37 @@ out of sql.py unchanged; sql.py re-exports every name)."""
 from __future__ import annotations
 
 import re
+from typing import NamedTuple
+
+
+class NotSpm(NamedTuple):
+    """What the driver's own error says about a Database that is not Condmaster's."""
+
+    no_table: bool
+    no_access: bool
 
 
 class DbError(RuntimeError):
     no_table = False
     no_access = False
 
+    @classmethod
+    def from_driver(cls, e: Exception, text: str) -> "DbError":
+        """An error that says `text`, marked with what the driver's error `e` tells about the Database."""
+        err = cls(text)
+        err.no_table, err.no_access = not_spm(e)
+        return err
 
-def _port_hint(server: str) -> str:
+
+def port_hint(server: str) -> str:
     port = server.rsplit(",", 1)[1].strip() if "," in server else "1433"
     tail = "" if port == "1433" else "（默认 1433）"
     return f"请检查服务器地址、端口 {port}{tail} 和防火墙设置"
 
 
-def _not_spm(e: Exception) -> tuple:
+def not_spm(e: Exception) -> NotSpm:
     text = str(e)
-    return (
+    return NotSpm(
         "invalid object name" in text.lower() or "对象名" in text,
         "cannot open database" in text.lower() or "4060" in text,
     )
@@ -79,7 +94,7 @@ def friendly_error(  # noqa: PLR0913
         or "强迫关闭" in text
     ):
         if remote:
-            return f"无法连接到主机 {server}：{_port_hint(server)}"
+            return f"无法连接到主机 {server}：{port_hint(server)}"
         return f"无法连接到本机数据库 {server}，请启动 SQL Server 服务"
     code = re.findall(r"\((\d{3,5})\)", text)
     return "连接失败，请检查服务器地址、账号和密码" + (

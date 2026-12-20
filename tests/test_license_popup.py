@@ -6,8 +6,13 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import importlib.util
+
 from spm_report import license as lic
 
+# notify() reaches the popup whenever tkinter imports; a window may still fail to open
+# (no display), which only the build test below needs.
+TK_IMPORTS = importlib.util.find_spec("tkinter") is not None
 try:
     import tkinter as tk
 
@@ -47,7 +52,7 @@ class PopupErrorTest(unittest.TestCase):
         ):
             lic.notify(lic.M_NO + "5F9A-C2CC-79CD-6131", folder=Path(d))
             t = (Path(d) / "弹窗错误.txt").read_text("utf-8")
-            self.assertIn("boom" if HAS_TK else "tkinter", t)
+            self.assertIn("boom" if TK_IMPORTS else "tkinter", t)
             self.assertIn("5F9A-C2CC-79CD-6131", t)
 
     def test_no_gui_env_skips(self):

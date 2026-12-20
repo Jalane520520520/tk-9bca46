@@ -10,6 +10,7 @@ Prints the build log tail and out/build_result.json from 无影; exit 0 only if 
 
 import argparse
 import base64
+import hashlib
 import json
 import sys
 import time
@@ -32,10 +33,8 @@ SRC = AIS / ".tmp" / "spm_src.zip"
 
 
 def pack():
-    import gitee_ship
-
     with zipfile.ZipFile(SRC, "w", zipfile.ZIP_DEFLATED) as z:  # noqa: PLR1702
-        for top in ("app", "checks", "lic", "installer"):
+        for top in ("app", "checks", "installer"):
             for f in (DEAL / "ci" / top).rglob("*"):
                 if (
                     f.is_file()
@@ -51,7 +50,7 @@ def pack():
             "spm_publish.ps1",
         ):
             z.write(DEAL / "tools" / "windows" / name, "win_test/" + name)
-    return SRC.stat().st_size, gitee_ship.sha256(SRC)[:16]
+    return SRC.stat().st_size, hashlib.sha256(SRC.read_bytes()).hexdigest()[:16]
 
 
 def ps(cmd, timeout=900):

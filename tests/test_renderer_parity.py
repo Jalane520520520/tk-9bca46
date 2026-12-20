@@ -1,7 +1,7 @@
 """Word, PDF and the preview agree (ticket 53, standards row 9.1).
 
 Each case goes through what the Operator uses: the preview
-(`web.preview_data`) and the Generate button (`web.make_report`), then reads
+(`preview_data`) and the Generate button (`make_report`), then reads
 the PDF with pypdfium2, which is pinned in uv.lock, so this file runs in the
 suite. PR 10 (ticket 17) and PR 11 (ticket 18) wrote the first versions of
 these checks with pymupdf (test_long_text_layout.py, test_photo_orientation.py); they
@@ -24,12 +24,13 @@ from unittest import mock
 import pypdfium2 as pdfium
 from PIL import ImageOps
 
-from spm_report import ui_settings, web
+from spm_report import config, ui_settings, web_state
 from spm_report.config import Settings, load_report
 from spm_report.render_report import ITEMS, WARN
 from spm_report.render_word import picture_folder
 from tests import real_export
 from tests.real_export import DATABASE, MACHINE
+from tests.web_support import make_report, preview_data
 
 CM = 72 / 2.54
 LEFT, RIGHT, TOP = 1.7 * CM, 19.3 * CM, 0.8 * CM
@@ -104,10 +105,10 @@ class Parity(unittest.TestCase):
         cfg = dataclasses.replace(load_report(), picture_dir=self.pictures)
         patches = [
             mock.patch.object(ui_settings, "PATH", self.dir / "ui.json"),
-            mock.patch.object(web, "load_report", lambda *a: cfg),
-            mock.patch.object(web, "_is_trial", lambda user: False),
+            mock.patch.object(config, "load_report", lambda *a: cfg),
+            mock.patch.object(web_state, "is_trial", lambda user: False),
             mock.patch.dict(
-                web.STATE,
+                web_state.STATE,
                 {
                     "settings": Settings(
                         databases=[DATABASE], output_dir=self.dir
@@ -123,9 +124,9 @@ class Parity(unittest.TestCase):
     def report(self, src, f, fmt="pdf"):
         """Preview and the generated file for the same form."""
         self.n += 1
-        with mock.patch.dict(web.STATE, {"source": src}):
-            preview = web.preview_data(f)
-            got, problem = web.make_report(
+        with mock.patch.dict(web_state.STATE, {"source": src}):
+            preview = preview_data(f)
+            got, problem = make_report(
                 self.USER,
                 dict(
                     f, fmt=[fmt], outdir=[str(self.dir)], fname=[f"r{self.n}"]

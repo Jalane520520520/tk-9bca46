@@ -25,43 +25,22 @@ from docx.shared import Cm, Pt, RGBColor
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
 from spm_report.render_layout import (
-    _CLOSE,  # noqa: F401, V104
-    _GEOM,  # noqa: F401, V104
-    _LIMIT_LINE,  # noqa: F401, V104
-    _NOBOX_FIRST,  # noqa: F401, V104
-    _OPEN,  # noqa: F401, V104
-    _PAGE_BOTTOM,  # noqa: F401, V104
-    _SAFETY,  # noqa: F401, V104
-    _TEXT_LINE,
-    _TOKENS,  # noqa: F401, V104
     BOTTOM_MARGIN,
     BOX_H,
     BOX_W,
-    CELL_PAD,  # noqa: F401, V104
-    INFO_MIN_PT,  # noqa: F401, V104
-    INFO_PT,  # noqa: F401, V104
-    PAGE_TEXT_W,  # noqa: F401, V104
-    PAGE_WARN,  # noqa: F401, V104
     PICTURE_MISSING,
     ROW_SIZE,
-    ROW_TW,  # noqa: F401, V104
-    TITLE_FIT_W,  # noqa: F401, V104
-    TITLE_MIN_PT,  # noqa: F401, V104
-    TITLE_PT,  # noqa: F401, V104
+    TEXT_LINE,
     TOP_MARGIN,
     WIDTHS,
-    _line_tw,  # noqa: F401, V104
     info_lines,
     info_text,
     is_dense,
     paginate_device,
     picture_unreadable,
     row_heights,
-    row_lines,  # noqa: F401, V104
     row_twips,
-    title_lines,  # noqa: F401, V104
     title_size,
-    wrap_text,  # noqa: F401, V104
 )
 from spm_report.render_word import (
     LIGHT,
@@ -271,7 +250,7 @@ def _device_page(  # noqa: PLR0913
     cell.width = Cm(17.4)
     p = setcell(cell, "")
     pic = find_picture(cfg.picture_dir, machine.no, machine.db)
-    height = _TEXT_LINE
+    height = TEXT_LINE
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     if pic:
         try:

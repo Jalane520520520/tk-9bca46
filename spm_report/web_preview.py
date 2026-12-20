@@ -7,20 +7,22 @@ import urllib.parse
 
 from docx.image.exceptions import UnrecognizedImageError
 
+from spm_report import config, ui_settings, web_state
 from spm_report import render_layout as rl
-from spm_report import ui_settings, web
-from spm_report.render_report import (
-    _GEOM,
+from spm_report.render_layout import (
     BOX_H,
     BOX_W,
+    GEOM,
+    WIDTHS,
+    paginate_device,
+    row_heights,
+)
+from spm_report.render_report import (
     COLS,
     END_LINES,
     TRIAL_MARK,
     WARN,
-    WIDTHS,
     limit_lines,
-    paginate_device,
-    row_heights,
     table_rows,
     th_of,
 )
@@ -100,7 +102,7 @@ def _page_head(n, stamp, trial):
     )
 
 
-def preview_data(f, now=None, trial: bool = False):
+def preview_data(f, now, trial: bool = False):
     request = read_request(f)
     label = period_label(request)
     sel, problem = selection(f, request)
@@ -113,13 +115,13 @@ def preview_data(f, now=None, trial: bool = False):
             "per": {},
             "label": label,
         }
-    cfg = web.load_report()
+    cfg = config.load_report()
     title = (
         ui_settings.clean_title(f.get("title", [""])[0])
         if "title" in f
         else ui_settings.load()["title"]
     )
-    stamp = (now or web.datetime.datetime.now()).strftime("%Y-%m-%d %H:%M")
+    stamp = now.strftime("%Y-%m-%d %H:%M")
     sheets, per = [], {}
     for i, (m, readings) in enumerate(sel.devices):  # noqa: PLR1702
         th = th_of(sel.thresholds, m.no)
@@ -137,7 +139,7 @@ def preview_data(f, now=None, trial: bool = False):
         )
         per[m.no] = len(counts) + (1 if alone else 0)
         dense = rl.is_dense(len(rows))
-        pitch, _, y_next, _ = _GEOM[dense]
+        pitch, _, y_next, _ = GEOM[dense]
         shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
         k = 0
         for pi, c in enumerate(counts):
@@ -197,15 +199,15 @@ def preview_data(f, now=None, trial: bool = False):
             sheets.append([_end_lines(END_TOP)])
     total = len(sheets)
     out = []
-    for n, parts in enumerate(sheets[: web.PREVIEW_MAX_PAGES], 1):
+    for n, parts in enumerate(sheets[: web_state.PREVIEW_MAX_PAGES], 1):
         head = _page_head(n, stamp, trial)
         out.append(f"<div class=sheet data-n={n}>{head}{''.join(parts)}</div>")
-    if total > web.PREVIEW_MAX_PAGES:
+    if total > web_state.PREVIEW_MAX_PAGES:
         out.append(
-            f"<div class=hint style='margin:20px 0'>预览仅显示前 {web.PREVIEW_MAX_PAGES} 页，其余 {total - web.PREVIEW_MAX_PAGES} 页未显示</div>"
+            f"<div class=hint style='margin:20px 0'>预览仅显示前 {web_state.PREVIEW_MAX_PAGES} 页，其余 {total - web_state.PREVIEW_MAX_PAGES} 页未显示</div>"
         )
-    warn = total > web.PAGE_WARN
-    text = f"超过 {web.PAGE_WARN} 页，打印前请确认" if warn else ""
+    warn = total > rl.PAGE_WARN
+    text = f"超过 {rl.PAGE_WARN} 页，打印前请确认" if warn else ""
     return {
         "html": "".join(out),
         "total": total,

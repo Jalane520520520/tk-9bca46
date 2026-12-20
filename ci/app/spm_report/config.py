@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from spm_report.atomic import write_atomic
+from spm_report.host import is_windows
 
 ROOT = (
     Path(sys.executable).resolve().parent
@@ -39,7 +40,7 @@ def _lines(text: str) -> List[str]:
 
 
 def documents_dir() -> Path:
-    if sys.platform == "win32":
+    if is_windows():
         try:
             import os
             import winreg

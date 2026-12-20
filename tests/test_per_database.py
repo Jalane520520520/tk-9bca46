@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from docx import Document
 
-from spm_report import ui_settings, web
+from spm_report import ui_settings, web_form, web_state
 from spm_report.config import ReportConfig
 from spm_report.model import Machine
 from spm_report.render_word import find_picture, save_picture
@@ -57,11 +57,15 @@ class LimitsPerDatabaseTest(unittest.TestCase):
         )
 
     def limits(self, db, no="M1"):
-        return web.form_thresholds({"db": [db]}).per.get(no, {}).get("速度 RMS")
+        return (
+            web_form.form_thresholds({"db": [db]})
+            .per.get(no, {})
+            .get("速度 RMS")
+        )
 
     def edit(self, db, no, value):
         got = {"": {}, no: {"速度 RMS": {"预警": value}}}
-        web.save_admin_settings(
+        web_form.save_admin_settings(
             {"title": ["T"], "db": [db], "th_all": [json.dumps(got)]}
         )
 
@@ -111,13 +115,13 @@ class LimitsPerDatabaseTest(unittest.TestCase):
     ):
         self.edit("A", "M1", 5.5)
         src = source()
-        with patch.dict(web.STATE, {"source": src}):
-            devices = web.selection(form())[0][0]
+        with patch.dict(web_state.STATE, {"source": src}):
+            devices = web_form.selection(form())[0].devices
         self.assertEqual(
             {m.db for m, _ in devices}, {"SITEDB"}
         )  # every machine knows its database
         self.assertEqual(
-            web.form_thresholds({"db": ["A"]}).per["M1"]["速度 RMS"],
+            web_form.form_thresholds({"db": ["A"]}).per["M1"]["速度 RMS"],
             {"预警": 5.5},
         )  # no th_all, like a saved report
 

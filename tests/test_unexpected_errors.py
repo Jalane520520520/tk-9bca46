@@ -12,7 +12,17 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, config, quick, ui_settings, web
+from spm_report import (
+    auth,
+    config,
+    quick,
+    render_report,
+    ui_settings,
+    web,
+    web_get,
+    web_post_report,
+    web_state,
+)
 from spm_report.sources.sql import DbError
 
 SECRET = "Secret-Value-9137"
@@ -122,7 +132,7 @@ class DamagedSettingsFiles(Base):
 class FailuresWhileMakingAReport(Base):
     def test_full_disk_during_generate(self):
         with mock.patch.object(
-            web,
+            render_report,
             "build_report",
             side_effect=OSError(28, "No space left on device"),
         ):
@@ -145,7 +155,7 @@ class FailuresWhileMakingAReport(Base):
 
     def test_unexpected_error_in_a_json_route_is_a_json_reply(self):
         with mock.patch.object(
-            web, "preview_data", side_effect=KeyError(SECRET)
+            web_post_report, "preview_data", side_effect=KeyError(SECRET)
         ):
             status, _, body = self.req(
                 "POST", "/preview", dict(FORM, note=SECRET), self.ck
@@ -179,7 +189,7 @@ class FailuresWhileMakingAReport(Base):
 class WhatStaysTheSame(Base):
     def test_permission_error_keeps_its_own_message(self):
         with mock.patch.object(
-            web, "build_report", side_effect=PermissionError("locked")
+            render_report, "build_report", side_effect=PermissionError("locked")
         ):
             status, _, body = self.req("POST", "/generate", FORM, self.ck)
         self.assertEqual(status, 200)
@@ -188,7 +198,7 @@ class WhatStaysTheSame(Base):
 
     def test_db_error_keeps_its_own_page(self):
         with mock.patch.object(
-            web, "main_page", side_effect=DbError("连不上主机")
+            web_get, "main_page", side_effect=DbError("连不上主机")
         ):
             status, _, body = self.req("GET", "/", cookie=self.ck)
         self.assertEqual(status, 503)
@@ -201,7 +211,7 @@ class WhatStaysTheSame(Base):
             ConnectionResetError(),
             ConnectionAbortedError(),
         ):
-            with mock.patch.object(web, "main_page", side_effect=error):
+            with mock.patch.object(web_get, "main_page", side_effect=error):
                 try:
                     self.req("GET", "/", cookie=self.ck)
                 except (http.client.HTTPException, OSError):
@@ -218,7 +228,7 @@ class RouteAndPasswordsInTheLog(Base):
             "ODBC failed: DRIVER={x};SERVER=h;UID=sa;PWD=%s;Trusted=no" % SECRET
         )
         with mock.patch.object(
-            web, "estimate_text", side_effect=RuntimeError(message)
+            web_post_report, "estimate_text", side_effect=RuntimeError(message)
         ):
             status, _, body = self.req(
                 "POST",
@@ -256,7 +266,7 @@ class ReplyAlreadyStarted(unittest.TestCase):
             h.wfile.write(b"part")
             raise ValueError("died half way")
 
-        with mock.patch.object(web, "STATE", {}):
+        with mock.patch.object(web_state, "STATE", {}):
             h._guard(half_sent)
         sent = h.wfile.getvalue()
         self.assertEqual(sent.count(b"HTTP/1.0 "), 1)

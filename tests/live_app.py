@@ -22,7 +22,7 @@ from unittest import mock
 import docx
 import pypdfium2 as pdfium
 
-from spm_report import auth, quick, ui_settings, web
+from spm_report import auth, config, quick, ui_settings, web, web_state
 from spm_report.config import ReportConfig
 from tests import real_export
 
@@ -57,7 +57,7 @@ class LiveApp(unittest.TestCase):
             (web.Handler, "open_after", False),
             (web.Handler, "print_after", False),
             (
-                web,
+                config,
                 "load_report",
                 lambda: ReportConfig(picture_dir=self.d / "pics", limits=[]),
             ),
@@ -67,21 +67,23 @@ class LiveApp(unittest.TestCase):
             self.addCleanup(p.stop)
         for name, role in self.accounts:
             auth.set_password(name, PASSWORD, role=role)
-        old = dict(web.STATE)
-        self.addCleanup(lambda: (web.STATE.clear(), web.STATE.update(old)))
+        old = dict(web_state.STATE)
+        self.addCleanup(
+            lambda: (web_state.STATE.clear(), web_state.STATE.update(old))
+        )
         self.cookie = {}
         self.start()
 
     def start(self, restart: bool = False):
         """Start the server; restart=True is a new run of the program: the state in memory is gone."""
         if restart:  # a new process: what the old one kept in memory is gone
-            web.STATE.pop("made", None)
-            web.SESSIONS.clear()
+            web_state.STATE.pop("made", None)
+            web_state.SESSIONS.clear()
         serve = web.serve.real if restart else web.serve
         self.httpd = serve("mock", port=0, open_browser=False)
-        web.STATE["settings"].output_dir = self.d / "out"
-        web.STATE["settings"].output_dir.mkdir(exist_ok=True)
-        web.STATE["source"] = self.src = self.make_source(self.d)
+        web_state.STATE["settings"].output_dir = self.d / "out"
+        web_state.STATE["settings"].output_dir.mkdir(exist_ok=True)
+        web_state.STATE["source"] = self.src = self.make_source(self.d)
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.shutdown)

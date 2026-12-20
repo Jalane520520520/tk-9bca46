@@ -1,11 +1,12 @@
-import sys
 from typing import Any
+
+from spm_report.host import is_windows
 
 HORZRES, VERTRES = 8, 10
 
 
 def print_pdf(path, printer="", output_file=None):
-    if not sys.platform.startswith("win"):
+    if not is_windows():
         return False, "请在 Windows 上打印"
     import pypdfium2 as pdfium
     import win32print

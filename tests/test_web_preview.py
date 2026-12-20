@@ -5,18 +5,31 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import ui_settings, web
+from spm_report import (
+    render_layout,
+    render_report,
+    ui_settings,
+    web_dbchoice,
+    web_preview,
+    web_state,
+)
 from spm_report.model import Machine
-from tests.web_support import D, F, Web, png, save_admin_limits, vel
+from tests.web_support import (
+    D,
+    F,
+    Web,
+    png,
+    preview_data,
+    save_admin_limits,
+    vel,
+)
 
 
 class Preview(Web):
     NOW = D(2026, 12, 1, 8, 5)
 
     def pv(self, f=None, **kw):
-        return web.preview_data(
-            f or F(machine=("M-1", "M-2")), now=self.NOW, **kw
-        )
+        return preview_data(f or F(machine=("M-1", "M-2")), now=self.NOW, **kw)
 
     def test_a_problem_is_shown_as_a_hint_and_nothing_else(self):
         self.assertEqual(
@@ -64,7 +77,7 @@ class Preview(Web):
         h = self.pv()["html"]
         self.assertIn(">设备编号：M-1\u3000\u3000设备名称：泵一<", h)
         self.assertIn(">设备编号：M-2\u3000\u3000设备名称：泵二<", h)
-        for col in web.COLS:
+        for col in render_report.COLS:
             self.assertEqual(h.count(f">{col}<") >= 2, True)
         self.assertIn(">4.00<", h)
         self.assertNotIn(">3.50<", h)
@@ -125,11 +138,11 @@ class Preview(Web):
         save_admin_limits()
         self.src.by_no["M-1"] = [vel(7.5, D(2026, 11, 25, 9, 30))]
         h = self.pv(F())["html"]
-        self.assertIn(web.WARN_HTML, h)
+        self.assertIn(web_preview.WARN_HTML, h)
         self.assertIn(">7.50 <span", h)
         self.src.by_no["M-1"] = [vel(0.5, D(2026, 11, 25, 9, 30))]
-        self.assertNotIn(web.WARN_HTML, self.pv(F())["html"])
-        self.assertNotIn(web.WARN, self.pv(F())["html"])
+        self.assertNotIn(web_preview.WARN_HTML, self.pv(F())["html"])
+        self.assertNotIn(render_report.WARN, self.pv(F())["html"])
 
     def test_title_from_the_form_is_cleaned_and_escaped(self):
         h = self.pv(F(title="A\x01<报告> "))["html"]
@@ -155,16 +168,18 @@ class Preview(Web):
 
     def test_the_closing_lines_are_only_on_the_last_page(self):
         h = self.pv()["html"]
-        for line in web.END_LINES:
+        for line in render_report.END_LINES:
             self.assertEqual(h.count(line), 1)
-        self.assertGreater(h.index(web.END_LINES[0]), h.index("data-n=2"))
-        self.assertIn(f"top:{web.END_TOP:.3f}cm", h)
-        self.assertIn(f"top:{web.END_TOP + 0.76:.3f}cm", h)
-        self.assertIn(f"top:{web.END_TOP + 1.52:.3f}cm", h)
+        self.assertGreater(
+            h.index(render_report.END_LINES[0]), h.index("data-n=2")
+        )
+        self.assertIn(f"top:{web_preview.END_TOP:.3f}cm", h)
+        self.assertIn(f"top:{web_preview.END_TOP + 0.76:.3f}cm", h)
+        self.assertIn(f"top:{web_preview.END_TOP + 1.52:.3f}cm", h)
 
     def test_only_the_first_thirty_pages_are_drawn(self):
-        self.assertEqual(web.PREVIEW_MAX_PAGES, 30)
-        with mock.patch.object(web, "PREVIEW_MAX_PAGES", 1):
+        self.assertEqual(web_state.PREVIEW_MAX_PAGES, 30)
+        with mock.patch.object(web_state, "PREVIEW_MAX_PAGES", 1):
             got = self.pv()
         self.assertEqual(got["total"], 2)
         self.assertIn("data-n=1", got["html"])
@@ -177,26 +192,26 @@ class Preview(Web):
 
     def test_all_pages_drawn_gives_no_hint(self):
         self.assertNotIn("预览仅显示", self.pv()["html"])
-        with mock.patch.object(web, "PREVIEW_MAX_PAGES", 2):
+        with mock.patch.object(web_state, "PREVIEW_MAX_PAGES", 2):
             self.assertNotIn("预览仅显示", self.pv()["html"])
 
     def test_the_page_warning(self):
-        with mock.patch.object(web, "PAGE_WARN", 1):
+        with mock.patch.object(render_layout, "PAGE_WARN", 1):
             got = self.pv()
         self.assertTrue(got["warn"])
         self.assertEqual(got["text"], "超过 1 页，打印前请确认")
-        with mock.patch.object(web, "PAGE_WARN", 2):
+        with mock.patch.object(render_layout, "PAGE_WARN", 2):
             self.assertFalse(self.pv()["warn"])
 
     def test_without_now_the_current_time_is_printed(self):
-        got = web.preview_data(F())
+        got = preview_data(F())
         stamp = D.now().strftime("%Y-%m-%d")
         self.assertIn("打印时间：" + stamp, got["html"])
 
 
 class DeviceRows(Web):
     def section(self, db="db1", form=None, role="admin", src=None):
-        return web._db_section(src or self.src, db, form, role)
+        return web_dbchoice.db_section(src or self.src, db, form, role)
 
     def test_devices_are_grouped_by_site_when_the_source_gives_one(self):
         m, _ = self.section()

@@ -6,14 +6,15 @@ import html
 import urllib.parse
 from typing import NamedTuple, Optional
 
-from spm_report import ui_settings, web
+from spm_report import config, ui_settings, web_state
 from spm_report.render_report import (
     DEFAULT_ITEMS,
 )
 from spm_report.render_word import (
     find_picture,
 )
-from spm_report.sources.sql import DbError
+from spm_report.roles import ADMIN, is_admin
+from spm_report.sources import DbError
 
 
 def stored_readings(src, db, m, lo=None, hi=None):  # noqa: PLR0913
@@ -31,7 +32,7 @@ class OperatorDb(NamedTuple):
 def operator_db() -> OperatorDb:
     """操作员用哪个库，只在这里定：管理员最后选定的那个（存在 report_db.json，重启后还在）。
     从没选过：库只有一个就用它，有几个就不替他挑（没有库名，有原因）。选定的库已不存在：同样不换别的库。"""
-    dbs = web.STATE["source"].list_databases()
+    dbs = web_state.STATE["source"].list_databases()
     chosen = ui_settings.operators_db_choice()
     if not dbs:
         return OperatorDb("", "")  # 没连上数据库：页面已有提示，这里不再加一条
@@ -54,7 +55,11 @@ def admin_page_db(dbs, last: str) -> str:
 
 def choose_operators_db(user, db):
     """管理员在哪个库里做事，就记下哪个库给操作员用。操作员和不存在的库不记。"""
-    if user[1] == "admin" and db and db in web.STATE["source"].list_databases():
+    if (
+        is_admin(user)
+        and db
+        and db in web_state.STATE["source"].list_databases()
+    ):
         ui_settings.save_operators_db_choice(db)
 
 
@@ -153,13 +158,13 @@ def has_data(src, db, m) -> bool:
     )
 
 
-def _db_section(src, db, form, role):  # noqa: PLR0913
+def db_section(src, db, form, role):  # noqa: PLR0913
     form = form or {}
     chosen_m = set(form.get("machine", [])) if form.get("machine") else None
     chosen_i = (
         set(form.get("item", [])) if form.get("item") else set(DEFAULT_ITEMS)
     )
-    pic_dir = web.load_report().picture_dir
+    pic_dir = config.load_report().picture_dir
     machines = src.list_machines(db) if db else []
 
     def device_row(m):
@@ -167,7 +172,7 @@ def _db_section(src, db, form, role):  # noqa: PLR0913
         tick = (m.no in chosen_m) if chosen_m is not None else ok
         no = html.escape(m.no)
         pic = find_picture(pic_dir, m.no, db)
-        if role != "admin":
+        if role != ADMIN:
             thumb = ""
         elif pic and pic.suffix.lower() in SHOWABLE:
             thumb = (

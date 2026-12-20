@@ -6,7 +6,13 @@ import dataclasses
 import json
 from typing import NamedTuple, Optional
 
-from spm_report import ui_settings, web
+from spm_report import (
+    config,
+    render_layout,
+    render_report,
+    ui_settings,
+    web_state,
+)
 from spm_report.dates import parse_day
 from spm_report.render_report import (
     ITEMS,
@@ -92,7 +98,7 @@ def selection(f, request: Optional[ReportRequest] = None):
     """The devices and readings the form (or an already read request) asks for,
     or None and what is wrong."""
     request = request or read_request(f)
-    src = web.STATE["source"]
+    src = web_state.STATE["source"]
     db = request.db
     if db not in src.list_databases():
         return None, request.db_problem or (
@@ -178,9 +184,9 @@ def form_thresholds(f, db: Optional[str] = None) -> Thresholds:
 
 def page_counts(sel: Selection):
     """(machine number, pages) for each machine of a selection."""
-    return web.estimate_report_pages(
+    return render_report.estimate_report_pages(
         sel.devices,
-        web.load_report(),
+        config.load_report(),
         sel.items,
         sel.decimals,
         sel.thresholds,
@@ -196,9 +202,9 @@ def estimate_text(f):
     total = sum(n for _, n in per)
     detail = "，".join(f"{no} {n} 页" for no, n in per) if len(per) > 1 else ""
     text = f"预计 {total} 页" + (f"（{detail}）" if detail else "")
-    warn = total > web.PAGE_WARN
+    warn = total > render_layout.PAGE_WARN
     if warn:
-        text += f"。超过 {web.PAGE_WARN} 页，打印前请确认"
+        text += f"。超过 {render_layout.PAGE_WARN} 页，打印前请确认"
     return {"text": text, "warn": warn, "total": total}
 
 

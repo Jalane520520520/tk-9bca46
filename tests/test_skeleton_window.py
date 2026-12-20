@@ -2,15 +2,20 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from spm_report import render_layout, web_login, web_main_page
+from tests.web_support import preview_data
+
 
 class WindowDesignTest(unittest.TestCase):
     def setUp(self):
-        from spm_report import web
+        from spm_report import web, web_state
         from spm_report.config import load_settings
         from spm_report.sources import make_source
 
-        web.STATE["settings"] = load_settings()
-        web.STATE["source"] = make_source(web.STATE["settings"], "csv")
+        web_state.STATE["settings"] = load_settings()
+        web_state.STATE["source"] = make_source(
+            web_state.STATE["settings"], "csv"
+        )
         self.web = web
         self.form = {
             "db": ["BONM"],
@@ -21,9 +26,9 @@ class WindowDesignTest(unittest.TestCase):
 
     def test_a_limit_line_takes_a_row_off_the_first_page(self):
         """The first page of a Machine starts 0.504 cm lower for each line of limits (calibrated on Word,
-        render_layout._LIMIT_LINE): 速度 RMS limits typed in move one row of YM-7001A to its second page."""
+        render_layout.LIMIT_LINE): 速度 RMS limits typed in move one row of YM-7001A to its second page."""
         limits = '{"": {"速度 RMS": {"正常": 2.8, "预警": 4.5, "停机": 7.2}}}'
-        d = self.web.preview_data(dict(self.form, th_all=[limits]))
+        d = preview_data(dict(self.form, th_all=[limits]))
         sheets = d["html"].split("<div class=sheet")[1:]
         self.assertEqual(self.rows_per_sheet(sheets), [24, 42, 10, 16])
 
@@ -36,7 +41,7 @@ class WindowDesignTest(unittest.TestCase):
 
     def test_preview_pages_match_word(self):
         # a new install has no limits (ui_settings.DEFAULT_THRESHOLDS, ticket 48): no limit line, 43 rows fit
-        d = self.web.preview_data(self.form)
+        d = preview_data(self.form)
         self.assertEqual(d["total"], 4)
         self.assertEqual(d["per"], {"YM-7001": 1, "YM-7001A": 2, "PG-7006": 1})
         sheets = d["html"].split("<div class=sheet")[1:]
@@ -51,31 +56,31 @@ class WindowDesignTest(unittest.TestCase):
         self.assertFalse(d["warn"])
 
     def test_preview_follows_choices_and_warns(self):
-        one = self.web.preview_data(dict(self.form, machine=["PG-7006"]))
+        one = preview_data(dict(self.form, machine=["PG-7006"]))
         self.assertEqual(one["total"], 1)
-        self.assertEqual(self.web.preview_data({"db": ["BONM"]})["total"], 0)
+        self.assertEqual(preview_data({"db": ["BONM"]})["total"], 0)
         dated = dict(
             self.form,
             period=["latest"],
             date_from=["2000-01-01"],
             date_to=["2026-12-31"],
         )
-        self.assertEqual(self.web.preview_data(dated)["total"], 4)
-        ranged = self.web.preview_data(dict(dated, period=["range"]))
+        self.assertEqual(preview_data(dated)["total"], 4)
+        ranged = preview_data(dict(dated, period=["range"]))
         self.assertGreater(
             ranged["html"].count(">HDn<"), one["html"].count(">HDn<")
         )
-        old = self.web.PAGE_WARN
+        old = render_layout.PAGE_WARN
         try:
-            self.web.PAGE_WARN = 2
-            d = self.web.preview_data(self.form)
+            render_layout.PAGE_WARN = 2
+            d = preview_data(self.form)
             self.assertTrue(d["warn"])
             self.assertIn("超过 2 页", d["text"])
         finally:
-            self.web.PAGE_WARN = old
+            render_layout.PAGE_WARN = old
 
     def test_sidebar_order_and_login(self):
-        page = self.web.main_page(("admin", "admin")).decode("utf-8")
+        page = web_main_page.main_page(("admin", "admin")).decode("utf-8")
         order = [
             page.index(f"<b>{t}</b>")
             for t in (
@@ -90,7 +95,7 @@ class WindowDesignTest(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         self.assertEqual(page.count("<details open>"), 4)
         self.assertIn("id=preview", page)
-        login = self.web.login_page().decode("utf-8")
+        login = web_login.login_page().decode("utf-8")
         self.assertIn("name=user", login)
         self.assertIn("name=password", login)
         self.assertNotIn("admin", login)
@@ -230,7 +235,7 @@ class OperatorOnlyReportsTest(unittest.TestCase):
         import threading
         import urllib.parse
 
-        from spm_report import auth, ui_settings, web
+        from spm_report import auth, config, ui_settings, web, web_state
 
         with tempfile.TemporaryDirectory() as d:
             auth.USERS_PATH = Path(d) / "users.json"
@@ -239,12 +244,12 @@ class OperatorOnlyReportsTest(unittest.TestCase):
             auth.set_password("admin", "pw-123456", role="admin")
             auth.set_password("op", "op-123456", role="operator")
             web.Handler.open_after = False
-            orig_load = web.load_report
-            web.load_report = lambda: dataclasses.replace(
+            orig_load = config.load_report
+            config.load_report = lambda: dataclasses.replace(
                 orig_load(), picture_dir=Path(d) / "pics"
             )
             httpd = web.serve("csv", port=0, open_browser=False)
-            web.STATE["settings"].output_dir = Path(d)
+            web_state.STATE["settings"].output_dir = Path(d)
             port = httpd.server_address[1]
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
             try:
@@ -319,7 +324,7 @@ class OperatorOnlyReportsTest(unittest.TestCase):
                 self.assertEqual(req("GET", "/pictures", cookie=ck_a)[0], 200)
             finally:
                 httpd.shutdown()
-                web.load_report = orig_load
+                config.load_report = orig_load
                 ui_settings.PATH = old_ui
                 auth.USERS_PATH = auth.ROOT / "users.json"
 

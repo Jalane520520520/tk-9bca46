@@ -29,14 +29,16 @@ from unittest import mock
 import docx
 import pypdfium2 as pdfium
 
+from spm_report import config
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, decode, output, quick, ui_settings, web
+from spm_report import auth, decode, output, quick, ui_settings, web, web_state
 from spm_report.config import ReportConfig
 from spm_report.render_report import WARN, fmt2, table_rows
 from tests import real_export
 from tests.real_database import SITEDB, open_database
 from tests.real_export import DATABASE, MACHINE
-from tests.web_support import D, F, png
+from tests.web_support import D, F, make_report, png, preview_data
 
 LIMIT = "th|速度 RMS|预警"
 POINT = (
@@ -85,7 +87,7 @@ class Server(unittest.TestCase):
             (quick, "LAST_PATH", self.d / "last.json"),
             (web.Handler, "open_after", False),
             (
-                web,
+                config,
                 "load_report",
                 lambda: ReportConfig(picture_dir=self.d / "pics"),
             ),
@@ -94,11 +96,13 @@ class Server(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         auth.set_password("admin", "pw-123456", role="admin")
-        old = dict(web.STATE)
-        self.addCleanup(lambda: (web.STATE.clear(), web.STATE.update(old)))
+        old = dict(web_state.STATE)
+        self.addCleanup(
+            lambda: (web_state.STATE.clear(), web_state.STATE.update(old))
+        )
         httpd = web.serve("mock", port=0, open_browser=False)
         self.addCleanup(httpd.shutdown)
-        web.STATE["source"] = real_export.real_source(self.d, self.edit)
+        web_state.STATE["source"] = real_export.real_source(self.d, self.edit)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         self.port = httpd.server_address[1]
         self.ck = ""
@@ -139,7 +143,7 @@ class MistypedLimit(Server):
     def setUp(self):
         super().setUp()
         real_export.one_value_changed(
-            web.STATE["source"], MACHINE, POINT, "速度 RMS", 4.8
+            web_state.STATE["source"], MACHINE, POINT, "速度 RMS", 4.8
         )
 
     def preview(self, text):
@@ -178,7 +182,7 @@ class LimitsAlwaysTwoDecimals(Server):
     def setUp(self):
         super().setUp()
         real_export.one_value_changed(
-            web.STATE["source"], MACHINE, POINT, "速度 RMS", 4.8
+            web_state.STATE["source"], MACHINE, POINT, "速度 RMS", 4.8
         )
         self.f = form(
             decimals="0",
@@ -189,7 +193,7 @@ class LimitsAlwaysTwoDecimals(Server):
     def made(self, fmt):
         out = self.d / "out"
         out.mkdir(exist_ok=True)
-        got, problem = web.make_report(
+        got, problem = make_report(
             ("admin", "admin"),
             dict(self.f, outdir=[str(out)], fname=["r"], fmt=[fmt]),
         )
@@ -197,7 +201,7 @@ class LimitsAlwaysTwoDecimals(Server):
         return got[0]
 
     def test_preview(self):
-        h = html.unescape(web.preview_data(self.f)["html"])
+        h = html.unescape(preview_data(self.f)["html"])
         self.assertIn("预警 4.60", h)
         self.assertIn(
             ">5 <span", h
@@ -293,11 +297,11 @@ class PeriodWithoutDates(Server):
 
     def test_blank_dates_give_the_newest_value_not_nothing(self):
         real_export.one_value_changed(
-            web.STATE["source"], MACHINE, POINT, "速度 RMS", 4.0
+            web_state.STATE["source"], MACHINE, POINT, "速度 RMS", 4.0
         )
         for blank in ("", "  "):
             with self.subTest(repr(blank)):
-                h = web.preview_data(
+                h = preview_data(
                     form(period="range", date_from=blank, date_to=blank),
                     now=D(2026, 12, 1),
                 )["html"]
