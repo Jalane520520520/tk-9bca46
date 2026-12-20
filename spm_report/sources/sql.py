@@ -140,10 +140,14 @@ class SqlSource:
 
     def _fresh(self, key: tuple):
         hit = self._cache.get(key)
-        return hit[1] if hit and time.time() - hit[0] < CACHE_SECONDS else None  # noqa: TID251
+        return (
+            hit[1]
+            if hit and time.monotonic() - hit[0] < CACHE_SECONDS
+            else None
+        )
 
     def _keep(self, key: tuple, value):
-        now = time.time()  # noqa: TID251
+        now = time.monotonic()  # an age, not a time of day
         for old in [
             k
             for k, v in list(self._cache.items())
@@ -225,13 +229,13 @@ class SqlSource:
             if not items_missing(title, blobs):
                 continue
             key = (database, assignment, title)
-            searched, useful = self._older.get(key, (0, []))
-            if (
-                items_missing(title, blobs + useful)
-                and time.time() - searched >= SEARCH_AGAIN_SECONDS  # noqa: TID251
+            searched, useful = self._older.get(key, (None, []))
+            if items_missing(title, blobs + useful) and (
+                searched is None
+                or time.monotonic() - searched >= SEARCH_AGAIN_SECONDS
             ):
                 useful = self._search_older(database, assignment, title, blobs)
-                self._older[key] = (time.time(), useful)  # noqa: TID251
+                self._older[key] = (time.monotonic(), useful)
             out += [
                 {"assignment": assignment, "tech_name": title, "symcache": b}
                 for b in useful

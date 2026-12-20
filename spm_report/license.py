@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, Optional, Tuple
 
-from spm_report import clock_floor
+from spm_report import clock, clock_floor
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 from spm_report.console import say
@@ -213,7 +213,7 @@ def check(  # noqa: PLR0913
     machine: Optional[str] = None,
 ) -> Tuple[bool, str]:
     folder = Path(folder or ROOT)
-    today = today or datetime.date.today()  # noqa: TID251
+    today = today or clock.today()
     try:
         machine = machine or machine_code()
     except PcCodeUnreadable:
@@ -304,7 +304,7 @@ def import_license(  # noqa: PLR0913
         raw,
         folder,
         machine,
-        datetime.date.today(),  # noqa: TID251
+        clock.today(),
         public_key_b64,
     )
     if verdict.ok and verdict.data.get("reset_admin"):  # pyright: ignore[reportOptionalMemberAccess]

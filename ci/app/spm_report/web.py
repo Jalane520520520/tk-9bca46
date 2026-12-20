@@ -9,7 +9,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from spm_report import auth, state_files, web_state
+from spm_report import auth, clock, state_files, web_state
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_settings
 from spm_report.console import say
@@ -39,7 +39,7 @@ class Handler(
     log_folder = (
         None  # where desktop.log goes; None = the desktop window's folder
     )
-    clock = staticmethod(web_state.now)
+    clock = staticmethod(clock.now)
 
     def log_message(self, *args):
         pass

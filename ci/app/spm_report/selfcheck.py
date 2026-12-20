@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import datetime as dt
 import json
 import os
 import platform
@@ -11,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, List, Optional, Sequence, Tuple
 
-from spm_report import desktop
+from spm_report import clock, desktop
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_settings
 from spm_report.console import say
@@ -377,7 +376,7 @@ def desktop_dir() -> Path:
 
 def main(out_dir: Optional[Path] = None, open_file: bool = True) -> Path:
     host = socket.gethostname()
-    now = dt.datetime.now()  # noqa: TID251
+    now = clock.now()
     items = run_checks(all_checks())
     path = (
         out_dir or desktop_dir()

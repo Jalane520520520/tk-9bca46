@@ -4,6 +4,7 @@ import datetime
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from spm_report import clock
 from spm_report.config import load_report
 from spm_report.model import Machine, Reading
 from spm_report.render_report import build_report
@@ -54,7 +55,7 @@ def demo_devices(now: datetime.datetime) -> List[Tuple[Machine, List[Reading]]]:
 
 
 def build_demo(out_path: Path, now: Optional[datetime.datetime] = None) -> Path:
-    now = now or datetime.datetime.now()  # noqa: TID251
+    now = now or clock.now()
     return build_report(
         demo_devices(now),
         load_report(),

@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from spm_report import state_files
+from spm_report import clock, state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 
@@ -119,7 +119,7 @@ def card_form(
     if card.get("decimals"):
         f["decimals"] = [card["decimals"]]
     if card.get("period") == "range":
-        today = today or datetime.date.today()  # noqa: TID251
+        today = today or clock.today()
         raw = [card.get("from", ""), card.get("to", "")]
         a, b = map(parse_day, raw)
         if any(text.strip() and day is None for text, day in zip(raw, (a, b))):

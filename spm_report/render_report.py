@@ -24,6 +24,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
+from spm_report import clock
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
 from spm_report.render_layout import (
@@ -49,6 +50,7 @@ from spm_report.render_word import (
     row_height,
     setcell,
     small,
+    song_normal,
     upright_picture,
 )
 
@@ -464,13 +466,10 @@ def estimate_report_pages(  # noqa: PLR0913
 
 def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
     doc = Document()
-    n = doc.styles["Normal"]
-    n.font.name = "宋体"  # pyright: ignore[reportAttributeAccessIssue]
-    n.font.size = Pt(10.5)  # pyright: ignore[reportAttributeAccessIssue]
-    n._element.rPr.rFonts.set(qn("w:eastAsia"), "宋体")  # pyright: ignore[reportAttributeAccessIssue]
-    n.paragraph_format.space_after = Pt(0)  # pyright: ignore[reportAttributeAccessIssue]
-    n.paragraph_format.space_before = Pt(0)  # pyright: ignore[reportAttributeAccessIssue]
-    n.paragraph_format.line_spacing = 1.0  # pyright: ignore[reportAttributeAccessIssue]
+    n = song_normal(doc)
+    n.paragraph_format.space_after = Pt(0)
+    n.paragraph_format.space_before = Pt(0)
+    n.paragraph_format.line_spacing = 1.0
     sec = doc.sections[0]
     sec.page_height, sec.page_width = Cm(29.7), Cm(21)
     sec.top_margin = Cm(TOP_MARGIN)
@@ -478,7 +477,7 @@ def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
     sec.bottom_margin = Cm(BOTTOM_MARGIN)
     sec.header_distance = Cm(0.8)
     sec.footer_distance = Cm(0.9)
-    _page_header(sec, now or datetime.datetime.now(), trial)  # noqa: TID251
+    _page_header(sec, now or clock.now(), trial)
     return doc
 
 
@@ -494,7 +493,7 @@ def build_report(  # noqa: PLR0913
     every: bool = False,
     trial: bool = False,
 ) -> Path:
-    now = now or datetime.datetime.now()  # noqa: TID251
+    now = now or clock.now()
     doc = new_document(now, trial)
     if title is not None:
         cfg = dataclasses.replace(cfg, title=title)

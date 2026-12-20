@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from spm_report import secret, state_files
+from spm_report import clock, secret, state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 from spm_report.console import say
@@ -207,7 +207,7 @@ def trial_left(
     return (
         datetime.datetime.fromisoformat(user["first_login"])
         + days
-        - (now or datetime.datetime.now())  # noqa: TID251
+        - (now or clock.now())
     )
 
 
@@ -217,7 +217,7 @@ def check_access(  # noqa: PLR0913
     path: Optional[Path] = None,
     first: bool = False,
 ) -> str:
-    now = now or datetime.datetime.now()  # noqa: TID251
+    now = now or clock.now()
     data = load(path)
     seen = data.get("last_seen")
     user = data["users"].get(name)

@@ -4,6 +4,5 @@
   "noqa:PLR1702": 9,
   "noqa:S110": 19,
   "noqa:S606": 1,
-  "noqa:TID251": 17,
-  "pyright: ignore": 20
+  "pyright: ignore": 11
 }

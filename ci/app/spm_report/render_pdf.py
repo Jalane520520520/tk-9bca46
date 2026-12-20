@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import datetime
 import io
 import os
 from pathlib import Path
@@ -10,6 +9,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFError, TTFont
 from reportlab.pdfgen import canvas
 
+from spm_report import clock
 from spm_report import render_layout as rl
 from spm_report import render_report as rr
 from spm_report.render_word import find_picture, upright_picture
@@ -62,7 +62,7 @@ def build_pdf(  # noqa: PLR0913
     trial=False,
 ):
     font = register_font()
-    now = now or datetime.datetime.now()  # noqa: TID251
+    now = now or clock.now()
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_name(out_path.name + ".partial")

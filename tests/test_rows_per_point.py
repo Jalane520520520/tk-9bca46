@@ -418,7 +418,9 @@ class RowsPerPointTest(unittest.TestCase):
         src = source({1: [(no_hdc, NEW)]}, temperature=None)
         now = [1000.0]
         with (
-            patch.object(sql, "time", SimpleNamespace(time=lambda: now[0])),
+            patch.object(
+                sql, "time", SimpleNamespace(monotonic=lambda: now[0])
+            ),
             patch.object(src, "_run", wraps=src._run) as run,
         ):
             self.assertEqual(self.states(src)["HDc"], "不支持")

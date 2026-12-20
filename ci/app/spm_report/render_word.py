@@ -5,7 +5,7 @@ import hashlib
 import io
 import urllib.parse
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, cast
 
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
@@ -13,7 +13,9 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor, Twips
+from docx.styles.style import ParagraphStyle
 
+from spm_report import clock
 from spm_report.atomic import write_atomic
 from spm_report.collect import fmt_time, fmt_value
 from spm_report.config import ReportConfig
@@ -193,6 +195,15 @@ def upright_picture(path: Path) -> Optional[bytes]:
         return None
 
 
+def song_normal(doc) -> ParagraphStyle:
+    """The document's Normal style in 宋体 10.5 pt, Chinese text included."""
+    n = cast(ParagraphStyle, doc.styles["Normal"])
+    n.font.name = "宋体"
+    n.font.size = Pt(10.5)
+    n.element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "宋体")
+    return n
+
+
 def save_picture(  # noqa: PLR0913
     folder: Path, db: str, machine_no: str, ext: str, data: bytes
 ) -> Path:
@@ -223,12 +234,9 @@ def build(  # noqa: PLR0913
     page2_images: Optional[List[Optional[Path]]] = None,
     now: Optional[datetime.datetime] = None,
 ) -> Path:
-    now = now or datetime.datetime.now()  # noqa: TID251
+    now = now or clock.now()
     doc = Document()
-    n = doc.styles["Normal"]
-    n.font.name = "宋体"  # pyright: ignore[reportAttributeAccessIssue]
-    n.font.size = Pt(10.5)  # pyright: ignore[reportAttributeAccessIssue]
-    n._element.rPr.rFonts.set(qn("w:eastAsia"), "宋体")  # pyright: ignore[reportAttributeAccessIssue]
+    song_normal(doc)
 
     sec = doc.sections[0]
     sec.page_height, sec.page_width = Cm(29.7), Cm(21)
@@ -419,6 +427,6 @@ def build(  # noqa: PLR0913
 def default_name(
     machine: Machine, now: Optional[datetime.datetime] = None
 ) -> str:
-    now = now or datetime.datetime.now()  # noqa: TID251
+    now = now or clock.now()
     safe = "".join(ch if ch not in '\\/:*?"<>|' else "_" for ch in machine.no)
     return f"报告_{safe}_{now.strftime('%Y%m%d-%H%M')}.docx"

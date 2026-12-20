@@ -381,7 +381,9 @@ class Readings(unittest.TestCase):
         now = [1000.0]
         with (
             use(fake),
-            patch.object(sql, "time", SimpleNamespace(time=lambda: now[0])),
+            patch.object(
+                sql, "time", SimpleNamespace(monotonic=lambda: now[0])
+            ),
         ):
             src = self.source(fake)
             machine = Machine("M1", "YM-7001", "x")
@@ -440,7 +442,9 @@ class Catalog(unittest.TestCase):
         now = [500.0]
         with (
             use(fake),
-            patch.object(sql, "time", SimpleNamespace(time=lambda: now[0])),
+            patch.object(
+                sql, "time", SimpleNamespace(monotonic=lambda: now[0])
+            ),
         ):
             src = SqlSource(
                 remote_settings(),

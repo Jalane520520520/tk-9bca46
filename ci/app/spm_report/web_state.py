@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime
 from typing import Any, Dict
 
 from spm_report import auth
@@ -16,12 +15,6 @@ PREVIEW_MAX_PAGES = 30
 STATE: Dict[str, Any] = {"source": None, "settings": None}
 
 FAULT = "程序出错了，这次操作没有完成。请重试；仍然出错，请将本机 desktop.log 交给供应商检查。"
-
-
-def now() -> datetime.datetime:
-    """The web layer's clock. This is the only place it reads the time;
-    everything else takes the time as a parameter or asks Handler.clock."""
-    return datetime.datetime.now()  # noqa: TID251
 
 
 def is_trial(user) -> bool:
