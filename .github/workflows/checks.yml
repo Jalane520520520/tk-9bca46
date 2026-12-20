@@ -118,8 +118,10 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/tools/bin/python" -r requirements-check.txt
           npm ci --prefix tools/precommit
           echo "TOOLS_BIN=$RUNNER_TEMP/tools/bin" >> "$GITHUB_ENV"
+      # --dist load: any test to any free core. Class by class (loadscope) left the 14 slow
+      # semgrep tests of one class on one core, 115 s against 68 s on four cores.
       - name: Hook tests
-        run: PATH="$TOOLS_BIN:$PATH" "$TOOLS_BIN/python" -m pytest -q -p no:cacheprovider --durations=0 -n auto --dist loadscope tools/precommit/tests
+        run: PATH="$TOOLS_BIN:$PATH" "$TOOLS_BIN/python" -m pytest -q -p no:cacheprovider --durations=0 -n auto --dist load tools/precommit/tests
 
   windows:
     name: windows (${{ matrix.shard }}/5)
