@@ -17,12 +17,14 @@ from PIL import Image
 from spm_report import render_layout
 from spm_report.config import load_report
 from spm_report.model import Machine
-from spm_report.render_word import (
+from spm_report.picture_read import (
     PictureUnreadable,
-    build,
     picture_for_report,
-    save_picture,
     upright_picture,
+)
+from spm_report.render_word import (
+    build,
+    save_picture,
 )
 from tests.real_export import DATABASE, MACHINE
 from tests.test_roundtrip import RoundTrip

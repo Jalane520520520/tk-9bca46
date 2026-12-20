@@ -65,11 +65,17 @@ _SCRIPT = r"""
     d.title = '点一下：用最新数据打印。拖动：排序。双击：改名';
     d.innerHTML = '<i class="fill ' + g + '"></i><span class="chip ' + g + '">' + PR + '</span><span class=nm></span><span class=n>' + c.m.length + ' 台</span><span class=x title=删除>✕</span>';
     d.querySelector('.nm').textContent = c.name; return d; }
+  function cardProblem(c) {   // 以前存下的时间段打不出来：一打开页面就标红，不等点了才说
+    if (c.period !== RANGE) return '';
+    var a = window.spmDay(c.from), b = window.spmDay(c.to);
+    if ((c.from && !a) || (c.to && !b)) return '日期格式无效，请删除后重新保存';
+    return a && b && a > b ? '开始日期不能晚于结束日期，请删除后重新保存' : ''; }
   function draw(popIdx) {
     Q.innerHTML = ''; document.getElementById('qn').textContent = CARDS.length ? CARDS.length + ' 个' : '';
     if (!CARDS.length) Q.innerHTML = '<div class=empty>选择设备后点击「新建」保存为常用报告，之后可一键打印</div>';
     CARDS.forEach(function (c, i) {
-      var d = row(c), clickT; d.dataset.i = i; if (i === popIdx) d.classList.add('pop'); Q.appendChild(d);
+      var d = row(c), clickT, why = cardProblem(c); d.dataset.i = i; if (i === popIdx) d.classList.add('pop'); Q.appendChild(d);
+      if (why) { d.classList.add('bad'); d.title = why; d.querySelector('.n').textContent = '日期有误'; }
       d.onclick = function (e) {
         if (dragging) return;
         if (e.target.classList.contains('x')) {   // 删除：不弹确认框，提示条上能撤销（照 Gmail）
@@ -116,6 +122,7 @@ _SCRIPT = r"""
     if (Q.querySelector('.q.new')) return Q.querySelector('.q.new input').focus();
     var s = snap(); if (!s.m.length) return toast('请先选择设备');
     if (!s.items.length) return toast('请先选择测量值');
+    var dm = document.querySelector('#dates + .fieldmsg'); if (s.period === RANGE && dm) return toast(dm.textContent);
     if (CARDS.length >= MAX_CARDS) return toast('常用报告最多 MAX_CARDS 个，请先删掉不用的再保存');
     document.getElementById('qsec').open = true;
     var em = Q.querySelector('.empty'); if (em) em.remove();
@@ -147,17 +154,17 @@ _SCRIPT = r"""
     if (THOUSANDS.test(v)) return undefined;
     v = v.replace(/^([^,.]*),([^,.]*)$/, '$1.$2');
     return SHAPE.test(v) && isFinite(+v) ? +v : undefined; }
-  function mark(c, bad) { var el = c.parentNode.querySelector('.thbad');
-    if (!bad) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement('div'); el.className = 'thbad'; c.parentNode.appendChild(el); }
-    el.textContent = '请输入数字' + (c._last == null ? '' : '\n仍使用上次的值：' + c._last); el.scrollIntoView({block: 'nearest'}); }
-  function readTable() { var o = {}; cells().forEach(function (c) { var p = c.name.split('|'), v = num(c.value);
-    mark(c, v === undefined); if (v === undefined) v = c._last;
-    o[p[1]] = o[p[1]] || {}; if (v != null) o[p[1]][p[2]] = v; }); return o; }
+  var table = document.querySelector('table.th');
+  function alarm(bad) {   // 第一个认不出的格子说一句；报告照旧用它上次的值
+    var c = bad[0], p = c ? c.name.split('|') : [], text = c ? p[1] + ' ' + p[2] + '：请输入数字' + (c._last == null ? '' : '，报告仍使用上次的值 ' + c._last) : '';
+    var el = window.spmAlarm(cells(), bad, table, text); if (el) el.scrollIntoView({block: 'nearest'}); }
+  function readTable() { var o = {}, bad = []; cells().forEach(function (c) { var p = c.name.split('|'), v = num(c.value);
+    if (v === undefined) { bad.push(c); v = c._last; }
+    o[p[1]] = o[p[1]] || {}; if (v != null) o[p[1]][p[2]] = v; }); alarm(bad); return o; }
   function keep(c) { var v = num(c.value); if (v !== undefined) c._last = v; }
   function norm(o) { var out = {}; Object.keys(o || {}).sort().forEach(function (k) { var r = o[k] || {}, rr = {};
     LV.forEach(function (l) { if (r[l] != null) rr[l] = r[l]; }); if (Object.keys(rr).length) out[k] = rr; }); return JSON.stringify(out); }
-  function fillTable(o) { cells().forEach(function (c) { var p = c.name.split('|'), v = ((o || {})[p[1]] || {})[p[2]]; c.value = v == null ? '' : v; keep(c); mark(c, false); }); }
+  function fillTable(o) { cells().forEach(function (c) { var p = c.name.split('|'), v = ((o || {})[p[1]] || {})[p[2]]; c.value = v == null ? '' : v; keep(c); }); alarm([]); }
   function note() { var no = thfor.value, el = document.getElementById('thnote');
     if (!no) { el.textContent = ''; return; }
     if (!TH[no]) { el.textContent = '与全部设备相同；在此修改仅对本设备生效'; return; }

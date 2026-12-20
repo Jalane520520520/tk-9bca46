@@ -9,6 +9,10 @@ from docx.image.exceptions import UnrecognizedImageError
 
 from spm_report import render_layout as rl
 from spm_report import ui_settings, web
+from spm_report.picture_read import (
+    PictureUnreadable,
+    picture_for_report,
+)
 from spm_report.render_report import (
     _GEOM,
     BOX_H,
@@ -25,9 +29,7 @@ from spm_report.render_report import (
     th_of,
 )
 from spm_report.render_word import (
-    PictureUnreadable,
     find_picture,
-    picture_for_report,
 )
 from spm_report.web_form import (
     period_label,
@@ -112,6 +114,7 @@ def preview_data(f, now=None, trial: bool = False):
             "warn": False,
             "per": {},
             "label": label,
+            "period_problem": request.period_problem,
         }
     cfg = web.load_report()
     title = (
@@ -213,4 +216,5 @@ def preview_data(f, now=None, trial: bool = False):
         "warn": warn,
         "per": per,
         "label": label,
+        "period_problem": request.period_problem,
     }

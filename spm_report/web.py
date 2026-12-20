@@ -40,6 +40,10 @@ from spm_report.config import (
 )
 from spm_report.dates import parse_clock, parse_day  # noqa: F401, V104
 from spm_report.imask_js import IMASK_JS  # noqa: F401, V104
+from spm_report.picture_read import (
+    PictureUnreadable,
+    picture_for_report,
+)
 from spm_report.render_report import (
     _GEOM,  # noqa: F401, V104
     BOX_H,  # noqa: F401, V104
@@ -67,8 +71,6 @@ from spm_report.render_report import (
 )
 from spm_report.render_word import (
     PICTURE_EXTS,  # noqa: F401, V104
-    PictureUnreadable,
-    picture_for_report,
     save_picture,  # noqa: F401, V104
 )
 from spm_report.sortable_js import SORTABLE_JS  # noqa: F401, V104

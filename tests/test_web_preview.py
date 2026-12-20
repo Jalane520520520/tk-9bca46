@@ -28,6 +28,7 @@ class Preview(Web):
                 "warn": False,
                 "per": {},
                 "label": "只一条最新值",
+                "period_problem": "",
             },
         )
         self.assertEqual(

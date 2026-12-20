@@ -95,7 +95,7 @@ class PhotoWithRotationFlag(unittest.TestCase):
         self.assertAlmostEqual(cx / cy, 30 / 40, places=2)
 
     def test_upright_copy_has_no_flag_and_normal_photos_are_left_alone(self):
-        from spm_report.render_word import PictureUnreadable, upright_picture
+        from spm_report.picture_read import PictureUnreadable, upright_picture
 
         with Image.open(
             io.BytesIO(upright_picture(self.dir / f"{MACHINE}.jpg"))

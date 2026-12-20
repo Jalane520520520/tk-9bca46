@@ -24,6 +24,9 @@ from docx.shared import Cm, Pt, RGBColor
 
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
+from spm_report.picture_read import (
+    word_picture,
+)
 from spm_report.render_layout import (
     _CLOSE,  # noqa: F401, V104
     _GEOM,  # noqa: F401, V104
@@ -71,7 +74,6 @@ from spm_report.render_word import (
     row_height,
     setcell,
     small,
-    word_picture,
 )
 
 ITEMS: List[Tuple[str, str]] = [

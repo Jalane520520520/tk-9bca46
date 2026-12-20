@@ -58,8 +58,9 @@ def main_script(src) -> str:
         total = d.total; $('s_t').textContent = d.label;   // the server says which rows it prints
         pv.innerHTML = none ? '<div class=hint>' + NO_DEV + '</div>' : d.html;
         $('pages').textContent = devFail ? (devReason || DEV_FAIL) : none ? NO_DEV : d.total ? '共 ' + d.total + ' 页' : d.text;
-        $('pages').className = d.warn || devFail ? 'err' : '';
+        $('pages').className = d.warn || devFail || !d.total ? 'err' : '';   // 页数以外的话都是出了问题：同样红字
         $('warn').textContent = d.warn ? d.text : '';
+        window.spmDateAlarm(d.period_problem || '');
         form.querySelectorAll('span[data-m]').forEach(function (s) {{
           if (s.textContent !== '无数据') s.textContent = d.per[s.dataset.m] ? d.per[s.dataset.m] + ' 页' : '';
         }});
@@ -93,7 +94,7 @@ def main_script(src) -> str:
     fetch('/pictures/upload', {{method: 'POST', body: fd, headers: {{'X-Inline': '1'}}}})
       .then(function (r) {{ return r.json(); }})
       .then(function (d) {{
-        if (!d.ok) {{ $('warn').textContent = d.text; return; }}
+        window.spmPicAlarm(no, d.ok ? '' : d.text); if (!d.ok) return;
         form.querySelectorAll('.thumb').forEach(function (t) {{
           if (t.dataset.no !== no) return;
           t.className = 'thumb has'; t.title = '换测点图';
@@ -102,7 +103,7 @@ def main_script(src) -> str:
         }});
         show();
       }})
-      .catch(function () {{ $('warn').textContent = '图片上传失败，请重试'; }});
+      .catch(function () {{ window.spmPicAlarm(no, '图片上传失败，请重试'); }});
   }});
   var loadNo = 0;
   function loadDevices(choose) {{   // 刷出这个库的设备和测量值（客户 10-31）；只有按「选定」才把它定为操作员用的库，下拉框只是看

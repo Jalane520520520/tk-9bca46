@@ -12,7 +12,8 @@ from reportlab.pdfgen import canvas
 
 from spm_report import render_layout as rl
 from spm_report import render_report as rr
-from spm_report.render_word import find_picture, picture_for_report
+from spm_report.picture_read import picture_for_report
+from spm_report.render_word import find_picture
 
 CM = 72 / 2.54
 FONT = "SPM-CJK"

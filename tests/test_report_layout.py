@@ -9,7 +9,7 @@ from PIL import Image
 from spm_report import render_report as rr
 from spm_report.config import ReportConfig
 from spm_report.model import Machine
-from spm_report.render_word import PictureUnreadable, word_picture
+from spm_report.picture_read import PictureUnreadable, word_picture
 from tests.report_support import T1, rd
 
 

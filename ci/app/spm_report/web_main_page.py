@@ -14,6 +14,7 @@ from spm_report.render_report import (
 )
 from spm_report.report_request import PERIOD_LATEST, PERIOD_RANGE
 from spm_report.sortable_js import SORTABLE_JS
+from spm_report.web_alarm_js import ALARM_JS
 from spm_report.web_dbchoice import (
     admin_page_db,
     operator_db,
@@ -161,6 +162,7 @@ def main_page(  # noqa: PLR0913
 {done}</div>
 <div id=warn></div>
 <div class=foot><div id=pages>共 – 页</div><button type=button class=b id=prbtn>打印</button><button class=go id=gobtn autocomplete=off>生成报告</button></div></form>
+<script>{ALARM_JS}</script>
 {main_script(src)}
 </script><script>{SORTABLE_JS}</script><script>{IMASK_JS}</script><script>/* 24 小时 HH:MM，在框里直接打、直接改（用户 11-26 不要弹窗）。配置照 imaskjs issue #53（kl3sk）原样 */
 document.querySelectorAll('#dates .tm').forEach(function (element) {{ IMask(element, {{
