@@ -56,7 +56,7 @@ done
 
 check="$proj/scripts/check-push.sh"
 if [ ! -f "$check" ]; then
-    echo "pre-push blocked: $check not found. In an emergency: git push --no-verify" >&2
+    echo "pre-push blocked: $check not found; restore it, then push again." >&2
     exit 1
 fi
 # TOOLS_BIN (the folder of the check tools) is set by the stub in .git/hooks; passed on as is.
@@ -72,7 +72,7 @@ secs=$(($(date +%s) - start))
 echo "pre-push: total $secs s"
 if [ "$code" -ne 0 ]; then
     names=$(sed -n 's/^FAILED \([^ :]*\).*/\1/p' "$log" | paste -sd, - | sed 's/,/, /g')
-    echo "pre-push blocked the push: ${names:-scripts/check-push.sh (exit $code)}. In an emergency: git push --no-verify"
+    echo "pre-push blocked the push: ${names:-scripts/check-push.sh (exit $code)}. Fix the failures above, then push again."
     exit 1
 fi
 exit 0

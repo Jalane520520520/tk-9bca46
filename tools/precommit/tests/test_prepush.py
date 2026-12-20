@@ -82,8 +82,8 @@ class PrePushTests(PushCase):
             out,
             "test_x failed: boom",
             "blocked the push: suite",
-            "git push --no-verify",
         )
+        self.assertNotIn("--no-verify", out)
         remote_head = subprocess.run(
             ["git", "rev-parse", "main"],
             cwd=self.remote,
@@ -179,11 +179,12 @@ class PrePushTests(PushCase):
         self.assertPasses(rc, out)
         self.assertIn("TOOLS_BIN=/somewhere/bin", out)
 
-    def test_missing_check_script_blocks_with_the_escape_hatch(self):
+    def test_missing_check_script_blocks_without_suggesting_a_bypass(self):
         (self.repo.proj / "scripts/check-push.sh").unlink()
         self.commit_on("main", True)
         rc, out = self.push("main")
-        self.assertBlocked(rc, out, "not found", "--no-verify")
+        self.assertBlocked(rc, out, "not found")
+        self.assertNotIn("--no-verify", out)
 
     def test_stub_forwards_to_the_tracked_script(self):
         stub = self.repo.top / ".git/hooks/pre-push"
@@ -258,6 +259,7 @@ class StandalonePrePushTests(PushCase):
         self.assertBlocked(
             rc, out, "test_x failed: boom", "blocked the push: suite"
         )
+        self.assertNotIn("--no-verify", out)
         self.assertFalse(
             self.remote_has("main"), "the blocked push reached the remote"
         )
