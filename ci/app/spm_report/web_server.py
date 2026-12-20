@@ -103,8 +103,6 @@ def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
     url = f"http://127.0.0.1:{port}/"
     _print("打开浏览器：" + url, flush=True)
     try:
-        from spm_report.atomic import write_atomic
-
         write_atomic(web.ROOT / PORT_FILE, str(port))
     except Exception:  # noqa: BLE001, S110
         pass

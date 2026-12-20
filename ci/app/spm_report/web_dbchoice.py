@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html
 import urllib.parse
-from typing import Optional
+from typing import NamedTuple, Optional
 
 from spm_report import ui_settings, web
 from spm_report.render_report import (
@@ -21,26 +21,41 @@ def stored_readings(src, db, m, lo=None, hi=None):  # noqa: PLR0913
     return get(db, m, lo, hi) if get else src.readings(db, m)
 
 
-def operator_db():
+class OperatorDb(NamedTuple):
+    """The Database Operators read (GLOSSARY: Operators' Database)."""
+
+    name: str  # "" when no Database can be shown
+    problem: str  # why, in words for the Operator, when name is "" and there is something to say
+
+
+def operator_db() -> OperatorDb:
     """操作员用哪个库，只在这里定：管理员最后选定的那个（存在 report_db.json，重启后还在）。
-    从没选过：库只有一个就用它，有几个就不替他挑（返回空库和原因）。选定的库已不存在：同样不换别的库。"""
+    从没选过：库只有一个就用它，有几个就不替他挑（没有库名，有原因）。选定的库已不存在：同样不换别的库。"""
     dbs = web.STATE["source"].list_databases()
-    chosen = ui_settings.report_db()
+    chosen = ui_settings.operators_db_choice()
     if not dbs:
-        return "", ""  # 没连上数据库：页面已有提示，这里不再加一条
+        return OperatorDb("", "")  # 没连上数据库：页面已有提示，这里不再加一条
     if chosen in dbs:
-        return chosen, ""
+        return OperatorDb(chosen, "")
     if chosen:
-        return "", f"数据库「{chosen}」不存在，请联系管理员重新选定"
+        return OperatorDb("", f"数据库「{chosen}」不存在，请联系管理员重新选定")
     if len(dbs) == 1:
-        return dbs[0], ""
-    return "", "管理员还没有选定数据库，请联系管理员"
+        return OperatorDb(dbs[0], "")
+    return OperatorDb("", "管理员还没有选定数据库，请联系管理员")
 
 
-def choose_db(user, db):
+def admin_page_db(dbs, last: str) -> str:
+    """管理员的页面打开在哪个库：先是他选定的（操作员正在用的），没选过就是他上次表单里的，再没有就是第一个。"""
+    for db in (ui_settings.operators_db_choice(), last):
+        if db in dbs:
+            return db
+    return dbs[0] if dbs else ""
+
+
+def choose_operators_db(user, db):
     """管理员在哪个库里做事，就记下哪个库给操作员用。操作员和不存在的库不记。"""
     if user[1] == "admin" and db and db in web.STATE["source"].list_databases():
-        ui_settings.set_report_db(db)
+        ui_settings.save_operators_db_choice(db)
 
 
 def machine_db(src, no: str, database: str = "") -> Optional[str]:
