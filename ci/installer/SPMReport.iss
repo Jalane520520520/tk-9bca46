@@ -60,7 +60,7 @@ Source: "runtimes\ndp48-x86-x64-allos-enu.exe"; Flags: dontcopy noencryption
 Source: "install_runtime.ps1"; Flags: dontcopy noencryption
 #endif
 ; notes、sql 文件夹和钥匙永远不进安装包（Jalane 12-18，工单 54）；tests/test_package_contents.py 检查
-Source: "..\app\dist\振动测量报告\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "ui_settings.json,license.lic,users.json,settings.ini,license_state.json,report_db.json,machine_id.json,机器码.txt,license_旧.lic,report.ini,\notes,\sql,*.pem,*.key"
+Source: "..\app\dist\振动测量报告\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "ui_settings.json,license.lic,users.json,settings.ini,license_state.json,last_seen.json,report_db.json,machine_id.json,pc_hardware_uuid.json,机器码.txt,license_旧.lic,report.ini,\notes,\sql,*.pem,*.key"
 ; 现场用记事本改 report.ini：只在第一次装时放，升级不覆盖
 Source: "..\app\dist\振动测量报告\report.ini"; DestDir: "{app}"; Flags: onlyifdoesntexist
 ; ui_settings.json（界面里改的表头、报警线）不随包带：新装没有任何报警值（Jalane 12-18，工单 48）

@@ -14,8 +14,6 @@
 #   tools/precommit/tests (the hook's own 100+ tests, 2.5 minutes, build throwaway git repos):
 #                      run them when the hook changes: python3 -m unittest discover -s tools/precommit/tests
 #   tools/test_build_on_wuying  test_pack_ships_installer_script  imports gitee_ship (outside the folder)
-#   test_operator_db   test_operator_picture_request_cannot_name_another_database   imports PIXEL from
-#                      test_per_database, which imports pypdf (ticket 30's test; needs a ticket)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONPATH="scripts/pytest_plugins${PYTHONPATH:+:$PYTHONPATH}"
@@ -29,5 +27,4 @@ exec "${PYTHON:-python}" -m pytest -q -p netguard -p nolic -p requireui \
   --deselect tests/test_clean_script.py::NeverInTheClientPackage::test_source_zip_keeps_it_outside_the_app \
   --deselect tests/test_skeleton_designs.py::Oct10EveningTest::test_picture_box_fixed_and_common_formats \
   --deselect tools/test_build_on_wuying.py::ReleaseBuild::test_pack_ships_installer_script \
-  --deselect tests/test_operator_db.py::OperatorDbTest::test_operator_picture_request_cannot_name_another_database \
   "$@"

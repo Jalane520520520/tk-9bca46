@@ -150,7 +150,7 @@ _SCRIPT = r"""
   function mark(c, bad) { var el = c.parentNode.querySelector('.thbad');
     if (!bad) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.className = 'thbad'; c.parentNode.appendChild(el); }
-    el.textContent = '请填数字' + (c._last == null ? '' : '\n仍用 ' + c._last); el.scrollIntoView({block: 'nearest'}); }
+    el.textContent = '请输入数字' + (c._last == null ? '' : '\n仍使用上次的值：' + c._last); el.scrollIntoView({block: 'nearest'}); }
   function readTable() { var o = {}; cells().forEach(function (c) { var p = c.name.split('|'), v = num(c.value);
     mark(c, v === undefined); if (v === undefined) v = c._last;
     o[p[1]] = o[p[1]] || {}; if (v != null) o[p[1]][p[2]] = v; }); return o; }

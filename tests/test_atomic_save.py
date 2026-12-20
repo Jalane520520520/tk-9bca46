@@ -1,4 +1,5 @@
 import configparser
+import datetime
 import json
 import os
 import sys
@@ -205,16 +206,18 @@ class SmallStateFiles(unittest.TestCase):
     def test_the_licence_clock_keeps_its_old_file_when_a_save_fails(self):
         folder = Path(tempfile.mkdtemp())
         with mock.patch.dict(os.environ, {"ProgramData": ""}):
-            license._write_state(folder, "M1", "2026-12-01 10:00:00")
+            license.write_last_seen(folder, "M1", datetime.date(2026, 12, 1))
             path = folder / license.STATE_NAME
             old = path.read_bytes()
             with (
                 mock.patch("os.replace", side_effect=Boom("locked")),
                 mock.patch("time.sleep"),
             ):
-                license._write_state(folder, "M1", "2026-12-02 10:00:00")
+                license.write_last_seen(
+                    folder, "M1", datetime.date(2026, 12, 2)
+                )
         self.assertEqual(path.read_bytes(), old)
-        self.assertEqual(json.loads(old)["last_seen"], "2026-12-01 10:00:00")
+        self.assertEqual(json.loads(old)["last_seen"], "2026-12-01")
 
     def test_the_machine_code_file_keeps_its_old_text_when_a_save_fails(self):
         folder = Path(tempfile.mkdtemp())

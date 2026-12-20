@@ -36,6 +36,9 @@ KEEP = (
     "report.ini",
     "report_db.json",
     "machine_id.json",
+    "pc_hardware_uuid.json",
+    "last_seen.json",
+    "license_state.json",
 )
 
 

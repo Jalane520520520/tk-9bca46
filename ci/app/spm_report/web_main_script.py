@@ -105,13 +105,13 @@ def main_script(src) -> str:
       .catch(function () {{ $('warn').textContent = '图片上传失败，请重试'; }});
   }});
   var loadNo = 0;
-  function loadDevices() {{   // 选定数据库：刷出这个库的设备和测量值（客户 10-31）
+  function loadDevices(choose) {{   // 刷出这个库的设备和测量值（客户 10-31）；只有按「选定」才把它定为操作员用的库，下拉框只是看
     var box = $('devbox'); if (!box) return;
     var no = ++loadNo;   // 连着切库时只认最后一次
-    devFail = false; devReason = '';
+    devFail = false; devReason = ''; var body = new URLSearchParams(new FormData(form)); if (!choose) body.set('peek', '1');
     $('gobtn').disabled = true;   // 刷新完才能生成：否则勾的是旧库的设备（用户 11-01）
     $('pages').textContent = '正在刷新设备…';
-    fetch('/devices', {{method: 'POST', body: new URLSearchParams(new FormData(form))}})
+    fetch('/devices', {{method: 'POST', body: body}})
       .then(function (r) {{ return r.json(); }})
       .then(function (d) {{
         if (no !== loadNo) return;
@@ -136,8 +136,8 @@ def main_script(src) -> str:
       }});
   }}
   window.addEventListener('pageshow', function () {{ $('gobtn').disabled = !form.querySelector('input[name=machine]:not(:disabled)'); }});  // 浏览器恢复页面时不留着禁用，真生成时服务端还会把关
-  var dbgo = $('dbgo'); if (dbgo) dbgo.addEventListener('click', loadDevices);
-  var dbsel = $('dbsel'); if (dbsel) dbsel.addEventListener('change', loadDevices);
+  var dbgo = $('dbgo'); if (dbgo) dbgo.addEventListener('click', function () {{ loadDevices(true); }});
+  var dbsel = $('dbsel'); if (dbsel) dbsel.addEventListener('change', function () {{ loadDevices(false); }});
   form.querySelectorAll('.dates .dt').forEach(function (d) {{   // 离开日期框：整理成 yyyy/mm/dd（11-28）；认日子的是 window.spmDay，和服务器同一个读法
     d.addEventListener('change', function () {{
       var day = window.spmDay(d.value);

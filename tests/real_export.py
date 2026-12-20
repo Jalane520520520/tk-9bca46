@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Callable, Optional
 from unittest import mock
 
+from spm_report.measurement_catalog import build_catalog
 from spm_report.sources import csvdump
 
 FOLDER = Path(__file__).parent / "fixtures" / "bonm_export_2026-10-08"
@@ -80,3 +81,69 @@ def one_value_changed(source, machine_no, point_no, technique, value):
 
     source.readings = readings
     return source
+
+
+POINT = (
+    f"{MACHINE}-10"  # real Readings on both days: 0.0236 (08-11), 0.029 (08-12)
+)
+SECOND = "SITEDB"  # another Database of the Client's server (tests/real_database.py reads it)
+CHANGED = 4.8  # the newest 速度 RMS Reading at POINT in SECOND; in DATABASE it is the real 0.029
+RENAMED = (
+    "D-00002"  # the Machine D-00001 of the export has this number in SECOND
+)
+
+
+class Databases:
+    """A server with two Databases, for the tests of which one an Operator reads.
+
+    DATABASE is the real export. SECOND holds the same recorded rows under the other real
+    Database name, with two values changed: the Machine D-00001 is called RENAMED (the device
+    list differs) and the newest 速度 RMS Reading at POINT is CHANGED (a Report differs).
+    `names` is what the server lists; a test may shorten it."""
+
+    is_mock = False
+    label = "两个数据库：BONM 的真实导出，和改了两个值的同一份"
+
+    def __init__(self, folder: Path):
+        folder = Path(folder)
+        self.copies = {
+            DATABASE: real_source(folder / "first"),
+            SECOND: real_source(
+                folder / "second",
+                edit=lambda name, text: (
+                    text.replace("D-00001", RENAMED)
+                    if name == "设备表.csv"
+                    else text
+                ),
+            ),
+        }
+        one_value_changed(
+            self.copies[SECOND], MACHINE, POINT, "速度 RMS", CHANGED
+        )
+        self.names = list(self.copies)
+
+    def list_databases(self):
+        return list(self.names)
+
+    def list_machines(self, database):
+        copy = self.copies.get(database)
+        return copy.list_machines(database) if copy else []
+
+    def readings(self, database, machine):
+        copy = self.copies.get(database)
+        return copy.readings(database, machine) if copy else []
+
+    def techniques(self, database):
+        copy = self.copies.get(database)
+        return copy.techniques(database) if copy else {}
+
+    def measurement_catalog(self, database):
+        copy = self.copies.get(database)
+        return (
+            copy.measurement_catalog(database)
+            if copy
+            else build_catalog([], [])
+        )
+
+    def close(self):
+        pass

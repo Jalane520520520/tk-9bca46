@@ -8,6 +8,7 @@ from spm_report.collect import table_rows
 from spm_report.config import load_report, load_settings
 from spm_report.render_word import build, default_name
 from spm_report.sources import make_source
+from spm_report.sources.sql import SqlSource
 
 
 def generate(  # noqa: PLR0913
@@ -45,11 +46,9 @@ def main(argv=None) -> int:
         if a.list_databases:
             print("\n".join(source.list_databases()))  # noqa: T201
         elif a.check:
-            if not hasattr(source, "check"):
+            if not isinstance(source, SqlSource):
                 ap.error("--check 只能用于 SQL 数据源，当前数据源不支持")
-            for line in source.check(  # pyright: ignore[reportAttributeAccessIssue]
-                a.database or "master"
-            ):
+            for line in source.check(a.database or "master"):
                 print(line)  # noqa: T201
         elif a.list_machines:
             for m in source.list_machines(a.database):
