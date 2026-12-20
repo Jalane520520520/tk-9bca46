@@ -311,7 +311,10 @@ class ImportThenOpenTest(unittest.TestCase):
 
         httpd = mock.Mock()
         httpd.serve_forever.side_effect = KeyboardInterrupt
+        # running_url reads the port file in the app folder, which a server started by
+        # another test in a parallel CI worker can hold; this test is about the import.
         with (
+            mock.patch.object(web, "running_url", return_value=None),
             mock.patch.object(
                 web, "serve", side_effect=[web.NoLicense("没证书"), httpd]
             ) as s,
@@ -326,6 +329,7 @@ class ImportThenOpenTest(unittest.TestCase):
         from spm_report import license as lic
 
         with (
+            mock.patch.object(web, "running_url", return_value=None),
             mock.patch.object(
                 web, "serve", side_effect=web.NoLicense("没证书")
             ),
