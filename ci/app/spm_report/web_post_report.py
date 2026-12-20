@@ -113,7 +113,7 @@ class PostReportMixin(HandlerBase):
             return self._json(  # cutting the list would drop a report and still say ok (S-48)
                 {
                     "ok": False,
-                    "text": f"常用报告最多 {quick.MAX_CARDS} 个，请先删掉不用的再保存",
+                    "text": f"常用报告最多保存 {quick.MAX_CARDS} 个，请先删除不再使用的常用报告，然后重新保存。",
                 }
             )
         return self._json({"ok": True, "cards": quick.save(cards)})

@@ -7,12 +7,20 @@
 #   <local ref> <local sha> <remote ref> <remote sha>
 here=$(cd "$(dirname "$0")" && pwd -P) || exit 1
 proj=$(cd "$here/../.." && pwd -P) || exit 1
-top=$(git -C "$here" rev-parse --show-toplevel) || exit 1
+# Git sets GIT_DIR for a push from a linked worktree; with it set, `git -C`
+# would take $here itself as the repo top.
+top=$(env -u GIT_DIR -u GIT_WORK_TREE git -C "$here" rev-parse --show-toplevel) || exit 1
 top=$(cd "$top" && pwd -P) || exit 1
-rel=${proj#"$top"/}
-if [ "$rel" = "$proj" ]; then
-    echo "pre-push: $proj is not inside $top" >&2
-    exit 1
+# The project is either the repo top (a clone of the GitHub repo) or a
+# subfolder of it (Galaxy); rel is the pathspec for it in both layouts.
+if [ "$proj" = "$top" ]; then
+    rel=.
+else
+    rel=${proj#"$top"/}
+    if [ "$rel" = "$proj" ]; then
+        echo "pre-push: $proj is not inside $top" >&2
+        exit 1
+    fi
 fi
 remote=${1:-}
 zero=0000000000000000000000000000000000000000
@@ -50,7 +58,7 @@ done
 
 check="$proj/scripts/check-push.sh"
 if [ ! -f "$check" ]; then
-    echo "pre-push blocked: $check not found. In an emergency: git push --no-verify" >&2
+    echo "pre-push blocked: $check not found; restore it, then push again." >&2
     exit 1
 fi
 # TOOLS_BIN (the folder of the check tools) is set by the stub in .git/hooks; passed on as is.
@@ -66,7 +74,7 @@ secs=$(($(date +%s) - start))
 echo "pre-push: total $secs s"
 if [ "$code" -ne 0 ]; then
     names=$(sed -n 's/^FAILED \([^ :]*\).*/\1/p' "$log" | paste -sd, - | sed 's/,/, /g')
-    echo "pre-push blocked the push: ${names:-scripts/check-push.sh (exit $code)}. In an emergency: git push --no-verify"
+    echo "pre-push blocked the push: ${names:-scripts/check-push.sh (exit $code)}. Fix the failures above, then push again."
     exit 1
 fi
 exit 0
