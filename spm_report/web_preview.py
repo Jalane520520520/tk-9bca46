@@ -7,7 +7,7 @@ import urllib.parse
 
 from docx.image.exceptions import UnrecognizedImageError
 
-from spm_report import config, ui_settings, web_state
+from spm_report import config, web_state
 from spm_report import render_layout as rl
 from spm_report.page_plan import COLS, WARN, plan_report
 from spm_report.render_layout import (
@@ -25,6 +25,7 @@ from spm_report.render_word import (
 from spm_report.web_form import (
     period_label,
     read_request,
+    report_title,
     selection,
 )
 
@@ -107,11 +108,7 @@ def preview_data(f, now, trial: bool = False):
             "label": label,
         }
     cfg = config.load_report()
-    title = (
-        request.title
-        if request.title is not None
-        else ui_settings.load()["title"]
-    )
+    title = report_title(request)
     stamp = now.strftime("%Y-%m-%d %H:%M")
     sheets, per = [], {}
     for i, plan in enumerate(plan_report(sel, cfg)):  # noqa: PLR1702

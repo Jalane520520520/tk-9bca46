@@ -12,12 +12,11 @@ from spm_report import (
     config,
     output,
     render_report,
-    ui_settings,
     web_state,
 )
 from spm_report.host import is_mac, is_windows
 from spm_report.report_request import ReportRequest
-from spm_report.web_form import page_counts, select
+from spm_report.web_form import page_counts, report_title, select
 
 MAX_LINKS = 500  # the newest download links kept; an older link stops working
 
@@ -53,12 +52,7 @@ def make_report(user, request: ReportRequest, now):
     out = output.target_path(
         folder, request.file.name, ".pdf" if pdf else ".docx", now
     )
-    word = out
-    title = (
-        request.title
-        if request.title is not None
-        else ui_settings.load()["title"]
-    )
+    title = report_title(request)
     try:
         from spm_report.render_pdf import build_pdf
 
@@ -66,7 +60,7 @@ def make_report(user, request: ReportRequest, now):
         renderer(
             devices,
             config.load_report(),
-            word,
+            out,
             items=items,
             now=now,
             decimals=decimals,

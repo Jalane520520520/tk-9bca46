@@ -87,6 +87,15 @@ def read_request(f) -> ReportRequest:
     )
 
 
+def report_title(request: ReportRequest) -> str:
+    """The title a Report is printed with: the one typed this time, else the saved one."""
+    return (
+        request.title
+        if request.title is not None
+        else ui_settings.load()["title"]
+    )
+
+
 def alarm_values(request: ReportRequest) -> "Thresholds":
     """The Alarm values a Report is printed with: the ones typed this time, else the saved
     ones for its Database."""
