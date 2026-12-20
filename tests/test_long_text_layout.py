@@ -18,6 +18,7 @@ from PIL import ImageOps
 from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import load_report
+from spm_report.measurement_catalog import alarm_items
 from spm_report.render_pdf import build_pdf
 from tests import real_export
 from tests.real_export import DATABASE
@@ -37,7 +38,7 @@ def _real():
 
 
 REAL_MACHINE, REAL_READINGS = _real()
-ITEMS = [label for label, _ in rr.ITEMS]
+ITEMS = [i.label for i in alarm_items()]
 
 
 def machine(name=None):

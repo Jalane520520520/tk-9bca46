@@ -461,7 +461,7 @@ class DatabaseChoicesTest(unittest.TestCase):
             def techniques(self, db):
                 return {}
 
-        self.assertEqual(web_dbchoice.measurement_catalog(Empty(), "x"), [])
+        self.assertEqual(catalog.catalog_for(Empty(), "x"), [])
 
 
 if __name__ == "__main__":

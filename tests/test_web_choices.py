@@ -15,7 +15,7 @@ from spm_report import (
 )
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
-from tests.web_support import VELOCITY, D, F, Web, png, save_admin_limits, vel
+from tests.web_support import D, F, Web, png, save_admin_limits, vel
 
 
 class Thresholds(Web):
@@ -226,38 +226,6 @@ class HasMachine(Web):
         self.assertTrue(web_dbchoice._has_machine(self.src, "A 1.2", "db1"))
 
 
-class TechniqueNames(unittest.TestCase):
-    def test_reads_the_database_names(self):
-        class S:
-            def techniques(self, db):
-                return {2: "振动速度 " + db}
-
-        self.assertEqual(
-            web_dbchoice.technique_names(S(), "d"), {2: "振动速度 d"}
-        )
-
-    def test_a_source_without_names_or_a_read_error_gives_nothing(self):
-        class Boom:
-            def techniques(self, db):
-                raise RuntimeError("x")
-
-        self.assertEqual(web_dbchoice.technique_names(object(), "d"), {})
-        self.assertEqual(web_dbchoice.technique_names(Boom(), "d"), {})
-
-    def test_no_database_asks_nothing(self):
-        class S:
-            def techniques(self, db):
-                raise AssertionError("must not be asked")
-
-        self.assertEqual(web_dbchoice.technique_names(S(), ""), {})
-
-    def test_fallback_names(self):
-        self.assertEqual(
-            web_dbchoice.FALLBACK_TECH,
-            {1: "HDm/HDc", 2: "振动速度", 4: "高清包络值"},
-        )
-
-
 class Echoes(unittest.TestCase):
     def test_what_is_a_repeat(self):
         yes = [
@@ -298,80 +266,7 @@ class Echoes(unittest.TestCase):
         self.assertFalse(web_dbchoice._echoes_group("A/C", "x", ["A", "B"]))
 
 
-class Catalog(Web):
-    def test_the_source_catalog_is_used_as_given(self):
-        self.assertIs(
-            web_dbchoice.measurement_catalog(self.src, "db1"), VELOCITY
-        )
-
-    def test_an_older_source_builds_groups_from_its_technique_names(self):
-        class Old:
-            def techniques(self, db):
-                return {2: "振动速度"}
-
-        got = web_dbchoice.measurement_catalog(Old(), "d")
-        self.assertEqual([g["name"] for g in got], ["振动速度"])
-        self.assertIn("速度 RMS", [v["label"] for v in got[0]["values"]])
-        self.assertEqual(web_dbchoice.measurement_catalog(object(), "d"), [])
-
-    def test_items_are_the_supported_values_with_their_unit(self):
-        self.assertEqual(
-            web_dbchoice.measurement_items(self.src, "db1"),
-            [("速度 RMS", "mm/sec")],
-        )
-
-    def test_unsupported_values_are_not_offered_and_the_first_unit_wins(self):
-        self.src.catalog = [
-            {
-                "kind": 2,
-                "assignment": 2,
-                "name": "a",
-                "reason": "",
-                "values": [
-                    {
-                        "key": "1",
-                        "label": "速度 RMS",
-                        "unit": "mm/sec",
-                        "supported": True,
-                        "reason": "",
-                    },
-                    {
-                        "key": "2",
-                        "label": "位移 Rms",
-                        "unit": "µm",
-                        "supported": False,
-                        "reason": "不支持",
-                    },
-                ],
-            },
-            {
-                "kind": 2,
-                "assignment": 3,
-                "name": "b",
-                "reason": "",
-                "values": [
-                    {
-                        "key": "3",
-                        "label": "速度 RMS",
-                        "unit": "in/s",
-                        "supported": True,
-                        "reason": "",
-                    },
-                    {
-                        "key": "4",
-                        "label": "HDrp",
-                        "unit": "dB",
-                        "supported": True,
-                        "reason": "",
-                    },
-                ],
-            },
-        ]
-        self.assertEqual(
-            web_dbchoice.measurement_items(self.src, "db1"),
-            [("速度 RMS", "mm/sec"), ("HDrp", "dB")],
-        )
-
+class HasData(Web):
     def test_has_data(self):
         m1, m2 = self.src.machines["db1"]
         self.assertTrue(web_dbchoice.has_data(self.src, "db1", m1))

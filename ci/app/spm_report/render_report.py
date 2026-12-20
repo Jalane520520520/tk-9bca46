@@ -23,6 +23,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 from spm_report.config import ReportConfig
+from spm_report.measurement_catalog import DEFAULT_ITEMS, alarm_items
 from spm_report.model import Machine, Reading
 from spm_report.render_layout import (
     BOTTOM_MARGIN,
@@ -53,25 +54,8 @@ from spm_report.render_word import (
     word_picture,
 )
 
-ITEMS: List[Tuple[str, str]] = [
-    ("HDm", "HDn"),
-    ("HDc", "HDn"),
-    ("位移 Rms", "µm"),
-    ("速度 RMS", "mm/sec"),
-    ("加速度 Rms", "m/s²"),
-    ("速度峰值", "mm/sec"),
-    ("速度峰峰值", "mm/sec"),
-    ("HDrp", "dB"),
-]
-TECH_ITEMS: Dict[int, List[str]] = {
-    1: ["HDm", "HDc"],
-    2: ["位移 Rms", "速度 RMS", "加速度 Rms", "速度峰值", "速度峰峰值"],
-    4: ["HDrp"],
-}
-DEFAULT_ITEMS = ["HDm", "HDc", "速度 RMS", "HDrp"]
 NO_DATA = "..."
 ABNORMAL = "..."
-WHOLE_UNITS = ("HDn", "dB")
 COLS = ["测点", "测点名称", "测量技术", "单位", "测量值", "测量时间"]
 WARN = "\u26a0"
 ALARM_TITLE, ALARM_WORD = "报警统计", "故障"
@@ -145,7 +129,7 @@ def table_rows(  # noqa: PLR0913
 ) -> List[List[str]]:
     names: Dict[str, str] = {}
     by_point: Dict[str, Dict[str, List[Reading]]] = {}
-    units = dict(ITEMS)
+    units = {i.label: i.unit for i in alarm_items()}
     for r in readings:
         names.setdefault(r.point_no, r.point_name)
         slot = by_point.setdefault(r.point_no, {})
@@ -353,9 +337,6 @@ def _end_block(doc, alone: bool = False):
         ea(lr, "宋体")
 
 
-UNITS = dict(ITEMS)
-
-
 # One set of limits for every device, or a callable giving each device its own.
 ThresholdsArg = Union[
     Dict[str, Dict[str, float]],
@@ -372,8 +353,8 @@ def limit_lines(
     thresholds: Dict[str, Dict[str, float]], decimals: Optional[int] = None
 ) -> List[str]:
     lines = []
-    for label, _ in ITEMS:
-        th = thresholds.get(label) or {}
+    for item in alarm_items():
+        th = thresholds.get(item.label) or {}
         parts = [
             f"{lv} {th[lv]:g}"
             if decimals is None
@@ -382,7 +363,7 @@ def limit_lines(
             if th.get(lv) is not None
         ]
         if parts:
-            lines.append(f"{label}（{UNITS[label]}）：" + "　".join(parts))
+            lines.append(f"{item.label}（{item.unit}）：" + "　".join(parts))
     return lines
 
 

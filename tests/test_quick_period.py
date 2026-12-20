@@ -7,12 +7,12 @@ import json
 import unittest
 
 from spm_report import web_state
-from spm_report.render_report import ITEMS
+from spm_report.measurement_catalog import alarm_items
 from tests.real_export import DATABASE, MACHINE
 from tests.test_roundtrip import RoundTrip
 
 TODAY = datetime.date.today()
-ITEM = ITEMS[0][0]
+ITEM = alarm_items()[0].label
 
 
 class SavedPeriod(RoundTrip):

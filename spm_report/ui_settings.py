@@ -90,10 +90,10 @@ def for_device(ui: dict, no: str, db: str) -> dict:
 
 
 def clean_thresholds(th) -> dict:
-    from spm_report.render_report import ITEMS
+    from spm_report.measurement_catalog import alarm_items
 
     out = {}
-    for label, _ in ITEMS:
+    for label in (i.label for i in alarm_items()):
         row = th.get(label) if isinstance(th, dict) else None
         out[label] = {}
         for lv in LEVELS:

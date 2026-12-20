@@ -12,6 +12,7 @@ from reportlab.pdfgen import canvas
 
 from spm_report import render_layout as rl
 from spm_report import render_report as rr
+from spm_report.measurement_catalog import DEFAULT_ITEMS
 from spm_report.render_word import find_picture, picture_for_report
 
 CM = 72 / 2.54
@@ -50,7 +51,7 @@ def build_pdf(  # noqa: PLR0913
     devices,
     cfg,
     out_path,
-    items=tuple(rr.DEFAULT_ITEMS),
+    items=DEFAULT_ITEMS,
     now=None,
     decimals=2,
     title=None,

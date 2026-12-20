@@ -5,6 +5,7 @@ from docx.oxml.ns import qn
 
 from spm_report import render_report as rr
 from spm_report.config import ReportConfig
+from spm_report.measurement_catalog import alarm_items, item
 from spm_report.model import Machine, Reading
 
 T1, T2, T3 = (
@@ -14,13 +15,18 @@ T1, T2, T3 = (
 )
 
 
+def _unit(label):
+    found = item(label)
+    return found.unit if found else ""
+
+
 def rd(point, tech, value, at=T1, unit=None, name=None):
     return Reading(
         point,
         name if name is not None else f"{point}名",
         tech,
         value,
-        dict(rr.ITEMS).get(tech, "") if unit is None else unit,
+        _unit(tech) if unit is None else unit,
         at,
     )
 
@@ -226,7 +232,10 @@ class WordSignOff:
         )
         end = [p for p in doc.paragraphs if p.text in rr.END_LINES]
         self.assertIsNone(end[0]._p.pPr.find(qn("w:pageBreakBefore")))
-        th = {label: {"正常": 1, "预警": 2, "停机": 3} for label, _ in rr.ITEMS}
+        th = {
+            label: {"正常": 1, "预警": 2, "停机": 3}
+            for label in (i.label for i in alarm_items())
+        }
         doc, _ = self.build(
             [(Machine("1", "YM-7001", "x"), rows)], items=["HDm"], thresholds=th
         )

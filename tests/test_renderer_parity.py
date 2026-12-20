@@ -26,7 +26,8 @@ from PIL import ImageOps
 
 from spm_report import config, ui_settings, web_state
 from spm_report.config import Settings, load_report
-from spm_report.render_report import ITEMS, WARN
+from spm_report.measurement_catalog import alarm_items
+from spm_report.render_report import WARN
 from spm_report.render_word import picture_folder
 from tests import real_export
 from tests.real_export import DATABASE, MACHINE
@@ -41,7 +42,7 @@ WRAPPING_POINT = (
     "二号生产线结晶器液压振动台主驱动电机联轴器端水平方向测点（大修后新增）"
 )
 DAMAGED = f"［测点图 {MACHINE}.png 无法读取，请重新上传］"
-LABELS = [label for label, _ in ITEMS]
+LABELS = [i.label for i in alarm_items()]
 
 
 def machine_with(points, point_name=None, machine_name=None):

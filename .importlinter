@@ -128,3 +128,14 @@ forbidden_modules =
     spm_report.sources.csvdump
     spm_report.sources.mock
 allow_indirect_imports = true
+
+[importlinter:contract:decoder-inside-the-catalog]
+name = Only the Item catalog reads Condmaster records
+type = protected
+protected_modules =
+    spm_report.decode
+allowed_importers =
+    spm_report.measurement_catalog
+broken_contract_guidance =
+    Ask the Item catalog (spm_report.measurement_catalog: read_record, catalog_for,
+    tickable_items, item) instead of decoding records yourself (ticket 70).

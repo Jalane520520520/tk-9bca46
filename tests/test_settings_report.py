@@ -283,9 +283,9 @@ class WindowReportSettings(unittest.TestCase):
         self.assertEqual(got["速度 RMS"], {"预警": 0.0})
         self.assertEqual(got["HDc"], {})
         self.assertNotIn("未知", got)
-        from spm_report.render_report import ITEMS
+        from spm_report.measurement_catalog import alarm_items
 
-        self.assertEqual(list(got), [label for label, _ in ITEMS])
+        self.assertEqual(list(got), [i.label for i in alarm_items()])
         self.assertEqual(ui_settings.clean_thresholds("nope")["HDm"], {})
         self.assertEqual(ui_settings.clean_thresholds(None)["位移 Rms"], {})
 

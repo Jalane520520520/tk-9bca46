@@ -14,12 +14,9 @@ from spm_report import (
     web_state,
 )
 from spm_report.dates import parse_day
-from spm_report.render_report import (
-    ITEMS,
-)
+from spm_report.measurement_catalog import alarm_items, tickable_items
 from spm_report.report_request import Period, RawPeriod, ReportRequest
 from spm_report.web_dbchoice import (
-    measurement_items,
     stored_readings,
 )
 
@@ -108,7 +105,7 @@ def selection(f, request: Optional[ReportRequest] = None):
         )
     if not request.machines or not request.items:
         return None, "请至少选择一台设备和一个测量值"
-    available = dict(measurement_items(src, db))
+    available = dict(tickable_items(src, db))
     unsupported = [label for label in request.items if label not in available]
     if unsupported:
         return None, "以下测量值无数据：" + "、".join(
@@ -177,7 +174,7 @@ def form_thresholds(f, db: Optional[str] = None) -> Thresholds:
             }
     elif "title" in f:
         glob = ui_settings.thresholds_from_form(
-            f, [lb for lb, _ in ITEMS], glob
+            f, [i.label for i in alarm_items()], glob
         )
     return Thresholds(glob, per)
 

@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from spm_report import measurement_catalog as catalog
+
 
 class PageEstimateTest(unittest.TestCase):
     def test_matches_word_measurements(self):
@@ -34,11 +36,8 @@ class PageEstimateTest(unittest.TestCase):
         import datetime as dt
 
         from spm_report.config import load_report
-        from spm_report.render_report import (
-            DEFAULT_ITEMS,
-            ITEMS,
-            estimate_report_pages,
-        )
+        from spm_report.measurement_catalog import DEFAULT_ITEMS, alarm_items
+        from spm_report.render_report import estimate_report_pages
         from spm_report.report_request import Period
         from spm_report.sources.csvdump import CsvSource
         from spm_report.web_form import in_period
@@ -48,7 +47,7 @@ class PageEstimateTest(unittest.TestCase):
         cfg = dataclasses.replace(
             load_report(), picture_dir=Path("/nonexistent")
         )
-        every_item = [lb for lb, _ in ITEMS]
+        every_item = [i.label for i in alarm_items()]
         th1 = {"速度 RMS": {"正常": 2.8, "预警": 4.5, "停机": 7.2}}
         th2 = dict(th1, HDm={"正常": -30, "预警": -25, "停机": -20})
         three = ["YM-7001", "YM-7001A", "PG-7006"]
@@ -318,7 +317,7 @@ class PictureOnFirstPageOnlyTest(unittest.TestCase):
             {
                 "db": ["BONM"],
                 "machine": [m.no for m in ms],
-                "item": list(rr.DEFAULT_ITEMS),
+                "item": list(catalog.DEFAULT_ITEMS),
                 "period": ["latest"],
             }
         )["html"]

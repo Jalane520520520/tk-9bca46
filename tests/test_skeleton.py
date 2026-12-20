@@ -302,7 +302,8 @@ class ThreeTechniquesTest(unittest.TestCase):
     def test_period_and_chinese_placeholders(self):
         import datetime as dt
 
-        from spm_report.render_report import ITEMS, table_rows
+        from spm_report.measurement_catalog import alarm_items
+        from spm_report.render_report import table_rows
         from spm_report.sources.csvdump import CsvSource
         from spm_report.web_form import in_period
 
@@ -324,7 +325,7 @@ class ThreeTechniquesTest(unittest.TestCase):
         self.assertEqual(table_rows(bad, ["HDm"])[0][4], "...")
         everything = table_rows(
             in_period(rd, Period(dt.date(2000, 1, 1), dt.date(2000, 12, 31))),
-            [lb for lb, _ in ITEMS],
+            [i.label for i in alarm_items()],
             shows_every_reading=True,
         )
         self.assertFalse(

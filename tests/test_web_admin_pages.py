@@ -391,18 +391,6 @@ class SmallHelpers(Web):
         self.assertTrue(web_dbchoice._has_machine(self.src, "M-9", "db2"))
         self.assertEqual(self.src.asked, ["db2"])
 
-    def test_technique_names_are_not_asked_for_without_a_database(self):
-        asked = []
-
-        class S:
-            def techniques(self, db):
-                asked.append(db)
-                return {"a": "b"}
-
-        self.assertEqual(web_dbchoice.technique_names(S(), ""), {})
-        self.assertEqual(asked, [])
-        self.assertEqual(web_dbchoice.technique_names(S(), "db1"), {"a": "b"})
-
     def test_the_page_estimate_uses_the_report_settings_and_the_chosen_limits(
         self,
     ):
