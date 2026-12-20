@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from spm_report.render_word import find_picture
+from spm_report.report_request import Period
 from tests.skeleton_support import tiny_png
 
 
@@ -144,11 +146,12 @@ class Oct11DesignsTest(unittest.TestCase):
             return sorted({r.measured_at for r in rd if r.measured_at})
 
         day = dt.date(2000, 1, 3)
-        whole = times(web.in_period(s.readings("BONM", m), day, day))
+        whole = times(web.in_period(s.readings("BONM", m), Period(day, day)))
         self.assertIn(11, {t.hour for t in whole})
         part = times(
             web.in_period(
-                s.readings("BONM", m), day, day, dt.time(9, 49), dt.time(9, 49)
+                s.readings("BONM", m),
+                Period(day, day, dt.time(9, 49), dt.time(9, 49)),
             )
         )
         self.assertTrue(part)
@@ -287,9 +290,7 @@ class Oct11DesignsTest(unittest.TestCase):
                     },
                 )
                 self.assertEqual(
-                    (
-                        Path(d) / "pics" / f"db-{db}" / "YM-7001.png"
-                    ).read_bytes(),
+                    find_picture(Path(d) / "pics", "YM-7001", db).read_bytes(),
                     tiny_png(),
                 )
                 _, _, h = req(

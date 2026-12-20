@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
-from spm_report.quick import MAX_CARDS
+import json
 
-QUICK_JS = r"""
+from spm_report.dates import DAY_COMPACT, DAY_SPLIT
+from spm_report.quick import MAX_CARDS
+from spm_report.report_request import PERIOD_LATEST, PERIOD_RANGE
+from spm_report.ui_settings import LIMIT_SHAPE, LIMIT_THOUSANDS
+
+_SCRIPT = r"""
 (function () {
   var form = document.querySelector('form.side'), Q = document.getElementById('qs');
+  var RANGE = PERIOD_RANGE_JS, LATEST = PERIOD_LATEST_JS;   // the server's names of the two periods (report_request.py)
   var PR = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M7 3h10v4H7zM5 8h14a2 2 0 0 1 2 2v6h-4v4H7v-4H3v-6a2 2 0 0 1 2-2zm4 7v3h6v-3z"/></svg>';
   function q(sel) { return [].slice.call(form.querySelectorAll(sel)); }
   function post(url, data) {
@@ -16,6 +22,12 @@ QUICK_JS = r"""
   var st, act = null;
   snack.querySelector('a').onclick = function () { var f = act; snack.classList.remove('on'); if (f) f(); };
   window.spmToast = function (t, l, f) { toast(t, l, f); };
+  var DAY_COMPACT = new RegExp('^' + DAY_COMPACT_PATTERN + '$'), DAY_SPLIT = new RegExp('^' + DAY_SPLIT_PATTERN + '$');   // the server's patterns (dates.py)
+  window.spmDay = function (text) {   // a typed day as a Date (UTC midnight), or null: read the way the server reads it
+    var t = String(text || '').trim(), m = DAY_COMPACT.exec(t) || DAY_SPLIT.exec(t);
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = +m[3], dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? dt : null; };
   function toast(text, label, fn) {
     snack.querySelector('b').textContent = text; var a = snack.querySelector('a');
     a.textContent = label || ''; a.style.display = label ? '' : 'none'; act = fn || null;
@@ -24,25 +36,25 @@ QUICK_JS = r"""
   function boxes() { return q('input[name=machine]'); }
   function ticked() { return boxes().filter(function (b) { return b.checked; }).map(function (b) { return b.value; }); }
   function snap() {
-    var per = (q('input[name=period]:checked')[0] || {}).value || 'latest', s = {
+    var per = (q('input[name=period]:checked')[0] || {}).value || LATEST, s = {
       db: (form.querySelector('[name=db]') || {}).value || '', m: ticked(),
       items: q('input[name=item]:checked').map(function (b) { return b.value; }), period: per };
     if (form.decimals) s.decimals = form.decimals.value;
-    if (per === 'range') { s.from = form.date_from.value; s.to = form.date_to.value;
+    if (per === RANGE) { s.from = form.date_from.value; s.to = form.date_to.value;
       if (form.with_time.checked) { s.with_time = true; s.time_from = form.time_from.value; s.time_to = form.time_to.value; } }
     return s; }
   function devName(no) {   // 设备行的字是「编号　名称」，默认名用名称（老员工认名字不认编号）
     var b = boxes().filter(function (x) { return x.value === no; })[0];
     var tn = b && b.nextSibling && b.nextSibling.nodeType === 3 ? b.nextSibling.textContent : no;
     return (tn.split('　')[1] || no).trim(); }
-  function days(s) { var a = Date.parse(s.from), b = Date.parse(s.to); return isNaN(a) || isNaN(b) ? 1 : Math.max(Math.round((b - a) / 864e5), 0) + 1; }
+  function days(s) { var a = window.spmDay(s.from), b = window.spmDay(s.to); return !a || !b ? 1 : Math.max(Math.round((b - a) / 864e5), 0) + 1; }
   function defName(s) {   // 默认名 = 哪几台 + 和平时不一样的地方（测量值、时间段）
     var m = s.m, all = boxes().filter(function (b) { return !b.closest('.off'); }).map(function (b) { return b.value; });
     var dev = m.length === all.length && all.every(function (x) { return m.indexOf(x) >= 0; }) ? '全部设备'
       : m.length === 1 ? devName(m[0]) : m.length === 2 ? devName(m[0]) + '、' + devName(m[1]) : devName(m[0]) + '、' + devName(m[1]) + ' 等';
     var parts = [dev], it = s.items || DEF_ITEMS;
     if (it.slice().sort().join() !== DEF_ITEMS.slice().sort().join()) parts.push(it.length <= 2 ? it.join('、') : it.length + ' 个测量值');
-    if (s.period === 'range') parts.push('最近 ' + days(s) + ' 天');   // 点的时候按天数推到今天（定期出报告要最新的那一段）
+    if (s.period === RANGE) parts.push('最近 ' + days(s) + ' 天');   // 点的时候按天数推到今天（定期出报告要最新的那一段）
     return parts.join(' · '); }
   function save() { post('/quick/save', {cards: JSON.stringify(CARDS)}).then(function (d) { if (!d.ok) toast(d.text); })
     .catch(function () { toast('常用报告保存失败，请重试'); }); }
@@ -71,16 +83,16 @@ QUICK_JS = r"""
     boxes().forEach(function (b) { b.checked = c.m.indexOf(b.value) >= 0; });
     var it = c.items && c.items.length ? c.items : DEF_ITEMS;
     q('input[name=item]').forEach(function (b) { b.checked = it.indexOf(b.value) >= 0; });
-    q('input[name=period]').forEach(function (r) { r.checked = r.value === (c.period || 'latest'); });
+    q('input[name=period]').forEach(function (r) { r.checked = r.value === (c.period || LATEST); });
     if (form.decimals) form.decimals.value = c.decimals || '2';   // 以前存的没记位数，打出来是两位小数
     if (t) { form.with_time.checked = !!t.with_time;
       ['date_from', 'date_to', 'time_from', 'time_to'].forEach(function (k) { form[k].value = t[k]; }); }
     form.dispatchEvent(new Event('change')); }
   function printCard(c, i, d) {
-    d.classList.add('busy'); if (c.period !== 'range') applyCard(c);   // 时间段推到哪几天由服务器算，等它回话
+    d.classList.add('busy'); if (c.period !== RANGE) applyCard(c);   // 时间段推到哪几天由服务器算，等它回话
     post('/quick/print', {i: i, printer: (form.querySelector('select[name=printer]') || {}).value || ''}).then(function (r) {
       d.classList.remove('busy'); if (r.range) applyCard(c, r.range);
-      toast(r.text, r.file ? (/\.pdf$/i.test(r.file) ? '打开 PDF' : '打开 WORD') : '', r.file ? function () { post('/open', {f: r.file}); } : null); })
+      toast(r.text, r.file ? '打开 PDF' : '', r.file ? function () { post('/open', {f: r.file}); } : null); })
     .catch(function () { d.classList.remove('busy'); toast('打印失败：程序无响应，请重试'); }); }
   function edit(d, i) {   // 在这一行里直接写名字：灰字是默认名，一打字就没了；不写直接回车 = 用默认名
     var isNew = i >= CARDS.length, nm = d.querySelector('.nm'), inp = document.createElement('input'), done = false;
@@ -128,12 +140,13 @@ QUICK_JS = r"""
   if (!thfor) return;
   var TH = JSON.parse(thall.value || '{}'), LV = ['正常', '预警', '停机'];
   function cells() { return q('input[name^="th|"]'); }
+  var SHAPE = new RegExp('^' + LIMIT_SHAPE + '$'), THOUSANDS = new RegExp('^' + LIMIT_THOUSANDS + '$');   // the server's patterns (ui_settings.py)
   function num(text) {   // 空格子 null，认不出 undefined；1,000 分不清是一千还是一，不猜
     var v = text.normalize('NFKC').trim().replace(/−/g, '-').replace(/[。｡]/g, '.');
     if (v === '') return null;
-    if (/^[+-]?[1-9]\d{0,2},\d{3}$/.test(v)) return undefined;
+    if (THOUSANDS.test(v)) return undefined;
     v = v.replace(/^([^,.]*),([^,.]*)$/, '$1.$2');
-    return isFinite(+v) ? +v : undefined; }
+    return SHAPE.test(v) && isFinite(+v) ? +v : undefined; }
   function mark(c, bad) { var el = c.parentNode.querySelector('.thbad');
     if (!bad) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.className = 'thbad'; c.parentNode.appendChild(el); }
@@ -167,6 +180,15 @@ QUICK_JS = r"""
     TH = JSON.parse(thall.value || '{}'); thfor.value = ''; fillTable(TH['']); fillOptions(); note(); });
   fillOptions(); note();
 })();
-""".replace(
-    "MAX_CARDS", str(MAX_CARDS)
-)  # the server refuses at the same number
+"""
+QUICK_JS = (
+    _SCRIPT.replace(
+        "MAX_CARDS", str(MAX_CARDS)
+    )  # the server refuses at the same number
+    .replace("PERIOD_RANGE_JS", json.dumps(PERIOD_RANGE))
+    .replace("PERIOD_LATEST_JS", json.dumps(PERIOD_LATEST))
+    .replace("DAY_COMPACT_PATTERN", json.dumps(DAY_COMPACT))
+    .replace("DAY_SPLIT_PATTERN", json.dumps(DAY_SPLIT))
+    .replace("LIMIT_SHAPE", json.dumps(LIMIT_SHAPE))
+    .replace("LIMIT_THOUSANDS", json.dumps(LIMIT_THOUSANDS))
+)

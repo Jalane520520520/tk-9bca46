@@ -9,6 +9,7 @@ from spm_report.cli import generate
 from spm_report.collect import latest_only, table_rows
 from spm_report.config import ReportConfig, load_report
 from spm_report.model import Reading
+from spm_report.report_request import Period
 from spm_report.sources.mock import MockSource
 from spm_report.sources.sql import (
     ReadOnlyViolation,
@@ -309,7 +310,8 @@ class ThreeTechniquesTest(unittest.TestCase):
         m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
         rd = s.readings("BONM", m)
         rows = table_rows(
-            in_period(rd, dt.date(2000, 1, 1), dt.date(2000, 12, 31)), ["HDm"]
+            in_period(rd, Period(dt.date(2000, 1, 1), dt.date(2000, 12, 31))),
+            ["HDm"],
         )
         by_point = {r[0]: r for r in rows if r[0]}
         self.assertEqual(by_point["YM-7001-01"][4], "1.60")
@@ -321,9 +323,9 @@ class ThreeTechniquesTest(unittest.TestCase):
         ]
         self.assertEqual(table_rows(bad, ["HDm"])[0][4], "...")
         everything = table_rows(
-            in_period(rd, dt.date(2000, 1, 1), dt.date(2000, 12, 31)),
+            in_period(rd, Period(dt.date(2000, 1, 1), dt.date(2000, 12, 31))),
             [lb for lb, _ in ITEMS],
-            every=True,
+            shows_every_reading=True,
         )
         self.assertFalse(
             any("异常" in c or "无数据" in c for row in everything for c in row)
@@ -339,10 +341,11 @@ class ThreeTechniquesTest(unittest.TestCase):
         s = CsvSource()
         m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
         rd = in_period(
-            s.readings("BONM", m), dt.date(2000, 1, 3), dt.date(2000, 1, 3)
+            s.readings("BONM", m),
+            Period(dt.date(2000, 1, 3), dt.date(2000, 1, 3)),
         )
         rows = table_rows(
-            rd, ["HDm", "HDc", "速度 RMS"], decimals=0, every=True
+            rd, ["HDm", "HDc", "速度 RMS"], decimals=0, shows_every_reading=True
         )
         first = [
             r for r in rows[: rows.index(next(r for r in rows[1:] if r[0]))]

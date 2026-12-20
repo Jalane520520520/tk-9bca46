@@ -375,10 +375,8 @@ class Catalog(Web):
 class PictureBox(Web):
     def box(self, no="M-1"):
         return web._picture_box(
-            Machine("1", no, "泵"),
+            Machine("1", no, "泵", db="db1"),
             ReportConfig(picture_dir=self.tmp / "pics"),
-            0,
-            "db1",
         )
 
     def test_no_picture_shows_the_placeholder(self):
@@ -429,7 +427,6 @@ class PictureBox(Web):
         got = web._picture_box(
             Machine("1", "A B", "泵"),
             ReportConfig(picture_dir=self.tmp / "pics"),
-            0,
         )
         self.assertIn("src='/picture?m=A%20B&db='", got)
 

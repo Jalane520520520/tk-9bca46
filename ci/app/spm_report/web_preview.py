@@ -5,6 +5,9 @@ from __future__ import annotations
 import html
 import urllib.parse
 
+from docx.image.exceptions import UnrecognizedImageError
+
+from spm_report import render_layout as rl
 from spm_report import ui_settings, web
 from spm_report.render_report import (
     _GEOM,
@@ -15,22 +18,20 @@ from spm_report.render_report import (
     TRIAL_MARK,
     WARN,
     WIDTHS,
-    _line_tw,
-    info_lines,
-    info_text,
     limit_lines,
     paginate_device,
     row_heights,
     table_rows,
     th_of,
-    title_lines,
-    wrap_text,
 )
 from spm_report.render_word import (
+    PictureUnreadable,
     find_picture,
-    upright_picture,
+    picture_for_report,
 )
 from spm_report.web_form import (
+    period_label,
+    read_request,
     selection,
 )
 
@@ -46,28 +47,30 @@ def _at(top, left, text, cls="", size=None, extra=""):  # noqa: PLR0913
     return f"<div class='{cls}' style='{style}'>{html.escape(text)}</div>"
 
 
-def _picture_box(m, cfg, n_limits, db=""):  # noqa: PLR0913
+def _picture_box(m, cfg):
     pic = find_picture(cfg.picture_dir, m.no, m.db)
+    note = "<div class=ph style='top:%scm'>%s</div>"
     if not pic:
-        return "<div class=ph style='top:2.33cm'>［测点图位置］</div>"
+        return note % (rl.BOX_PICTURE_NOTE, rl.PICTURE_MISSING)
     if pic.suffix.lower() in (".tif", ".tiff"):
-        return "<div class=ph style='top:2.33cm'>［TIF 图片无法在此预览，不影响报告输出］</div>"
+        return note % (
+            rl.BOX_PICTURE_NOTE,
+            "［TIF 图片无法在此预览，不影响报告输出］",
+        )
     try:
         from docx.image.image import Image as DocxImage
 
-        upright = upright_picture(pic)
-        img = (
-            DocxImage.from_blob(upright)
-            if upright
-            else DocxImage.from_file(str(pic))
-        )
+        img = DocxImage.from_blob(picture_for_report(pic).data)
         w, h = BOX_W, BOX_W * img.px_height / img.px_width
         if h > BOX_H:
             w, h = w * BOX_H / h, BOX_H
-    except Exception:  # noqa: BLE001
-        return f"<div class=ph style='top:2.33cm'>［测点图 {html.escape(pic.name)} 无法读取，请重新上传］</div>"
+    except (PictureUnreadable, UnrecognizedImageError):
+        return note % (
+            rl.BOX_PICTURE_NOTE,
+            html.escape(rl.picture_unreadable(pic.name)),
+        )
     return (
-        f"<img src='/picture?m={urllib.parse.quote(m.no)}&db={urllib.parse.quote(db or '')}' style='left:{(17.4 - w) / 2:.3f}cm;"
+        f"<img src='/picture?m={urllib.parse.quote(m.no)}&db={urllib.parse.quote(m.db)}' style='left:{(17.4 - w) / 2:.3f}cm;"
         f"top:{(BOX_H - h) / 2:.3f}cm;width:{w:.3f}cm;height:{h:.3f}cm'>"
     )
 
@@ -84,8 +87,23 @@ def _end_lines(y0):
     )
 
 
+def _page_head(n, stamp, trial):
+    return (
+        _at(0.93, 1.8, f"第 {n} 页", "hd")
+        + _at(1.32, 1.8, "打印时间：" + stamp, "hd")
+        + _at(
+            1.69,
+            1.8,
+            "数据来源：SPM Condmaster Ruby" + (TRIAL_MARK if trial else ""),
+            "hd",
+        )
+    )
+
+
 def preview_data(f, now=None, trial: bool = False):
-    sel, problem = selection(f)
+    request = read_request(f)
+    label = period_label(request)
+    sel, problem = selection(f, request)
     if sel is None:
         return {
             "html": f"<div class=hint>{html.escape(problem)}</div>",
@@ -93,8 +111,8 @@ def preview_data(f, now=None, trial: bool = False):
             "text": problem,
             "warn": False,
             "per": {},
+            "label": label,
         }
-    devices, items, decimals, every, thresholds = sel
     cfg = web.load_report()
     title = (
         ui_settings.clean_title(f.get("title", [""])[0])
@@ -103,53 +121,53 @@ def preview_data(f, now=None, trial: bool = False):
     )
     stamp = (now or web.datetime.datetime.now()).strftime("%Y-%m-%d %H:%M")
     sheets, per = [], {}
-    for i, (m, readings) in enumerate(devices):  # noqa: PLR1702
-        th = th_of(thresholds, m.no)
-        limits = limit_lines(th, decimals)
-        rows = table_rows(readings, items, decimals, every, th)
+    for i, (m, readings) in enumerate(sel.devices):  # noqa: PLR1702
+        th = th_of(sel.thresholds, m.no)
+        limits = limit_lines(th, sel.decimals)
+        rows = table_rows(
+            readings, sel.items, sel.decimals, sel.shows_every_reading, th
+        )
         hs = row_heights(rows)
         counts, alone = paginate_device(
-            len(rows), len(limits), i == len(devices) - 1, box=True, heights=hs
+            len(rows),
+            len(limits),
+            i == len(sel.devices) - 1,
+            box=True,
+            heights=hs,
         )
         per[m.no] = len(counts) + (1 if alone else 0)
-        dense = len(rows) > 30
-        pitch, y_first, y_next, _ = _GEOM[dense]
-        size = 8.5 if dense else 9
+        dense = rl.is_dense(len(rows))
+        pitch, _, y_next, _ = _GEOM[dense]
         shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
         k = 0
         for pi, c in enumerate(counts):
             parts = []
             if pi == 0:
-                y = y_first + 0.504 * len(limits)
-                tsize, tlines = title_lines(title)
+                one = rl.page_one(title, m, rl.PageShape(len(limits), dense))
+                y = one.first_row
                 parts += [
-                    f"<div class=ttl style='font-size:{tsize:g}pt{f';top:{2.5 + li * _line_tw(tsize) / 567:.3f}cm' if li else ''}'>{html.escape(line)}</div>"
-                    for li, line in enumerate(tlines)
-                ]
-                isize, ilines = info_lines(info_text(m))
-                parts += [
-                    _at(
-                        3.53 + li * _line_tw(isize) / 567,
-                        1.8,
-                        line,
-                        size=f"{isize:g}",
+                    f"<div class=ttl style='font-size:{one.title_size:g}pt{f';top:{top:.3f}cm' if li else ''}'>{html.escape(line)}</div>"
+                    for li, (top, line) in enumerate(
+                        zip(one.title_tops, one.title_lines)
                     )
-                    for li, line in enumerate(ilines)
                 ]
-                box = _picture_box(
-                    m, cfg, len(limits), f.get("db", [""])[0]
-                ) + "".join(
-                    f"<div class=lim style='top:{5.07 + 0.504 * j:.3f}cm'>{html.escape(line)}</div>"
-                    for j, line in enumerate(limits)
+                parts += [
+                    _at(top, 1.8, line, size=f"{one.info_size:g}")
+                    for top, line in zip(one.info_tops, one.info_lines)
+                ]
+                box = _picture_box(m, cfg) + "".join(
+                    f"<div class=lim style='top:{off:.3f}cm'>{html.escape(line)}</div>"
+                    for off, line in zip(one.limit_offsets, limits)
                 )
                 parts.append(
-                    f"<div class=box style='height:{5.5 + 0.504 * max(len(limits) - 1, 0) if limits else 5.02:.3f}cm'>{box}</div>"
+                    f"<div class=box style='height:{one.box_h:.3f}cm'>{box}</div>"
                 )
                 parts += [
-                    _at(y - 0.66, x, col, "th") for x, col in zip(_COL_X, COLS)
+                    _at(one.head_top, x, col, "th")
+                    for x, col in zip(_COL_X, COLS)
                 ]
                 parts.append(
-                    f"<div class=rule style='top:{y - 0.27:.3f}cm'></div>"
+                    f"<div class=rule style='top:{one.rule_top:.3f}cm'></div>"
                 )
             else:
                 y = y_next
@@ -159,21 +177,20 @@ def preview_data(f, now=None, trial: bool = False):
                 for j, (x, v) in enumerate(zip(_COL_X, r)):
                     if not v:
                         continue
-                    sz = size - (1 if j == 1 else 0)
-                    lines = wrap_text(v, WIDTHS[j], sz) if rows else [v]
-                    step = _line_tw(sz) / 567
-                    for li, line in enumerate(lines):
+                    sz, placed = rl.cell_text(
+                        v, j, rl.RowSlot(mid, dense, wrap=bool(rows))
+                    )
+                    for top, line in placed:
                         parts.append(
-                            _at(
-                                mid - 0.16 + (li - (len(lines) - 1) / 2) * step,
-                                x,
-                                line,
-                                size=sz,
-                            ).replace(WARN, WARN_HTML)
+                            _at(top, x, line, size=sz).replace(WARN, WARN_HTML)
                         )
                 y += h
             k += c
-            if i == len(devices) - 1 and pi == len(counts) - 1 and not alone:
+            if (
+                i == len(sel.devices) - 1
+                and pi == len(counts) - 1
+                and not alone
+            ):
                 parts.append(_end_lines(END_TOP))
             sheets.append(parts)
         if alone:
@@ -181,16 +198,7 @@ def preview_data(f, now=None, trial: bool = False):
     total = len(sheets)
     out = []
     for n, parts in enumerate(sheets[: web.PREVIEW_MAX_PAGES], 1):
-        head = (
-            _at(0.93, 1.8, f"第 {n} 页", "hd")
-            + _at(1.32, 1.8, "打印时间：" + stamp, "hd")
-            + _at(
-                1.69,
-                1.8,
-                "数据来源：SPM Condmaster Ruby" + (TRIAL_MARK if trial else ""),
-                "hd",
-            )
-        )
+        head = _page_head(n, stamp, trial)
         out.append(f"<div class=sheet data-n={n}>{head}{''.join(parts)}</div>")
     if total > web.PREVIEW_MAX_PAGES:
         out.append(
@@ -204,4 +212,5 @@ def preview_data(f, now=None, trial: bool = False):
         "text": text,
         "warn": warn,
         "per": per,
+        "label": label,
     }

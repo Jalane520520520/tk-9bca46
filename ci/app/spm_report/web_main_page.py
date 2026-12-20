@@ -12,6 +12,7 @@ from spm_report.render_report import (
     DEFAULT_ITEMS,
     ITEMS,
 )
+from spm_report.report_request import PERIOD_LATEST, PERIOD_RANGE
 from spm_report.sortable_js import SORTABLE_JS
 from spm_report.web_dbchoice import (
     admin_page_db,
@@ -150,8 +151,8 @@ def main_page(  # noqa: PLR0913
 <details open><summary><b>设备</b><span id=s_m></span><a href=# id=all>全选</a></summary><div id=devbox>{mrows}</div></details>
 <details open><summary><b>时间间隔</b><span id=s_t></span></summary>
 <div class=cap>请确保软件内测量结果有数据，如果测点异常、无数据，报告会显示为“...”。</div>
-<label class=ck><input type=radio name=period value=latest{"" if ranged else " checked"}>只一条最新值</label>
-<div class=ck><label><input type=radio name=period value=range{" checked" if ranged else ""}>时间段</label><label class=sw>带时间<input type=checkbox class=swi name=with_time value=1{" checked" if with_time else ""}></label></div>
+<label class=ck><input type=radio name=period value={PERIOD_LATEST}{"" if ranged else " checked"}>只一条最新值</label>
+<div class=ck><label><input type=radio name=period value={PERIOD_RANGE}{" checked" if ranged else ""}>时间段</label><label class=sw>带时间<input type=checkbox class=swi name=with_time value=1{" checked" if with_time else ""}></label></div>
 <div class=dates id=dates><input type=text class=dt name=date_from placeholder=yyyy/mm/dd maxlength=10 autocomplete=off value='{html.escape(show_day(d_from))}'><input type=text class=tm name=time_from placeholder=00:00 autocomplete=off value='{html.escape(t_from)}'><span>–</span><input type=text class=dt name=date_to placeholder=yyyy/mm/dd maxlength=10 autocomplete=off value='{html.escape(show_day(d_to))}'><input type=text class=tm name=time_to placeholder=00:00 autocomplete=off value='{html.escape(t_to)}'></div>
 </details>
 <details open><summary><b>测量值（可勾选）</b><span id=s_i></span></summary><div id=itembox>{irows}</div></details>

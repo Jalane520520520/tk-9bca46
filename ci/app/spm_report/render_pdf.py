@@ -10,8 +10,9 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
+from spm_report import render_layout as rl
 from spm_report import render_report as rr
-from spm_report.render_word import find_picture, upright_picture
+from spm_report.render_word import find_picture, picture_for_report
 
 CM = 72 / 2.54
 FONT = "SPM-CJK"
@@ -54,7 +55,7 @@ def build_pdf(  # noqa: PLR0913
     decimals=2,
     title=None,
     thresholds=None,
-    every=False,
+    shows_every_reading=False,
     trial=False,
 ):
     font = register_font()
@@ -96,48 +97,42 @@ def build_pdf(  # noqa: PLR0913
             limits = (
                 rr.limit_lines(th, decimals) if th is not None else cfg.limits  # pyright: ignore[reportArgumentType]
             )
-            rows = rr.table_rows(readings, items, decimals, every, th)
+            rows = rr.table_rows(
+                readings, items, decimals, shows_every_reading, th
+            )
             hs = rr.row_heights(rows)
             counts, alone = rr.paginate_device(
                 len(rows), len(limits), di == len(devices) - 1, heights=hs
             )
-            dense = len(rows) > 30
-            pitch, first, next_y, _ = rr._GEOM[dense]
+            dense = rl.is_dense(len(rows))
+            pitch, _, next_y, _ = rr._GEOM[dense]
             shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
             k = 0
             for pi, count in enumerate(counts):
                 header()
                 y = next_y
                 if pi == 0:
-                    tsize, tlines = rr.title_lines(
-                        cfg.title if title is None else title
+                    one = rl.page_one(
+                        cfg.title if title is None else title,
+                        machine,
+                        rl.PageShape(len(limits), dense),
                     )
-                    for li, line in enumerate(tlines):
+                    for top, line in zip(one.title_tops, one.title_lines):
                         text(
-                            2.5 + li * rr._line_tw(tsize) / 567,
+                            top,
                             10.5,
                             line,
-                            title_fitted(line, font, tsize),
+                            title_fitted(line, font, one.title_size),
                             center=True,
                         )
-                    isize, ilines = rr.info_lines(rr.info_text(machine))
-                    for li, line in enumerate(ilines):
-                        text(
-                            3.53 + li * rr._line_tw(isize) / 567,
-                            1.8,
-                            line,
-                            isize,
-                        )
-                    box_h = (
-                        5.5 + 0.504 * max(len(limits) - 1, 0)
-                        if limits
-                        else 5.02
-                    )
+                    for top, line in zip(one.info_tops, one.info_lines):
+                        text(top, 1.8, line, one.info_size)
+                    box_h = one.box_h
                     c.setStrokeColorRGB(0, 0, 0)
                     c.setLineWidth(0.5)
                     c.rect(
                         1.8 * CM,
-                        (29.7 - 4.1 - box_h) * CM,
+                        (29.7 - rl.BOX_TOP - box_h) * CM,
                         17.4 * CM,
                         box_h * CM,
                     )
@@ -146,9 +141,8 @@ def build_pdf(  # noqa: PLR0913
                     )
                     if picture:
                         try:
-                            upright = upright_picture(picture)
                             image = ImageReader(
-                                io.BytesIO(upright) if upright else str(picture)
+                                io.BytesIO(picture_for_report(picture).data)
                             )
                             iw, ih = image.getSize()
                             w = min(rr.BOX_W, rr.BOX_H * iw / ih)
@@ -156,55 +150,53 @@ def build_pdf(  # noqa: PLR0913
                             c.drawImage(
                                 image,
                                 (1.8 + (17.4 - w) / 2) * CM,
-                                (29.7 - 4.1 - (rr.BOX_H + h) / 2) * CM,
+                                (29.7 - rl.BOX_TOP - (rr.BOX_H + h) / 2) * CM,
                                 width=w * CM,
                                 height=h * CM,
                                 mask="auto",
                             )
                         except Exception:  # noqa: BLE001
                             text(
-                                4.1 + 2.33,
+                                rl.BOX_TOP + rl.BOX_PICTURE_NOTE,
                                 10.5,
-                                f"［测点图 {picture.name} 无法读取，请重新上传］",
+                                rl.picture_unreadable(picture.name),
                                 10,
                                 True,
                                 (0.65, 0.65, 0.65),
                             )
                     else:
                         text(
-                            4.1 + 2.33,
+                            rl.BOX_TOP + rl.BOX_PICTURE_NOTE,
                             10.5,
-                            "［测点图位置］",
+                            rl.PICTURE_MISSING,
                             10,
                             True,
                             (0.65, 0.65, 0.65),
                         )
-                    for li, line in enumerate(limits):
-                        text(4.1 + 5.07 + 0.504 * li, 10.5, line, 11, True)
-                    y = first + 0.504 * len(limits)
+                    for off, line in zip(one.limit_offsets, limits):
+                        text(rl.BOX_TOP + off, 10.5, line, 11, True)
+                    y = one.first_row
                     for j, col in enumerate(rr.COLS):
-                        text(y - 0.66, 1.8 + 0.19 + sum(rr.WIDTHS[:j]), col, 10)
+                        text(
+                            one.head_top,
+                            1.8 + 0.19 + sum(rr.WIDTHS[:j]),
+                            col,
+                            10,
+                        )
                     c.line(
                         1.8 * CM,
-                        (29.7 - y + 0.27) * CM,
+                        (29.7 - one.rule_top) * CM,
                         19.2 * CM,
-                        (29.7 - y + 0.27) * CM,
+                        (29.7 - one.rule_top) * CM,
                     )
                 for ri, row in enumerate(shown[k : k + count]):
                     h = hs[k + ri] if rows else pitch
                     mid = y - pitch / 2 + h / 2
                     for j, value in enumerate(row):
-                        size = rr.ROW_SIZE[dense] - (1 if j == 1 else 0)
-                        lines = (
-                            rr.wrap_text(value, rr.WIDTHS[j], size)
-                            if rows
-                            else [value]
+                        size, placed = rl.cell_text(
+                            value, j, rl.RowSlot(mid, dense, wrap=bool(rows))
                         )
-                        step = rr._line_tw(size) / 567
-                        for li, line in enumerate(lines):
-                            top = (
-                                mid - 0.16 + (li - (len(lines) - 1) / 2) * step
-                            )
+                        for top, line in placed:
                             left = 1.8 + 0.19 + sum(rr.WIDTHS[:j])
                             if rr.WARN in line:
                                 normal = line.replace(rr.WARN, "").rstrip()

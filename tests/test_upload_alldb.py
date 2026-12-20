@@ -12,6 +12,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, web
 from spm_report.config import ReportConfig
+from spm_report.render_word import find_picture
 from spm_report.sources import mock as mock_source
 from spm_report.sources.sql import DbError
 
@@ -145,7 +146,7 @@ class UploadHttpTest(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertEqual(json.loads(raw)["ok"], True)
         self.assertEqual(
-            (self.pics / "db-BONM" / "YM-7001.png").read_bytes(), PNG
+            find_picture(self.pics, "YM-7001", "BONM").read_bytes(), PNG
         )
 
     def test_unknown_machine_gets_json_reason(self):

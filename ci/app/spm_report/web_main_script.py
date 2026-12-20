@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import json
+
+from spm_report.report_request import PERIOD_RANGE
+
 
 def main_script(src) -> str:
     return rf"""<script>
 (function () {{
   var form = document.querySelector('form.side'), pv = document.getElementById('preview'), pager = document.getElementById('pager'), timer, total = 0;
-  function $(id) {{ return document.getElementById(id); }}
+  function $(id) {{ return document.getElementById(id); }}  var RANGE = {json.dumps(PERIOD_RANGE)};
   function fit() {{
     var z = Math.min(1, (pv.clientWidth - 48) / 794);
     pv.querySelectorAll('.sheet').forEach(function (s) {{ s.style.zoom = z; }});
@@ -20,12 +24,11 @@ def main_script(src) -> str:
     pager.textContent = '第 ' + Math.max(cur, 1) + ' 页，共 ' + total + ' 页';
   }}
   function period() {{
-    var ranged = form.period.value === 'range';
+    var ranged = form.period.value === RANGE;
     $('dates').className = 'dates' + (ranged ? '' : ' dim');
     var timed = form.with_time.checked;
     form.date_from.disabled = form.date_to.disabled = form.with_time.disabled = !ranged;
     form.querySelectorAll('.dates .tm').forEach(function (t) {{ t.style.display = timed ? '' : 'none'; t.disabled = !ranged || !timed; }});
-    $('s_t').textContent = ranged && (form.date_from.value.trim() || form.date_to.value.trim()) ? '时间段内每一次' : '只一条最新值';
   }}
   function groups() {{
     form.querySelectorAll('.grp').forEach(function (g) {{
@@ -40,19 +43,19 @@ def main_script(src) -> str:
     root.querySelectorAll((on ? '.ck:not(.off) ' : '') + 'input[name=machine]').forEach(function (b) {{ b.checked = on; }});
   }}
   var devFail = false, devReason = '', DEV_FAIL = '无法读取设备列表，请检查数据库连接', NO_DEV ='{"未连接数据库" if getattr(src, "not_connected", False) else "当前数据库中没有设备"}';
-  var showNo = 0;
+  var showNo = Date.now();   // counts up from the clock, so a reloaded page is above the old one
   function show() {{
-    var no = ++showNo;   // 只认最后一次预览
-    period(); groups();
+    var no = ++showNo; period(); groups();   // 只认最后一次预览
     $('s_m').textContent = '已选 ' + form.querySelectorAll('input[name=machine]:checked').length + ' 台';
     $('s_i').textContent = '已选 ' + form.querySelectorAll('input[name=item]:checked').length + ' 个';
-    fetch('/preview', {{method: 'POST', body: new URLSearchParams(new FormData(form))}})
+    var body = new URLSearchParams(new FormData(form)); body.append('seq', no);   // 服务器只存最新号的那一份
+    fetch('/preview', {{method: 'POST', body: body}})
       .then(function (r) {{ return r.json(); }})
       .then(function (d) {{
         if (no !== showNo) return;
         var none = !devFail && !form.querySelector('input[name=machine]');   // 这个库是空的：说清楚，不让点生成（用户 11-01）
         if (none) $('gobtn').disabled = true;
-        total = d.total;
+        total = d.total; $('s_t').textContent = d.label;   // the server says which rows it prints
         pv.innerHTML = none ? '<div class=hint>' + NO_DEV + '</div>' : d.html;
         $('pages').textContent = devFail ? (devReason || DEV_FAIL) : none ? NO_DEV : d.total ? '共 ' + d.total + ' 页' : d.text;
         $('pages').className = d.warn || devFail ? 'err' : '';
@@ -135,10 +138,10 @@ def main_script(src) -> str:
   window.addEventListener('pageshow', function () {{ $('gobtn').disabled = !form.querySelector('input[name=machine]:not(:disabled)'); }});  // 浏览器恢复页面时不留着禁用，真生成时服务端还会把关
   var dbgo = $('dbgo'); if (dbgo) dbgo.addEventListener('click', function () {{ loadDevices(true); }});
   var dbsel = $('dbsel'); if (dbsel) dbsel.addEventListener('change', function () {{ loadDevices(false); }});
-  form.querySelectorAll('.dates .dt').forEach(function (d) {{   // 离开日期框：整理成 yyyy/mm/dd（11-28）
+  form.querySelectorAll('.dates .dt').forEach(function (d) {{   // 离开日期框：整理成 yyyy/mm/dd（11-28）；认日子的是 window.spmDay，和服务器同一个读法
     d.addEventListener('change', function () {{
-      var v = d.value.trim(), m = /^(\d{{4}})(\d{{2}})(\d{{2}})$/.exec(v) || /^(\d{{4}})[\/.-](\d{{1,2}})[\/.-](\d{{1,2}})$/.exec(v);
-      if (m) d.value = m[1] + '/' + ('0' + m[2]).slice(-2) + '/' + ('0' + m[3]).slice(-2);
+      var day = window.spmDay(d.value);
+      if (day) d.value = day.getUTCFullYear() + '/' + ('0' + (day.getUTCMonth() + 1)).slice(-2) + '/' + ('0' + day.getUTCDate()).slice(-2);
     }});
   }});
   form.addEventListener('change', later);

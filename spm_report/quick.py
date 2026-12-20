@@ -1,14 +1,20 @@
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import json
-import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
 from spm_report import state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
+from spm_report.report_request import (
+    PERIOD_LATEST,
+    PERIOD_RANGE,
+    RawPeriod,
+    ReportRequest,
+)
 
 PATH = ROOT / "quick_reports.json"
 LAST_PATH = ROOT / "last_selection.json"
@@ -54,7 +60,9 @@ def clean_card(c) -> Optional[dict]:
         "db": _s(c.get("db"), 128),
         "m": m,
         "items": [_s(x, 30) for x in (c.get("items") or []) if _s(x, 30)][:20],
-        "period": "range" if c.get("period") == "range" else "latest",
+        "period": PERIOD_RANGE
+        if c.get("period") == PERIOD_RANGE
+        else PERIOD_LATEST,
     }
     try:
         out["color"] = int(c.get("color", 0)) % NCOL
@@ -62,7 +70,7 @@ def clean_card(c) -> Optional[dict]:
         out["color"] = 0
     if str(c.get("decimals")) in ("0", "2"):
         out["decimals"] = str(c["decimals"])
-    if out["period"] == "range":
+    if out["period"] == PERIOD_RANGE:
         out["from"], out["to"] = _s(c.get("from"), 10), _s(c.get("to"), 10)
         if c.get("with_time"):
             out["with_time"] = True
@@ -88,58 +96,35 @@ def save(cards, path: Optional[Path] = None) -> List[dict]:
     return good
 
 
-def parse_day(text):
-    t = (text or "").strip()
-    if not t:
-        return None
-    parts = (
-        [t[:4], t[4:6], t[6:]]
-        if re.fullmatch(r"\d{8}", t)
-        else re.split(r"[/\-.]", t)
-    )
-    try:
-        return (
-            datetime.date(*map(int, parts))
-            if len(parts) == 3 and all(x.isdigit() for x in parts)
-            else None
-        )
-    except ValueError:
-        return None
-
-
-def card_form(
+def card_request(
     card: dict, today: Optional[datetime.date] = None
-) -> Dict[str, list]:
-    f = {
-        "db": [card.get("db", "")],
-        "machine": list(card["m"]),
-        "item": list(card.get("items") or []),
-        "period": [card.get("period", "latest")],
-    }
-    if card.get("decimals"):
-        f["decimals"] = [card["decimals"]]
-    if card.get("period") == "range":
+) -> ReportRequest:
+    """What printing the card asks for. A period of two days keeps its length and
+    ends today (a standing report wants the newest stretch); a blank or one-sided
+    period prints as saved, the same as the page does for those boxes; days that
+    cannot be read, or run backwards, are the problem the page words."""
+    raw = RawPeriod(
+        name=card.get("period", PERIOD_LATEST),
+        date_from=card.get("from", ""),
+        date_to=card.get("to", ""),
+        with_time=bool(card.get("with_time")),
+        time_from=card.get("time_from", ""),
+        time_to=card.get("time_to", ""),
+    )
+    period, problem = raw.read()
+    if period.d_from and period.d_to:
         today = today or datetime.date.today()  # noqa: TID251
-        raw = [card.get("from", ""), card.get("to", "")]
-        a, b = map(parse_day, raw)
-        if any(text.strip() and day is None for text, day in zip(raw, (a, b))):
-            f["date_from"], f["date_to"] = (
-                [raw[0]],
-                [raw[1]],
-            )  # 认不出的日期原样交出去，由 selection() 报「格式无效」
-        else:
-            days = max((b - a).days, 0) if a and b else 0
-            f["date_from"] = [
-                (today - datetime.timedelta(days=days)).isoformat()
-            ]
-            f["date_to"] = [today.isoformat()]
-        if card.get("with_time"):
-            f["with_time"] = ["1"]
-            f["time_from"], f["time_to"] = (
-                [card.get("time_from", "")],
-                [card.get("time_to", "")],
-            )
-    return f
+        period = dataclasses.replace(
+            period, d_from=today - (period.d_to - period.d_from), d_to=today
+        )
+    return ReportRequest(
+        db=card.get("db", ""),
+        machines=tuple(card["m"]),
+        items=tuple(card.get("items") or []),
+        period=period,
+        decimals=0 if card.get("decimals") == "0" else 2,
+        period_problem=problem,
+    )
 
 
 def remember(

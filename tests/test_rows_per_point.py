@@ -62,7 +62,10 @@ class RowsPerPointTest(unittest.TestCase):
         devices, items, decimals, every, th = picked
         with tempfile.TemporaryDirectory() as tmp:
             kw = dict(
-                items=items, decimals=decimals, every=every, thresholds=th
+                items=items,
+                decimals=decimals,
+                shows_every_reading=every,
+                thresholds=th,
             )
             word = build_report(
                 devices, load_report(), Path(tmp) / "a.docx", **kw
@@ -454,11 +457,13 @@ class RowsPerPointTest(unittest.TestCase):
                 "to": "2024-07-25",
             }
         )
-        saved = quick.card_form(card, today=datetime.date(2024, 7, 25))
-        self.assertEqual(
-            self.report(dict(saved, th_all=['{"": {}}'])),
-            self.report(form(day_from="2024/07/20", day_to="2024/07/25")),
-        )
+        request = quick.card_request(card, today=datetime.date(2024, 7, 25))
+        with patch.dict(web.STATE, {"source": source()}):
+            from_card, _ = web.selection({"th_all": ['{"": {}}']}, request)
+            from_page, _ = web.selection(
+                dict(form(day_from="2024/07/20", day_to="2024/07/25"))
+            )
+        self.assertEqual(from_card.devices, from_page.devices)
 
 
 if __name__ == "__main__":

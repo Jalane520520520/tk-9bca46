@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-import io
-import struct
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import (
@@ -44,6 +42,7 @@ from spm_report.render_layout import (
     INFO_PT,  # noqa: F401, V104
     PAGE_TEXT_W,  # noqa: F401, V104
     PAGE_WARN,  # noqa: F401, V104
+    PICTURE_MISSING,
     ROW_SIZE,
     ROW_TW,  # noqa: F401, V104
     TITLE_FIT_W,  # noqa: F401, V104
@@ -54,7 +53,9 @@ from spm_report.render_layout import (
     _line_tw,  # noqa: F401, V104
     info_lines,
     info_text,
+    is_dense,
     paginate_device,
+    picture_unreadable,
     row_heights,
     row_lines,  # noqa: F401, V104
     row_twips,
@@ -70,7 +71,7 @@ from spm_report.render_word import (
     row_height,
     setcell,
     small,
-    upright_picture,
+    word_picture,
 )
 
 ITEMS: List[Tuple[str, str]] = [
@@ -142,11 +143,25 @@ def _cell_border(cell, side, sz="8"):
     borders.append(b)
 
 
+def _value_text(r, decimals, over_limit_at) -> Tuple[str, bool]:
+    """What a row shows in the value column, and whether it is over a limit."""
+    if r is None:
+        return NO_DATA, False
+    if r.value is None:
+        return ABNORMAL, False
+    value = fmt2(r.value, decimals)
+    # Compare the two-decimal value (0.0299 prints 0.03 and alarms at 0.03), also
+    # in 整数 mode: the whole number would miss 4.4 over 4.2 and invent 4.5 over 4.6 (P-12).
+    if over_limit_at(float(fmt2(r.value, 2))):
+        return value + " " + WARN, True
+    return value, False
+
+
 def table_rows(  # noqa: PLR0913
     readings: Iterable[Reading],
     items: Sequence[str],
     decimals: int = 2,
-    every: bool = False,
+    shows_every_reading: bool = False,
     thresholds=None,
 ) -> List[List[str]]:
     names: Dict[str, str] = {}
@@ -163,6 +178,7 @@ def table_rows(  # noqa: PLR0913
                 found.append(r)
     rows = []
     alarms: List[Tuple[str, str, str, str]] = []
+    listed: set = set()  # (point, label) pairs already in the alarm summary
     for point in sorted(by_point):  # noqa: PLR1702
         first = True
         for label in [
@@ -180,24 +196,19 @@ def table_rows(  # noqa: PLR0913
                 if len(setups) > 1
                 else [found]
             )
-            for r in [r for g in groups for r in (g if every else g[:1])] or [
-                None
-            ]:
+            for r in [
+                r for g in groups for r in (g if shows_every_reading else g[:1])
+            ] or [None]:
                 shown_label = (
                     f"{label}（{r.setup}）"
                     if r and r.setup and len(setups) > 1
                     else label
                 )
-                if r is None:
-                    value = NO_DATA
-                elif r.value is None:
-                    value = ABNORMAL
-                else:
-                    value = fmt2(r.value, decimals)
-                    # Compare the two-decimal value (0.0299 prints 0.03 and alarms at 0.03), also
-                    # in 整数 mode: the whole number would miss 4.4 over 4.2 and invent 4.5 over 4.6 (P-12).
-                    if over_limit(label, float(fmt2(r.value, 2)), thresholds):
-                        value += " " + WARN
+                value, over = _value_text(
+                    r,
+                    decimals,
+                    lambda v, label=label: over_limit(label, v, thresholds),
+                )
                 rows.append(
                     [
                         point if first else "",
@@ -209,9 +220,8 @@ def table_rows(  # noqa: PLR0913
                     ]
                 )
                 first = False
-                if value.endswith(WARN) and (point, shown_label) not in [
-                    a[:2] for a in alarms
-                ]:
+                if over and (point, shown_label) not in listed:
+                    listed.add((point, shown_label))
                     alarms.append((point, shown_label, unit, value))
     if alarms:
         rows.append([""] * len(COLS))
@@ -226,31 +236,6 @@ def table_rows(  # noqa: PLR0913
 def _cant_split(row):
     trPr = row._tr.get_or_add_trPr()
     trPr.append(OxmlElement("w:cantSplit"))
-
-
-def _picture_file(path: Path):
-    """给 add_picture 用的图片。bmp 有一种“从上往下存”的写法（高度是负数，Windows 截图常见），
-    Word 库读不了，这里在内存里翻成普通写法；原文件不动。其他图片原样返回。"""
-    upright = upright_picture(path)
-    if upright:
-        return io.BytesIO(upright)
-    if path.suffix.lower() != ".bmp":
-        return str(path)
-    data = path.read_bytes()
-    if len(data) < 54 or data[:2] != b"BM":
-        return str(path)
-    offset = struct.unpack_from("<I", data, 10)[0]
-    width, height = struct.unpack_from("<ii", data, 18)
-    bpp, compression = struct.unpack_from("<HI", data, 28)
-    if height >= 0 or compression not in (0, 3):
-        return str(path)
-    row = ((bpp * width + 31) // 32) * 4
-    rows = [
-        data[offset + i * row : offset + (i + 1) * row] for i in range(-height)
-    ]
-    fixed = bytearray(data[:offset]) + b"".join(reversed(rows))
-    struct.pack_into("<i", fixed, 22, -height)
-    return io.BytesIO(bytes(fixed))
 
 
 def _device_page(  # noqa: PLR0913
@@ -290,7 +275,7 @@ def _device_page(  # noqa: PLR0913
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     if pic:
         try:
-            shape = p.add_run().add_picture(_picture_file(pic), width=Cm(BOX_W))
+            shape = p.add_run().add_picture(word_picture(pic), width=Cm(BOX_W))
             if shape.height > Cm(BOX_H):
                 shape.width = int(shape.width * Cm(BOX_H) / shape.height)
                 shape.height = Cm(BOX_H)
@@ -298,12 +283,12 @@ def _device_page(  # noqa: PLR0913
         except Exception:  # noqa: BLE001
             small(
                 p,
-                f"［测点图 {pic.name} 无法读取，请重新上传］",
+                picture_unreadable(pic.name),
                 size=10,
                 color=LIGHT,
             )
     else:
-        small(p, "［测点图位置］", size=10, color=LIGHT)
+        small(p, PICTURE_MISSING, size=10, color=LIGHT)
     pad = Cm(max(0.0, (BOX_H - height) / 2))
     p.paragraph_format.space_before = pad
     p.paragraph_format.space_after = pad
@@ -330,7 +315,7 @@ def _device_page(  # noqa: PLR0913
         _cell_border(hc, "bottom")
     for row in rows:
         new = tb.add_row()
-        dense = len(rows) > 30
+        dense = is_dense(len(rows))
         row_height(new, row_twips(row, dense), exact=True)
         _cant_split(new)
         for j, v in enumerate(row):
@@ -461,13 +446,13 @@ def estimate_report_pages(  # noqa: PLR0913
     items: Sequence[str] = tuple(DEFAULT_ITEMS),
     decimals: int = 2,
     thresholds: ThresholdsArg = None,
-    every: bool = False,
+    shows_every_reading: bool = False,
 ) -> List[Tuple[str, int]]:
     out = []
     for i, (m, readings) in enumerate(devices):
         th = th_of(thresholds, m.no)
         n_limits = len(limit_lines(th)) if th is not None else len(cfg.limits)
-        rows = table_rows(readings, items, decimals, every, th)
+        rows = table_rows(readings, items, decimals, shows_every_reading, th)
         out.append(
             (
                 m.no,
@@ -512,7 +497,7 @@ def build_report(  # noqa: PLR0913
     decimals: int = 2,
     title: Optional[str] = None,
     thresholds: ThresholdsArg = None,
-    every: bool = False,
+    shows_every_reading: bool = False,
     trial: bool = False,
 ) -> Path:
     now = now or datetime.datetime.now()  # noqa: TID251
@@ -527,7 +512,7 @@ def build_report(  # noqa: PLR0913
             if th is not None
             else base
         )
-        rows = table_rows(readings, items, decimals, every, th)
+        rows = table_rows(readings, items, decimals, shows_every_reading, th)
         _device_page(doc, m, rows, cfg, now, first=(i == 0))
     alone = (
         paginate_device(
