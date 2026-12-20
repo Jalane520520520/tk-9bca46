@@ -1,0 +1,50 @@
+=== redteam-results/claude-50636669643/tests/test_accounts_file_forgeable.py
+E       AssertionError: forged accounts file accepted: op is now admin
+E       assert 'admin' != 'admin'
+E        +  where 'admin' = <function verify at 0x7f83ceba8720>('op', 'op-pw-123', path=PosixPath('/tmp/tmp4yo3_n9w/users.json'))
+E        +    where <function verify at 0x7f83ceba8720> = auth.verify
+redteam-results/claude-50636669643/tests/test_accounts_file_forgeable.py:19: AssertionError
+FAILED redteam-results/claude-50636669643/tests/test_accounts_file_forgeable.py::test_operator_cannot_mint_admin - AssertionError: forged accounts file accepted: op is now admin
+1 failed in 0.91s
+=== redteam-results/claude-50636669643/tests/test_connection_string_injection.py
+E       AssertionError: DRIVER={ODBC Driver 18 for SQL Server};SERVER=srv;DATABASE=x;SERVER=evil.example;ApplicationIntent=ReadOnly;UID=u;PWD=p;TrustServerCertificate=yes
+E       assert 2 == 1
+E        +  where 2 = <built-in method count of str object at 0x7f2951cd2370>('SERVER=')
+E        +    where <built-in method count of str object at 0x7f2951cd2370> = 'DRIVER={ODBC Driver 18 for SQL Server};SERVER=srv;DATABASE=x;SERVER=evil.example;ApplicationIntent=ReadOnly;UID=u;PWD=p;TrustServerCertificate=yes'.count
+redteam-results/claude-50636669643/tests/test_connection_string_injection.py:9: AssertionError
+FAILED redteam-results/claude-50636669643/tests/test_connection_string_injection.py::test_database_name_cannot_add_odbc_keys - AssertionError: DRIVER={ODBC Driver 18 for SQL Server};SERVER=srv;DATABASE=x;SERVER=evil.example;ApplicationInten
+1 failed in 0.73s
+=== redteam-results/claude-50636669643/tests/test_db_password_recoverable.py
+E       AssertionError: password read back with no key other than the file's own folder
+E       assert 'Hunter2-real' != 'Hunter2-real'
+E        +  where 'Hunter2-real' = <function unprotect at 0x7f49e3193a60>('dev:F4sYkyYGaYntnR9f', PosixPath('/tmp/tmpeeumjdss'))
+E        +    where <function unprotect at 0x7f49e3193a60> = secret.unprotect
+redteam-results/claude-50636669643/tests/test_db_password_recoverable.py:16: AssertionError
+FAILED redteam-results/claude-50636669643/tests/test_db_password_recoverable.py::test_db_password_not_recoverable_without_a_secret - AssertionError: password read back with no key other than the file's own folder
+1 failed in 0.73s
+=== redteam-results/claude-50636669643/tests/test_login_timing_reveals_accounts.py
+E           AssertionError: unknown 0.005s vs real account 0.238s: account names can be listed by timing
+E           assert 0.23818964899999173 < (0.005145454000000882 * 3)
+redteam-results/claude-50636669643/tests/test_login_timing_reveals_accounts.py:17: AssertionError
+FAILED redteam-results/claude-50636669643/tests/test_login_timing_reveals_accounts.py::test_unknown_and_known_names_cost_the_same - AssertionError: unknown 0.005s vs real account 0.238s: account names can be listed by timing
+1 failed in 2.14s
+=== redteam-results/claude-50636669643/tests/test_no_login_lockout.py
+E           AssertionError: 30 wrong guesses in a row and the right password still logs in at once: no lockout or delay
+E           assert 200 != 200
+redteam-results/claude-50636669643/tests/test_no_login_lockout.py:11: AssertionError
+FAILED redteam-results/claude-50636669643/tests/test_no_login_lockout.py::test_guessing_is_stopped - AssertionError: 30 wrong guesses in a row and the right password still logs in at once: no lockout or delay
+1 failed in 3.50s
+=== redteam-results/claude-50636669643/tests/test_session_survives_password_reset.py
+E               AssertionError: the cookie issued before the password reset still opens the main page
+E               assert (0 > 0 or 200 != 200)
+E                +  where 0 = <built-in method count of str object at 0x5559f1082830>('name=password')
+E                +    where <built-in method count of str object at 0x5559f1082830> = "<!doctype html><html lang=zh-CN><head><meta charset=utf-8><title>振动测量报告</title><meta name=viewport content='width=dev...or.value = ''; fillTa
+redteam-results/claude-50636669643/tests/test_session_survives_password_reset.py:13: AssertionError
+FAILED redteam-results/claude-50636669643/tests/test_session_survives_password_reset.py::test_old_session_dies_when_password_is_reset - AssertionError: the cookie issued before the password reset still opens the main page
+1 failed in 2.00s
+=== redteam-results/claude-50636669643/tests/test_unbounded_body_before_login.py
+E           AssertionError: 40 MB body to the login form was read and answered 401, not refused
+E           assert 401 == 413
+redteam-results/claude-50636669643/tests/test_unbounded_body_before_login.py:9: AssertionError
+FAILED redteam-results/claude-50636669643/tests/test_unbounded_body_before_login.py::test_huge_unauthenticated_body_is_refused - AssertionError: 40 MB body to the login form was read and answered 401, not refused
+1 failed in 1.78s
