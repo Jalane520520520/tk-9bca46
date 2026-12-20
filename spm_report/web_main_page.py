@@ -14,6 +14,7 @@ from spm_report.render_report import (
 )
 from spm_report.sortable_js import SORTABLE_JS
 from spm_report.web_dbchoice import (
+    admin_page_db,
     operator_db,
 )
 from spm_report.web_form import (
@@ -43,14 +44,13 @@ def main_page(  # noqa: PLR0913
         if form.get("db", [""])[0] not in dbs:
             form = {}
     if role == "admin":
-        db = form.get("db", [""])[0] or ui_settings.report_db()
-        if db not in dbs:
-            db = dbs[0] if dbs else ""
+        db = admin_page_db(dbs, form.get("db", [""])[0])
     else:
-        db, why = operator_db()
-        if form.get("db", [""])[0] != db:
-            form = {}
-        msg = msg or why
+        chosen = operator_db()
+        db = chosen.name
+        msg = msg or chosen.problem
+    if form.get("db", [""])[0] != db:
+        form = {}  # what was ticked belongs to another Database
     opts = "".join(
         f"<option value='{html.escape(d)}'{' selected' if d == db else ''}>{html.escape(d)}</option>"
         for d in dbs

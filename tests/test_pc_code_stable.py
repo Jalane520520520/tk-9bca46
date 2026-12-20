@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from make_license import issue, pub_b64
 
 from spm_report import license as lic
+from spm_report import pc_identity as identity
 
 GUID_A = "11111111-aaaa-4bbb-8ccc-222222222222"
 UUID_A = "33333333-4444-5555-6666-777777777777"
@@ -37,8 +38,8 @@ def expected_code(raw: str) -> str:
     ).upper()
 
 
-def fake_winreg(guid):
-    store = {}
+def fake_winreg(guid, store=None):
+    store = {} if store is None else store
     m = types.SimpleNamespace(
         HKEY_LOCAL_MACHINE="HKLM",
         HKEY_CURRENT_USER="HKCU",
@@ -91,21 +92,24 @@ class Pc:
         self.guid = guid
         self.folder = Path(folder or tempfile.mkdtemp())
         self.program_data = program_data or tempfile.mkdtemp()
+        self.registry = {}  # HKCU\\Software\\SPMReport as it stands between starts
 
     @contextmanager
     def run(self, ps):
-        lic._CODE = None
+        identity.forget_machine_code()
         with (
-            mock.patch.object(lic.sys, "platform", "win32"),
-            mock.patch.dict(sys.modules, {"winreg": fake_winreg(self.guid)}),
-            mock.patch.object(lic.subprocess, "run", powershell(ps)),
-            mock.patch.object(lic, "ROOT", self.folder),
+            mock.patch.object(identity.sys, "platform", "win32"),
+            mock.patch.dict(
+                sys.modules, {"winreg": fake_winreg(self.guid, self.registry)}
+            ),
+            mock.patch.object(identity.subprocess, "run", powershell(ps)),
+            mock.patch.object(identity, "ROOT", self.folder),
             mock.patch.dict(os.environ, {"ProgramData": self.program_data}),
         ):
             try:
                 yield
             finally:
-                lic._CODE = None
+                identity.forget_machine_code()
 
     def code(self, ps):
         with self.run(ps):
@@ -198,13 +202,13 @@ class MachineCodeStableTest(unittest.TestCase):
         )  # B has no saved value of its own; the attacker writes one that says "A's uuid"
         for root in (pc_b.folder, Path(pc_b.program_data) / "SPMReport"):
             root.mkdir(parents=True, exist_ok=True)
-            (root / "machine_id.json").write_text(
-                json.dumps({"uuid": UUID_A, "mac": "0" * 64}), "utf-8"
+            (root / "pc_hardware_uuid.json").write_text(
+                json.dumps({"uuid": UUID_A, "seal": "0" * 64}), "utf-8"
             )
         self.assertNotEqual(pc_b.code("timeout"), code_a)
         # and on A itself an edited value is not used: the code falls back to the guid-only form, not the edited one
         for root in (pc_a.folder, Path(pc_a.program_data) / "SPMReport"):
-            p = root / "machine_id.json"
+            p = root / "pc_hardware_uuid.json"
             if p.exists():
                 d = json.loads(p.read_text("utf-8"))
                 d["uuid"] = UUID_B
@@ -268,9 +272,19 @@ class MachineCodeStableTest(unittest.TestCase):
         pc = Pc(GUID_A)
         self.assertEqual(pc.code("timeout"), expected_code(GUID_A))
 
+    def test_known_limit_unreadable_machine_guid_changes_the_code(self):
+        # Decided 2026-12-19 (ticket 59 item 2): kept as it is. The saved UUID is sealed with the MachineGuid, so when
+        # the registry read fails but PowerShell answers, the code is the hardware-only form, not the issued one.
+        # Refusing instead would lock out a PC that was issued that hardware-only code.
+        healthy = Pc(GUID_A).code(UUID_A)
+        broken = Pc(None).code(UUID_A)
+        self.assertEqual(broken, expected_code(UUID_A))
+        self.assertNotEqual(broken, healthy)
+
     def test_nothing_readable_gives_no_code_and_no_certificate_request(self):
         pc = Pc(None)
-        self.assertEqual(pc.code("missing"), "")
+        with pc.run("missing"), self.assertRaises(lic.PcCodeUnreadable):
+            lic.machine_code()
         ok, why = pc.check("missing", self.key, self.pub)
         self.assertFalse(ok)
         self.assertEqual(why, lic.M_UNREADABLE)
@@ -301,7 +315,14 @@ class MachineCodeStableTest(unittest.TestCase):
             )
 
     def test_two_pcs_with_nothing_readable_do_not_share_a_code(self):
-        self.assertNotEqual(Pc(None).code("missing"), expected_code("unknown"))
+        for _ in range(
+            2
+        ):  # no code at all, so no code that two PCs could share
+            with (
+                Pc(None).run("missing"),
+                self.assertRaises(lic.PcCodeUnreadable),
+            ):
+                lic.machine_code()
 
 
 if __name__ == "__main__":

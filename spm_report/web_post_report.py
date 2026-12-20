@@ -8,7 +8,7 @@ import os
 from spm_report import output, quick, ui_settings, web
 from spm_report.sources.sql import DbError
 from spm_report.web_dbchoice import (
-    choose_db,
+    choose_operators_db,
     operator_db,
 )
 from spm_report.web_form import (
@@ -18,7 +18,6 @@ from spm_report.web_form import (
 from spm_report.web_handler import HandlerBase
 from spm_report.web_report import (
     made_file,
-    made_key,
     make_report,
     open_file,
 )
@@ -49,7 +48,10 @@ class PostReportMixin(HandlerBase):
                     "text": f"无法读取设备列表：{e}",
                 }
             )
-        choose_db(user, db)
+        if (
+            "peek" not in f
+        ):  # the page only looked at this Database; 选定 chooses it
+            choose_operators_db(user, db)
         out = {"devices": devices, "items": items}
         if user[1] == "admin":
             ui = ui_settings.load()
@@ -71,7 +73,7 @@ class PostReportMixin(HandlerBase):
             else web.preview_data(f, trial=web._is_trial(user))
         )
         if u.path == "/preview":
-            choose_db(user, f.get("db", [""])[0])
+            choose_operators_db(user, f.get("db", [""])[0])
             quick.remember(user[0], f)
             if user[1] == "admin" and "title" in f:
                 save_admin_settings(f)
@@ -83,19 +85,19 @@ class PostReportMixin(HandlerBase):
         return
 
     def _post_generate(self, f, user):
-        choose_db(user, f.get("db", [""])[0])
+        choose_operators_db(user, f.get("db", [""])[0])
         got, problem = make_report(user, f)
         if got is None:
             return self._send(web.main_page(user, problem, form=f))
-        out, n_dev, pages, decimals = got
+        out = got.path
         if self.open_after:
             open_file(str(out))
         return self._send(
             web.main_page(
                 user,
-                f"已生成 {n_dev} 台设备的报告：{out.name}（预计 {pages} 页）",
-                made_key(out),
-                decimals,
+                f"已生成 {got.devices} 台设备的报告：{out.name}（预计 {got.pages} 页）",
+                got.key,
+                got.decimals,
                 form=f,
             )
         )
@@ -111,7 +113,7 @@ class PostReportMixin(HandlerBase):
             return self._json(  # cutting the list would drop a report and still say ok (S-48)
                 {
                     "ok": False,
-                    "text": f"常用报告最多 {quick.MAX_CARDS} 个，请先删掉不用的再保存",
+                    "text": f"常用报告最多保存 {quick.MAX_CARDS} 个，请先删除不再使用的常用报告，然后重新保存。",
                 }
             )
         return self._json({"ok": True, "cards": quick.save(cards)})
@@ -126,15 +128,15 @@ class PostReportMixin(HandlerBase):
         card = cards[int(i)]
         cf = quick.card_form(card)
         if user[1] != "admin":
-            db, why = operator_db()
-            if not db:
+            chosen = operator_db()
+            if not chosen.name:
                 return self._json(
                     {
                         "ok": False,
-                        "text": f"「{card['name']}」未打印：{why}",
+                        "text": f"「{card['name']}」未打印：{chosen.problem}",
                     }
                 )
-            cf["db"] = [db]
+            cf["db"] = [chosen.name]
         db = cf["db"][0] if cf["db"] else ""
         here = (
             {m.no for m in web.STATE["source"].list_machines(db)}
@@ -175,9 +177,9 @@ class PostReportMixin(HandlerBase):
                     **shown,
                 }
             )
-        out, n_dev, pages, _ = got
+        pages = got.pages
         ok, why = (
-            web.print_file(str(out), f.get("printer", [""])[0])
+            web.print_file(str(got.path), f.get("printer", [""])[0])
             if self.print_after
             else (True, "")
         )
@@ -191,31 +193,31 @@ class PostReportMixin(HandlerBase):
             {
                 "ok": ok,
                 "text": text,
-                "file": made_key(out),
+                "file": got.key,
                 "pages": pages,
                 **shown,
             }
         )
 
     def _post_print(self, f, user):
-        choose_db(user, f.get("db", [""])[0])
+        choose_operators_db(user, f.get("db", [""])[0])
         pf = {k: v for k, v in f.items() if k not in ("fmt", "fname", "outdir")}
         pf["fmt"] = ["pdf"]
         got, problem = make_report(user, pf)
         if got is None:
             return self._json({"ok": False, "text": f"没打印：{problem}"})
-        out, n_dev, pages, _ = got
+        pages = got.pages
         ok, why = (
-            web.print_file(str(out), f.get("printer", [""])[0])
+            web.print_file(str(got.path), f.get("printer", [""])[0])
             if self.print_after
             else (True, "")
         )
         return self._json(
             {
                 "ok": ok,
-                "file": made_key(out),
+                "file": got.key,
                 "pages": pages,
-                "text": f"已打印 {pages} 页（{n_dev} 台设备）"
+                "text": f"已打印 {pages} 页（{got.devices} 台设备）"
                 if ok
                 else f"已生成 {pages} 页，没打印：{why}",
             }
@@ -226,8 +228,9 @@ class PostReportMixin(HandlerBase):
         return self._json({"ok": bool(got), "dir": got or "", "text": why})
 
     def _post_open(self, f):
+        user = self._user()
         name = os.path.basename(f.get("f", [""])[0])
-        path = made_file(name)
+        path = made_file(name, user)
         if not path or not name.lower().endswith((".docx", ".pdf")):
             return self._json({"ok": False, "text": "未找到该报告"})
         if self.open_after:

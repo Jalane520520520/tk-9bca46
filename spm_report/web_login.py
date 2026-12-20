@@ -61,10 +61,22 @@ def login_page(error: str = "", ok: str = "") -> bytes:
     )
 
 
+def _forgot_tip() -> str:
+    from spm_report.pc_identity import M_UNREADABLE, PcCodeUnreadable
+
+    try:
+        code = web._machine()
+    except PcCodeUnreadable:
+        return html.escape(
+            M_UNREADABLE
+        )  # no code to send, so no empty "机器码："
+    return f"请将本机机器码发送给供应商，以获取「重设管理员.lic」证书。<br>机器码：<b>{html.escape(code)}</b>"
+
+
 def forgot_page(error: str = "") -> bytes:
     err = f"<div class=err>{html.escape(error)}</div>" if error else ""
     return page(
-        f"""<h1>重设管理员密码</h1><div class=tip>请将本机机器码发送给供应商，以获取「重设管理员.lic」证书。<br>机器码：<b>{html.escape(web._machine())}</b></div>
+        f"""<h1>重设管理员密码</h1><div class=tip>{_forgot_tip()}</div>
 <form method=post action=/forgot enctype=multipart/form-data><div class=lbox>
 <label class=f style='cursor:pointer'><input type=file name=cert accept=.lic hidden onchange="this.nextElementSibling.textContent=this.files[0]?this.files[0].name:'选择供应商提供的证书'"><span style='display:block;padding:10px 13px;color:#fff'>选择供应商提供的证书</span></label>
 <div class=f><input type=password name=new placeholder='新密码（至少 6 位）' autocomplete=new-password></div>

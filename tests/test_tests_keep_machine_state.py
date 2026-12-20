@@ -5,6 +5,7 @@ that one test saved under ProgramData, LOCALAPPDATA and in the registry were fou
 Each case runs twice: the second run is the next test, which must not see what the first one saved.
 """
 
+import datetime
 import os
 import sys
 import tempfile
@@ -26,7 +27,7 @@ def test_the_licence_date_copy_in_the_registry_is_the_tests_own(
 ):
     monkeypatch.setattr(sys, "platform", "win32")
     assert lic._reg_read() is None
-    lic._write_state(tmp_path, A, "2026-03-04")
+    lic.write_last_seen(tmp_path, A, datetime.date.fromisoformat("2026-03-04"))
     assert lic._reg_read() is not None
 
 

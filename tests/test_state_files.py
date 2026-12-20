@@ -201,7 +201,7 @@ class SaysSavedOnlyWhenSaved(unittest.TestCase):
         f = self.d / "report_db.json"
         f.write_bytes(GARBAGE)
         with mock.patch.object(ui_settings, "REPORT_DB_PATH", f):
-            self.assertEqual(ui_settings.report_db(), "")
+            self.assertEqual(ui_settings.operators_db_choice(), "")
         self.assertTrue((self.d / "report_db.json.bad").exists())
         self.assertIn("report_db.json 已损坏", " ".join(state_files.notices()))
 

@@ -280,8 +280,8 @@ def check_target(paths: Sequence[Path]) -> Result:
         port = browser_port(host, instance)
         if port is None:
             return BAD, (
-                f"{settings.server}：主机的 SQL Browser（UDP 1434）没回应。"
-                "请在主机上开 SQL Browser 服务、防火墙放行 UDP 1434，或在软件里改填 IP,端口"
+                f"{settings.server}：主机的 SQL Browser（UDP 1434）无响应。"
+                "请在数据库主机上启动 SQL Browser 服务，并在防火墙中放行 UDP 1434；或在软件中改为填写「IP 地址,端口」。"
             )
     try:
         socket.create_connection((host, port), timeout=5).close()
@@ -354,7 +354,7 @@ def render(items: List[Item], host: str, when: str) -> str:
     lines += [f"[{i.state}] {i.name}：{i.value}" for i in items]
     lines += [
         "",
-        "请把这个文件原样发给我们。本程序只读，没有改动电脑上的任何设置。",
+        "请将此文件原样发送给供应商。本程序仅读取信息，未修改本机的任何设置。",
     ]
     return "\r\n".join(lines) + "\r\n"
 

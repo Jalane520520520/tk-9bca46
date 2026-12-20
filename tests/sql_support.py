@@ -77,3 +77,29 @@ def remote_settings(**kw):
 
 def use(fake):
     return patch.dict(sys.modules, {"pyodbc": fake})
+
+
+def _braced(text, i):
+    """The value in {...} that starts at text[i]; "}}" inside is one "}". Returns (value, next index)."""
+    val = ""
+    while not (text[i] == "}" and text[i + 1 : i + 2] != "}"):
+        val += text[i]
+        i += 2 if text[i] == "}" else 1
+    return val, i + 1
+
+
+def odbc_fields(text):
+    """The ODBC reading of a connection string: {KEY: value}. The one reader the tests share."""
+    out, i = {}, 0
+    while i < len(text):
+        j = text.index("=", i)
+        key, i = text[i:j], j + 1
+        if text[i : i + 1] == "{":
+            val, i = _braced(text, i + 1)
+        else:
+            k = text.find(";", i)
+            k = len(text) if k < 0 else k
+            val, i = text[i:k], k
+        out[key] = val
+        i += 1
+    return out

@@ -94,7 +94,7 @@ def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
     for note in state_files.notices():
         _print(note, flush=True)
     if auth.needs_setup():
-        _print("第一次运行：请在浏览器里给管理员设一个密码", flush=True)
+        _print("首次运行：请在浏览器中设置管理员密码。", flush=True)
     try:
         httpd = _page_server()(("127.0.0.1", port), web.Handler)
     except OSError:
@@ -103,8 +103,6 @@ def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
     url = f"http://127.0.0.1:{port}/"
     _print("打开浏览器：" + url, flush=True)
     try:
-        from spm_report.atomic import write_atomic
-
         write_atomic(web.ROOT / PORT_FILE, str(port))
     except Exception:  # noqa: BLE001, S110
         pass
