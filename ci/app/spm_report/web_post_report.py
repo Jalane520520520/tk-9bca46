@@ -8,7 +8,7 @@ import os
 import threading
 
 from spm_report import output, quick, ui_settings, web_dbchoice, web_state
-from spm_report.report_request import PERIOD_RANGE
+from spm_report.report_request import PERIOD_RANGE, ReportFile
 from spm_report.roles import is_admin
 from spm_report.sources import DbError
 from spm_report.web_dbchoice import (
@@ -17,6 +17,7 @@ from spm_report.web_dbchoice import (
 )
 from spm_report.web_form import (
     estimate_text,
+    read_request,
     save_admin_settings,
 )
 from spm_report.web_handler import HandlerBase
@@ -55,7 +56,7 @@ def _save_choices(user, f) -> None:
             return
         choose_operators_db(user, f.get("db", [""])[0])
         quick.remember(user[0], f)
-        if is_admin(user) and "title" in f:
+        if is_admin(user) and read_request(f).saves_settings:
             save_admin_settings(f)
 
 
@@ -128,7 +129,10 @@ class PostReportMixin(HandlerBase):
 
     def _post_generate(self, u, f, user):
         choose_operators_db(user, f.get("db", [""])[0])
-        got, problem = make_report(user, f, self.clock())
+        request = read_request(f)
+        got, problem = make_report(user, request, self.clock())
+        if got is not None and is_admin(user) and request.saves_settings:
+            save_admin_settings(f)
         if got is None:
             return self._send(main_page(user, problem, form=f))
         out = got.path
@@ -203,9 +207,7 @@ class PostReportMixin(HandlerBase):
             if card["period"] == PERIOD_RANGE
             else {}
         )
-        got, problem = make_report(
-            user, {"fmt": ["pdf"]}, self.clock(), request
-        )
+        got, problem = make_report(user, request, self.clock())
         if got is None:
             return self._json(
                 {
@@ -238,9 +240,12 @@ class PostReportMixin(HandlerBase):
 
     def _post_print(self, u, f, user):
         choose_operators_db(user, f.get("db", [""])[0])
-        pf = {k: v for k, v in f.items() if k not in ("fmt", "fname", "outdir")}
-        pf["fmt"] = ["pdf"]
-        got, problem = make_report(user, pf, self.clock())
+        request = dataclasses.replace(
+            read_request(f), file=ReportFile(pdf=True)
+        )
+        got, problem = make_report(user, request, self.clock())
+        if got is not None and is_admin(user) and request.saves_settings:
+            save_admin_settings(f)
         if got is None:
             return self._json({"ok": False, "text": f"没打印：{problem}"})
         pages = got.pages

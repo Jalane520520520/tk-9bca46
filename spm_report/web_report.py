@@ -16,11 +16,8 @@ from spm_report import (
     web_state,
 )
 from spm_report.host import is_mac, is_windows
-from spm_report.web_form import (
-    page_counts,
-    save_admin_settings,
-    selection,
-)
+from spm_report.report_request import ReportRequest
+from spm_report.web_form import page_counts, select
 
 MAX_LINKS = 500  # the newest download links kept; an older link stops working
 
@@ -40,22 +37,28 @@ class NewReport(NamedTuple):
     key: str  # the name its download link carries
 
 
-def make_report(user, f, now, request=None):  # noqa: PLR0913
-    sel, problem = selection(f, request)
+def make_report(user, request: ReportRequest, now):
+    """Make the Report a request asks for; returns the new Report, or None and why.
+    Saving the Admin's settings is the caller's own step (save_admin_settings)."""
+    sel, problem = select(request)
     if sel is None:
         return None, problem
     devices, items, decimals = sel.devices, sel.items, sel.decimals
-    pdf = f.get("fmt", [""])[0] == "pdf"
+    pdf = request.file.pdf
     folder, problem = output.out_folder(
-        f.get("outdir", [""])[0], web_state.STATE["settings"].output_dir
+        request.file.folder, web_state.STATE["settings"].output_dir
     )
     if folder is None:
         return None, problem
     out = output.target_path(
-        folder, f.get("fname", [""])[0], ".pdf" if pdf else ".docx", now
+        folder, request.file.name, ".pdf" if pdf else ".docx", now
     )
     word = out
-    ui = save_admin_settings(f) if "title" in f else ui_settings.load()
+    title = (
+        request.title
+        if request.title is not None
+        else ui_settings.load()["title"]
+    )
     try:
         from spm_report.render_pdf import build_pdf
 
@@ -72,7 +75,7 @@ def make_report(user, f, now, request=None):  # noqa: PLR0913
                 if getattr(web_state.STATE["source"], "is_mock", False)
                 else ""
             )
-            + ui["title"],
+            + title,
             thresholds=sel.thresholds,
             shows_every_reading=sel.shows_every_reading,
             trial=web_state.is_trial(user),

@@ -15,7 +15,12 @@ from spm_report import (
 from spm_report.dates import parse_day
 from spm_report.measurement_catalog import alarm_items, tickable_items
 from spm_report.page_plan import Selection, plan_report
-from spm_report.report_request import Period, RawPeriod, ReportRequest
+from spm_report.report_request import (
+    Period,
+    RawPeriod,
+    ReportFile,
+    ReportRequest,
+)
 from spm_report.web_dbchoice import (
     stored_readings,
 )
@@ -59,15 +64,33 @@ def read_request(f) -> ReportRequest:
         time_from=f.get("time_from", [""])[0],
         time_to=f.get("time_to", [""])[0],
     ).read()
+    db = f.get("db", [""])[0]
+    admin = (
+        "title" in f
+    )  # only the Admin's page sends a title (operator_form drops it)
     return ReportRequest(
-        db=f.get("db", [""])[0],
+        db=db,
         machines=tuple(f.get("machine", [])),
         items=tuple(f.get("item", [])),
         period=period,
         decimals=form_decimals(f),
         db_problem=f.get("db_problem", [""])[0],
         period_problem=problem,
+        file=ReportFile(
+            pdf=f.get("fmt", [""])[0] == "pdf",
+            folder=f.get("outdir", [""])[0],
+            name=f.get("fname", [""])[0],
+        ),
+        title=ui_settings.clean_title(f["title"][0]) if admin else None,
+        alarm_values=form_thresholds(f, db) if admin or "th_all" in f else None,
+        saves_settings=admin,
     )
+
+
+def alarm_values(request: ReportRequest) -> "Thresholds":
+    """The Alarm values a Report is printed with: the ones typed this time, else the saved
+    ones for its Database."""
+    return request.alarm_values or form_thresholds({}, request.db)
 
 
 PERIOD_EVERY, PERIOD_NEWEST = "时间段内每一次", "只一条最新值"
@@ -84,7 +107,11 @@ def period_label(request: ReportRequest) -> str:
 def selection(f, request: Optional[ReportRequest] = None):
     """The devices and readings the form (or an already read request) asks for,
     or None and what is wrong."""
-    request = request or read_request(f)
+    return select(request or read_request(f))
+
+
+def select(request: ReportRequest):
+    """The Machines and Readings a request asks for, or None and what is wrong."""
     src = web_state.STATE["source"]
     db = request.db
     if db not in src.list_databases():
@@ -121,7 +148,7 @@ def selection(f, request: Optional[ReportRequest] = None):
         list(request.items),
         request.decimals,
         request.period.shows_every_reading,
-        form_thresholds(f, db),
+        alarm_values(request),
     ), ""
 
 

@@ -163,13 +163,15 @@ class MakeReport(Web):
         make_report(self.USER, F(outdir=str(self.tmp), fname="a", title="表头"))
         self.assertEqual(self.calls[0][2]["title"], "【演示数据】表头")
 
-    def test_a_title_in_the_form_is_saved_for_next_time(self):
+    def test_a_title_in_the_form_prints_on_that_report_without_being_saved(
+        self,
+    ):
+        before = ui_settings.load()["title"]
         make_report(
             self.USER, F(outdir=str(self.tmp), fname="a", title="新表头")
         )
-        self.assertEqual(ui_settings.load()["title"], "新表头")
-        make_report(self.USER, F(outdir=str(self.tmp), fname="b"))
-        self.assertEqual(self.calls[1][2]["title"], "新表头")
+        self.assertEqual(self.calls[0][2]["title"], "新表头")
+        self.assertEqual(ui_settings.load()["title"], before)
 
     def test_an_open_file_or_a_locked_folder_gives_a_clear_message(self):
         def deny(*a, **k):

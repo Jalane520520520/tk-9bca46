@@ -108,8 +108,8 @@ def preview_data(f, now, trial: bool = False):
         }
     cfg = config.load_report()
     title = (
-        ui_settings.clean_title(f.get("title", [""])[0])
-        if "title" in f
+        request.title
+        if request.title is not None
         else ui_settings.load()["title"]
     )
     stamp = now.strftime("%Y-%m-%d %H:%M")

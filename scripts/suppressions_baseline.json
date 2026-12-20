@@ -1,7 +1,7 @@
 {
   "noqa:BLE001": 58,
   "noqa:F401": 4,
-  "noqa:PLR0913": 37,
+  "noqa:PLR0913": 36,
   "noqa:PLR1702": 9,
   "noqa:RUF100": 1,
   "noqa:S110": 22,

@@ -19,13 +19,16 @@ from spm_report import (
     auth,
     host,
     roles,
+    ui_settings,
     web,
+    web_dispatch,
     web_form,
     web_report,
     web_routes,
     web_server,
     web_state,
 )
+from spm_report.web_dbchoice import OperatorDb
 from tests.web_support import F, Web, save_admin_limits
 
 NOON = datetime.datetime(2026, 12, 1, 12, 0, 0)
@@ -182,12 +185,51 @@ class TheHandlerIsGivenTheTime(LiveHandler):
         self.assertIn("20261201", body)
 
 
+class TheAdminsSettingsAreSavedByTheRoute(LiveHandler):
+    def generate(self, title):
+        (self.tmp / "out").mkdir(exist_ok=True)
+        return self.ask(
+            "POST",
+            "/generate",
+            {
+                "db": "db1",
+                "machine": "M-1",
+                "item": "速度 RMS",
+                "period": "latest",
+                "fmt": "docx",
+                "outdir": str(self.tmp / "out"),
+                "title": title,
+            },
+        )
+
+    def test_an_admins_title_is_saved_for_next_time_once_the_report_is_made(
+        self,
+    ):
+        save_admin_limits()
+        status, _, _ = self.generate("新表头")
+        self.assertEqual(status, 200)
+        self.assertEqual(ui_settings.load()["title"], "新表头")
+
+    def test_an_operators_title_is_neither_printed_nor_saved(self):
+        save_admin_limits()
+        before = ui_settings.load()["title"]
+        self.user = ("op", "operator")
+        with mock.patch.object(
+            web_dispatch, "operator_db", lambda: OperatorDb("db1", "")
+        ):
+            status, _, _ = self.generate("不该保存")
+        self.assertEqual(status, 200)
+        self.assertEqual(ui_settings.load()["title"], before)
+
+
 class MakeReportTakesTheTime(Web):
     def test_the_file_name_comes_from_the_time_that_is_given(self):
         save_admin_limits()
         (self.tmp / "out").mkdir()
         form = F(period="latest", outdir=str(self.tmp / "out"))
-        got, problem = web_report.make_report(("admin", "admin"), form, NOON)
+        got, problem = web_report.make_report(
+            ("admin", "admin"), web_form.read_request(form), NOON
+        )
         self.assertEqual(problem, "")
         self.assertIn("20261201-120000", got[0].name)
 

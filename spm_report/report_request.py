@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple
 
 from spm_report.dates import parse_clock, parse_day
 
@@ -86,10 +86,23 @@ class RawPeriod:
 
 
 @dataclasses.dataclass(frozen=True)
+class ReportFile:
+    """The file a Report is written to: PDF or Word, the folder typed (blank: the
+    Settings' output folder) and the name typed (blank: one made from the time)."""
+
+    pdf: bool = False
+    folder: str = ""
+    name: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
 class ReportRequest:
-    """Which machines and values, for which days, in how many decimals.
+    """Everything a Report is asked for, read once from the page or a Quick report card:
+    which Machines and Items, for which days, in how many decimals, into which file.
+    title and alarm_values are what an Admin typed this time (None: the saved ones);
+    saves_settings says the page sent the Admin's settings to be saved.
     The two problems are what was already wrong when it was read: the database the
-    page named, and the period; select() says them after the choices are checked."""
+    page named, and the period; selection() says them after the choices are checked."""
 
     db: str
     machines: Tuple[str, ...]
@@ -98,3 +111,7 @@ class ReportRequest:
     decimals: int = 2
     db_problem: str = ""
     period_problem: str = ""
+    file: ReportFile = ReportFile()
+    title: Optional[str] = None
+    alarm_values: Any = None  # web_form.Thresholds, or None for the saved ones
+    saves_settings: bool = False
