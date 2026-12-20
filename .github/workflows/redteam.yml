@@ -40,16 +40,20 @@ jobs:
           grep -E '^(pytest|hypothesis|pypdf)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
           .venv-app/bin/pip install -r "$RUNNER_TEMP/test-pins.txt"
 
-      - name: Red-team review (Claude Code, subscription)
-        id: claude
-        uses: anthropics/claude-code-action@v1
+      # Claude Code CLI directly: anthropics/claude-code-action@v1 refuses push events
+      # ("Unsupported event type: push", run 50636360588), and workflow_dispatch needs the file on main.
+      - uses: actions/setup-node@v4
         with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          claude_args: >-
-            --max-turns 300
-            --allowedTools "Bash,Read,Write,Edit,Glob,Grep,Task"
-          prompt: |
+          node-version: 22
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Red-team review (Claude Code, subscription)
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          out="redteam-results/claude-${GITHUB_RUN_ID}"
+          mkdir -p "$out"
+          cat > "$RUNNER_TEMP/prompt.md" <<'PROMPT'
             You are a penetration tester. Read .github/redteam/rules.md first: it describes the app,
             the attacker, the areas to attack, and the hard limits. Obey the limits exactly: attack only
             this checkout and processes you start on this runner; never contact the factory server,
@@ -75,6 +79,19 @@ jobs:
             - Target: file:line or URL
             - Command or input: the exact command / request / file you used
             - Result: the output in short, and whether it is a hole, safe, or unclear
+          PROMPT
+          # stream-json: every tool call and its output, one JSON line each, kept as the transcript.
+          set +e
+          claude -p "$(cat "$RUNNER_TEMP/prompt.md")" \
+            --max-turns 300 \
+            --allowedTools "Bash Read Write Edit Glob Grep Task" \
+            --output-format stream-json --verbose \
+            > "$out/transcript.jsonl" 2> "$out/claude-stderr.txt"
+          code=$?
+          echo "claude exit code: $code"
+          tail -c 3000 "$out/transcript.jsonl"
+          cat "$out/claude-stderr.txt"
+          exit 0
 
       # Artifact storage is full (run 50619644962), so the report goes back onto this branch
       # ([skip ci] so it does not start another run) and onto the run's summary page.
@@ -83,9 +100,8 @@ jobs:
         run: |
           out="redteam-results/claude-${GITHUB_RUN_ID}"
           mkdir -p "$out"
-          # The full transcript (every tool call and its output). Run 3 lost its step-by-step record
-          # because only three summary files were kept; this keeps all of it.
-          cp "${{ steps.claude.outputs.execution_file }}" "$out/transcript.json" 2>/dev/null || echo "No transcript file."
+          # Everything in $out is kept, transcript.jsonl included (every tool call and its output).
+          # Run 3 lost its step-by-step record because only three summary files were kept.
           ls -laR "$out"
           { echo "## Claude red-team run ${GITHUB_RUN_ID}"; cat "$out/report.md" 2>/dev/null || echo "No report written."; } >> "$GITHUB_STEP_SUMMARY"
           git config user.name redteam
