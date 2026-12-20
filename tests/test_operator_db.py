@@ -188,7 +188,7 @@ class OperatorDbTest(LiveApp):
 
     def test_nothing_chosen_with_several_databases_gives_a_message(self):
         page = self.req("GET", "/", who="op").text
-        self.assertIn("管理员还没有选定数据库", page)
+        self.assertIn("管理员尚未选择数据库", page)
         self.assertNotIn("D-00001", page)
         self.req("POST", "/generate", self.form(), "op")
         self.req("POST", "/print", self.form(), "op")
@@ -197,7 +197,7 @@ class OperatorDbTest(LiveApp):
             self.req("POST", "/quick/print", {"i": "0"}, "op").text
         )
         self.assertFalse(got["ok"])
-        self.assertIn("管理员还没有选定数据库", got["text"])
+        self.assertIn("管理员尚未选择数据库", got["text"])
         self.assertEqual(list((self.d / "out").iterdir()), [])
 
     def test_nothing_chosen_with_one_database_uses_it(self):
@@ -246,7 +246,7 @@ class OperatorDbTest(LiveApp):
 
         got = operator_db()
         self.assertEqual(got.name, "")
-        self.assertIn("管理员还没有选定数据库", got.problem)
+        self.assertIn("管理员尚未选择数据库", got.problem)
         self.admin_picks(SECOND)
         got = operator_db()
         self.assertEqual((got.name, got.problem), (SECOND, ""))

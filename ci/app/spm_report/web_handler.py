@@ -155,7 +155,7 @@ class HandlerBase(BaseHTTPRequestHandler):
                 )
             return self._send(
                 page(
-                    f"<div class='wrap acc'><h2>程序出错</h2><div class=err>{html.escape(web.FAULT)}</div>"
+                    f"<div class='wrap acc'><h2>程序错误</h2><div class=err>{html.escape(web.FAULT)}</div>"
                     "<p><a href=/>返回</a></p></div>"
                 ),
                 500,

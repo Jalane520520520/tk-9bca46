@@ -16,7 +16,7 @@ from spm_report import auth, config, quick, ui_settings, web
 from spm_report.sources.sql import DbError
 
 SECRET = "Secret-Value-9137"
-MESSAGE = "程序出错了，这次操作没有完成"
+MESSAGE = "程序发生错误，本次操作未完成"
 FORM = {"db": "CNTV", "machine": ["A-0002"], "item": "HDm", "period": "latest"}
 
 

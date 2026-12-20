@@ -23,7 +23,11 @@ PUBLIC_KEY_B64 = "cEOPnXLXPwZn44+/rUA4MVAK/27FrBn5QotEYdvJtdw="
 M_NO = "未找到安装证书。请将以下机器码发送给供应商："
 M_BAD = "安装证书无效（文件已被修改），请联系供应商"
 M_OTHER = "该证书与本机不匹配，请联系供应商"
-M_UNREADABLE = "无法读取本机信息，请重新打开软件，仍不行请联系供应商"
+M_BAD_END = "证书到期日（{exp}）无效，请联系供应商重新签发证书。"
+M_EXPIRED = "安装证书已过期（到期日 {exp}），请联系供应商续期。"
+M_UNREADABLE = (
+    "无法读取本机硬件信息。请重新启动软件；如问题仍然存在，请联系供应商。"
+)
 ID_NAME = "machine_id.json"
 # A saved "latest date seen" more than this past the certificate's end date is a wrong clock, not a real expiry
 MAX_PAST_END = datetime.timedelta(days=366)
@@ -359,11 +363,11 @@ def _judge(  # noqa: PLR0913
         if exp:
             datetime.date.fromisoformat(exp)
     except ValueError:
-        return False, f"证书到期日 {exp} 无效，请联系供应商重新签发", None
+        return (False, M_BAD_END.format(exp=exp), None)
     last = _read_state(folder, machine, _state_limit(exp))
     seen = max(today, datetime.date.fromisoformat(last)) if last else today
     if exp and seen > datetime.date.fromisoformat(exp):
-        return False, f"安装证书已过期（到期日 {exp}），请联系供应商续期", data
+        return (False, M_EXPIRED.format(exp=exp), data)
     return (
         True,
         f"安装证书有效：{data.get('customer')}"

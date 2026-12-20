@@ -194,7 +194,7 @@ def _is_trial(user) -> bool:
 STATE: Dict[str, Any] = {"source": None, "settings": None}
 PREVIEW_MAX_PAGES = 30
 
-FAULT = "程序出错了，这次操作没有完成。请重试；仍然出错，请将本机 desktop.log 交给供应商检查。"
+FAULT = "程序发生错误，本次操作未完成。请重试；如问题仍然存在，请将本机的 desktop.log 文件发送给供应商。"
 
 # Routes the page's own script calls and reads as JSON.
 JSON_ROUTES = (
@@ -384,4 +384,4 @@ class Handler(PostLoginMixin, PostReportMixin, PostAdminMixin):
             return self._post_db(u, f, user)
         if u.path.startswith("/admin/"):
             return self._post_admin(u, f, user)
-        return self._send(page("没有这个页面"), 404)
+        return self._send(page("页面不存在"), 404)

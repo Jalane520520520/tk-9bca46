@@ -38,10 +38,12 @@ def operator_db() -> OperatorDb:
     if chosen in dbs:
         return OperatorDb(chosen, "")
     if chosen:
-        return OperatorDb("", f"数据库「{chosen}」不存在，请联系管理员重新选定")
+        return OperatorDb(
+            "", f"数据库「{chosen}」不存在，请联系管理员重新选择。"
+        )
     if len(dbs) == 1:
         return OperatorDb(dbs[0], "")
-    return OperatorDb("", "管理员还没有选定数据库，请联系管理员")
+    return OperatorDb("", "管理员尚未选择数据库，请联系管理员。")
 
 
 def admin_page_db(dbs, last: str) -> str:
