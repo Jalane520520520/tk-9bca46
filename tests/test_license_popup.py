@@ -56,13 +56,16 @@ class PopupErrorTest(unittest.TestCase):
             self.assertIn("boom" if HAS_TK else "tkinter", t)
             self.assertIn("5F9A-C2CC-79CD-6131", t)
 
-    @unittest.skipUnless(HAS_TK, "没有 tkinter：用 /usr/bin/python3 跑")
     def test_popup_error_frees_its_window_on_the_spot(self):
         gc.collect()
         gc.disable()
         self.addCleanup(gc.enable)
         self.test_popup_error_leaves_trace()
-        left = [o for o in gc.get_objects() if isinstance(o, tk.Tk)]
+        left = [
+            o
+            for o in gc.get_objects()
+            if type(o).__module__ == "tkinter" and type(o).__name__ == "Tk"
+        ]
         self.assertEqual(
             left, [], "a Tk window waits for the garbage collector"
         )
