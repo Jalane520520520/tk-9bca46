@@ -12,8 +12,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
 from spm_report import render_layout
-from spm_report.model import Machine
-from tests.real_export import MACHINE
+from tests.real_export import real_machine
 from tests.test_renderer_parity import (
     CM,
     LONG_MACHINE,
@@ -71,7 +70,7 @@ class PageOneGeometry(Parity):
                 self.assertEqual(len(tops), lines)
                 geometry = render_layout.page_one(
                     SHORT_TITLE,
-                    Machine("1", MACHINE, "x"),
+                    real_machine(),
                     render_layout.PageShape(lines, False),
                 )
                 self.assertEqual(
@@ -116,7 +115,7 @@ class PageOneGeometry(Parity):
         preview, pdf = self.report(src, form(LONG_TITLE))
         geometry = render_layout.page_one(
             LONG_TITLE,
-            Machine("1", MACHINE, LONG_MACHINE),
+            real_machine(name=LONG_MACHINE),
             render_layout.PageShape(0, False),
         )
         self.assertLess(geometry.title_size, render_layout.TITLE_PT)

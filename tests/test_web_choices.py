@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import ui_settings, web
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
+from tests.real_export import real_machine
 from tests.web_support import VELOCITY, D, F, Web, png, save_admin_limits, vel
 
 
@@ -375,7 +376,7 @@ class Catalog(Web):
 class PictureBox(Web):
     def box(self, no="M-1"):
         return web._picture_box(
-            Machine("1", no, "泵", db="db1"),
+            real_machine(no=no, db="db1"),
             ReportConfig(picture_dir=self.tmp / "pics"),
         )
 

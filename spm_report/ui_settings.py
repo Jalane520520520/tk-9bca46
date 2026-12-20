@@ -116,7 +116,7 @@ def save(data: dict, path: Optional[Path] = None) -> None:
 
 # What a typed limit may look like. The page's script is built from these two
 # patterns (web_quick_js.py), so page and server cannot read a text differently.
-# Plain decimal digits only: 0x10, 1e3 and 0b11 are code, not a limit (ticket 11).
+# Plain decimal digits only: 0x10, 1e3 and 0b11 are code, not a limit.
 LIMIT_SHAPE = r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)"
 LIMIT_THOUSANDS = r"[+-]?[1-9][0-9]{0,2},[0-9]{3}"
 

@@ -16,7 +16,6 @@ from PIL import Image
 
 from spm_report import render_layout
 from spm_report.config import load_report
-from spm_report.model import Machine
 from spm_report.picture_read import (
     PictureUnreadable,
     picture_for_report,
@@ -26,7 +25,7 @@ from spm_report.render_word import (
     build,
     save_picture,
 )
-from tests.real_export import DATABASE, MACHINE
+from tests.real_export import DATABASE, MACHINE, real_machine
 from tests.test_roundtrip import RoundTrip
 
 
@@ -110,7 +109,7 @@ class CommandLineWord(unittest.TestCase):
         pics.mkdir()
         photo(pics)
         cfg = dataclasses.replace(load_report(), picture_dir=pics)
-        return build(Machine("1", MACHINE, "分配箱"), [], cfg, d / "r.docx")
+        return build(real_machine(), [], cfg, d / "r.docx")
 
     def test_a_photo_with_a_turn_flag_is_upright(self):
         out = self.build(lambda pics: sideways(pics / f"{MACHINE}.jpg"))
