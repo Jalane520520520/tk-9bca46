@@ -1,3 +1,4 @@
+import gc
 import os
 import sys
 import tempfile
@@ -35,13 +36,18 @@ class PopupBuildTest(unittest.TestCase):
         root.destroy()
 
 
+def _popup_fails(root, why):
+    """A plain function, not a Mock: a Mock keeps the Tk window in its call record,
+    so the garbage collector frees it later on whatever thread runs then, and Tcl
+    stops the whole process when a Tk window is freed on another thread."""
+    raise RuntimeError("boom")
+
+
 class PopupErrorTest(unittest.TestCase):
     def test_popup_error_leaves_trace(self):
         with (
             tempfile.TemporaryDirectory() as d,
-            mock.patch.object(
-                lic, "_build_popup", side_effect=RuntimeError("boom")
-            ),
+            mock.patch.object(lic, "_build_popup", _popup_fails),
             mock.patch.dict(os.environ, {"SPM_NO_GUI": ""}),
             mock.patch("builtins.input", return_value=""),
         ):
@@ -49,6 +55,20 @@ class PopupErrorTest(unittest.TestCase):
             t = (Path(d) / "弹窗错误.txt").read_text("utf-8")
             self.assertIn("boom" if HAS_TK else "tkinter", t)
             self.assertIn("5F9A-C2CC-79CD-6131", t)
+
+    def test_popup_error_frees_its_window_on_the_spot(self):
+        gc.collect()
+        gc.disable()
+        self.addCleanup(gc.enable)
+        self.test_popup_error_leaves_trace()
+        left = [
+            o
+            for o in gc.get_objects()
+            if type(o).__module__ == "tkinter" and type(o).__name__ == "Tk"
+        ]
+        self.assertEqual(
+            left, [], "a Tk window waits for the garbage collector"
+        )
 
     def test_no_gui_env_skips(self):
         with (
