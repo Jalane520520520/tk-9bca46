@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import secrets
-
 from spm_report import auth, web_state
 from spm_report.sources import DbError
 from spm_report.web_handler import HandlerBase
@@ -43,6 +41,7 @@ class PostLoginMixin(HandlerBase):
             name = auth.reset_with_certificate(cert, new)
         except ValueError as e:
             return self._send(forgot_page(str(e)), 403)
+        web_state.end_sessions(name)
         return self._send(
             login_page(ok=f"密码已重设，请使用 {name} 和新密码登录")
         )
@@ -63,8 +62,7 @@ class PostLoginMixin(HandlerBase):
         why = auth.check_access(name, first=True)
         if why:
             return self._send(login_page(why), 403)
-        tok = secrets.token_urlsafe(16)
-        web_state.SESSIONS[tok] = (name, role)
+        tok = web_state.start_session(name, role, self.clock())
         try:
             body = main_page((name, role))
         except DbError as e:

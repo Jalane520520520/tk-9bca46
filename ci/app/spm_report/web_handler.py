@@ -60,9 +60,9 @@ class HandlerBase(BaseHTTPRequestHandler):
         return tok.value if tok else ""
 
     def _user(self):
-        user = web_state.SESSIONS.get(self._tok())
+        user = web_state.session(self._tok(), self.clock())
         if user and auth.check_access(user[0]):
-            web_state.SESSIONS.pop(self._tok(), None)
+            web_state.end_session(self._tok())
             return None
         return user
 
