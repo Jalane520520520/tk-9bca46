@@ -141,43 +141,42 @@ class PostAdminMixin(HandlerBase):
             db_page(user, msg="已保存。生成报告将使用此数据库连接。")
         )
 
-    def _admin_password_refused(self, user, pw: str):
-        """None when the Admin's own password opens account changes for a while;
-        else what the password dialog says ("" when no password was typed yet)."""
-        now = self.clock()
-        if login_guard.must_wait(user[0], now):
-            return login_guard.LOCKED
+    def _open_account_changes(self, user, pw: str) -> None:
+        """The Admin's own password opens account changes for a while. Raises
+        MustWait or WrongPassword (with no words when nothing was typed yet)."""
         if not pw:
-            return ""
-        if not auth.verify(user[0], pw):
-            login_guard.failed(user[0], now)
-            return "密码不对"
-        login_guard.passed(user[0])
-        web_state.SUDO[self._tok()] = now + datetime.timedelta(
+            raise login_guard.WrongPassword("")
+        login_guard.verify(user[0], pw, self.clock())
+        web_state.SUDO[self._tok()] = self.clock() + datetime.timedelta(
             seconds=web_state.SUDO_SECONDS
         )
-        return None
+
+    def _password_dialog(self, u, f, user, why: str):
+        """The Admin's password is asked again, with what they were changing kept."""
+        one = functools.partial(_first, f)
+        fields = {
+            k: one(k)
+            for k in ("name", "newname", "new", "password", "trial")
+            if k in f
+        }
+        dialog = AdminDialog(
+            "+" if u.path == "/admin/adduser" else one("name"),
+            u.path == "/admin/delete",
+            (u.path, fields),
+            why,
+            fields,
+        )
+        return self._send(admin_page(user, dialog=dialog), 403)
 
     def _post_admin(self, u, f, user):
         one = functools.partial(_first, f)
         if u.path not in ("/admin/save", "/admin/delete", "/admin/adduser"):
             return self._send(page("页面不存在"), 404)
         if not self._sudo():
-            refused = self._admin_password_refused(user, one("confirm_pw"))
-            if refused is not None:
-                fields = {
-                    k: one(k)
-                    for k in ("name", "newname", "new", "password", "trial")
-                    if k in f
-                }
-                dialog = AdminDialog(
-                    "+" if u.path == "/admin/adduser" else one("name"),
-                    u.path == "/admin/delete",
-                    (u.path, fields),
-                    refused,
-                    fields,
-                )
-                return self._send(admin_page(user, dialog=dialog), 403)
+            try:
+                self._open_account_changes(user, one("confirm_pw"))
+            except (login_guard.MustWait, login_guard.WrongPassword) as e:
+                return self._password_dialog(u, f, user, str(e))
         done = functools.partial(self._admin_done, user)
         users = auth.load()["users"]
         if u.path == "/admin/save":
@@ -202,6 +201,7 @@ class PostAdminMixin(HandlerBase):
                 changed.append("密码")
             if newname and newname != name:
                 auth.rename(name, newname)
+                login_guard.forget(name)
                 for t in [
                     t for t, s in web_state.SESSIONS.items() if s[0] == name
                 ]:
@@ -218,6 +218,7 @@ class PostAdminMixin(HandlerBase):
             if name not in users or name == user[0]:
                 return done(error="无法删除该账号")
             auth.delete(name)
+            login_guard.forget(name)
             for t in [t for t, s in web_state.SESSIONS.items() if s[0] == name]:
                 del web_state.SESSIONS[t]
             return done(msg=f"已删除 {name}")

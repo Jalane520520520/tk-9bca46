@@ -3,6 +3,7 @@
 wait; the right password is refused until the wait ends, on the login page and in the
 Admin's password dialog alike, and a restart of the app does not reset the count."""
 
+import concurrent.futures
 import datetime
 import unittest
 from unittest import mock
@@ -59,6 +60,42 @@ class GuessLimit(LiveApp):
             self.guess("admin", f"wrong{i}")
         self.start(restart=True)
         self.assertEqual(self.guess("admin", PASSWORD).status, 429)
+
+    def test_made_up_names_cannot_push_a_waiting_account_out(self):
+        for i in range(login_guard.LIMIT):
+            self.guess("admin", f"wrong{i}")
+        for i in range(250):
+            self.guess(f"nobody{i}", "x")
+        self.assertEqual(self.guess("admin", PASSWORD).status, 429)
+
+    def test_a_burst_of_guesses_at_once_gets_no_more_than_the_limit(self):
+        with concurrent.futures.ThreadPoolExecutor(20) as pool:
+            codes = list(
+                pool.map(
+                    lambda i: self.guess("admin", f"wrong{i}").status, range(20)
+                )
+            )
+        self.assertEqual(codes.count(401), login_guard.LIMIT)
+        self.assertEqual(codes.count(429), 20 - login_guard.LIMIT)
+
+    def test_a_damaged_entry_in_the_count_file_does_not_stop_login(self):
+        (self.d / "login_guard.json").write_text(
+            '{"admin": {"fails": "x", "until": "not a time"}}', "utf-8"
+        )
+        self.assertEqual(self.guess("admin", PASSWORD).status, 200)
+
+    def test_a_deleted_account_leaves_no_wait_for_a_new_one_of_that_name(self):
+        for i in range(login_guard.LIMIT):
+            self.guess("op", f"wrong{i}")
+        sudo = {"confirm_pw": PASSWORD}
+        self.req("POST", "/admin/delete", dict(sudo, name="op"), who="admin")
+        self.req(
+            "POST",
+            "/admin/adduser",
+            dict(sudo, name="op", password=PASSWORD),
+            who="admin",
+        )
+        self.assertEqual(self.guess("op", PASSWORD).status, 200)
 
     def test_the_admin_password_dialog_has_the_same_limit(self):
         form = {"name": "op", "new": "brand-new-pw"}

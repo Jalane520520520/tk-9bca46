@@ -52,19 +52,17 @@ class PostLoginMixin(HandlerBase):
             f.get("user", [""])[0].strip(),
             f.get("password", [""])[0],
         )
-        now = self.clock()
-        if login_guard.must_wait(name, now):
-            return self._send(login_page(login_guard.LOCKED), 429)
-        role = auth.verify(name, pw)
-        if not role:
-            login_guard.failed(name, now)
+        try:
+            role = login_guard.verify(name, pw, self.clock())
+        except login_guard.MustWait as e:
+            return self._send(login_page(str(e)), 429)
+        except login_guard.WrongPassword:
             return self._send(
                 login_page(
                     "账号或密码错误。如浏览器自动填入了旧密码，请清空后重新输入。"
                 ),
                 401,
             )  # 浏览器会自动填已存的旧密码，网页关不掉（MDN），只能提示（真机 11-02）
-        login_guard.passed(name)
         why = auth.check_access(name, first=True)
         if why:
             return self._send(login_page(why), 403)
