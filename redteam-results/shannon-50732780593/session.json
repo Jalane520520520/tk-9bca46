@@ -1,0 +1,64 @@
+{
+  "session": {
+    "id": "50732780593",
+    "webUrl": "http://host.docker.internal:8766",
+    "status": "failed",
+    "createdAt": "2026-12-21T05:09:05.802Z",
+    "resumeAttempts": [],
+    "originalWorkflowId": "50732780593_shannon-1797829743553",
+    "repoPath": "/repos/deal_0929_SPM",
+    "completedAt": "2026-12-21T05:09:07.469Z"
+  },
+  "metrics": {
+    "total_duration_ms": 1733,
+    "total_agent_duration_ms": 0,
+    "total_operational_duration_ms": 0,
+    "total_cost_usd": 0,
+    "total_turns": 0,
+    "usage_accounting_complete": true,
+    "phases": {},
+    "agents": {},
+    "operational": {
+      "50732780593_shannon-1797829743553": {}
+    },
+    "stages": {
+      "50732780593_shannon-1797829743553": {}
+    },
+    "runs": {
+      "50732780593_shannon-1797829743553": {
+        "status": "failed",
+        "started_at": "2026-12-21T05:09:05.736Z",
+        "ended_at": "2026-12-21T05:09:07.469Z",
+        "wall_duration_ms": 1733,
+        "usage_accounting_complete": true,
+        "usage_accounting_warnings": []
+      }
+    }
+  },
+  "durableScanState": {
+    "schema_version": 1,
+    "exploit": true,
+    "participating_classes": [
+      "injection",
+      "xss",
+      "auth",
+      "authz",
+      "ssrf"
+    ],
+    "expected_agents": [
+      "pre-recon",
+      "recon",
+      "injection-vuln",
+      "xss-vuln",
+      "auth-vuln",
+      "authz-vuln",
+      "ssrf-vuln",
+      "injection-exploit",
+      "xss-exploit",
+      "auth-exploit",
+      "authz-exploit",
+      "ssrf-exploit",
+      "report"
+    ]
+  }
+}
