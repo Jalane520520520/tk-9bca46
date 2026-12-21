@@ -7,7 +7,7 @@ import datetime
 import functools
 import os
 
-from spm_report import auth, config, web_state
+from spm_report import auth, config, login_guard, web_state
 from spm_report.config import (
     server_string,
 )
@@ -141,17 +141,30 @@ class PostAdminMixin(HandlerBase):
             db_page(user, msg="已保存。生成报告将使用此数据库连接。")
         )
 
+    def _admin_password_refused(self, user, pw: str):
+        """None when the Admin's own password opens account changes for a while;
+        else what the password dialog says ("" when no password was typed yet)."""
+        now = self.clock()
+        if login_guard.must_wait(user[0], now):
+            return login_guard.LOCKED
+        if not pw:
+            return ""
+        if not auth.verify(user[0], pw):
+            login_guard.failed(user[0], now)
+            return "密码不对"
+        login_guard.passed(user[0])
+        web_state.SUDO[self._tok()] = now + datetime.timedelta(
+            seconds=web_state.SUDO_SECONDS
+        )
+        return None
+
     def _post_admin(self, u, f, user):
         one = functools.partial(_first, f)
         if u.path not in ("/admin/save", "/admin/delete", "/admin/adduser"):
             return self._send(page("页面不存在"), 404)
         if not self._sudo():
-            pw = one("confirm_pw")
-            if pw and auth.verify(user[0], pw):
-                web_state.SUDO[self._tok()] = self.clock() + datetime.timedelta(
-                    seconds=web_state.SUDO_SECONDS
-                )
-            else:
+            refused = self._admin_password_refused(user, one("confirm_pw"))
+            if refused is not None:
                 fields = {
                     k: one(k)
                     for k in ("name", "newname", "new", "password", "trial")
@@ -161,7 +174,7 @@ class PostAdminMixin(HandlerBase):
                     "+" if u.path == "/admin/adduser" else one("name"),
                     u.path == "/admin/delete",
                     (u.path, fields),
-                    "密码不对" if pw else "",
+                    refused,
                     fields,
                 )
                 return self._send(admin_page(user, dialog=dialog), 403)

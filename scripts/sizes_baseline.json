@@ -14,7 +14,7 @@
   "spm_report/web_dbchoice.py::db_section": 91,
   "spm_report/web_main_page.py::main_page": 142,
   "spm_report/web_main_script.py::main_script": 160,
-  "spm_report/web_post_admin.py::_post_admin": 84,
+  "spm_report/web_post_admin.py::_post_admin": 80,
   "spm_report/web_post_admin.py::_post_db": 56,
   "spm_report/web_post_report.py::_post_quick_print": 75,
   "spm_report/web_preview.py::preview_data": 118
