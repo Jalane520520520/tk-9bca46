@@ -33,9 +33,7 @@ class GetMixin(HandlerBase):
         return self._send(PING)
 
     def _get_logout(self, u, user):
-        token = self._tok()
-        web_state.SESSIONS.pop(token, None)
-        web_state.SUDO.pop(token, None)
+        web_state.end_session(self._tok())
         return self._send(
             login_page(), headers={"Set-Cookie": "s=; Max-Age=0; Path=/"}
         )

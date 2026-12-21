@@ -216,9 +216,12 @@ def check_access(
     now: Optional[datetime.datetime] = None,
     path: Optional[Path] = None,
     first: bool = False,
+    data: Optional[dict] = None,
 ) -> str:
+    """Why the account may not use the app now ("" when it may). `data` is the
+    accounts file when the caller has just read it, so it is read once."""
     now = now or clock.now()
-    data = load(path)
+    data = data or load(path)
     seen = data.get("last_seen")
     user = data["users"].get(name)
     if not user:

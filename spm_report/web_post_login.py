@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import secrets
-
 from spm_report import auth, web_state
 from spm_report.sources import DbError
 from spm_report.web_handler import HandlerBase
@@ -52,6 +50,9 @@ class PostLoginMixin(HandlerBase):
             f.get("user", [""])[0].strip(),
             f.get("password", [""])[0],
         )
+        password_hash = web_state.password_hash(
+            name
+        )  # before the check: see Login
         role = auth.verify(name, pw)
         if not role:
             return self._send(
@@ -63,8 +64,9 @@ class PostLoginMixin(HandlerBase):
         why = auth.check_access(name, first=True)
         if why:
             return self._send(login_page(why), 403)
-        tok = secrets.token_urlsafe(16)
-        web_state.SESSIONS[tok] = (name, role)
+        tok = web_state.start_session(
+            web_state.Login(name, role, password_hash, self.clock())
+        )
         try:
             body = main_page((name, role))
         except DbError as e:

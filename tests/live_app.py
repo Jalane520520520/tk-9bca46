@@ -78,7 +78,7 @@ class LiveApp(unittest.TestCase):
         """Start the server; restart=True is a new run of the program: the state in memory is gone."""
         if restart:  # a new process: what the old one kept in memory is gone
             web_state.STATE.pop("made", None)
-            web_state.SESSIONS.clear()
+            web_state.LOGINS.clear()
         serve = web.serve.real if restart else web.serve
         self.httpd = serve("mock", port=0, open_browser=False)
         web_state.STATE["settings"].output_dir = self.d / "out"
