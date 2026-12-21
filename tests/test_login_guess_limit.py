@@ -125,7 +125,23 @@ class GuessLimit(LiveApp):
         )
         self.assertEqual(got.status, 403)
         self.assertIn(LOCKED, got.text)
+        self.assertNotIn("请输入您的密码", got.text)  # one line: the wait only
         self.assertNotIn("已保存", got.text)
+
+    def test_the_admin_password_dialog_works_again_after_the_wait(self):
+        form = {"name": "op", "new": "brand-new-pw"}
+        for i in range(login_guard.LIMIT):
+            self.req(
+                "POST",
+                "/admin/save",
+                dict(form, confirm_pw=f"wrong{i}"),
+                who="admin",
+            )
+        self.now += login_guard.WAIT
+        got = self.req(
+            "POST", "/admin/save", dict(form, confirm_pw=PASSWORD), who="admin"
+        )
+        self.assertIn("op：密码已保存", got.text)
 
 
 if __name__ == "__main__":
