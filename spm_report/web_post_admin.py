@@ -143,9 +143,7 @@ class PostAdminMixin(HandlerBase):
 
     def _open_account_changes(self, user, pw: str) -> None:
         """The Admin's own password opens account changes for a while. Raises
-        MustWait or WrongPassword (with no words when nothing was typed yet)."""
-        if not pw:
-            raise login_guard.WrongPassword("")
+        MustWait or WrongPassword."""
         login_guard.verify(user[0], pw, self.clock())
         web_state.SUDO[self._tok()] = self.clock() + datetime.timedelta(
             seconds=web_state.SUDO_SECONDS
@@ -173,6 +171,8 @@ class PostAdminMixin(HandlerBase):
         if u.path not in ("/admin/save", "/admin/delete", "/admin/adduser"):
             return self._send(page("页面不存在"), 404)
         if not self._sudo():
+            if not one("confirm_pw"):  # the dialog opens empty
+                return self._password_dialog(u, f, user, "")
             try:
                 self._open_account_changes(user, one("confirm_pw"))
             except (login_guard.MustWait, login_guard.WrongPassword) as e:
@@ -202,6 +202,7 @@ class PostAdminMixin(HandlerBase):
             if newname and newname != name:
                 auth.rename(name, newname)
                 login_guard.forget(name)
+                login_guard.forget(newname)
                 for t in [
                     t for t, s in web_state.SESSIONS.items() if s[0] == name
                 ]:
@@ -230,6 +231,7 @@ class PostAdminMixin(HandlerBase):
                 return done(edit="+", error=BAD_NAME)
             if name in users:
                 return done(edit="+", error="该账号已存在")
+            login_guard.forget(name)  # guesses made before it was an account
             days = one("trial")
             if days.isdigit() and int(days) in web_state.TRIAL_CHOICES:
                 auth.add_trial(name, pw, int(days))

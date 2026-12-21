@@ -72,8 +72,8 @@ def _write(counts: Dict[str, _Count]) -> None:
     unknown = sorted(
         (n for n in counts if n not in accounts), key=lambda n: counts[n].at
     )
-    for name in unknown[: max(len(unknown) - MAX_UNKNOWN_NAMES, 0)]:
-        del counts[name]
+    dropped = set(unknown[: max(len(unknown) - MAX_UNKNOWN_NAMES, 0)])
+    counts = {n: c for n, c in counts.items() if n not in dropped}
     write_atomic(
         _path(),
         json.dumps(

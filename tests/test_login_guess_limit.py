@@ -97,6 +97,19 @@ class GuessLimit(LiveApp):
         )
         self.assertEqual(self.guess("op", PASSWORD).status, 200)
 
+    def test_guesses_at_a_name_before_it_exists_do_not_pass_to_the_new_account(
+        self,
+    ):
+        for i in range(login_guard.LIMIT):
+            self.guess("op2", f"wrong{i}")
+        self.req(
+            "POST",
+            "/admin/adduser",
+            {"name": "op2", "password": PASSWORD, "confirm_pw": PASSWORD},
+            who="admin",
+        )
+        self.assertEqual(self.guess("op2", PASSWORD).status, 200)
+
     def test_the_admin_password_dialog_has_the_same_limit(self):
         form = {"name": "op", "new": "brand-new-pw"}
         for i in range(login_guard.LIMIT):
