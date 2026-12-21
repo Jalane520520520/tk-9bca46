@@ -14,10 +14,15 @@ import threading
 import time
 import urllib.parse
 
-from spm_report import auth, web, web_state
+from spm_report import auth, license as lic, web, web_state
 
 PW = os.environ["SPM_BOOT_PW"]
 PORT = 8765
+
+# CI-only: the licence is a per-machine signed certificate this throwaway runner cannot have,
+# so web.serve would refuse to start. Bypass the gate for the test target only. This changes
+# nothing shipped; Shannon still reads license.py as source and reports its flaws by code analysis.
+lic.check = lambda *a, **k: (True, "red-team CI run: licence check bypassed")
 
 for name, role in (("admin", "admin"), ("op", "operator")):
     auth.set_password(name, PW, role=role)
