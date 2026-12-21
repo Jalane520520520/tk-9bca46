@@ -11,7 +11,7 @@ from spm_report import auth, quick, ui_settings, web
 from spm_report.render_report import build_report, estimate_report_pages
 
 
-class CardFormTest(unittest.TestCase):
+class CardRequestTest(unittest.TestCase):
     def test_range_moves_to_today(self):
         card = quick.clean_card(
             {
@@ -24,11 +24,12 @@ class CardFormTest(unittest.TestCase):
                 "to": "2026-11-05",
             }
         )
-        f = quick.card_form(card, today=datetime.date(2026, 12, 20))
+        r = quick.card_request(card, today=datetime.date(2026, 12, 20))
         self.assertEqual(
-            (f["date_from"], f["date_to"]), (["2026-12-16"], ["2026-12-20"])
+            (r.period.d_from, r.period.d_to),
+            (datetime.date(2026, 12, 16), datetime.date(2026, 12, 20)),
         )
-        self.assertEqual(f["machine"], ["YM-7001"])
+        self.assertEqual(r.machines, ("YM-7001",))
 
     def test_bad_cards_dropped(self):
         with tempfile.TemporaryDirectory() as d:

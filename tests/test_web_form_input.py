@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import web
 from spm_report.model import Reading
+from spm_report.report_request import Period
 from tests.live_app import LiveApp
 from tests.web_support import D, F, Web, save_admin_limits, vel
 
@@ -103,7 +104,7 @@ class Clock(unittest.TestCase):
         self.assertIsNone(web.parse_clock("23:60"))
 
 
-class Period(unittest.TestCase):
+class InPeriod(unittest.TestCase):
     def _r(self, *stamps):
         return [vel(float(i + 1), s) for i, s in enumerate(stamps)]
 
@@ -118,7 +119,7 @@ class Period(unittest.TestCase):
             D(2026, 11, 26, 0, 0, 0),
         )
         out = web.in_period(
-            rs, datetime.date(2026, 11, 20), datetime.date(2026, 11, 25)
+            rs, Period(datetime.date(2026, 11, 20), datetime.date(2026, 11, 25))
         )
         self.assertEqual(self._kept(out), [2.0, 3.0])
 
@@ -126,7 +127,7 @@ class Period(unittest.TestCase):
         self,
     ):
         rs = [Reading("P7", "输出端", "速度 RMS", 5.0, "mm/sec", D(2026, 1, 1))]
-        out = web.in_period(rs, datetime.date(2026, 11, 20), None)
+        out = web.in_period(rs, Period(datetime.date(2026, 11, 20), None))
         self.assertEqual(len(out), 1)
         self.assertEqual(
             (out[0].point_no, out[0].point_name, out[0].unit),
@@ -140,15 +141,19 @@ class Period(unittest.TestCase):
     def test_open_ended_periods(self):
         rs = self._r(D(2026, 11, 10), D(2026, 11, 20), D(2026, 11, 30))
         self.assertEqual(
-            self._kept(web.in_period(rs, datetime.date(2026, 11, 20), None)),
+            self._kept(
+                web.in_period(rs, Period(datetime.date(2026, 11, 20), None))
+            ),
             [2.0, 3.0],
         )
         self.assertEqual(
-            self._kept(web.in_period(rs, None, datetime.date(2026, 11, 20))),
+            self._kept(
+                web.in_period(rs, Period(None, datetime.date(2026, 11, 20)))
+            ),
             [1.0, 2.0],
         )
         self.assertEqual(
-            self._kept(web.in_period(rs, None, None)), [1.0, 2.0, 3.0]
+            self._kept(web.in_period(rs, Period(None, None))), [1.0, 2.0, 3.0]
         )
 
     def test_start_time_counts_from_that_minute_on_the_first_day(self):
@@ -158,7 +163,7 @@ class Period(unittest.TestCase):
             D(2026, 11, 21, 8, 0, 0),
         )
         out = web.in_period(
-            rs, datetime.date(2026, 11, 20), None, datetime.time(10, 0)
+            rs, Period(datetime.date(2026, 11, 20), None, datetime.time(10, 0))
         )
         self.assertEqual(self._kept(out), [2.0, 3.0])
 
@@ -169,14 +174,19 @@ class Period(unittest.TestCase):
             D(2026, 11, 19, 23, 0, 0),
         )
         out = web.in_period(
-            rs, None, datetime.date(2026, 11, 20), None, datetime.time(9, 30)
+            rs,
+            Period(
+                None, datetime.date(2026, 11, 20), None, datetime.time(9, 30)
+            ),
         )
         self.assertEqual(self._kept(out), [1.0, 3.0])
 
     def test_without_a_time_the_whole_end_day_counts(self):
         rs = self._r(D(2026, 11, 20, 23, 59, 59, 999999))
         self.assertEqual(
-            self._kept(web.in_period(rs, None, datetime.date(2026, 11, 20))),
+            self._kept(
+                web.in_period(rs, Period(None, datetime.date(2026, 11, 20)))
+            ),
             [1.0],
         )
 
@@ -187,7 +197,10 @@ class Period(unittest.TestCase):
         self.assertEqual(
             self._kept(
                 web.in_period(
-                    rs, datetime.date(2026, 11, 20), None, datetime.time(0, 0)
+                    rs,
+                    Period(
+                        datetime.date(2026, 11, 20), None, datetime.time(0, 0)
+                    ),
                 )
             ),
             [1.0],
@@ -196,7 +209,7 @@ class Period(unittest.TestCase):
     def test_times_do_nothing_without_their_day(self):
         rs = self._r(D(2026, 11, 20, 3, 0), D(2026, 11, 20, 23, 0))
         out = web.in_period(
-            rs, None, None, datetime.time(12, 0), datetime.time(13, 0)
+            rs, Period(None, None, datetime.time(12, 0), datetime.time(13, 0))
         )
         self.assertEqual(self._kept(out), [1.0, 2.0])
 
@@ -204,8 +217,7 @@ class Period(unittest.TestCase):
         placeholder = Reading("P2", "点二", "", None, "", None)
         out = web.in_period(
             [placeholder],
-            datetime.date(2026, 11, 20),
-            datetime.date(2026, 11, 21),
+            Period(datetime.date(2026, 11, 20), datetime.date(2026, 11, 21)),
         )
         self.assertEqual(out, [placeholder])
 
@@ -213,8 +225,7 @@ class Period(unittest.TestCase):
         at = datetime.datetime(2026, 11, 20, 9, 0, tzinfo=datetime.timezone.utc)
         out = web.in_period(
             [vel(1.0, at)],
-            datetime.date(2026, 11, 20),
-            datetime.date(2026, 11, 20),
+            Period(datetime.date(2026, 11, 20), datetime.date(2026, 11, 20)),
         )
         self.assertEqual(self._kept(out), [1.0])
 
@@ -227,7 +238,7 @@ class Period(unittest.TestCase):
         )
         day = datetime.date(2026, 11, 20)
         out = web.in_period(
-            rs, day, day, datetime.time(9, 0), datetime.time(9, 30)
+            rs, Period(day, day, datetime.time(9, 0), datetime.time(9, 30))
         )
         self.assertEqual(self._kept(out), [2.0, 3.0])
 

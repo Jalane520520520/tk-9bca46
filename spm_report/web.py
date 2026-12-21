@@ -38,8 +38,12 @@ from spm_report.config import (
     save_db_settings,  # noqa: F401, V104
     server_string,  # noqa: F401, V104
 )
+from spm_report.dates import parse_clock, parse_day  # noqa: F401, V104
 from spm_report.imask_js import IMASK_JS  # noqa: F401, V104
-from spm_report.quick import parse_day  # noqa: F401, V104
+from spm_report.picture_read import (
+    PictureUnreadable,
+    picture_for_report,
+)
 from spm_report.render_report import (
     _GEOM,  # noqa: F401, V104
     BOX_H,  # noqa: F401, V104
@@ -68,7 +72,6 @@ from spm_report.render_report import (
 from spm_report.render_word import (
     PICTURE_EXTS,  # noqa: F401, V104
     save_picture,  # noqa: F401, V104
-    upright_picture,
 )
 from spm_report.sortable_js import SORTABLE_JS  # noqa: F401, V104
 from spm_report.sources import make_source  # noqa: F401, V104
@@ -109,8 +112,6 @@ from spm_report.web_form import (
     estimate_text,  # noqa: F401, V104
     form_thresholds,  # noqa: F401, V104
     in_period,  # noqa: F401, V104
-    parse_clock,  # noqa: F401, V104
-    period_limits,  # noqa: F401, V104
     save_admin_settings,  # noqa: F401, V104
     selection,  # noqa: F401, V104
     show_day,  # noqa: F401, V104
@@ -268,18 +269,15 @@ class Handler(PostLoginMixin, PostReportMixin, PostAdminMixin):
             )
             if not pic:
                 return self._send(page("没有这张图"), 404)
-            kind = {
-                ".png": "image/png",
-                ".jpg": "image/jpeg",
-                ".jpeg": "image/jpeg",
-                ".bmp": "image/bmp",
-                ".gif": "image/gif",
-            }.get(pic.suffix.lower(), "application/octet-stream")
+            try:
+                got = picture_for_report(pic)
+            except PictureUnreadable:
+                return self._send(page("没有这张图"), 404)
             self.send_response(200)
-            self.send_header("Content-Type", kind)
+            self.send_header("Content-Type", got.media_type)
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(upright_picture(pic) or pic.read_bytes())
+            self.wfile.write(got.data)
             return
         if u.path == "/db":
             if user[1] != "admin":

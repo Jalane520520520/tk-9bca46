@@ -6,6 +6,7 @@ from docx.oxml.ns import qn
 from spm_report import render_report as rr
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
+from tests.real_export import real_machine
 
 T1, T2, T3 = (
     datetime.datetime(2026, 8, 11, 14, 35),
@@ -298,7 +299,9 @@ class WordSignOff:
     def test_every_measurement_is_listed_when_asked(self):
         series = [rd("A", "HDm", 1, T1), rd("A", "HDm", 2, T2)]
         doc, _ = self.build(
-            [(Machine("1", "YM-7001", "x"), series)], items=["HDm"], every=True
+            [(real_machine("YM-7001"), series)],
+            items=["HDm"],
+            shows_every_reading=True,
         )
         table = [t for t in doc.tables if len(t.columns) == 6][0]
         self.assertEqual(

@@ -57,10 +57,8 @@ class PhotoWithRotationFlag(unittest.TestCase):
 
     def test_preview_box_is_portrait(self):
         html = web._picture_box(
-            one_device()[0][0],
+            dataclasses.replace(one_device()[0][0], db="db1"),
             ReportConfig(picture_dir=self.dir),
-            0,
-            "db1",
         )
         w, h = (
             float(v)
@@ -97,7 +95,7 @@ class PhotoWithRotationFlag(unittest.TestCase):
         self.assertAlmostEqual(cx / cy, 30 / 40, places=2)
 
     def test_upright_copy_has_no_flag_and_normal_photos_are_left_alone(self):
-        from spm_report.render_word import upright_picture
+        from spm_report.picture_read import PictureUnreadable, upright_picture
 
         with Image.open(
             io.BytesIO(upright_picture(self.dir / f"{MACHINE}.jpg"))
@@ -106,7 +104,8 @@ class PhotoWithRotationFlag(unittest.TestCase):
             self.assertEqual(im.getexif().get(0x0112, 1), 1)
         Image.new("RGB", (40, 30)).save(self.dir / "plain.png")
         self.assertIsNone(upright_picture(self.dir / "plain.png"))
-        self.assertIsNone(upright_picture(self.dir / "missing.png"))
+        with self.assertRaises(PictureUnreadable):
+            upright_picture(self.dir / "missing.png")
 
 
 class UnreadablePicture(unittest.TestCase):

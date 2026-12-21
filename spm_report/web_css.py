@@ -7,6 +7,7 @@ CSS = """
 body{margin:0;font:16px/1.45 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#262626;background:#ececec}
 a{color:#bb2227;text-decoration:none}
 #damaged{position:fixed;left:0;bottom:0;z-index:9;padding:6px 14px;font-size:15px;background:inherit}
+:root{--err:#d70015}
 :focus-visible{outline:2px solid #bb2227;outline-offset:2px}
 ::selection{background:#f8dadd;color:#262626}
 input[type=text],input[type=password],input[type=date],select{font:inherit;background:#fff;border:0;border-radius:6px;padding:4px 9px;
@@ -15,7 +16,7 @@ input[type=checkbox],input[type=radio]{accent-color:#bb2227;margin:0 8px 0 0;wid
 button,.b{font:inherit;background:#fff;color:#262626;border:0;border-radius:6px;padding:4px 16px;cursor:pointer;
  box-shadow:0 0 0 .5px rgba(0,0,0,.2),0 1px 1px rgba(0,0,0,.12)}
 button.go{background:#bb2227;color:#fff}
-.muted{color:#6e6e6e}.err{color:#d70015}.ok{color:#1f8a5b}
+.muted{color:#6e6e6e}.err{color:var(--err)}.ok{color:#1f8a5b}
 /* 出报告：左预览、右设置栏（A1，照打印窗口） */
 body.app{position:fixed;inset:0;display:flex;overflow:hidden;min-height:0}
 .preview,.side,.sbody{min-height:0}
@@ -53,12 +54,12 @@ input.swi:checked{background:#bb2227}input.swi:checked:after{left:13px}
 .grp{display:flex;align-items:center;padding:3px 0;cursor:pointer}.grp .tw{width:14px;color:#6e6e6e;font-style:normal;flex:none}.grp .tw:before{content:"⌄"}
 .grp.c .tw:before{content:"›"}.grp.c+.gbody{display:none}.grp b{font-weight:600}.grp span{margin-left:auto;color:#6e6e6e}.gbody .ck{padding-left:36px}
 summary a{font-weight:400;margin-left:10px}
-.line{display:flex;align-items:center;margin:0 0 8px 18px}.tw{flex:1;min-width:0;position:relative;display:flex}.inwarn{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#d70015;pointer-events:none}.line>label{width:81px;color:#3c3c3c;flex:none}
+.line{display:flex;align-items:center;margin:0 0 8px 18px}.tw{flex:1;min-width:0;position:relative;display:flex}.inwarn{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--err);pointer-events:none}.line>label{width:81px;color:#3c3c3c;flex:none}
 table.th{border-collapse:separate;border-spacing:4px;margin-left:14px}table.th th{font-weight:400;color:#6e6e6e;font-size:15px}
-table.th input{width:76px;min-height:21px;padding:1px 6px;text-align:center}table.th td{vertical-align:baseline}.thbad{color:#d70015;font-size:13px;text-align:center;white-space:pre}
+table.th input{width:76px;min-height:21px;padding:1px 6px;text-align:center}table.th td{vertical-align:baseline}.bad{box-shadow:0 0 0 1.5px var(--err)!important;background-color:color-mix(in srgb,var(--err) 5%,white)!important}.fieldmsg{color:var(--err);font-size:14px;line-height:19px;margin:4px 0 2px 18px}.q.bad .n{color:var(--err)}
 .done{margin:10px 0 0;padding:8px 10px;background:#fff;border-radius:6px}
 .foot{padding:12px 20px;display:flex;align-items:center;gap:10px;border-top:1px solid #d0d0d0}
-#pages{margin-right:auto;font-size:17px;font-weight:600}#warn{padding:0 20px 8px;color:#d70015;font-size:15px}
+#pages{margin-right:auto;font-size:17px;font-weight:600}#warn{padding:0 20px 8px;color:var(--err);font-size:15px}
 /* 登录：一个框（照 Apple ID） */
 body.login{height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;
  background:radial-gradient(120% 90% at 20% 10%,#c9474c 0,#9e1c21 38%,#661115 78%,#3f0a0c 100%)}
@@ -88,7 +89,7 @@ body.login .okmsg{margin-top:14px;font-size:16px;background:rgba(31,138,91,.85);
 .ar{display:flex;align-items:center;padding:6px 14px;border-bottom:.5px solid #e0e0e0;min-height:38px;gap:8px}.ar:last-child{border:0}
 .ar>b{width:185px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ar .role{color:#6e6e6e}
 .ar .act{margin-left:auto;display:flex;gap:8px;align-items:center}.ar.new{background:#fafafa;border-radius:0 0 10px 10px}
-.b{display:inline-block;white-space:nowrap}.del{color:#d70015}
+.b{display:inline-block;white-space:nowrap}.del{color:var(--err)}
 .ar.ed{background:#fdf3f3;box-shadow:inset 0 0 0 1.5px #bb2227;border-radius:8px}
 .ar form{display:flex;gap:8px;align-items:center;flex:1;min-width:0}.ar form input[type=text]{width:150px;flex:none}
 .ar form input[type=password]{flex:1;min-width:110px}.ar form .q{flex:1}.ar button{white-space:nowrap;flex:none}

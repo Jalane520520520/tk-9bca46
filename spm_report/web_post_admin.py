@@ -10,6 +10,10 @@ from spm_report import auth, web
 from spm_report.config import (
     server_string,
 )
+from spm_report.picture_read import (
+    PictureUnreadable,
+    check_picture,
+)
 from spm_report.render_word import (
     PICTURE_EXTS,
     save_picture,
@@ -59,6 +63,10 @@ class PostAdminMixin(HandlerBase):
             return self._pic_reply(user, error="该文件不是有效的图片")
         if len(data) > 15 * 1024 * 1024:
             return self._pic_reply(user, error="图片超过 15 MB，请压缩后重试")
+        try:
+            check_picture(data)
+        except PictureUnreadable:
+            return self._pic_reply(user, error="该图片已损坏，请重新选择")
         folder = web.load_report().picture_dir
         save_picture(
             folder, db, no, ext, data

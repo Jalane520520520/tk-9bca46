@@ -10,6 +10,7 @@ from unittest import mock
 
 from spm_report import auth, web
 from spm_report.config import Settings
+from spm_report.report_request import Period
 from tests.described_support import Live
 
 
@@ -59,7 +60,7 @@ class DateRoundTrip(unittest.TestCase):
             r = Reading("P", "p", "速度 RMS", 1.0, "mm/sec", stamp)
             kept = [
                 x
-                for x in web.in_period([r], day, day)
+                for x in web.in_period([r], Period(day, day))
                 if x.measured_at is not None
             ]
             self.assertEqual(len(kept), 1, stamp)

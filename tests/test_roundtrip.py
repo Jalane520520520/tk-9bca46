@@ -183,7 +183,7 @@ class Decimals(RoundTrip):
             re.search(r"var CARDS = (\[.*?\]), DEF_ITEMS", page).group(1)
         )
         self.assertEqual(cards[0]["decimals"], "0")
-        self.assertEqual(quick.card_form(cards[0])["decimals"], ["0"])
+        self.assertEqual(quick.card_request(cards[0]).decimals, 0)
 
     def test_whole_numbers_print_the_value_rounded_once(self):
         real_export.one_value_changed(

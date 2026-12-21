@@ -1,13 +1,15 @@
 import datetime
-import io
 import struct
 import tempfile
 import unittest
 from pathlib import Path
 
+from PIL import Image
+
 from spm_report import render_report as rr
 from spm_report.config import ReportConfig
 from spm_report.model import Machine
+from spm_report.picture_read import PictureUnreadable, word_picture
 from tests.report_support import T1, rd
 
 
@@ -307,7 +309,9 @@ class ReportPages(unittest.TestCase):
             rr.estimate_report_pages(one, self.CFG, ["HDm"]), [("YM-7001", 1)]
         )
         self.assertEqual(
-            rr.estimate_report_pages(one, self.CFG, ["HDm"], every=True),
+            rr.estimate_report_pages(
+                one, self.CFG, ["HDm"], shows_every_reading=True
+            ),
             [("YM-7001", 2)],
         )
 
@@ -338,26 +342,27 @@ class PictureFile(unittest.TestCase):
         p.write_bytes(data)
         return p
 
-    def test_a_normal_picture_is_handed_over_as_a_file_path(self):
-        p = self.write("a.png", b"\x89PNG")
-        self.assertEqual(rr._picture_file(p), str(p))
-        p = self.write("a.JPG", b"x")
-        self.assertEqual(rr._picture_file(p), str(p))
+    def photo(self, name, fmt):
+        p = self.write(name, b"")
+        Image.new("RGB", (4, 3), (10, 20, 30)).save(p, fmt)
+        return p
+
+    def test_a_normal_picture_is_handed_over_with_its_own_bytes(self):
+        for name, fmt in (("a.png", "PNG"), ("a.JPG", "JPEG")):
+            p = self.photo(name, fmt)
+            self.assertEqual(word_picture(p).read(), p.read_bytes())
 
     def test_a_bottom_up_bmp_is_left_alone(self):
-        p = self.write("a.bmp", self.bmp(2))
-        self.assertEqual(rr._picture_file(p), str(p))
-        p = self.write("A.BMP", self.bmp(2))
-        self.assertEqual(rr._picture_file(p), str(p))
+        for name in ("a.bmp", "A.BMP"):
+            p = self.write(name, self.bmp(2))
+            self.assertEqual(word_picture(p).read(), p.read_bytes())
 
     def test_a_top_down_bmp_is_turned_over_in_memory_and_the_file_is_untouched(
         self,
     ):
         original = self.bmp(-2)
         p = self.write("a.bmp", original)
-        got = rr._picture_file(p)
-        self.assertIsInstance(got, io.BytesIO)
-        data = got.read()
+        data = word_picture(p).read()
         self.assertEqual(struct.unpack_from("<ii", data, 18), (2, 2))
         self.assertEqual(
             data[54:],
@@ -370,50 +375,14 @@ class PictureFile(unittest.TestCase):
     def test_rows_are_padded_to_four_bytes_when_the_bmp_is_turned_over(self):
         rows = ((1, 2, 3, 0), (4, 5, 6, 0), (7, 8, 9, 0))
         p = self.write("a.bmp", self.bmp(-3, rows=rows, width=1))
-        data = rr._picture_file(p).read()
+        data = word_picture(p).read()
         self.assertEqual(data[54:], bytes((7, 8, 9, 0, 4, 5, 6, 0, 1, 2, 3, 0)))
 
-    def test_a_top_down_bmp_with_a_kind_of_compression_other_than_none_or_bitfields_is_left_alone(
-        self,
-    ):
-        for compression, flipped in (
-            (0, True),
-            (3, True),
-            (1, False),
-            (2, False),
-            (4, False),
+    def test_a_file_that_is_no_picture_is_unreadable_not_passed_on(self):
+        for name, data in (
+            ("a.bmp", b"BM" + b"\x00" * 10),
+            ("b.bmp", b"XX" + self.bmp(-2)[2:]),
+            ("c.png", b"\x89PNG"),
         ):
-            with self.subTest(compression=compression):
-                p = self.write("a.bmp", self.bmp(-2, compression=compression))
-                self.assertEqual(
-                    isinstance(rr._picture_file(p), io.BytesIO), flipped
-                )
-
-    def test_a_file_that_is_not_a_bmp_inside_is_left_alone(self):
-        p = self.write("a.bmp", b"BM" + b"\x00" * 10)
-        self.assertEqual(rr._picture_file(p), str(p))
-        p = self.write("b.bmp", b"XX" + self.bmp(-2)[2:])
-        self.assertEqual(rr._picture_file(p), str(p))
-        short = self.bmp(-2)[:53]
-        p = self.write("c.bmp", short)
-        self.assertEqual(rr._picture_file(p), str(p))
-        p = self.write("d.bmp", self.bmp(-2, rows=())[:54])
-        got = rr._picture_file(p)
-        self.assertIsInstance(got, io.BytesIO)
-        self.assertEqual(struct.unpack_from("<ii", got.read(), 18), (2, 2))
-
-    def test_a_bmp_of_height_zero_is_left_alone(self):
-        p = self.write("a.bmp", self.bmp(0))
-        self.assertEqual(rr._picture_file(p), str(p))
-
-    def test_the_row_length_is_a_whole_number_of_four_bytes_for_any_width(self):
-        for width, row in ((4, 12), (11, 36), (3, 12), (1, 4)):
-            with self.subTest(width=width):
-                rows = [bytes([i + 1]) * row for i in range(3)]
-                p = self.write("a.bmp", self.bmp(-3, rows=rows, width=width))
-                data = rr._picture_file(p).read()
-                self.assertEqual(data[54:], b"".join(reversed(rows)))
-
-
-if __name__ == "__main__":
-    unittest.main()
+            with self.subTest(name), self.assertRaises(PictureUnreadable):
+                word_picture(self.write(name, data))

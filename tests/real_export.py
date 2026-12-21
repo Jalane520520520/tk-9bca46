@@ -17,11 +17,13 @@ A test starts from this copy and changes only the one value under test:
 from __future__ import annotations
 
 import dataclasses
+import tempfile
 from pathlib import Path
 from typing import Callable, Optional
 from unittest import mock
 
 from spm_report.measurement_catalog import build_catalog
+from spm_report.model import Machine
 from spm_report.sources import csvdump
 
 FOLDER = Path(__file__).parent / "fixtures" / "bonm_export_2026-10-08"
@@ -58,6 +60,17 @@ def real_source(folder: Path, edit=None) -> csvdump.CsvSource:
     notes = write_notes(folder, edit)
     with mock.patch.object(csvdump, "NOTES", notes):
         return csvdump.CsvSource()
+
+
+def real_machine(number: str = MACHINE, **changed) -> Machine:
+    """Machine `number` as the recorded export has it; `changed` sets only the fields a test is about."""
+    with tempfile.TemporaryDirectory() as folder:
+        found = next(
+            m
+            for m in real_source(Path(folder)).list_machines(DATABASE)
+            if m.no == number
+        )
+    return dataclasses.replace(found, **changed)
 
 
 def one_value_changed(source, machine_no, point_no, technique, value):
