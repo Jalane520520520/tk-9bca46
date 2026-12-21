@@ -43,7 +43,7 @@ class Live(unittest.TestCase):
         self.addCleanup(
             lambda: (web_state.STATE.clear(), web_state.STATE.update(old))
         )
-        web_state.SESSIONS.clear()
+        web_state.LOGINS.clear()
         web_state.SUDO.clear()
         for p in (
             mock.patch.object(auth, "USERS_PATH", self.tmp / "users.json"),

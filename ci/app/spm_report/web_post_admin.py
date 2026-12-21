@@ -198,15 +198,13 @@ class PostAdminMixin(HandlerBase):
             changed = []
             if new:
                 auth.set_password(name, new)
+                if name == user[0]:
+                    web_state.keep_session(self._tok())
                 changed.append("密码")
             if newname and newname != name:
                 auth.rename(name, newname)
                 login_guard.forget(name)
                 login_guard.forget(newname)
-                for t in [
-                    t for t, s in web_state.SESSIONS.items() if s[0] == name
-                ]:
-                    del web_state.SESSIONS[t]
                 changed.append(f"账号名改成 {newname}")
                 name = newname
             return done(
@@ -220,8 +218,6 @@ class PostAdminMixin(HandlerBase):
                 return done(error="无法删除该账号")
             auth.delete(name)
             login_guard.forget(name)
-            for t in [t for t, s in web_state.SESSIONS.items() if s[0] == name]:
-                del web_state.SESSIONS[t]
             return done(msg=f"已删除 {name}")
         if u.path == "/admin/adduser":
             name, pw = one("name").strip(), one("password")
