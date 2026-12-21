@@ -13,8 +13,14 @@ from reportlab.pdfgen import canvas
 from spm_report import clock
 from spm_report import render_layout as rl
 from spm_report import render_report as rr
-from spm_report.render_word import find_picture, upright_picture
+from spm_report.faultlog import logger
+from spm_report.render_word import (
+    find_picture,
+    picture_unreadable,
+    upright_picture,
+)
 
+GREY = (0.65, 0.65, 0.65)  # the words in an empty picture box
 CM = 72 / 2.54
 FONT = "SPM-CJK"
 
@@ -97,22 +103,12 @@ def build_pdf(
                     height=h * CM,
                     mask="auto",
                 )
-            except Exception:  # noqa: BLE001
-                text(
-                    (4.1 + 2.33, 10.5),
-                    f"［测点图 {picture.name} 无法读取，请重新上传］",
-                    10,
-                    True,
-                    (0.65, 0.65, 0.65),
-                )
+            except Exception:  # a picture file can be broken any way
+                logger.exception("picture_unreadable %s", picture.name)
+                why = picture_unreadable(picture.name)
+                text((4.1 + 2.33, 10.5), why, 10, True, GREY)
         else:
-            text(
-                (4.1 + 2.33, 10.5),
-                "［测点图位置］",
-                10,
-                True,
-                (0.65, 0.65, 0.65),
-            )
+            text((4.1 + 2.33, 10.5), "［测点图位置］", 10, True, GREY)
 
     def draw_cell(value, j, mid, size, wrap):
         """One table cell's text, centred on mid; a warning sign drawn as an orange triangle."""

@@ -11,6 +11,7 @@ from spm_report import auth, config, web_state
 from spm_report.config import (
     server_string,
 )
+from spm_report.faultlog import logger
 from spm_report.render_word import (
     PICTURE_EXTS,
     save_picture,
@@ -62,7 +63,8 @@ class PostAdminMixin(HandlerBase):
             from docx.image.image import Image as DocxImage
 
             DocxImage.from_blob(data)
-        except Exception:  # noqa: BLE001
+        except Exception:  # an uploaded file can be broken any way
+            logger.exception("picture_upload_unreadable")
             return self._pic_reply(user, error="该文件不是有效的图片")
         if len(data) > 15 * 1024 * 1024:
             return self._pic_reply(user, error="图片超过 15 MB，请压缩后重试")

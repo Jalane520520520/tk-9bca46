@@ -21,6 +21,7 @@ from spm_report import clock
 from spm_report.atomic import write_atomic
 from spm_report.collect import fmt_time, fmt_value
 from spm_report.config import ReportConfig
+from spm_report.faultlog import logger
 from spm_report.model import Machine, Reading
 
 GREY = RGBColor(0x80, 0x80, 0x80)
@@ -197,7 +198,8 @@ def upright_picture(path: Path) -> Optional[bytes]:
                 out, kind, **({"quality": 95} if kind == "JPEG" else {})
             )
             return out.getvalue()
-    except Exception:  # noqa: BLE001
+    except Exception:  # a picture file can be broken any way
+        logger.exception("picture_unreadable %s", path.name)
         return None
 
 
@@ -208,6 +210,11 @@ def song_normal(doc) -> ParagraphStyle:
     n.font.size = Pt(10.5)
     n.element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "宋体")
     return n
+
+
+def picture_unreadable(name: str) -> str:
+    """What every output shows in place of a picture that cannot be read."""
+    return f"［测点图 {name} 无法读取，请重新上传］"
 
 
 def word_picture(path: Path):

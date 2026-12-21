@@ -7,6 +7,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 from spm_report.config import Settings
+from spm_report.faultlog import logger
 from spm_report.measurement_catalog import (
     build_catalog,
     items_missing,
@@ -98,7 +99,7 @@ class SqlSource:
                 autocommit=True,
                 timeout=10,
             )
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # any driver error becomes a DbError
             remote = (
                 s.mode == "远端"
                 or "," in s.server
@@ -113,7 +114,7 @@ class SqlSource:
                         server=s.server, remote=remote, auth=s.auth
                     ),
                 ),
-            ) from None
+            ) from e
         self._conns[database] = conn
         return conn
 
@@ -180,12 +181,12 @@ class SqlSource:
                 cur.close()
         except DbError:
             raise
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # any driver error becomes a DbError
             self._conns.pop(database, None)
             try:
                 conn.close()
-            except Exception:  # noqa: BLE001, S110
-                pass
+            except Exception:  # a broken connection may not close cleanly
+                logger.exception("db_close_failed")
             self._cache.clear()
             raise DbError.from_driver(
                 e,
@@ -194,7 +195,7 @@ class SqlSource:
                     midway=True,
                     target=DbTarget(server=self.settings.server, remote=True),
                 ),
-            ) from None
+            ) from e
 
     def list_databases(self) -> List[str]:
         if self.settings.databases:
@@ -440,8 +441,8 @@ class SqlSource:
             for c in self._conns.values():
                 try:
                     c.close()
-                except Exception:  # noqa: BLE001, S110
-                    pass
+                except Exception:  # a broken connection may not close cleanly
+                    logger.exception("db_close_failed")
             self._conns.clear()
 
 

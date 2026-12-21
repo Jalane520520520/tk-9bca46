@@ -124,9 +124,26 @@ def fault_text(error):
     )
 
 
-def log_fault(folder, route, error) -> str:
-    """An error nobody planned for; route is 'METHOD /path' without the query string.
-    Returns the short number the error page shows; the same number is in the log line."""
-    number = secrets.token_hex(3).upper()
-    append_log(folder, "fault %s %s\n%s", number, route, fault_text(error))
-    return number
+class DesktopLogHandler(logging.Handler):
+    """The app's log records go into desktop.log: the folder a record names (extra={"folder": ...}),
+    else the profile folder. A traceback goes through fault_text, so what a user typed stays out."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        text = record.getMessage()
+        if record.exc_info and record.exc_info[1] is not None:
+            text += "\n" + fault_text(record.exc_info[1])
+        append_log(getattr(record, "folder", None) or profile_dir(), "%s", text)
+
+
+logger = logging.getLogger("spm")
+logger.propagate = (
+    False  # desktop.log only; the windowed program has no console
+)
+logger.setLevel(logging.INFO)
+if not any(isinstance(h, DesktopLogHandler) for h in logger.handlers):
+    logger.addHandler(DesktopLogHandler())
+
+
+def new_fault_number() -> str:
+    """The short number the error page shows; the same number is in the log line."""
+    return secrets.token_hex(3).upper()

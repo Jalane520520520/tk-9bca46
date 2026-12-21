@@ -69,6 +69,8 @@ skip-magic-trailing-comma = false
 
 [tool.ruff.lint]
 preview = true
+# The app's logger (desktop.log); ruff accepts a catch-all that logs the exception through it.
+logger-objects = ["spm_report.faultlog.logger"]
 explicit-preview-rules = true
 select = [
   "E4", "E7", "E9", "F",

@@ -14,6 +14,7 @@ from spm_report import clock, desktop
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_settings
 from spm_report.console import say
+from spm_report.faultlog import logger
 from spm_report.host import is_windows, start_in_windows
 
 CREATE_NO_WINDOW = 0x08000000
@@ -338,7 +339,8 @@ def run_checks(
     for name, fn in checks:
         try:
             state, value = fn()
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # one failed check must not stop the others
+            logger.exception("selfcheck %s", name)
             state, value = UNKNOWN, f"{type(e).__name__}: {e}"[:300]
         items.append(Item(name, state, value))
     return items

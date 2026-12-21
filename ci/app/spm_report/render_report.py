@@ -24,6 +24,7 @@ from docx.shared import Cm, Pt, RGBColor
 
 from spm_report import clock
 from spm_report.config import ReportConfig
+from spm_report.faultlog import logger
 from spm_report.model import Machine, Reading
 from spm_report.render_layout import (
     BOTTOM_MARGIN,
@@ -46,6 +47,7 @@ from spm_report.render_word import (
     add_field,
     ea,
     find_picture,
+    picture_unreadable,
     row_height,
     setcell,
     small,
@@ -250,13 +252,9 @@ def _device_page(
                 shape.width = int(shape.width * Cm(BOX_H) / shape.height)
                 shape.height = Cm(BOX_H)
             height = shape.height / Cm(1)
-        except Exception:  # noqa: BLE001
-            small(
-                p,
-                f"［测点图 {pic.name} 无法读取，请重新上传］",
-                size=10,
-                color=LIGHT,
-            )
+        except Exception:  # a picture file can be broken any way
+            logger.exception("picture_unreadable %s", pic.name)
+            small(p, picture_unreadable(pic.name), size=10, color=LIGHT)
     else:
         small(p, "［测点图位置］", size=10, color=LIGHT)
     pad = Cm(max(0.0, (BOX_H - height) / 2))

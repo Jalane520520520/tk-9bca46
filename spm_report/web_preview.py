@@ -6,6 +6,7 @@ import html
 import urllib.parse
 
 from spm_report import config, render_layout, ui_settings, web_state
+from spm_report.faultlog import logger
 from spm_report.render_layout import (
     BOX_H,
     BOX_W,
@@ -30,6 +31,7 @@ from spm_report.render_report import (
 )
 from spm_report.render_word import (
     find_picture,
+    picture_unreadable,
     upright_picture,
 )
 from spm_report.web_form import (
@@ -67,8 +69,9 @@ def _picture_box(m, cfg, n_limits, db=""):
         w, h = BOX_W, BOX_W * img.px_height / img.px_width
         if h > BOX_H:
             w, h = w * BOX_H / h, BOX_H
-    except Exception:  # noqa: BLE001
-        return f"<div class=ph style='top:2.33cm'>［测点图 {html.escape(pic.name)} 无法读取，请重新上传］</div>"
+    except Exception:  # a picture file can be broken any way
+        logger.exception("picture_unreadable %s", pic.name)
+        return f"<div class=ph style='top:2.33cm'>{html.escape(picture_unreadable(pic.name))}</div>"
     return (
         f"<img src='/picture?m={urllib.parse.quote(m.no)}&db={urllib.parse.quote(db or '')}' style='left:{(17.4 - w) / 2:.3f}cm;"
         f"top:{(BOX_H - h) / 2:.3f}cm;width:{w:.3f}cm;height:{h:.3f}cm'>"

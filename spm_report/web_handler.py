@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler
 from typing import Any, Callable
 
 from spm_report import auth, faultlog, web_state
+from spm_report.faultlog import logger
 from spm_report.sources import DbError
 from spm_report.web_admin import (
     pictures_page,
@@ -146,19 +147,15 @@ class HandlerBase(BaseHTTPRequestHandler):
             )
         )
 
-    def _fault(self, error):
-        route = f"{self.command} {urllib.parse.urlparse(self.path).path}"
-        number = ""
-        try:
-            number = faultlog.log_fault(
-                self.log_folder or faultlog.profile_dir(), route, error
-            )
-        except Exception:  # noqa: BLE001, S110
-            pass  # the log is where a fault is told; if it cannot be written, the user still gets the page below
+    def _route(self) -> str:
+        """'METHOD /path', without the query string (it can hold what was typed)."""
+        return f"{self.command} {urllib.parse.urlparse(self.path).path}"
+
+    def _fault(self, number):
         if self.has_reply_started:
             return  # the reply has begun; a second one would only corrupt it
         self._drop_queued_headers()
-        text = FAULT_MESSAGE + (f"（错误编号：{number}）" if number else "")
+        text = FAULT_MESSAGE + f"（错误编号：{number}）"
         try:
             if self._replies_in_json():
                 return self._json(
@@ -198,8 +195,17 @@ class HandlerBase(BaseHTTPRequestHandler):
             return self._send(db_down_page(self._user(), str(e)), 503)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return  # the browser closed the connection: nothing to answer, not a fault of the app
-        except Exception as e:  # noqa: BLE001
-            return self._fault(e)
+        except (
+            Exception
+        ):  # nobody planned for it: logged with a number the page shows
+            number = faultlog.new_fault_number()
+            logger.exception(
+                "fault %s %s",
+                number,
+                self._route(),
+                extra={"folder": self.log_folder or faultlog.profile_dir()},
+            )
+            return self._fault(number)
         finally:
             try:
                 web_state.close_source()
