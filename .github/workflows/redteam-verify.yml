@@ -1,0 +1,119 @@
+# Goes into the SPM repo as .github/workflows/redteam-verify.yml on branch verify-1221
+# (made from redteam-1220: PRs 26, 27, 28, 30). Verifies Shannon's 9 located leads with a
+# failing test each, free, on the Claude subscription (first-party Claude Code, which Anthropic
+# allows for security work). Each push to the branch starts one run.
+name: Verify Shannon leads (ticket 60)
+
+on:
+  push:
+    branches: [verify-*]
+  workflow_dispatch:
+
+env:
+  SPM_TEST_DATABASE: local
+  PYTHONUTF8: "1"
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: App environment
+        run: |
+          python -m venv .venv-app
+          .venv-app/bin/pip install --require-hashes -r requirements.txt
+          grep -E '^(pytest|hypothesis|pypdf)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          .venv-app/bin/pip install -r "$RUNNER_TEMP/test-pins.txt"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Verify the leads (Claude Code, subscription)
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          out="redteam-results/verify-${GITHUB_RUN_ID}"
+          mkdir -p "$out/tests"
+          cat > "$RUNNER_TEMP/prompt.md" <<'PROMPT'
+            You are a penetration tester verifying 9 specific, already-located security leads in this
+            Python app (SPM, a local report tool). Read .github/redteam/rules.md for the app, the attacker
+            and the HARD LIMITS. Obey the limits: attack only this checkout and processes you start on this
+            runner; never contact the factory server, a client PC, or any host on the internet.
+
+            The app's Python is .venv-app/bin/python (SPM_TEST_DATABASE=local). You may start the app's web
+            server locally (the licence check blocks web.serve on a server with no certificate; bypass it in
+            your own harness only, e.g. monkeypatch spm_report.license.check to return (True, "")). Seed an
+            admin and an operator with spm_report.auth.set_password(name, pw, role=...). Use the mock data
+            source ("mock"), which exposes more than one Database.
+
+            For EACH lead below, write redteam-results/verify-${{ github.run_id }}/tests/test_<slug>.py: one
+            pytest that FAILS on today's code because the hole is real (red proves the bug). Run it with
+            .venv-app/bin/python -m pytest and paste the failing output. If a lead cannot be exercised on
+            this Linux runner (needs Windows registry, DPAPI, a real clock change, or a real SQL Server),
+            say so and verify it by reading the exact lines instead, marked "code-only, not run".
+
+            The 9 leads (file:line are in this repo under spm_report/):
+            1. authz-picture-cross-db: an operator confined to one Database can read another Database's
+               machine picture via GET /picture. web_get.py:66 pins the operator db, but web_dbchoice.py
+               machine_db() (~:72-80) falls through every Database until it finds the machine number, with no
+               check that the resolved db equals the operator's. Prove: operator assigned to db A reads a
+               picture of a machine that exists only in db B (200, same bytes).
+            2. login-no-csrf: web_post_login.py (~:30) POST /login has no CSRF token; a cross-site form can
+               submit it. Prove the endpoint accepts a login POST with no CSRF token / with a foreign Origin.
+            3. reset-cert-race: auth.py reset_with_certificate (~:270) — check whether a concurrent or
+               replayed reset can change the admin password or reuse the certificate. Prove what you can.
+            4. secret-weak-seal: secret.py (~:62-84) the non-Windows seal is repeating-key XOR with a key
+               stored beside the file (~:70) and the sealed blob has no MAC (~:84). Prove: a sealed blob can
+               be forged/altered and still unseals, OR the key is readable next to the data.
+            5. rebootstrap-bypass: auth.py (~:167) deleting users.json lets an attacker re-run first-time
+               setup and set a new admin password (needs() / setup path). Prove: with users.json removed,
+               /setup (or the setup API) creates a fresh admin.
+            6. sql-tls-off: sources/sql.py (~:62-71) the ODBC connection string does not enable TLS
+               certificate validation (no Encrypt=yes;TrustServerCertificate handling / cert check). Likely
+               code-only on Linux: show the exact built connection string lacks certificate validation.
+            7. license-antirollback-key: license.py (~:206) the anti-rollback watermark's HMAC key is derived
+               from values an attacker on the machine controls / can read. Likely code-only: show the key
+               source lines.
+            8. outdir-escape: output.py (~:34) an operator-controlled output directory escapes the configured
+               folder (path traversal on where files are written). Prove: a crafted outdir writes outside the
+               intended base, OR show the unchecked join.
+            9. main-page-encoding: web_main_page.py (~:175) operator-controlled text is placed into the page
+               with incomplete output encoding (possible stored XSS). Prove: a machine/database/account name
+               with < > " survives into the HTML unescaped.
+
+            Write redteam-results/verify-${{ github.run_id }}/report.md with a table:
+            Lead | Reproduced? (red test / code-only / not a bug) | File:line | Proof (test name + failing
+            output, or the exact lines). Be strict: only "reproduced" if a test actually goes red or you can
+            point to the exact unsafe lines. If a lead turns out NOT to be a real bug, say so and why.
+            Also keep attack-log.md, one entry per lead as you finish it (lead, what you did, result).
+          PROMPT
+          set +e
+          claude -p "$(cat "$RUNNER_TEMP/prompt.md")" \
+            --max-turns 400 \
+            --allowedTools "Bash Read Write Edit Glob Grep Task" \
+            --output-format stream-json --verbose \
+            > "$out/transcript.jsonl" 2> "$out/claude-stderr.txt"
+          echo "claude exit code: $?"
+          tail -c 2000 "$out/transcript.jsonl"
+      - name: Keep the results
+        if: always()
+        run: |
+          out="redteam-results/verify-${GITHUB_RUN_ID}"
+          mkdir -p "$out"
+          ls -laR "$out"
+          { echo "## Verify run ${GITHUB_RUN_ID}"; cat "$out/report.md" 2>/dev/null || echo "No report written."; } >> "$GITHUB_STEP_SUMMARY"
+          git config user.name redteam
+          git config user.email redteam@local
+          git add "$out"
+          git commit -m "Verify results for run ${GITHUB_RUN_ID} [skip ci]" || exit 0
+          git push origin HEAD:${GITHUB_REF_NAME}
