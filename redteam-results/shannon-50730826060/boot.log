@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/home/runner/work/deal_0929_SPM/deal_0929_SPM/.github/redteam/shannon-boot.py", line 17, in <module>
+    from spm_report import auth, web, web_state
+ModuleNotFoundError: No module named 'spm_report'
