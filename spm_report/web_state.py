@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import secrets
 from typing import Any, Dict, Optional, Tuple
 
 from spm_report import auth
 
-SESSIONS: Dict[str, Tuple[str, str]] = {}  # token -> (name, role)
-STARTED: Dict[str, datetime.datetime] = {}  # token -> when that login was made
+
+@dataclasses.dataclass(frozen=True)
+class Login:
+    name: str
+    role: str
+    stamp: str  # the account's password hash when it logged in: see session()
+    started: datetime.datetime
+
+
+LOGINS: Dict[str, Login] = {}  # by the token in the browser's cookie
 SUDO = {}
 SUDO_SECONDS = 2 * 3600
 KEEP_LOGIN_SECONDS = 30 * 24 * 3600
@@ -34,32 +43,47 @@ def close_source() -> None:
         close()
 
 
+def _stamp(name: str) -> str:
+    """The account's password hash: it changes whenever the password is set."""
+    return auth.load()["users"].get(name, {}).get("hash", "")
+
+
 def start_session(name: str, role: str, now: datetime.datetime) -> str:
     """A new login for the account; returns its token."""
-    tok = secrets.token_urlsafe(16)
-    SESSIONS[tok], STARTED[tok] = (name, role), now
-    return tok
+    token = secrets.token_urlsafe(16)
+    LOGINS[token] = Login(name, role, _stamp(name), now)
+    return token
 
 
-def session(tok: str, now: datetime.datetime) -> Optional[Tuple[str, str]]:
-    """The (name, role) a token logs in as; None when unknown or older than the limit."""
-    started = STARTED.get(tok)
-    if started is None or now - started >= datetime.timedelta(
-        seconds=KEEP_LOGIN_SECONDS
-    ):
-        end_session(tok)
+def session(token: str, now: datetime.datetime) -> Optional[Tuple[str, str]]:
+    """The (name, role) a token logs in as. None, and the login ends, when the
+    account was deleted or renamed, its password or role changed by any way (the
+    web page, a certificate, the command line), or the login is older than the limit
+    or dated after now (a clock set back)."""
+    login = LOGINS.get(token)
+    if login is None:
         return None
-    return SESSIONS.get(tok)
+    account = auth.load()["users"].get(login.name, {})
+    age = now - login.started
+    if (
+        account.get("hash") != login.stamp
+        or account.get("role") != login.role
+        or not datetime.timedelta(0)
+        <= age
+        < datetime.timedelta(seconds=KEEP_LOGIN_SECONDS)
+    ):
+        end_session(token)
+        return None
+    return login.name, login.role
 
 
-def end_session(tok: str) -> None:
-    SESSIONS.pop(tok, None)
-    STARTED.pop(tok, None)
-    SUDO.pop(tok, None)
+def keep_session(token: str) -> None:
+    """The Admin set their own password: this login stays, their others end."""
+    login = LOGINS.get(token)
+    if login:
+        LOGINS[token] = dataclasses.replace(login, stamp=_stamp(login.name))
 
 
-def end_sessions(name: str, keep: str = "") -> None:
-    """End every login of the account (after its password, name or role changed),
-    except the token `keep`: the Admin who changed their own password stays in."""
-    for tok in [t for t, s in SESSIONS.items() if s[0] == name and t != keep]:
-        end_session(tok)
+def end_session(token: str) -> None:
+    LOGINS.pop(token, None)
+    SUDO.pop(token, None)

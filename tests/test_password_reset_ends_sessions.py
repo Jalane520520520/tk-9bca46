@@ -5,7 +5,7 @@ import datetime
 import unittest
 from unittest import mock
 
-from spm_report import web, web_state
+from spm_report import auth, web, web_state
 from tests.live_app import PASSWORD, LiveApp
 
 T0 = datetime.datetime(2026, 12, 21, 9, 0)
@@ -48,6 +48,16 @@ class LoginsEnd(LiveApp):
         self.assertTrue(self.opens_main_page("admin"))
         self.cookie["other"] = other
         self.assertFalse(self.opens_main_page("other"))
+
+    def test_a_password_set_outside_the_web_page_ends_the_login(self):
+        self.assertTrue(self.opens_main_page("op"))
+        auth.set_password("op", "set-from-the-command-line")
+        self.assertFalse(self.opens_main_page("op"))
+
+    def test_a_clock_set_back_does_not_stretch_a_login(self):
+        self.assertTrue(self.opens_main_page("op"))
+        self.now = T0 - datetime.timedelta(days=1)
+        self.assertFalse(self.opens_main_page("op"))
 
     def test_a_login_older_than_the_limit_is_refused(self):
         limit = datetime.timedelta(seconds=web_state.KEEP_LOGIN_SECONDS)

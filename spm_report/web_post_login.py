@@ -41,7 +41,6 @@ class PostLoginMixin(HandlerBase):
             name = auth.reset_with_certificate(cert, new)
         except ValueError as e:
             return self._send(forgot_page(str(e)), 403)
-        web_state.end_sessions(name)
         return self._send(
             login_page(ok=f"密码已重设，请使用 {name} 和新密码登录")
         )
