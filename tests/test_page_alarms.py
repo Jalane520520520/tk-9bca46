@@ -198,14 +198,18 @@ class PictureAlarm(PageScript):
             )
         self.p.wait_for_timeout(100)
 
-    def test_a_damaged_photo_turns_its_box_red_and_says_so_under_its_row(self):
+    def test_a_damaged_photo_turns_its_box_red_and_says_so_under_the_list(self):
         from tests.test_upload_alldb import damaged_jpeg
 
+        rows = "[...document.querySelectorAll('#devbox label')].map(r => r.getBoundingClientRect().top)"
+        before = self.p.evaluate(rows)
         self.pick(damaged_jpeg())
-        thumb = self.p.locator("em.thumb[data-no='M-1']")
-        self.assertTrue(alarmed(thumb))
-        row = "label:has(em.thumb[data-no='M-1']) + .fieldmsg"
-        self.assertEqual(self.p.inner_text(row), "该图片已损坏，请重新选择")
+        self.assertTrue(alarmed(self.p.locator("em.thumb[data-no='M-1']")))
+        self.assertEqual(
+            self.p.inner_text("#devbox + .fieldmsg"),
+            "M-1 的测点图未保存：该图片已损坏，请重新选择",
+        )
+        self.assertEqual(self.p.evaluate(rows), before)  # no device row moved
         self.assertEqual(self.p.inner_text("#warn"), "")
         self.assertEqual(list((self.d / "pics").rglob("*.*")), [])
 

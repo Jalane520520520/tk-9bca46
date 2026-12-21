@@ -21,7 +21,8 @@ ALARM_JS = r"""
     window.spmAlarm(boxes, unread.length ? unread : /^(开始)?时间/.test(text) ? tms : dts, dates, text); }
   window.spmDateAlarm = function (problem) { dateProblem = problem; dateAlarm(); };   // 每次预览回来，服务器说时间段有没有问题
   document.addEventListener('focusout', function (e) { if (e.target.closest && e.target.closest('#dates')) setTimeout(dateAlarm, 0); });
-  window.spmPicAlarm = function (no, text) {   // 测点图传不上：这台设备的图框标红，行下说原因
-    document.querySelectorAll('.thumb').forEach(function (t) { if (t.dataset.no === no) window.spmAlarm([t], [t], t.closest('label'), text); }); };
+  window.spmPicAlarm = function (no, text) {   // 测点图传不上：这台设备的图框标红，设备列表下面说原因（不插在两行设备中间）
+    var thumbs = [].slice.call(document.querySelectorAll('.thumb')), list = document.getElementById('devbox');
+    window.spmAlarm(thumbs, thumbs.filter(function (t) { return t.dataset.no === no; }), list, text ? no + ' 的测点图未保存：' + text : ''); };
 })();
 """
