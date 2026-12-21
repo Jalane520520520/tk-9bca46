@@ -65,7 +65,7 @@ jobs:
         with:
           url: http://host.docker.internal:8766
           config: ${{ runner.temp }}/shannon.yml
-          model: anthropic:claude-fable-5-2
+          model: anthropic:claude-opus-5
           api-key: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           version: "3.7.0"
           fail-on-severity: none
