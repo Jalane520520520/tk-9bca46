@@ -102,7 +102,7 @@ def save(data: dict, path: Optional[Path] = None) -> None:
             pass
 
 
-def set_password(  # noqa: PLR0913
+def set_password(
     name: str,
     password: str,
     role: Optional[str] = None,
@@ -186,7 +186,7 @@ def init_admin(path: Optional[Path] = None) -> Optional[str]:
 CLOCK_SLACK = datetime.timedelta(minutes=10)
 
 
-def add_trial(  # noqa: PLR0913
+def add_trial(
     name: str, password: str, days: int, path: Optional[Path] = None
 ) -> None:
     set_password(name, password, role="operator", path=path)
@@ -211,7 +211,7 @@ def trial_left(
     )
 
 
-def check_access(  # noqa: PLR0913
+def check_access(
     name: str,
     now: Optional[datetime.datetime] = None,
     path: Optional[Path] = None,
@@ -246,7 +246,7 @@ def check_access(  # noqa: PLR0913
     return ""
 
 
-def reset_with_certificate(  # noqa: PLR0913
+def reset_with_certificate(
     raw: bytes,
     password: str,
     path: Optional[Path] = None,

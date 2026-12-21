@@ -14,6 +14,7 @@ from spm_report.config import load_report
 from spm_report.render_pdf import build_pdf
 from spm_report.render_report import (
     WARN,
+    ReportOptions,
     build_report,
     estimate_report_pages,
     table_rows,
@@ -68,11 +69,11 @@ class RowsPerPointTest(unittest.TestCase):
             picked.thresholds,
         )
         with tempfile.TemporaryDirectory() as tmp:
-            kw = dict(
+            opts = ReportOptions(
                 items=items, decimals=decimals, every=every, thresholds=th
             )
             word = build_report(
-                devices, load_report(), Path(tmp) / "a.docx", **kw
+                devices, load_report(), Path(tmp) / "a.docx", opts
             )
             doc = Document(str(word))
             self.assertIn(
@@ -81,7 +82,7 @@ class RowsPerPointTest(unittest.TestCase):
             rows = [[c.text for c in r.cells] for r in doc.tables[1].rows][1:]
             pdf = pypdf.PdfReader(
                 str(
-                    build_pdf(devices, load_report(), Path(tmp) / "a.pdf", **kw)
+                    build_pdf(devices, load_report(), Path(tmp) / "a.pdf", opts)
                 )
             )
             pdf_text = "\n".join(p.extract_text() for p in pdf.pages)
@@ -101,7 +102,14 @@ class RowsPerPointTest(unittest.TestCase):
                 sum(
                     n
                     for _, n in estimate_report_pages(
-                        devices, load_report(), items, decimals, th, every
+                        devices,
+                        load_report(),
+                        options=ReportOptions(
+                            items=items,
+                            decimals=decimals,
+                            thresholds=th,
+                            every=every,
+                        ),
                     )
                 ),
             ],

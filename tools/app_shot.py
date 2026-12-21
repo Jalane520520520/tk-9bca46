@@ -63,7 +63,7 @@ def app(source="csv", limit=60):
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     from playwright.sync_api import sync_playwright
 
-    try:  # noqa: PLR1702
+    try:
         with sync_playwright() as p:
             browser = p.chromium.launch(channel="chrome")
             a = _App(browser, httpd.server_address[1], t0)

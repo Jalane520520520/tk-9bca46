@@ -17,6 +17,7 @@ from spm_report import (
 from spm_report.quick import parse_day
 from spm_report.render_report import (
     ITEMS,
+    ReportOptions,
 )
 from spm_report.web_dbchoice import (
     measurement_items,
@@ -36,7 +37,7 @@ def parse_clock(text):
     return datetime.time(int(m.group(1)), int(m.group(2)))
 
 
-def period_limits(d_from, d_to, t_from=None, t_to=None):  # noqa: PLR0913
+def period_limits(d_from, d_to, t_from=None, t_to=None):
     lo = (
         datetime.datetime.combine(d_from, t_from or datetime.time.min)
         if d_from
@@ -55,7 +56,7 @@ def period_limits(d_from, d_to, t_from=None, t_to=None):  # noqa: PLR0913
     return lo, hi
 
 
-def in_period(readings, d_from, d_to, t_from=None, t_to=None):  # noqa: PLR0913
+def in_period(readings, d_from, d_to, t_from=None, t_to=None):
     lo, hi = period_limits(d_from, d_to, t_from, t_to)
     out = []
     for r in readings:
@@ -167,10 +168,12 @@ class ReportRequest:
         return render_report.estimate_report_pages(
             self.devices,
             config.load_report(),
-            self.items,
-            self.decimals,
-            self.thresholds,
-            self.every,
+            options=ReportOptions(
+                items=self.items,
+                decimals=self.decimals,
+                thresholds=self.thresholds,
+                every=self.every,
+            ),
         )
 
 

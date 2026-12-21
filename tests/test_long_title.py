@@ -9,6 +9,7 @@ from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import load_report
 from spm_report.model import Machine, Reading
+from spm_report.render_report import ReportOptions
 from tests.web_support import preview_data
 
 LONG = "大雷" + "1324567890" * 6
@@ -89,8 +90,7 @@ class PreviewAndWordTest(unittest.TestCase):
                 [(Machine("M1", "M1", "设备"), readings())],
                 load_report(),
                 out,
-                items=["HDm"],
-                title=LONG,
+                options=ReportOptions(items=["HDm"], title=LONG),
             )
             run = Document(str(out)).paragraphs[0].runs[0]
             self.assertEqual(run.font.size.pt, render_layout.title_size(LONG))

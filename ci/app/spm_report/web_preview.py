@@ -39,7 +39,8 @@ from spm_report.web_form import (
 _COL_X = [1.8 + 0.19 + sum(WIDTHS[:i]) for i in range(len(WIDTHS))]
 
 
-def _at(top, left, text, cls="", size=None, extra=""):  # noqa: PLR0913
+def _at(at, text, cls="", size=None, extra=""):
+    top, left = at  # cm from the page's top-left corner
     style = (
         f"top:{top:.3f}cm;left:{left:.3f}cm;"
         + (f"font-size:{size}pt;" if size else "")
@@ -48,7 +49,7 @@ def _at(top, left, text, cls="", size=None, extra=""):  # noqa: PLR0913
     return f"<div class='{cls}' style='{style}'>{html.escape(text)}</div>"
 
 
-def _picture_box(m, cfg, n_limits, db=""):  # noqa: PLR0913
+def _picture_box(m, cfg, n_limits, db=""):
     pic = find_picture(cfg.picture_dir, m.no, m.db)
     if not pic:
         return "<div class=ph style='top:2.33cm'>［测点图位置］</div>"
@@ -82,7 +83,8 @@ END_TOP = 25.95
 
 def _end_lines(y0):
     return "".join(
-        _at(y0 + 0.76 * i, 1.8, line, "end") for i, line in enumerate(END_LINES)
+        _at((y0 + 0.76 * i, 1.8), line, "end")
+        for i, line in enumerate(END_LINES)
     )
 
 
@@ -92,9 +94,9 @@ def _pager(sheets, per, notes):
     out = []
     for n, parts in enumerate(sheets[: web_state.PREVIEW_MAX_PAGES], 1):
         head = (
-            _at(0.93, 1.8, f"第 {n} 页", "hd")
-            + _at(1.32, 1.8, notes[0], "hd")
-            + _at(1.69, 1.8, notes[1], "hd")
+            _at((0.93, 1.8), f"第 {n} 页", "hd")
+            + _at((1.32, 1.8), notes[0], "hd")
+            + _at((1.69, 1.8), notes[1], "hd")
         )
         out.append(f"<div class=sheet data-n={n}>{head}{''.join(parts)}</div>")
     if total > web_state.PREVIEW_MAX_PAGES:
@@ -132,7 +134,7 @@ def preview_data(f, now, trial: bool = False):
     )
     stamp = now.strftime("%Y-%m-%d %H:%M")
     sheets, per = [], {}
-    for i, (m, readings) in enumerate(devices):  # noqa: PLR1702
+    for i, (m, readings) in enumerate(devices):
         th = th_of(thresholds, m.no)
         limits = cfg.limits if th is None else limit_lines(th, decimals)
         rows = table_rows(readings, items, decimals, every, th)
@@ -162,8 +164,7 @@ def preview_data(f, now, trial: bool = False):
                 isize, ilines = info_lines(info_text(m))
                 parts += [
                     _at(
-                        3.53 + li * line_tw(isize) / 567,
-                        1.8,
+                        (3.53 + li * line_tw(isize) / 567, 1.8),
                         line,
                         size=f"{isize:g}",
                     )
@@ -179,7 +180,8 @@ def preview_data(f, now, trial: bool = False):
                     f"<div class=box style='height:{5.5 + 0.504 * max(len(limits) - 1, 0) if limits else 5.02:.3f}cm'>{box}</div>"
                 )
                 parts += [
-                    _at(y - 0.66, x, col, "th") for x, col in zip(_COL_X, COLS)
+                    _at((y - 0.66, x), col, "th")
+                    for x, col in zip(_COL_X, COLS)
                 ]
                 parts.append(
                     f"<div class=rule style='top:{y - 0.27:.3f}cm'></div>"
@@ -195,15 +197,13 @@ def preview_data(f, now, trial: bool = False):
                     sz = size - (1 if j == 1 else 0)
                     lines = wrap_text(v, WIDTHS[j], sz) if rows else [v]
                     step = line_tw(sz) / 567
-                    for li, line in enumerate(lines):
-                        parts.append(
-                            _at(
-                                mid - 0.16 + (li - (len(lines) - 1) / 2) * step,
-                                x,
-                                line,
-                                size=sz,
-                            ).replace(WARN, WARN_HTML)
+                    first = mid - 0.16 - (len(lines) - 1) / 2 * step
+                    parts += [
+                        _at((first + li * step, x), line, size=sz).replace(
+                            WARN, WARN_HTML
                         )
+                        for li, line in enumerate(lines)
+                    ]
                 y += h
             k += c
             if i == len(devices) - 1 and pi == len(counts) - 1 and not alone:

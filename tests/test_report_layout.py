@@ -9,6 +9,8 @@ from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import ReportConfig
 from spm_report.model import Machine
+from spm_report.render_report import ReportOptions
+from spm_report.render_word import word_picture
 from tests.report_support import T1, rd
 
 
@@ -313,7 +315,9 @@ class ReportPages(unittest.TestCase):
     def test_each_device_has_its_own_count_and_only_the_last_one_makes_room_for_the_sign_off(
         self,
     ):
-        got = rr.estimate_report_pages(self.devices(), self.CFG, ["HDm"])
+        got = rr.estimate_report_pages(
+            self.devices(), self.CFG, options=ReportOptions(items=["HDm"])
+        )
         self.assertEqual(got, [("YM-7001", 1), ("PG-7006", 2)])
 
     def test_the_limit_lines_come_from_the_typed_limits_when_there_are_any_else_from_the_config(
@@ -326,18 +330,27 @@ class ReportPages(unittest.TestCase):
             )
         ]
         self.assertEqual(
-            rr.estimate_report_pages(many, ReportConfig(limits=[]), ["HDm"]),
+            rr.estimate_report_pages(
+                many,
+                ReportConfig(limits=[]),
+                options=ReportOptions(items=["HDm"]),
+            ),
             [("PG-7006", 2)],
         )
         self.assertEqual(
             rr.estimate_report_pages(
-                many, ReportConfig(limits=[]), ["HDm"], thresholds={}
+                many,
+                ReportConfig(limits=[]),
+                options=ReportOptions(items=["HDm"], thresholds={}),
             ),
             [("PG-7006", 2)],
         )
         four = ReportConfig(limits=["1", "2", "3", "4", "5", "6", "7", "8"])
         self.assertEqual(
-            rr.estimate_report_pages(many, four, ["HDm"]), [("PG-7006", 2)]
+            rr.estimate_report_pages(
+                many, four, options=ReportOptions(items=["HDm"])
+            ),
+            [("PG-7006", 2)],
         )
         none = ReportConfig(limits=[])
         full = [
@@ -347,7 +360,10 @@ class ReportPages(unittest.TestCase):
             )
         ]
         self.assertEqual(
-            rr.estimate_report_pages(full, none, ["HDm"]), [("PG-7006", 2)]
+            rr.estimate_report_pages(
+                full, none, options=ReportOptions(items=["HDm"])
+            ),
+            [("PG-7006", 2)],
         )
 
     def test_per_device_limits_are_asked_for_each_device(self):
@@ -358,7 +374,9 @@ class ReportPages(unittest.TestCase):
             return {}
 
         rr.estimate_report_pages(
-            self.devices(), self.CFG, ["HDm"], thresholds=per_device
+            self.devices(),
+            self.CFG,
+            options=ReportOptions(items=["HDm"], thresholds=per_device),
         )
         self.assertEqual(asked, ["YM-7001", "PG-7006"])
 
@@ -369,10 +387,15 @@ class ReportPages(unittest.TestCase):
         ]
         one = [(Machine("1", "YM-7001", "甲"), series)]
         self.assertEqual(
-            rr.estimate_report_pages(one, self.CFG, ["HDm"]), [("YM-7001", 1)]
+            rr.estimate_report_pages(
+                one, self.CFG, options=ReportOptions(items=["HDm"])
+            ),
+            [("YM-7001", 1)],
         )
         self.assertEqual(
-            rr.estimate_report_pages(one, self.CFG, ["HDm"], every=True),
+            rr.estimate_report_pages(
+                one, self.CFG, options=ReportOptions(items=["HDm"], every=True)
+            ),
             [("YM-7001", 2)],
         )
 
@@ -405,22 +428,22 @@ class PictureFile(unittest.TestCase):
 
     def test_a_normal_picture_is_handed_over_as_a_file_path(self):
         p = self.write("a.png", b"\x89PNG")
-        self.assertEqual(rr._picture_file(p), str(p))
+        self.assertEqual(word_picture(p), str(p))
         p = self.write("a.JPG", b"x")
-        self.assertEqual(rr._picture_file(p), str(p))
+        self.assertEqual(word_picture(p), str(p))
 
     def test_a_bottom_up_bmp_is_left_alone(self):
         p = self.write("a.bmp", self.bmp(2))
-        self.assertEqual(rr._picture_file(p), str(p))
+        self.assertEqual(word_picture(p), str(p))
         p = self.write("A.BMP", self.bmp(2))
-        self.assertEqual(rr._picture_file(p), str(p))
+        self.assertEqual(word_picture(p), str(p))
 
     def test_a_top_down_bmp_is_turned_over_in_memory_and_the_file_is_untouched(
         self,
     ):
         original = self.bmp(-2)
         p = self.write("a.bmp", original)
-        got = rr._picture_file(p)
+        got = word_picture(p)
         self.assertIsInstance(got, io.BytesIO)
         data = got.read()
         self.assertEqual(struct.unpack_from("<ii", data, 18), (2, 2))
@@ -435,7 +458,7 @@ class PictureFile(unittest.TestCase):
     def test_rows_are_padded_to_four_bytes_when_the_bmp_is_turned_over(self):
         rows = ((1, 2, 3, 0), (4, 5, 6, 0), (7, 8, 9, 0))
         p = self.write("a.bmp", self.bmp(-3, rows=rows, width=1))
-        data = rr._picture_file(p).read()
+        data = word_picture(p).read()
         self.assertEqual(data[54:], bytes((7, 8, 9, 0, 4, 5, 6, 0, 1, 2, 3, 0)))
 
     def test_a_top_down_bmp_with_a_kind_of_compression_other_than_none_or_bitfields_is_left_alone(
@@ -451,32 +474,32 @@ class PictureFile(unittest.TestCase):
             with self.subTest(compression=compression):
                 p = self.write("a.bmp", self.bmp(-2, compression=compression))
                 self.assertEqual(
-                    isinstance(rr._picture_file(p), io.BytesIO), flipped
+                    isinstance(word_picture(p), io.BytesIO), flipped
                 )
 
     def test_a_file_that_is_not_a_bmp_inside_is_left_alone(self):
         p = self.write("a.bmp", b"BM" + b"\x00" * 10)
-        self.assertEqual(rr._picture_file(p), str(p))
+        self.assertEqual(word_picture(p), str(p))
         p = self.write("b.bmp", b"XX" + self.bmp(-2)[2:])
-        self.assertEqual(rr._picture_file(p), str(p))
+        self.assertEqual(word_picture(p), str(p))
         short = self.bmp(-2)[:53]
         p = self.write("c.bmp", short)
-        self.assertEqual(rr._picture_file(p), str(p))
+        self.assertEqual(word_picture(p), str(p))
         p = self.write("d.bmp", self.bmp(-2, rows=())[:54])
-        got = rr._picture_file(p)
+        got = word_picture(p)
         self.assertIsInstance(got, io.BytesIO)
         self.assertEqual(struct.unpack_from("<ii", got.read(), 18), (2, 2))
 
     def test_a_bmp_of_height_zero_is_left_alone(self):
         p = self.write("a.bmp", self.bmp(0))
-        self.assertEqual(rr._picture_file(p), str(p))
+        self.assertEqual(word_picture(p), str(p))
 
     def test_the_row_length_is_a_whole_number_of_four_bytes_for_any_width(self):
         for width, row in ((4, 12), (11, 36), (3, 12), (1, 4)):
             with self.subTest(width=width):
                 rows = [bytes([i + 1]) * row for i in range(3)]
                 p = self.write("a.bmp", self.bmp(-3, rows=rows, width=width))
-                data = rr._picture_file(p).read()
+                data = word_picture(p).read()
                 self.assertEqual(data[54:], b"".join(reversed(rows)))
 
 

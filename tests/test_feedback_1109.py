@@ -17,6 +17,7 @@ from spm_report import (
 from spm_report import render_report as rr
 from spm_report.config import load_report
 from spm_report.model import Machine, Reading
+from spm_report.render_report import ReportOptions
 from tests.web_support import make_report, preview_data
 
 LONG = "主齿轮箱输入轴远电机端轴承座水平方向（MP：A1）补充说明测点名称很长"
@@ -60,7 +61,10 @@ class WrapTest(unittest.TestCase):
             m = Machine("M1", "M1", "设备")
             out = Path(d) / "r.docx"
             rr.build_report(
-                [(m, readings(1, LONG))], load_report(), out, items=["HDm"]
+                [(m, readings(1, LONG))],
+                load_report(),
+                out,
+                options=ReportOptions(items=["HDm"]),
             )
             row = Document(str(out)).tables[-1].rows[1]
             h = row._tr.trPr.find(
@@ -89,7 +93,7 @@ class WrapTest(unittest.TestCase):
                 [(Machine("M1", "M1", "设备"), readings(1, LONG))],
                 load_report(),
                 out,
-                items=["HDm"],
+                options=ReportOptions(items=["HDm"]),
             )
             table = Document(str(out)).tables[-1]
             for column, expected in zip(table.columns, render_layout.WIDTHS):

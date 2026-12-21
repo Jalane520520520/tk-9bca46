@@ -16,7 +16,7 @@ GOOD = {
 }
 
 
-def run(result, unpack=(0, "47\r\n"), rid="RID1", argv=()):  # noqa: PLR0913
+def run(result, unpack=(0, "47\r\n"), rid="RID1", argv=()):
     calls = []
 
     def ps(cmd, timeout=900):

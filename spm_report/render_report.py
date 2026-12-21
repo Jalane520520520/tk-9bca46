@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-import io
-import struct
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import (
@@ -44,6 +42,7 @@ from spm_report.render_layout import (
 )
 from spm_report.render_word import (
     LIGHT,
+    CellStyle,
     add_field,
     ea,
     find_picture,
@@ -51,7 +50,7 @@ from spm_report.render_word import (
     setcell,
     small,
     song_normal,
-    upright_picture,
+    word_picture,
 )
 
 ITEMS: List[Tuple[str, str]] = [
@@ -123,7 +122,7 @@ def _cell_border(cell, side, sz="8"):
     borders.append(b)
 
 
-def table_rows(  # noqa: PLR0913
+def table_rows(
     readings: Iterable[Reading],
     items: Sequence[str],
     decimals: int = 2,
@@ -144,7 +143,7 @@ def table_rows(  # noqa: PLR0913
                 found.append(r)
     rows = []
     alarms: List[Tuple[str, str, str, str]] = []
-    for point in sorted(by_point):  # noqa: PLR1702
+    for point in sorted(by_point):
         first = True
         for label in [
             i for i in dict.fromkeys(items) if i in by_point[point]
@@ -209,39 +208,14 @@ def _cant_split(row):
     trPr.append(OxmlElement("w:cantSplit"))
 
 
-def _picture_file(path: Path):
-    """给 add_picture 用的图片。bmp 有一种“从上往下存”的写法（高度是负数，Windows 截图常见），
-    Word 库读不了，这里在内存里翻成普通写法；原文件不动。其他图片原样返回。"""
-    upright = upright_picture(path)
-    if upright:
-        return io.BytesIO(upright)
-    if path.suffix.lower() != ".bmp":
-        return str(path)
-    data = path.read_bytes()
-    if len(data) < 54 or data[:2] != b"BM":
-        return str(path)
-    offset = struct.unpack_from("<I", data, 10)[0]
-    width, height = struct.unpack_from("<ii", data, 18)
-    bpp, compression = struct.unpack_from("<HI", data, 28)
-    if height >= 0 or compression not in (0, 3):
-        return str(path)
-    row = ((bpp * width + 31) // 32) * 4
-    rows = [
-        data[offset + i * row : offset + (i + 1) * row] for i in range(-height)
-    ]
-    fixed = bytearray(data[:offset]) + b"".join(reversed(rows))
-    struct.pack_into("<i", fixed, 22, -height)
-    return io.BytesIO(bytes(fixed))
-
-
-def _device_page(  # noqa: PLR0913
+def _device_page(
     doc,
-    machine: Machine,
-    rows: List[List[str]],
+    device: Tuple[Machine, List[List[str]]],
     cfg: ReportConfig,
     now,
     first: bool,
 ):
+    machine, rows = device
     t = doc.add_paragraph()
     # 另起一页用“段前分页”，不用单独的分页符：上一台刚好排满一页时，分页符会掉到下一页，多出一张白页
     t.paragraph_format.page_break_before = not first
@@ -271,7 +245,7 @@ def _device_page(  # noqa: PLR0913
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     if pic:
         try:
-            shape = p.add_run().add_picture(_picture_file(pic), width=Cm(BOX_W))
+            shape = p.add_run().add_picture(word_picture(pic), width=Cm(BOX_W))
             if shape.height > Cm(BOX_H):
                 shape.width = int(shape.width * Cm(BOX_H) / shape.height)
                 shape.height = Cm(BOX_H)
@@ -296,7 +270,11 @@ def _device_page(  # noqa: PLR0913
         ea(lr, "宋体")
 
     doc.add_paragraph().paragraph_format.space_after = Pt(0)
+    _readings_table(doc, rows)
 
+
+def _readings_table(doc, rows: List[List[str]]) -> None:
+    """The table of readings under the picture box."""
     tb = doc.add_table(rows=1, cols=len(COLS))
     _no_borders(tb)
     tb.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -307,7 +285,7 @@ def _device_page(  # noqa: PLR0913
     for j, (c, w) in enumerate(zip(COLS, WIDTHS)):
         hc = tb.rows[0].cells[j]
         hc.width = Cm(w)
-        setcell(hc, c, bold=True, size=10, align="left")
+        setcell(hc, c, CellStyle(bold=True, size=10, align="left"))
         _cell_border(hc, "bottom")
     for row in rows:
         new = tb.add_row()
@@ -321,8 +299,7 @@ def _device_page(  # noqa: PLR0913
             cp = setcell(
                 new.cells[j],
                 v[:-1].rstrip() if warn else v,
-                size=size,
-                align="left",
+                CellStyle(size=size, align="left"),
             )
             if warn:
                 wr = cp.add_run(" " + WARN)
@@ -333,7 +310,9 @@ def _device_page(  # noqa: PLR0913
     if not rows:
         cells = tb.add_row().cells
         merged = cells[0].merge(cells[-1])
-        setcell(merged, "（这台设备没有测量结果）", size=9.5, color=LIGHT)
+        setcell(
+            merged, "（这台设备没有测量结果）", CellStyle(size=9.5, color=LIGHT)
+        )
 
 
 END_LINES = [
@@ -378,6 +357,18 @@ Thresholds = Dict[str, Dict[str, float]]  # measurement → level → limit
 ThresholdsArg = Union[Thresholds, Callable[[str], Thresholds], None]
 
 
+@dataclasses.dataclass(frozen=True)
+class ReportOptions:
+    """What the user chose for a Report besides the devices: the same for Word, PDF and the page count."""
+
+    items: Sequence[str] = tuple(DEFAULT_ITEMS)
+    decimals: int = 2
+    thresholds: ThresholdsArg = None
+    every: bool = False
+    title: Optional[str] = None
+    trial: bool = False
+
+
 def th_of(thresholds: ThresholdsArg, no: str) -> Optional[Thresholds]:
     return thresholds(no) if callable(thresholds) else thresholds
 
@@ -420,7 +411,7 @@ def _page_header(sec, now, trial: bool = False):
         small(p, line)
 
 
-def estimate_device_pages(  # noqa: PLR0913
+def estimate_device_pages(
     n_rows: int,
     n_limit_lines: int,
     last: bool = False,
@@ -433,14 +424,18 @@ def estimate_device_pages(  # noqa: PLR0913
     return len(counts) + (1 if tail_alone else 0)
 
 
-def estimate_report_pages(  # noqa: PLR0913
+def estimate_report_pages(
     devices: List[Tuple[Machine, List[Reading]]],
     cfg: ReportConfig,
-    items: Sequence[str] = tuple(DEFAULT_ITEMS),
-    decimals: int = 2,
-    thresholds: ThresholdsArg = None,
-    every: bool = False,
+    options: Optional[ReportOptions] = None,
 ) -> List[Tuple[str, int]]:
+    o = options or ReportOptions()
+    items, decimals, thresholds, every = (
+        o.items,
+        o.decimals,
+        o.thresholds,
+        o.every,
+    )
     out = []
     for i, (m, readings) in enumerate(devices):
         th = th_of(thresholds, m.no)
@@ -478,18 +473,21 @@ def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
     return doc
 
 
-def build_report(  # noqa: PLR0913
+def build_report(
     devices: List[Tuple[Machine, List[Reading]]],
     cfg: ReportConfig,
     out_path: Path,
-    items: Sequence[str] = tuple(DEFAULT_ITEMS),
+    options: Optional[ReportOptions] = None,
     now: Optional[datetime.datetime] = None,
-    decimals: int = 2,
-    title: Optional[str] = None,
-    thresholds: ThresholdsArg = None,
-    every: bool = False,
-    trial: bool = False,
 ) -> Path:
+    o = options or ReportOptions()
+    items, decimals, thresholds, every = (
+        o.items,
+        o.decimals,
+        o.thresholds,
+        o.every,
+    )
+    title, trial = o.title, o.trial
     now = now or clock.now()
     doc = new_document(now, trial)
     if title is not None:
@@ -503,7 +501,7 @@ def build_report(  # noqa: PLR0913
             else base
         )
         rows = table_rows(readings, items, decimals, every, th)
-        _device_page(doc, m, rows, cfg, now, first=(i == 0))
+        _device_page(doc, (m, rows), cfg, now, first=(i == 0))
     alone = (
         paginate_device(
             len(rows),

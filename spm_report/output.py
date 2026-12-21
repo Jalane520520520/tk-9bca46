@@ -35,7 +35,7 @@ def out_folder(text: str, default: Path) -> Tuple[Optional[Path], str]:
     return p, ""
 
 
-def target_path(  # noqa: PLR0913
+def target_path(
     folder: Path, name: str, ext: str, now: datetime.datetime
 ) -> Path:
     base = clean_name(name) or f"报告_{now.strftime('%Y%m%d-%H%M%S')}"

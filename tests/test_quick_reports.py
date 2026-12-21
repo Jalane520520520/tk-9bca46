@@ -18,7 +18,11 @@ from spm_report import (
     web_post_report,
     web_state,
 )
-from spm_report.render_report import build_report, estimate_report_pages
+from spm_report.render_report import (
+    ReportOptions,
+    build_report,
+    estimate_report_pages,
+)
 
 
 class CardFormTest(unittest.TestCase):
@@ -129,7 +133,10 @@ class PerDeviceThresholdTest(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as d:
             out = build_report(
-                devices, load_report(), Path(d) / "r.docx", thresholds=th
+                devices,
+                load_report(),
+                Path(d) / "r.docx",
+                options=ReportOptions(thresholds=th),
             )
             text = "\n".join(
                 p.text
@@ -142,7 +149,12 @@ class PerDeviceThresholdTest(unittest.TestCase):
         self.assertIn("停机 7.2", text)
         self.assertIn("停机 11", text)
         self.assertEqual(
-            len(estimate_report_pages(devices, load_report(), thresholds=th)), 2
+            len(
+                estimate_report_pages(
+                    devices, load_report(), options=ReportOptions(thresholds=th)
+                )
+            ),
+            2,
         )
 
 

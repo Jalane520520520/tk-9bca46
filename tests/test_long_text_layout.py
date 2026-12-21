@@ -19,6 +19,7 @@ from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import load_report
 from spm_report.render_pdf import build_pdf
+from spm_report.render_report import ReportOptions
 from tests import real_export
 from tests.real_export import DATABASE
 
@@ -70,8 +71,7 @@ class PdfTextStaysInsidePage(unittest.TestCase):
                 [(machine(machine_name), readings())],
                 load_report(),
                 Path(d) / "r.pdf",
-                items=ITEMS,
-                title=title,
+                options=ReportOptions(items=ITEMS, title=title),
             )
             return ink_span(out)
 
@@ -115,7 +115,7 @@ class InfoLine(unittest.TestCase):
                 [(machine(MACHINE), readings())],
                 load_report(),
                 out,
-                items=ITEMS,
+                options=ReportOptions(items=ITEMS),
             )
             run = Document(str(out)).paragraphs[1].runs[0]
             self.assertEqual(
@@ -129,7 +129,7 @@ class InfoLine(unittest.TestCase):
 class WordSignaturePageMatchesPdf(unittest.TestCase):
     def test_page_counts_agree_on_the_real_readings(self):
         bad = []
-        with tempfile.TemporaryDirectory() as d:  # noqa: PLR1702
+        with tempfile.TemporaryDirectory() as d:
             for label, name in (("short", None), ("wrapping", WRAPPING)):
                 for n in range(1, len(REAL_READINGS) + 1, 4):
                     devices = [(machine(), readings(n, name))]
@@ -137,7 +137,7 @@ class WordSignaturePageMatchesPdf(unittest.TestCase):
                         devices,
                         load_report(),
                         Path(d) / "r.docx",
-                        items=ITEMS,
+                        options=ReportOptions(items=ITEMS),
                     )
                     xml = (
                         zipfile.ZipFile(docx).read("word/document.xml").decode()
@@ -159,7 +159,7 @@ class WordSignaturePageMatchesPdf(unittest.TestCase):
                                     devices,
                                     load_report(),
                                     Path(d) / "r.pdf",
-                                    items=ITEMS,
+                                    options=ReportOptions(items=ITEMS),
                                 )
                             )
                         )

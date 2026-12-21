@@ -253,7 +253,7 @@ def build_catalog(techniques, records):
     return out
 
 
-def _group(a, title, kind, readable, missing):  # noqa: PLR0913
+def _group(a, title, kind, readable, missing):
     values = []
     for key, label, unit in VERIFIED.get(kind, []):
         present = key in readable

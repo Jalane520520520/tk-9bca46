@@ -18,6 +18,7 @@ from spm_report import (
     web_state,
 )
 from spm_report.host import is_mac, is_windows, start_in_windows
+from spm_report.render_report import ReportOptions
 from spm_report.web_form import (
     save_admin_settings,
     selection,
@@ -64,18 +65,20 @@ def make_report(user, f, now):
             request.devices,
             config.load_report(),
             word,
-            items=request.items,
             now=now,
-            decimals=request.decimals,
-            title=(
-                "【演示数据】"
-                if getattr(web_state.STATE["source"], "is_mock", False)
-                else ""
-            )
-            + ui["title"],
-            thresholds=request.thresholds,
-            every=request.every,
-            trial=web_state.is_trial(user),
+            options=ReportOptions(
+                items=request.items,
+                decimals=request.decimals,
+                title=(
+                    "【演示数据】"
+                    if getattr(web_state.STATE["source"], "is_mock", False)
+                    else ""
+                )
+                + ui["title"],
+                thresholds=request.thresholds,
+                every=request.every,
+                trial=web_state.is_trial(user),
+            ),
         )
     except PermissionError:
         return (

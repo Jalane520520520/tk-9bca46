@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import os
 from pathlib import Path
+from typing import Optional
 
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
@@ -49,18 +50,17 @@ def title_fitted(line, font, size):
     return size if wide <= room else size * room / wide
 
 
-def build_pdf(  # noqa: PLR0913
-    devices,
-    cfg,
-    out_path,
-    items=tuple(rr.DEFAULT_ITEMS),
-    now=None,
-    decimals=2,
-    title=None,
-    thresholds=None,
-    every=False,
-    trial=False,
+def build_pdf(
+    devices, cfg, out_path, options: Optional[rr.ReportOptions] = None, now=None
 ):
+    o = options or rr.ReportOptions()
+    items, decimals, thresholds, every = (
+        o.items,
+        o.decimals,
+        o.thresholds,
+        o.every,
+    )
+    title, trial = o.title, o.trial
     font = register_font()
     now = now or clock.now()
     out_path = Path(out_path)
@@ -70,7 +70,8 @@ def build_pdf(  # noqa: PLR0913
     c.setTitle(cfg.title if title is None else title)
     page_no = 0
 
-    def text(top, left, value, size: float = 9, center=False, color=None):  # noqa: PLR0913
+    def text(at, value, size: float = 9, center=False, color=None):
+        top, left = at  # cm from the page's top-left corner
         c.setFont(font, size)
         c.setFillColorRGB(*(color or (0, 0, 0)))
         draw = c.drawCentredString if center else c.drawString
@@ -88,11 +89,11 @@ def build_pdf(  # noqa: PLR0913
                 + (rr.TRIAL_MARK if trial else ""),
             ),
         ]:
-            text(y, 1.8, value, 8, color=(0.5, 0.5, 0.5))
+            text((y, 1.8), value, 8, color=(0.5, 0.5, 0.5))
 
     def ending():
         for i, line in enumerate(rr.END_LINES):
-            text(25.95 + 0.76 * i, 1.8, line, 10.5)
+            text((25.95 + 0.76 * i, 1.8), line, 10.5)
 
     try:  # noqa: PLR1702
         for di, (machine, readings) in enumerate(devices):
@@ -118,8 +119,7 @@ def build_pdf(  # noqa: PLR0913
                     )
                     for li, line in enumerate(tlines):
                         text(
-                            2.5 + li * rl.line_tw(tsize) / 567,
-                            10.5,
+                            (2.5 + li * rl.line_tw(tsize) / 567, 10.5),
                             line,
                             title_fitted(line, font, tsize),
                             center=True,
@@ -127,8 +127,7 @@ def build_pdf(  # noqa: PLR0913
                     isize, ilines = rl.info_lines(rl.info_text(machine))
                     for li, line in enumerate(ilines):
                         text(
-                            3.53 + li * rl.line_tw(isize) / 567,
-                            1.8,
+                            (3.53 + li * rl.line_tw(isize) / 567, 1.8),
                             line,
                             isize,
                         )
@@ -167,8 +166,7 @@ def build_pdf(  # noqa: PLR0913
                             )
                         except Exception:  # noqa: BLE001
                             text(
-                                4.1 + 2.33,
-                                10.5,
+                                (4.1 + 2.33, 10.5),
                                 f"［测点图 {picture.name} 无法读取，请重新上传］",
                                 10,
                                 True,
@@ -176,18 +174,19 @@ def build_pdf(  # noqa: PLR0913
                             )
                     else:
                         text(
-                            4.1 + 2.33,
-                            10.5,
+                            (4.1 + 2.33, 10.5),
                             "［测点图位置］",
                             10,
                             True,
                             (0.65, 0.65, 0.65),
                         )
                     for li, line in enumerate(limits):
-                        text(4.1 + 5.07 + 0.504 * li, 10.5, line, 11, True)
+                        text((4.1 + 5.07 + 0.504 * li, 10.5), line, 11, True)
                     y = first + 0.504 * len(limits)
                     for j, col in enumerate(rr.COLS):
-                        text(y - 0.66, 1.8 + 0.19 + sum(rl.WIDTHS[:j]), col, 10)
+                        text(
+                            (y - 0.66, 1.8 + 0.19 + sum(rl.WIDTHS[:j])), col, 10
+                        )
                     c.line(
                         1.8 * CM,
                         (29.7 - y + 0.27) * CM,
@@ -212,7 +211,7 @@ def build_pdf(  # noqa: PLR0913
                             left = 1.8 + 0.19 + sum(rl.WIDTHS[:j])
                             if rr.WARN in line:
                                 normal = line.replace(rr.WARN, "").rstrip()
-                                text(top, left, normal, size)
+                                text((top, left), normal, size)
                                 x = (
                                     left * CM
                                     + pdfmetrics.stringWidth(normal, font, size)
@@ -227,7 +226,7 @@ def build_pdf(  # noqa: PLR0913
                                 c.setFillColorRGB(0.96, 0.65, 0)
                                 c.drawPath(p, fill=1, stroke=0)
                             else:
-                                text(top, left, line, size)
+                                text((top, left), line, size)
                     y += h
                 k += count
                 if (

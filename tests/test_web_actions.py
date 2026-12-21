@@ -60,8 +60,8 @@ class MakeReport(Web):
         super().setUp()
         self.calls = []
 
-        def fake(devices, cfg, out, **kw):
-            self.calls.append((devices, out, kw))
+        def fake(devices, cfg, out, options, now):
+            self.calls.append((devices, out, dict(vars(options), now=now)))
             Path(out).write_bytes(b"x")
 
         p = mock.patch.object(render_report, "build_report", fake)

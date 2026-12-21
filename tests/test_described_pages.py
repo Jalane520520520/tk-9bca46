@@ -36,7 +36,7 @@ class DateRoundTrip(unittest.TestCase):
 
     def test_every_minute_of_a_day_round_trips(self):
         bad = []
-        for h in range(24):  # noqa: PLR1702
+        for h in range(24):
             for m in range(60):
                 t = datetime.time(h, m)
                 for s in (

@@ -116,7 +116,7 @@ class SqlSource:
         self._conns[database] = conn
         return conn
 
-    def _run(  # noqa: PLR0913
+    def _run(
         self, database: str, name: str, params: tuple = (), enough=None
     ) -> List[dict]:
         sql = self.queries.get(name, "")
@@ -157,12 +157,12 @@ class SqlSource:
         self._cache[key] = (now, value)
         return value
 
-    def _run_locked(  # noqa: PLR0913
+    def _run_locked(
         self, database: str, sql: str, params: tuple, enough=None
     ) -> List[dict]:
         """enough：一批一批读，够了就停，返回空。"""
         conn = self._connect(database)
-        try:  # noqa: PLR1702
+        try:
             cur = conn.cursor()
             try:
                 cur.execute(sql, params)
@@ -242,7 +242,7 @@ class SqlSource:
             ]
         return out
 
-    def _search_older(  # noqa: PLR0913
+    def _search_older(
         self, database: str, assignment: int, title: str, blobs: List[bytes]
     ) -> List[bytes]:
         useful: List[bytes] = []
@@ -306,7 +306,7 @@ class SqlSource:
     def readings(self, database: str, machine: Machine) -> List[Reading]:
         return self._readings(database, machine, "all", ["measurements"])
 
-    def readings_in(  # noqa: PLR0913
+    def readings_in(
         self, database: str, machine: Machine, start=None, end=None
     ) -> List[Reading]:
         """每项技术最新的一条；给了开始或结束时间，再加上这段时间里的全部记录。"""
@@ -326,7 +326,7 @@ class SqlSource:
             (lo, hi),
         )
 
-    def _readings(  # noqa: PLR0913
+    def _readings(
         self,
         database: str,
         machine: Machine,

@@ -34,7 +34,7 @@ from spm_report.web_quick_js import (
 )
 
 
-def main_page(  # noqa: PLR0913
+def main_page(
     user, msg: str = "", link: str = "", decimals=None, form=None
 ) -> bytes:
     name, role = user

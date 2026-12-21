@@ -156,7 +156,7 @@ class MeetingChangesTest(unittest.TestCase):
         from docx import Document
 
         from spm_report.config import load_report
-        from spm_report.render_report import build_report
+        from spm_report.render_report import ReportOptions, build_report
         from spm_report.sources.csvdump import CsvSource
 
         s = CsvSource()
@@ -165,7 +165,7 @@ class MeetingChangesTest(unittest.TestCase):
             [(m, s.readings("BONM", m))],
             load_report(),
             Path(d) / "r.docx",
-            **kw,
+            ReportOptions(**kw),
         )
         return Document(str(out))
 

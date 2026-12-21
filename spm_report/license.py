@@ -205,7 +205,7 @@ class Verdict(NamedTuple):
     ]  # the latest date to save for this start; None = do not save
 
 
-def check(  # noqa: PLR0913
+def check(
     folder: Optional[Path] = None,
     today: Optional[datetime.date] = None,
     public_key_b64: Optional[str] = None,
@@ -235,7 +235,7 @@ def check(  # noqa: PLR0913
 M_OTHER_FULL = "__other_machine__"
 
 
-def _judge(  # noqa: PLR0913
+def _judge(
     raw: bytes,
     folder: Path,
     machine: str,
@@ -288,7 +288,7 @@ def _judge(  # noqa: PLR0913
 M_IMPORTED = "证书已导入，请重新启动软件"
 
 
-def import_license(  # noqa: PLR0913
+def import_license(
     src: Path,
     folder: Optional[Path] = None,
     public_key_b64: Optional[str] = None,

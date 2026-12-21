@@ -32,7 +32,11 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
     def build(self, devices, cfg=None, **kw):
         cfg = cfg or ReportConfig(picture_dir=self.dir / "pics", limits=[])
         out = rr.build_report(
-            devices, cfg, self.dir / "out" / "r.docx", now=self.NOW, **kw
+            devices,
+            cfg,
+            self.dir / "out" / "r.docx",
+            rr.ReportOptions(**kw),
+            now=self.NOW,
         )
         return Document(str(out)), out
 

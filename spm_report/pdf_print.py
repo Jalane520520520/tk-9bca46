@@ -15,7 +15,7 @@ def print_pdf(path, printer="", output_file=None):
 
     dc: Any = None
     started = False
-    try:  # noqa: PLR1702
+    try:
         printer = printer or win32print.GetDefaultPrinter()
         dc = win32ui.CreateDC()
         dc.CreatePrinterDC(printer)

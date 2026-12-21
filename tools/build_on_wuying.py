@@ -33,7 +33,7 @@ SRC = AIS / ".tmp" / "spm_src.zip"
 
 
 def pack():
-    with zipfile.ZipFile(SRC, "w", zipfile.ZIP_DEFLATED) as z:  # noqa: PLR1702
+    with zipfile.ZipFile(SRC, "w", zipfile.ZIP_DEFLATED) as z:
         for top in ("app", "checks", "installer"):
             for f in (DEAL / "ci" / top).rglob("*"):
                 if (

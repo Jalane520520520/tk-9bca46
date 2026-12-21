@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from spm_report.render_report import ReportOptions
+
 
 class PageEstimateTest(unittest.TestCase):
     def test_matches_word_measurements(self):
@@ -65,7 +67,14 @@ class PageEstimateTest(unittest.TestCase):
             return sum(
                 n
                 for _, n in estimate_report_pages(
-                    devs, cfg, items, 2, th, period is not None
+                    devs,
+                    cfg,
+                    options=ReportOptions(
+                        items=items,
+                        decimals=2,
+                        thresholds=th,
+                        every=period is not None,
+                    ),
                 )
             )
 
@@ -224,8 +233,7 @@ class WarnTriangleTest(unittest.TestCase):
                 [(m, rd)],
                 load_report(),
                 Path(d) / "r.docx",
-                items=["HDm", "速度 RMS"],
-                thresholds=th,
+                options=ReportOptions(items=["HDm", "速度 RMS"], thresholds=th),
             )
             runs = [
                 r

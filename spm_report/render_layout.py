@@ -43,7 +43,7 @@ def wrap_text(text: str, width_cm: float, size: float) -> List[str]:
         )
 
     lines, cur, w = [], "", 0.0
-    for tok in TOKENS.findall(text):  # noqa: PLR1702
+    for tok in TOKENS.findall(text):
         tw = wid(tok)
         if cur and w + tw > avail + 1e-9:
             if tok.isspace() or tok in CLOSE:
@@ -150,7 +150,7 @@ GEOM = {
 NOBOX_FIRST = {True: 5.270, False: 5.286}
 
 
-def paginate_device(  # noqa: PLR0913
+def paginate_device(
     n_rows: int,
     n_limit_lines: int,
     last: bool = False,

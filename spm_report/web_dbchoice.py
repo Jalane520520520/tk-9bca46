@@ -17,7 +17,7 @@ from spm_report.roles import ADMIN, is_admin
 from spm_report.sources import DbError
 
 
-def stored_readings(src, db, m, lo=None, hi=None):  # noqa: PLR0913
+def stored_readings(src, db, m, lo=None, hi=None):
     get = getattr(src, "readings_in", None)
     return get(db, m, lo, hi) if get else src.readings(db, m)
 
@@ -85,7 +85,7 @@ def _has_machine(src, no: str, database: str = "") -> bool:
     return machine_db(src, no, database) is not None
 
 
-def picture_of(src, folder, no: str, database: str = ""):  # noqa: PLR0913
+def picture_of(src, folder, no: str, database: str = ""):
     """设备的测点图：在设备所在的库里找（上传时存在那里）；页面没带库也一样。"""
     found = machine_db(src, no, database)
     return find_picture(folder, no, found) if found is not None else None
@@ -160,7 +160,7 @@ def has_data(src, db, m) -> bool:
     )
 
 
-def db_section(src, db, form, role):  # noqa: PLR0913
+def db_section(src, db, form, role):
     form = form or {}
     chosen_m = set(form.get("machine", [])) if form.get("machine") else None
     chosen_i = (

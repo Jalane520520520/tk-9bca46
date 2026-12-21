@@ -19,6 +19,7 @@ from spm_report import render_report as rr
 from spm_report import web_preview
 from spm_report.config import ReportConfig, load_report
 from spm_report.render_pdf import build_pdf
+from spm_report.render_report import ReportOptions
 from tests import real_export
 from tests.real_export import DATABASE, MACHINE
 
@@ -72,7 +73,10 @@ class PhotoWithRotationFlag(unittest.TestCase):
 
     def test_pdf_picture_is_portrait(self):
         out = build_pdf(
-            one_device(), self.cfg, self.dir / "r.pdf", items=["速度 RMS"]
+            one_device(),
+            self.cfg,
+            self.dir / "r.pdf",
+            options=ReportOptions(items=["速度 RMS"]),
         )
         info = pdf_images(out)
         self.assertEqual(len(info), 1)
@@ -115,7 +119,12 @@ class UnreadablePicture(unittest.TestCase):
             d = Path(d)
             (d / f"{MACHINE}.png").write_bytes(b"not a picture")
             cfg = dataclasses.replace(load_report(), picture_dir=d)
-            pdf = build_pdf(one_device(), cfg, d / "r.pdf", items=["速度 RMS"])
+            pdf = build_pdf(
+                one_device(),
+                cfg,
+                d / "r.pdf",
+                options=ReportOptions(items=["速度 RMS"]),
+            )
             text = (
                 pdfium.PdfDocument(str(pdf))[0].get_textpage().get_text_range()
             )

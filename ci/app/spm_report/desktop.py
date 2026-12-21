@@ -55,7 +55,7 @@ def runtime_version():
     import winreg
 
     key = "SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\" + RUNTIME_ID
-    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):  # noqa: PLR1702
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
         for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
             try:
                 with winreg.OpenKey(
@@ -314,7 +314,7 @@ def load_gui():
     return webview
 
 
-def run_window(gui, source="", debug=False, folder=None):  # noqa: PLR0913
+def run_window(gui, source="", debug=False, folder=None):
     from spm_report import license as lic
     from spm_report import output, web, web_state
 
@@ -325,7 +325,7 @@ def run_window(gui, source="", debug=False, folder=None):  # noqa: PLR0913
     activity = Activity()
     old_activity = getattr(web.Handler, "activity", None)
     old_picker = output.FOLDER_PICKER
-    try:  # noqa: PLR1702
+    try:
         if not instance.acquire():
             log_event(folder, "existing_instance")
             if not instance.activate():

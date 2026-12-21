@@ -92,7 +92,7 @@ class HandlerBase(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _pic_reply(  # noqa: PLR0913
+    def _pic_reply(
         self, user, msg: str = "", error: str = "", show: bool = False
     ):
         if self.headers.get("X-Inline"):

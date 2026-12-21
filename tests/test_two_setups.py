@@ -19,7 +19,12 @@ from spm_report.render_layout import (
     wrap_text,
 )
 from spm_report.render_pdf import build_pdf
-from spm_report.render_report import WARN, build_report, table_rows
+from spm_report.render_report import (
+    WARN,
+    ReportOptions,
+    build_report,
+    table_rows,
+)
 from tests.records import record
 from tests.rows_per_point_support import form, source
 from tests.web_support import preview_data
@@ -125,13 +130,13 @@ class TwoSetupsTest(unittest.TestCase):
             devices[0][1], items, decimals, every, th(devices[0][0].no)
         )
         with tempfile.TemporaryDirectory() as tmp:
-            kw = dict(
+            opts = ReportOptions(
                 items=items, decimals=decimals, every=every, thresholds=th
             )
             word = Document(
                 str(
                     build_report(
-                        devices, load_report(), Path(tmp) / "a.docx", **kw
+                        devices, load_report(), Path(tmp) / "a.docx", opts
                     )
                 )
             )
@@ -141,7 +146,7 @@ class TwoSetupsTest(unittest.TestCase):
             )
             reader = pypdf.PdfReader(
                 str(
-                    build_pdf(devices, load_report(), Path(tmp) / "a.pdf", **kw)
+                    build_pdf(devices, load_report(), Path(tmp) / "a.pdf", opts)
                 )
             )
             pdf_text = "".join(

@@ -83,8 +83,8 @@ select = [
 ]
 
 [tool.ruff.lint.pylint]
-max-args = 3
-max-nested-blocks = 3
+max-args = 5
+max-nested-blocks = 5
 
 [tool.ruff.lint.isort]
 known-first-party = ["spm_report", "tools"]

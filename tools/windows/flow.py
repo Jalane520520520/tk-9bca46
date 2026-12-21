@@ -55,7 +55,7 @@ def text(b):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t)).strip()
 
 
-def say(title, status, body, want=None):  # noqa: PLR0913
+def say(title, status, body, want=None):
     t = text(body)
     ok = (
         ""
@@ -156,7 +156,7 @@ db_test(
 )
 
 
-def export(tag, mode, host, port):  # noqa: PLR0913
+def export(tag, mode, host, port):
     db_test(
         f"{tag}：测试连接",
         mode,
