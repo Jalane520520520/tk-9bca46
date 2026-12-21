@@ -8,7 +8,7 @@ import urllib.parse
 from spm_report import config, web_state
 from spm_report.render_word import upright_picture
 from spm_report.roles import is_admin
-from spm_report.web_admin import admin_page, db_page, pictures_page
+from spm_report.web_admin import AdminDialog, admin_page, db_page, pictures_page
 from spm_report.web_dbchoice import operator_db, picture_of
 from spm_report.web_handler import HandlerBase
 from spm_report.web_login import forgot_page, login_page, page
@@ -99,9 +99,8 @@ class GetMixin(HandlerBase):
         return self._send(
             admin_page(
                 user,
-                edit=q.get("edit", [""])[0],
                 sudo=self._sudo(),
-                ask="del" in q,
+                dialog=AdminDialog(edit=q.get("edit", [""])[0], ask="del" in q),
             )
         )
 

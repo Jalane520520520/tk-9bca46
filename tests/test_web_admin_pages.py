@@ -34,9 +34,15 @@ class AdminPage(Web):
                 lambda u: left if u.get("trial_days") else None,
             ),
         ):
-            return web_admin.admin_page(kw.pop("user", self.ME), **kw).decode(
-                "utf-8"
-            )
+            dialog = {
+                k: kw.pop(k)
+                for k in ("edit", "ask", "pending", "dialog_error", "values")
+                if k in kw
+            }
+            user = kw.pop("user", self.ME)
+            return web_admin.admin_page(
+                user, dialog=web_admin.AdminDialog(**dialog), **kw
+            ).decode("utf-8")
 
     def test_the_plain_page_lists_every_account_with_its_role_and_a_manage_link(
         self,

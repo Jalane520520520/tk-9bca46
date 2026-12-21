@@ -11,6 +11,7 @@ from spm_report.sources.sql import (
     connection_string,
     friendly_error,
 )
+from spm_report.sources.sql_errors import DbTarget
 from tests.sql_support import odbc_fields
 
 
@@ -20,8 +21,7 @@ class FriendlyTest(unittest.TestCase):
             "账号或密码错误",
             friendly_error(
                 Exception("[28000] Login failed for user 'x' (18456)"),
-                "h,1433",
-                True,
+                DbTarget(server="h,1433", remote=True),
             ),
         )
 
@@ -30,24 +30,25 @@ class FriendlyTest(unittest.TestCase):
             Exception(
                 "('08001', '[08001] Named Pipes Provider: Could not open a connection (53)')"
             ),
-            "10.0.0.5,1433",
-            True,
+            DbTarget(server="10.0.0.5,1433", remote=True),
         )
         self.assertIn("无法连接到主机 10.0.0.5,1433", t)
         self.assertIn("1433", t)
         self.assertNotIn("08001", t)
 
     def test_instance_not_found(self):
-        t = friendly_error(Exception("08001 timeout"), "HOST\\SQL2", True)
+        t = friendly_error(
+            Exception("08001 timeout"),
+            DbTarget(server="HOST\\SQL2", remote=True),
+        )
         self.assertIn("未找到", t)
         self.assertIn("IP", t)
 
     def test_midway(self):
         t = friendly_error(
             Exception("08S01 Communication link failure"),
-            "h,1433",
-            True,
             midway=True,
+            target=DbTarget(server="h,1433", remote=True),
         )
         self.assertIn("连接已中断，请重试", t)
 
@@ -55,7 +56,9 @@ class FriendlyTest(unittest.TestCase):
         self.assertIn(
             "选择「远端主机」",
             friendly_error(
-                Exception("08001"), ".\\SQLEXPRESS", False, no_local=True
+                Exception("08001"),
+                no_local=True,
+                target=DbTarget(server=".\\SQLEXPRESS", remote=False),
             ),
         )
 
@@ -63,7 +66,8 @@ class FriendlyTest(unittest.TestCase):
         self.assertIn(
             "驱动",
             friendly_error(
-                Exception("[IM002] Data source name not found"), "h", True
+                Exception("[IM002] Data source name not found"),
+                DbTarget(server="h", remote=True),
             ),
         )
 
@@ -310,7 +314,9 @@ class ConnectionReset(unittest.TestCase):
             "('08S01', '[08S01] [Microsoft][ODBC SQL Server Driver]Communication link failure (0) (SQLExecDirectW)')",
             "('HY000', '[HY000] 远程主机强迫关闭了一个现有的连接。 (10054)')",
         ):
-            t = friendly_error(Exception(raw), "spmhost,1433", True)
+            t = friendly_error(
+                Exception(raw), DbTarget(server="spmhost,1433", remote=True)
+            )
             self.assertIn("无法连接到主机 spmhost,1433", t, raw)
             self.assertNotIn("密码", t, raw)
 
@@ -330,7 +336,7 @@ class ChineseWindowsErrors(unittest.TestCase):
         e = Exception(
             "('28000', '[28000] [Microsoft][ODBC Driver 18 for SQL Server][SQL Server]登录失败。该登录名来自不受信任的域，不能与集成身份验证一起使用。 (18452) (SQLDriverConnect)')"
         )
-        m = friendly_error(e, "127.0.0.1,1433", True)
+        m = friendly_error(e, DbTarget(server="127.0.0.1,1433", remote=True))
         self.assertIn("SQL 身份验证", m)
         self.assertNotIn("Microsoft", m)
 
@@ -341,7 +347,8 @@ class ChineseWindowsErrors(unittest.TestCase):
             "('28000', \"[28000] [Microsoft][ODBC Driver 18 for SQL Server][SQL Server]用户 'x' 登录失败。 (18456)\")"
         )
         self.assertEqual(
-            friendly_error(e, "h", True), "登录失败：账号或密码错误"
+            friendly_error(e, DbTarget(server="h", remote=True)),
+            "登录失败：账号或密码错误",
         )
 
     def test_unknown_error_never_shows_raw_english(self):
@@ -351,8 +358,7 @@ class ChineseWindowsErrors(unittest.TestCase):
             Exception(
                 "('42000', '[42000] [Microsoft][ODBC Driver 18 for SQL Server]something odd (999)')"
             ),
-            "h",
-            True,
+            DbTarget(server="h", remote=True),
         )
         self.assertNotIn("Microsoft", m)
         self.assertIn("999", m)
@@ -367,7 +373,10 @@ class RemoteWindowsAuth(unittest.TestCase):
         )
         self.assertIn(
             "SQL 身份验证",
-            friendly_error(e, "127.0.0.1,1433", True, auth="windows"),
+            friendly_error(
+                e,
+                DbTarget(server="127.0.0.1,1433", remote=True, auth="windows"),
+            ),
         )
 
     def test_sql_auth_wrong_password_unchanged(self):
@@ -375,5 +384,6 @@ class RemoteWindowsAuth(unittest.TestCase):
 
         e = Exception("[28000] [SQL Server]用户 'x' 登录失败。 (18456)")
         self.assertEqual(
-            friendly_error(e, "h", True, auth="sql"), "登录失败：账号或密码错误"
+            friendly_error(e, DbTarget(server="h", remote=True, auth="sql")),
+            "登录失败：账号或密码错误",
         )

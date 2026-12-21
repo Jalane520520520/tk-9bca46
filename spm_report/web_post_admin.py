@@ -19,6 +19,7 @@ from spm_report.sources import check_connection, make_source
 from spm_report.web_admin import (
     BAD_NAME,
     DB_TESTED,
+    AdminDialog,
     admin_page,
     bad_name,
     db_page,
@@ -39,8 +40,12 @@ def _first(f, k):
 
 
 class PostAdminMixin(HandlerBase):
-    def _admin_done(self, user, **kw):
-        return self._send(admin_page(user, sudo=True, **kw))
+    def _admin_done(self, user, msg: str = "", error: str = "", edit: str = ""):
+        return self._send(
+            admin_page(
+                user, msg, error, sudo=True, dialog=AdminDialog(edit=edit)
+            )
+        )
 
     def _post_picture_upload(self, u, f, user):
         no = f.get("machine", [""])[0]
@@ -106,7 +111,6 @@ class PostAdminMixin(HandlerBase):
                     vals,
                     msg=f"连接成功，{len(found)} 个库",
                     found=found,
-                    tested=True,
                 )
             )
         done_vals = DB_TESTED.get(self._tok())
@@ -143,17 +147,14 @@ class PostAdminMixin(HandlerBase):
                     for k in ("name", "newname", "new", "password", "trial")
                     if k in f
                 }
-                return self._send(
-                    admin_page(
-                        user,
-                        edit="+" if u.path == "/admin/adduser" else one("name"),
-                        ask=u.path == "/admin/delete",
-                        pending=(u.path, fields),
-                        dialog_error="密码不对" if pw else "",
-                        values=fields,
-                    ),
-                    403,
+                dialog = AdminDialog(
+                    "+" if u.path == "/admin/adduser" else one("name"),
+                    u.path == "/admin/delete",
+                    (u.path, fields),
+                    "密码不对" if pw else "",
+                    fields,
                 )
+                return self._send(admin_page(user, dialog=dialog), 403)
         done = functools.partial(self._admin_done, user)
         users = auth.load()["users"]
         if u.path == "/admin/save":

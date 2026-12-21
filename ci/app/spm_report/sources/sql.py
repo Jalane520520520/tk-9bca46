@@ -17,6 +17,7 @@ from spm_report.measurement_catalog import (
 from spm_report.model import Machine, Reading
 from spm_report.sources.sql_errors import (
     DbError,
+    DbTarget,
     friendly_error,
     port_hint,
 )
@@ -107,10 +108,10 @@ class SqlSource:
                 e,
                 friendly_error(
                     e,
-                    s.server,
-                    remote,
-                    no_local=(not remote and not scan_local()),
-                    auth=s.auth,
+                    no_local=not remote and not scan_local(),
+                    target=DbTarget(
+                        server=s.server, remote=remote, auth=s.auth
+                    ),
                 ),
             ) from None
         self._conns[database] = conn
@@ -188,7 +189,11 @@ class SqlSource:
             self._cache.clear()
             raise DbError.from_driver(
                 e,
-                friendly_error(e, self.settings.server, True, midway=True),
+                friendly_error(
+                    e,
+                    midway=True,
+                    target=DbTarget(server=self.settings.server, remote=True),
+                ),
             ) from None
 
     def list_databases(self) -> List[str]:

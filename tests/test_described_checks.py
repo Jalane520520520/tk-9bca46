@@ -1,4 +1,5 @@
 from spm_report import auth, web_admin, web_login, web_main_page, web_state
+from spm_report.web_admin import AdminDialog
 from tests.described_support import EVIL, MARK, Live
 
 GET_ROUTES = [
@@ -187,7 +188,9 @@ class Escaping(Live):
         auth.set_password(f"<{MARK}>n", "pw-1234567", role="operator")
         body = web_admin.admin_page(("boss", "admin"))
         self.assertNotIn(f"<{MARK}".encode(), body)
-        body = web_admin.admin_page(("boss", "admin"), edit=f"<{MARK}>n")
+        body = web_admin.admin_page(
+            ("boss", "admin"), dialog=AdminDialog(edit=f"<{MARK}>n")
+        )
         self.assertNotIn(f"<{MARK}".encode(), body)
 
     def test_the_user_name_is_escaped_in_the_main_page(self):

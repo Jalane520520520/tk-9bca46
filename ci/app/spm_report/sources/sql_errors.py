@@ -40,14 +40,18 @@ def not_spm(e: Exception) -> NotSpm:
     )
 
 
-def friendly_error(  # noqa: PLR0913
-    e: Exception,
-    server: str,
-    remote: bool,
-    midway: bool = False,
-    no_local: bool = False,
-    auth: str = "",
+class DbTarget(NamedTuple):
+    """Where the app tried to connect."""
+
+    server: str
+    remote: bool  # another computer, not this one
+    auth: str = ""  # "windows" or "sql"; "" when not known
+
+
+def friendly_error(
+    e: Exception, target: DbTarget, midway: bool = False, no_local: bool = False
 ) -> str:
+    server, remote, auth = target
     text = str(e)
     low = text.lower()
     if (

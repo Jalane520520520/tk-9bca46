@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import dataclasses
 import html
 import urllib.parse
+from typing import Any, List, Optional
 
 from spm_report import auth, config, web_state
 from spm_report.render_word import (
@@ -60,20 +62,29 @@ def pictures_page(user, msg: str = "", error: str = "") -> bytes:
     )
 
 
-def admin_page(  # noqa: PLR0913
+@dataclasses.dataclass(frozen=True)
+class AdminDialog:
+    """The account being edited on the page and what its dialog shows."""
+
+    edit: str = ""  # the account name, "+" for a new one, "" for none
+    ask: bool = False  # ask before deleting it
+    pending: Any = None  # (path, fields) waiting for the Admin's password
+    dialog_error: str = ""
+    values: Optional[dict] = None  # what was typed, shown again
+
+
+def admin_page(
     user,
     msg: str = "",
     error: str = "",
-    edit: str = "",
     sudo: bool = False,
-    ask: bool = False,
-    pending=None,
-    dialog_error: str = "",
-    values=None,
+    dialog: Optional[AdminDialog] = None,
 ) -> bytes:
+    d = dialog or AdminDialog()
+    edit, ask, pending, dialog_error = d.edit, d.ask, d.pending, d.dialog_error
     users = auth.load()["users"]
     esc = html.escape
-    values = values or {}
+    values = d.values or {}
     rows = ""
     for n, u in users.items():
         me = n == user[0]
@@ -124,7 +135,7 @@ def admin_page(  # noqa: PLR0913
         )
     else:
         rows += "<div class='ar new'><span class=act><a class=b href='/admin?edit=%2B'>添加操作员…</a></span></div>"
-    dialog = ""
+    dialog_html = ""
     if pending:
         path, fields = pending
         who = esc(fields.get("name", ""))
@@ -137,7 +148,7 @@ def admin_page(  # noqa: PLR0913
             for k, v in fields.items()
         )
         derr = f"<p class=err>{esc(dialog_error)}</p>" if dialog_error else ""
-        dialog = (
+        dialog_html = (
             f"<div class=ovl><form class=dlg method=post action='{esc(path)}'><b>身份验证</b>"
             f"<p>{what}，请输入您的密码。</p>{derr}{hidden}"
             f"<input type=password name=confirm_pw placeholder=你的密码 autocomplete=current-password autofocus>"
@@ -151,7 +162,7 @@ def admin_page(  # noqa: PLR0913
     return page(
         f"""{_topbar(user, "账号管理")}<div class='wrap acc'>{_notes(msg, error)}
 <h2>账号</h2>{badge}<div class=card>{rows}</div>
-<p class='note muted'>管理员：生成报告、修改设置、管理账号。操作员：仅可生成报告。</p></div>{dialog}""",
+<p class='note muted'>管理员：生成报告、修改设置、管理账号。操作员：仅可生成报告。</p></div>{dialog_html}""",
         "账号管理",
     )
 
@@ -175,14 +186,14 @@ def db_values(f, keep_password: str = "") -> dict:
     }
 
 
-def db_page(  # noqa: PLR0913
+def db_page(
     user,
     values=None,
     msg: str = "",
     error: str = "",
-    found=None,
-    tested: bool = False,
+    found: Optional[List[str]] = None,
 ) -> bytes:
+    tested = found is not None  # found = what a passing connection test found
     s = web_state.STATE["settings"]
     v = values or {
         "模式": s.mode

@@ -12,7 +12,7 @@ from spm_report.sources.sql import (
     scan_local,
     test_connection,
 )
-from spm_report.sources.sql_errors import not_spm, port_hint
+from spm_report.sources.sql_errors import DbTarget, not_spm, port_hint
 from tests.sql_support import FakePyodbc, remote_settings, use
 
 test_connection.__test__ = False
@@ -23,8 +23,10 @@ class FriendlyErrors(unittest.TestCase):
     WINDOWS_AUTH = "连接远端主机时，请使用「SQL 身份验证」"
     DRIVER = "未安装数据库驱动（ODBC Driver 18 for SQL Server），请联系供应商"
 
-    def say(self, text, server="10.0.0.5,1433", remote=True, **kw):
-        return friendly_error(Exception(text), server, remote, **kw)
+    def say(self, text, server="10.0.0.5,1433", remote=True, auth="", **kw):
+        return friendly_error(
+            Exception(text), DbTarget(server, remote, auth), **kw
+        )
 
     def test_windows_login_over_an_address_asks_for_sql_authentication(self):
         for text in ("(18452)", "来自不受信任的域", "Untrusted Domain"):

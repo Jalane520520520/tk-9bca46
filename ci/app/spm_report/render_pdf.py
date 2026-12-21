@@ -77,6 +77,65 @@ def build_pdf(
         draw = c.drawCentredString if center else c.drawString
         draw(left * CM, (29.7 - top) * CM - size * 0.82, value)
 
+    def draw_picture(machine):
+        """The measuring-point picture in its box, or the words that stand in for it."""
+        picture = find_picture(cfg.picture_dir, machine.no, machine.db)
+        if picture:
+            try:
+                upright = upright_picture(picture)
+                image = ImageReader(
+                    io.BytesIO(upright) if upright else str(picture)
+                )
+                iw, ih = image.getSize()
+                w = min(rl.BOX_W, rl.BOX_H * iw / ih)
+                h = w * ih / iw
+                c.drawImage(
+                    image,
+                    (1.8 + (17.4 - w) / 2) * CM,
+                    (29.7 - 4.1 - (rl.BOX_H + h) / 2) * CM,
+                    width=w * CM,
+                    height=h * CM,
+                    mask="auto",
+                )
+            except Exception:  # noqa: BLE001
+                text(
+                    (4.1 + 2.33, 10.5),
+                    f"［测点图 {picture.name} 无法读取，请重新上传］",
+                    10,
+                    True,
+                    (0.65, 0.65, 0.65),
+                )
+        else:
+            text(
+                (4.1 + 2.33, 10.5),
+                "［测点图位置］",
+                10,
+                True,
+                (0.65, 0.65, 0.65),
+            )
+
+    def draw_cell(value, j, mid, size, wrap):
+        """One table cell's text, centred on mid; a warning sign drawn as an orange triangle."""
+        lines = rl.wrap_text(value, rl.WIDTHS[j], size) if wrap else [value]
+        step = rl.line_tw(size) / 567
+        left = 1.8 + 0.19 + sum(rl.WIDTHS[:j])
+        for li, line in enumerate(lines):
+            top = mid - 0.16 + (li - (len(lines) - 1) / 2) * step
+            if rr.WARN not in line:
+                text((top, left), line, size)
+                continue
+            normal = line.replace(rr.WARN, "").rstrip()
+            text((top, left), normal, size)
+            x = left * CM + pdfmetrics.stringWidth(normal, font, size) + 3
+            ypt = (29.7 - top) * CM
+            p = c.beginPath()
+            p.moveTo(x, ypt - 6)
+            p.lineTo(x + 7, ypt - 6)
+            p.lineTo(x + 3.5, ypt + 1)
+            p.close()
+            c.setFillColorRGB(0.96, 0.65, 0)
+            c.drawPath(p, fill=1, stroke=0)
+
     def header():
         nonlocal page_no
         page_no += 1
@@ -95,7 +154,7 @@ def build_pdf(
         for i, line in enumerate(rr.END_LINES):
             text((25.95 + 0.76 * i, 1.8), line, 10.5)
 
-    try:  # noqa: PLR1702
+    try:
         for di, (machine, readings) in enumerate(devices):
             th = rr.th_of(thresholds, machine.no)
             limits = (
@@ -144,42 +203,7 @@ def build_pdf(
                         17.4 * CM,
                         box_h * CM,
                     )
-                    picture = find_picture(
-                        cfg.picture_dir, machine.no, machine.db
-                    )
-                    if picture:
-                        try:
-                            upright = upright_picture(picture)
-                            image = ImageReader(
-                                io.BytesIO(upright) if upright else str(picture)
-                            )
-                            iw, ih = image.getSize()
-                            w = min(rl.BOX_W, rl.BOX_H * iw / ih)
-                            h = w * ih / iw
-                            c.drawImage(
-                                image,
-                                (1.8 + (17.4 - w) / 2) * CM,
-                                (29.7 - 4.1 - (rl.BOX_H + h) / 2) * CM,
-                                width=w * CM,
-                                height=h * CM,
-                                mask="auto",
-                            )
-                        except Exception:  # noqa: BLE001
-                            text(
-                                (4.1 + 2.33, 10.5),
-                                f"［测点图 {picture.name} 无法读取，请重新上传］",
-                                10,
-                                True,
-                                (0.65, 0.65, 0.65),
-                            )
-                    else:
-                        text(
-                            (4.1 + 2.33, 10.5),
-                            "［测点图位置］",
-                            10,
-                            True,
-                            (0.65, 0.65, 0.65),
-                        )
+                    draw_picture(machine)
                     for li, line in enumerate(limits):
                         text((4.1 + 5.07 + 0.504 * li, 10.5), line, 11, True)
                     y = first + 0.504 * len(limits)
@@ -198,35 +222,7 @@ def build_pdf(
                     mid = y - pitch / 2 + h / 2
                     for j, value in enumerate(row):
                         size = rl.ROW_SIZE[dense] - (1 if j == 1 else 0)
-                        lines = (
-                            rl.wrap_text(value, rl.WIDTHS[j], size)
-                            if rows
-                            else [value]
-                        )
-                        step = rl.line_tw(size) / 567
-                        for li, line in enumerate(lines):
-                            top = (
-                                mid - 0.16 + (li - (len(lines) - 1) / 2) * step
-                            )
-                            left = 1.8 + 0.19 + sum(rl.WIDTHS[:j])
-                            if rr.WARN in line:
-                                normal = line.replace(rr.WARN, "").rstrip()
-                                text((top, left), normal, size)
-                                x = (
-                                    left * CM
-                                    + pdfmetrics.stringWidth(normal, font, size)
-                                    + 3
-                                )
-                                ypt = (29.7 - top) * CM
-                                p = c.beginPath()
-                                p.moveTo(x, ypt - 6)
-                                p.lineTo(x + 7, ypt - 6)
-                                p.lineTo(x + 3.5, ypt + 1)
-                                p.close()
-                                c.setFillColorRGB(0.96, 0.65, 0)
-                                c.drawPath(p, fill=1, stroke=0)
-                            else:
-                                text((top, left), line, size)
+                        draw_cell(value, j, mid, size, bool(rows))
                     y += h
                 k += count
                 if (

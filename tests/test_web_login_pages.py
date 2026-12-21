@@ -233,7 +233,7 @@ class DbForm(Web):
 
     def test_saving_is_allowed_only_after_a_good_test(self):
         got = web_admin.db_page(
-            ("admin", "admin"), tested=True, found=["库<1>", "库2"]
+            ("admin", "admin"), found=["库<1>", "库2"]
         ).decode("utf-8")
         self.assertIn("<button class=go formaction=/db/save>保存</button>", got)
         self.assertIn(
