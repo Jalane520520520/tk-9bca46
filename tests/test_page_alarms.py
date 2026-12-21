@@ -102,9 +102,10 @@ class DateAlarm(PageScript):
         self.previewed(lambda: self.p.check("input[name=period][value=range]"))
 
     def enter(self, box, text):
+        """Type a day and leave the box, then wait for the preview that leaving sends:
+        the server's answer to the new days is what the alarm shows."""
         self.previewed(lambda: self.p.fill(box, text))
-        self.p.locator(box).blur()
-        self.p.wait_for_timeout(50)
+        self.previewed(lambda: self.p.locator(box).blur())
 
     def message(self):
         el = self.p.locator("#dates + .fieldmsg")
