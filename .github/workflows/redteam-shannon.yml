@@ -45,7 +45,7 @@ jobs:
           # Fill the login password into a runtime copy of the config (nothing secret committed).
           sed "s/__PW__/$PW/" .github/redteam/shannon-config.yml > "$RUNNER_TEMP/shannon.yml"
           # Start the app (mock data) in the background; wait for its self-checked READY line.
-          SPM_BOOT_PW="$PW" nohup .venv-app/bin/python .github/redteam/shannon-boot.py > boot.log 2>&1 &
+          SPM_BOOT_PW="$PW" PYTHONPATH="$GITHUB_WORKSPACE" nohup .venv-app/bin/python .github/redteam/shannon-boot.py > boot.log 2>&1 &
           for i in $(seq 1 60); do
             grep -q "BOOT READY" boot.log && break
             grep -q "BOOT FAIL" boot.log && { cat boot.log; exit 1; }
