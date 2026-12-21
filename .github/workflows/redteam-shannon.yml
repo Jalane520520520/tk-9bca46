@@ -68,7 +68,7 @@ jobs:
         with:
           url: http://172.17.0.1:8766
           config: ${{ runner.temp }}/shannon.yml
-          model: anthropic:claude-opus-5
+          model: anthropic:claude-opus-4-8
           api-key: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           version: "3.7.0"
           fail-on-severity: none
