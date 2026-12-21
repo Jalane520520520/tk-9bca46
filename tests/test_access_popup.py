@@ -50,6 +50,16 @@ class PopupText(unittest.TestCase):
         self.assertEqual(lic._popup_lines(""), ("", ""))
 
 
+class TclError(Exception):
+    """tkinter.TclError of the fake module: what a real Tk raises when it cannot start."""
+
+
+def fake_tkinter():
+    mod = types.ModuleType("tkinter")
+    vars(mod)["TclError"] = TclError
+    return mod
+
+
 class FakeTk:
     class Var:
         def __init__(self, root=None, value=""):
@@ -81,7 +91,7 @@ class FakeTk:
         def iconbitmap(self, p):
             self.log.append(("icon", p))
             if self.icon_fail:
-                raise RuntimeError
+                raise TclError("bitmap not defined")
 
         icon_fail = False
 
@@ -99,7 +109,7 @@ class FakeTk:
             self.log.append("destroy")
 
     def __init__(self):
-        mod = types.ModuleType("tkinter")
+        mod = fake_tkinter()
         outer = self
         outer.widgets = []
 
@@ -269,7 +279,7 @@ class PopupWindow(unittest.TestCase):
 
 class Notify(unittest.TestCase):
     def test_the_automatic_tests_switch_the_window_off(self):
-        fake = types.ModuleType("tkinter")
+        fake = fake_tkinter()
         fake.Tk = mock.Mock(side_effect=AssertionError("a window was opened"))
         with (
             mock.patch.dict(os.environ, {"SPM_NO_GUI": "1"}),
@@ -295,7 +305,7 @@ class Notify(unittest.TestCase):
 
     def test_the_window_is_built_in_the_new_root_with_the_reason(self):
         root = mock.Mock()
-        fake = types.ModuleType("tkinter")
+        fake = fake_tkinter()
         fake.Tk = mock.Mock(return_value=root)
         with (
             mock.patch.dict(os.environ, {"SPM_NO_GUI": "0"}),
@@ -312,8 +322,8 @@ class Notify(unittest.TestCase):
     ):
         folder = tmp()
         out = io.StringIO()
-        fake = types.ModuleType("tkinter")
-        fake.Tk = mock.Mock(side_effect=RuntimeError("no display"))
+        fake = fake_tkinter()
+        fake.Tk = mock.Mock(side_effect=TclError("no display"))
         with (
             mock.patch.dict(os.environ, {"SPM_NO_GUI": "0"}),
             mock.patch.dict(sys.modules, {"tkinter": fake}),
@@ -321,9 +331,7 @@ class Notify(unittest.TestCase):
             contextlib.redirect_stdout(out),
         ):
             self.assertIs(lic.notify("原因 " + A, folder), False)
-        text = (
-            "无法打开安装证书窗口：RuntimeError: no display\n原因 " + A + "\n"
-        )
+        text = "无法打开安装证书窗口：TclError: no display\n原因 " + A + "\n"
         self.assertEqual((folder / "弹窗错误.txt").read_text("utf-8"), text)
         self.assertEqual(out.getvalue(), text + "\n")
         inp.assert_called_once_with("请将上方机器码发送给供应商，按回车键关闭")
@@ -333,21 +341,19 @@ class Notify(unittest.TestCase):
     ):
         folder = tmp()
         root = mock.Mock()
-        fake = types.ModuleType("tkinter")
+        fake = fake_tkinter()
         fake.Tk = mock.Mock(return_value=root)
         with (
             mock.patch.dict(os.environ, {"SPM_NO_GUI": "0"}),
             mock.patch.dict(sys.modules, {"tkinter": fake}),
-            mock.patch.object(
-                lic, "_build_popup", side_effect=ValueError("bad")
-            ),
+            mock.patch.object(lic, "_build_popup", side_effect=TclError("bad")),
             mock.patch("builtins.input"),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             lic.notify("x", folder)
         root.destroy.assert_called_once()
         self.assertIn(
-            "ValueError: bad", (folder / "弹窗错误.txt").read_text("utf-8")
+            "TclError: bad", (folder / "弹窗错误.txt").read_text("utf-8")
         )
 
     def test_after_the_window_closes_the_caller_learns_whether_a_certificate_was_imported(
@@ -355,7 +361,7 @@ class Notify(unittest.TestCase):
     ):
         for imported in (True, False):
             root = mock.Mock()
-            fake = types.ModuleType("tkinter")
+            fake = fake_tkinter()
             fake.Tk = mock.Mock(return_value=root)
             with (
                 self.subTest(imported=imported),

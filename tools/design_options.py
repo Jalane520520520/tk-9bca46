@@ -70,7 +70,7 @@ def height(row, cm, exact=False):
     trPr.append(h)
 
 
-def table(doc, rows, widths, grid=False):  # noqa: PLR0913
+def table(doc, rows, widths, grid=False):
     t = doc.add_table(rows=rows, cols=len(widths))
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     t.autofit = False
@@ -249,7 +249,7 @@ def design_b(m, rows, pics):
     height(t.rows[0], 0.75)
     i = 1
     gs = groups(rows)
-    for g, (no, name, vals) in enumerate(gs):  # noqa: PLR1702
+    for g, (no, name, vals) in enumerate(gs):
         for k, (tech, unit, val, tm) in enumerate(vals):
             cells = t.rows[i].cells
             height(t.rows[i], 0.48, exact=True)
@@ -323,7 +323,7 @@ def design_c(m, rows, pics):
         edges(c, bottom=12)
     height(t.rows[0], 0.65)
     i = 1
-    for no, name, vals in gs:  # noqa: PLR1702
+    for no, name, vals in gs:
         head = t.cell(i, 0).merge(t.cell(i, 3))
         shade(head, "E4E4E4")
         p = put(head, "", 10.5)

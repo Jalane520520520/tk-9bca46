@@ -12,7 +12,8 @@ import time
 from pathlib import Path
 
 from spm_report.atomic import write_atomic
-from spm_report.faultlog import append_log, profile_dir
+from spm_report.console import say_error
+from spm_report.faultlog import append_log, logger, profile_dir
 
 TITLE = "振动测量报告"
 RUNTIME_ID = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
@@ -34,13 +35,16 @@ def notify(message):
         try:
             import tkinter as tk
             from tkinter import messagebox
-
+        except ImportError:
+            say_error(message)
+            return
+        try:
             root = tk.Tk()
             root.withdraw()
             messagebox.showerror(TITLE, message, parent=root)
             root.destroy()
-        except Exception:  # noqa: BLE001
-            print(message, file=sys.stderr)  # noqa: T201
+        except tk.TclError:  # no screen to show it on
+            say_error(message)
 
 
 ERROR_ALREADY_EXISTS = 183
@@ -51,7 +55,7 @@ def runtime_version():
     import winreg
 
     key = "SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\" + RUNTIME_ID
-    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):  # noqa: PLR1702
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
         for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
             try:
                 with winreg.OpenKey(
@@ -292,7 +296,8 @@ class CloseController:
                 self.status(
                     "当前操作尚未结束，窗口未关闭。请检查打印或保存状态后重试。"
                 )
-        except Exception:  # noqa: BLE001
+        except Exception:  # pywebview can fail any way here: keep the window
+            logger.exception("close_failed shell=1")
             self.activity.cancel_close()
 
 
@@ -310,18 +315,18 @@ def load_gui():
     return webview
 
 
-def run_window(gui, source="", debug=False, folder=None):  # noqa: PLR0913
+def run_window(gui, source="", debug=False, folder=None):
     from spm_report import license as lic
-    from spm_report import output, web
+    from spm_report import output, web, web_state
 
     folder = Path(folder or profile_dir())
+    here = {"folder": folder}  # where its log lines go
     instance = Instance(folder)
     server = thread = None
-    stopped = threading.Event()
-    activity = Activity()
+    stopped, activity = threading.Event(), Activity()
     old_activity = getattr(web.Handler, "activity", None)
     old_picker = output.FOLDER_PICKER
-    try:  # noqa: PLR1702
+    try:
         if not instance.acquire():
             log_event(folder, "existing_instance")
             if not instance.activate():
@@ -380,8 +385,8 @@ def run_window(gui, source="", debug=False, folder=None):  # noqa: PLR0913
                     gui.FileDialog.FOLDER, directory=initial or ""
                 )
                 return (str(chosen[0]), "") if chosen else (None, "")
-            except Exception as error:  # noqa: BLE001
-                log_event(folder, "folder_dialog_failed", error)
+            except Exception:  # the window can fail any way
+                logger.exception("folder_dialog_failed shell=1", extra=here)
                 return None, "无法打开文件夹选择窗口，请直接输入保存路径"
 
         output.FOLDER_PICKER = pick_folder
@@ -394,8 +399,8 @@ def run_window(gui, source="", debug=False, folder=None):  # noqa: PLR0913
                     log_event(folder, "page_load_timeout")
                     try:
                         window.destroy()
-                    except Exception as error:  # noqa: BLE001
-                        log_event(folder, "failed_window_cleanup", error)
+                    except Exception:  # the window can fail any way
+                        logger.exception("cleanup_failed shell=1", extra=here)
                     return
                 if instance.wait_activation(0.25):
                     log_event(folder, "activation_received")
@@ -403,8 +408,8 @@ def run_window(gui, source="", debug=False, folder=None):  # noqa: PLR0913
                         window.restore()
                         window.show()
                         log_event(folder, "window_restored")
-                    except Exception as error:  # noqa: BLE001
-                        log_event(folder, "activate_failed", error)
+                    except Exception:  # the window can fail any way
+                        logger.exception("activate_failed shell=1", extra=here)
 
         activation_thread = threading.Thread(
             target=watch_activation, daemon=True
@@ -439,9 +444,7 @@ def run_window(gui, source="", debug=False, folder=None):  # noqa: PLR0913
                         server.shutdown()
                         thread.join(3)
                     if activity.wait_idle(30):
-                        close = getattr(web.STATE.get("source"), "close", None)
-                        if close:
-                            close()
+                        web_state.close_source()
                     else:
                         log_event(folder, "shutdown_timeout")
                 finally:
@@ -463,6 +466,7 @@ def main(argv=None):
     parser.add_argument("--debug", action="store_true", help="仅源码开发调试")
     args = parser.parse_args(argv)
     folder = profile_dir()
+    here = {"folder": folder}
     try:
         if sys.platform == "win32" and not windows_runtime():
             notify(
@@ -481,8 +485,8 @@ def main(argv=None):
             debug=args.debug and not getattr(sys, "frozen", False),
             folder=folder,
         )
-    except Exception as error:  # noqa: BLE001
-        log_event(folder, "startup_failed", error)
+    except Exception:  # the window can fail any way
+        logger.exception("startup_failed shell=1", extra=here)
         notify(
             "软件窗口未能打开。请重新打开程序；仍失败时请将本机 desktop.log 交给供应商检查。"
         )

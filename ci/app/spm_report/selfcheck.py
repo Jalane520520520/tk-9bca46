@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import datetime as dt
 import json
 import os
 import platform
@@ -11,9 +10,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, List, Optional, Sequence, Tuple
 
-from spm_report import desktop
+from spm_report import clock, desktop
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_settings
+from spm_report.console import say
+from spm_report.faultlog import logger
+from spm_report.host import is_windows, start_in_windows
 
 CREATE_NO_WINDOW = 0x08000000
 ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME = 2, 4
@@ -30,7 +32,7 @@ class Item:
 
 
 def _ps_json(command: str):
-    flags = CREATE_NO_WINDOW if sys.platform == "win32" else 0
+    flags = CREATE_NO_WINDOW if is_windows() else 0
     out = subprocess.run(
         [
             "powershell",
@@ -179,18 +181,16 @@ def check_odbc() -> Result:
 
 
 def check_local_sql() -> Result:
-    from spm_report.sources.sql import scan_local
+    from spm_report.sources import scan_local
 
     instances = scan_local()
     out = subprocess.run(
         ["sc", "query", "SQLBrowser"],
         capture_output=True,
         timeout=15,
-        creationflags=0x08000000 if sys.platform == "win32" else 0,
+        creationflags=0x08000000 if is_windows() else 0,
     )
-    text = out.stdout.decode(
-        "mbcs" if sys.platform == "win32" else "utf-8", "replace"
-    )
+    text = out.stdout.decode("mbcs" if is_windows() else "utf-8", "replace")
     browser = (
         "运行中"
         if "RUNNING" in text
@@ -219,11 +219,14 @@ def check_computer() -> Result:
     host = socket.gethostname()
     try:
         ips = sorted(
-            {a[4][0] for a in socket.getaddrinfo(host, None, socket.AF_INET)}
+            {
+                str(a[4][0])
+                for a in socket.getaddrinfo(host, None, socket.AF_INET)
+            }
         )
     except OSError:
         ips = []
-    return OK, f"{host}；IP {'、'.join(ips) or '读不到'}"  # pyright: ignore[reportArgumentType, reportCallIssue]
+    return OK, f"{host}；IP {'、'.join(ips) or '读不到'}"
 
 
 LOCAL = {".", "(local)", "localhost", "127.0.0.1"}
@@ -290,10 +293,10 @@ def check_target(paths: Sequence[Path]) -> Result:
             BAD,
             f"连不上 {host} 的端口 {port}（{e}）：检查地址、主机防火墙是否放行 TCP {port}、网线或网络",
         )
-    from spm_report.sources.sql import test_connection
+    from spm_report.sources import check_connection
 
     try:
-        dbs = test_connection(settings)
+        dbs = check_connection(settings)
     except RuntimeError as e:
         return BAD, f"端口 {port} 通了，但登录数据库失败：{e}"
     return (
@@ -336,7 +339,8 @@ def run_checks(
     for name, fn in checks:
         try:
             state, value = fn()
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # one failed check must not stop the others
+            logger.exception("selfcheck %s", name)
             state, value = UNKNOWN, f"{type(e).__name__}: {e}"[:300]
         items.append(Item(name, state, value))
     return items
@@ -369,7 +373,10 @@ def desktop_dir() -> Path:
         path = Path(os.path.expandvars(raw))
         if path.is_dir():
             return path
-    except Exception:  # noqa: BLE001, S110
+    except (
+        ImportError,
+        OSError,
+    ):  # no registry, or no such value: the home folder below
         pass
     home = Path.home() / "Desktop"
     return home if home.is_dir() else ROOT
@@ -377,7 +384,7 @@ def desktop_dir() -> Path:
 
 def main(out_dir: Optional[Path] = None, open_file: bool = True) -> Path:
     host = socket.gethostname()
-    now = dt.datetime.now()  # noqa: TID251
+    now = clock.now()
     items = run_checks(all_checks())
     path = (
         out_dir or desktop_dir()
@@ -387,8 +394,8 @@ def main(out_dir: Optional[Path] = None, open_file: bool = True) -> Path:
         render(items, host, f"{now:%Y-%m-%d %H:%M:%S}"),
         encoding="utf-8-sig",
     )
-    if open_file and sys.platform == "win32":
-        os.startfile(path)  # noqa: S606
+    if open_file and is_windows():
+        start_in_windows(path)
     return path
 
 
@@ -396,4 +403,4 @@ if __name__ == "__main__":
     out = None
     if len(sys.argv) > 1 and sys.argv[1] == "--out":
         out = Path(sys.argv[2])
-    print(main(out_dir=out, open_file=out is None))  # noqa: T201
+    say(str(main(out_dir=out, open_file=out is None)))

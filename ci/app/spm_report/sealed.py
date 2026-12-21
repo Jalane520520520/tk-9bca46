@@ -6,6 +6,7 @@ A file copied from another PC, or edited by hand, does not unseal and is ignored
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -66,11 +67,9 @@ def read_texts(paths: Iterable[Path]) -> list[str]:
 def save_everywhere(paths: Iterable[Path], text: str) -> None:
     """Write the same text to every copy. A copy that cannot be written is skipped: the others still hold it."""
     for path in paths:
-        try:
+        with contextlib.suppress(OSError):  # the other copies still hold it
             path.parent.mkdir(parents=True, exist_ok=True)
             write_atomic(path, text)
-        except Exception:  # noqa: BLE001, S110
-            pass
 
 
 def delete_all(paths: Iterable[Path]) -> None:

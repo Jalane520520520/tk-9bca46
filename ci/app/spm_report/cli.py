@@ -1,17 +1,19 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import sys
 from pathlib import Path
 
 from spm_report.collect import table_rows
 from spm_report.config import load_report, load_settings
-from spm_report.render_word import build, default_name
+from spm_report.console import say
+from spm_report.render_word import DEFAULT_NOTE, build, default_name
 from spm_report.sources import make_source
 from spm_report.sources.sql import SqlSource
 
 
-def generate(  # noqa: PLR0913
+def generate(
     source, database: str, machine_no: str, out_dir: Path, cfg=None
 ) -> Path:
     cfg = cfg or load_report()
@@ -20,13 +22,11 @@ def generate(  # noqa: PLR0913
         raise SystemExit(f"在 {database} 里找不到设备 {machine_no}")
     m = machines[machine_no]
     rows = table_rows(source.readings(database, m), cfg)
-    return build(
-        m,
-        rows,
-        cfg,
-        out_dir / default_name(m),
-        demo=getattr(source, "is_mock", False),
-    )
+    if getattr(source, "is_mock", False):
+        cfg = dataclasses.replace(
+            cfg, note="【演示数据】" + (cfg.note or DEFAULT_NOTE)
+        )
+    return build(m, rows, cfg, out_dir / default_name(m))
 
 
 def main(argv=None) -> int:
@@ -44,18 +44,18 @@ def main(argv=None) -> int:
     source = make_source(settings, a.source)
     try:
         if a.list_databases:
-            print("\n".join(source.list_databases()))  # noqa: T201
+            say("\n".join(source.list_databases()))
         elif a.check:
             if not isinstance(source, SqlSource):
                 ap.error("--check 只能用于 SQL 数据源，当前数据源不支持")
             for line in source.check(a.database or "master"):
-                print(line)  # noqa: T201
+                say(line)
         elif a.list_machines:
             for m in source.list_machines(a.database):
-                print(f"{m.no}\t{m.name}")  # noqa: T201
+                say(f"{m.no}\t{m.name}")
         elif a.machine:
             out_dir = Path(a.out) if a.out else settings.output_dir
-            print(generate(source, a.database, a.machine, out_dir))  # noqa: T201
+            say(str(generate(source, a.database, a.machine, out_dir)))
         else:
             ap.print_help()
     finally:

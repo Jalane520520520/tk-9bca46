@@ -1,7 +1,7 @@
 import sqlite3
 import unittest
 
-from spm_report import decode, web
+from spm_report import decode, web_dbchoice
 from spm_report import measurement_catalog as catalog
 from spm_report.config import Settings
 from spm_report.model import Machine, Reading
@@ -223,7 +223,7 @@ class UserDefinedValueTest(unittest.TestCase):
                     [rec("VIB X", b"\x01" * 434)],
                 )
 
-        html = web._db_section(Src(), "SITEDB", {}, "admin")[1]
+        html = web_dbchoice.db_section(Src(), "SITEDB", {}, "admin")[1]
         self.assertIn("RPM</b> <span>（无记录）", html)
         self.assertIn("VIB X</b> <span>（不支持）", html)
 

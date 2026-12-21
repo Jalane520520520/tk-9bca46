@@ -16,12 +16,9 @@ _MACHINES = {
 }
 
 
-def _hist(no, name, tech, unit, latest, older):  # noqa: PLR0913
-    t1, v1 = latest
-    rows = [Reading(no, name, tech, v1, unit, t1)]
-    for t, v in older:
-        rows.append(Reading(no, name, tech, v, unit, t))
-    return rows
+def _hist(no, name, tech, unit, history):
+    """One point's readings; history is (time, value) pairs, newest first."""
+    return [Reading(no, name, tech, v, unit, t) for t, v in history]
 
 
 _T = datetime(2026, 9, 22, 8, 42, 8)
@@ -34,11 +31,10 @@ _READINGS: Dict[str, List[Reading]] = {
             "电机驱动端",
             "振动速度_水平",
             "mm/s",
-            (_T, 2.46),
-            [(_OLD, 2.31)],
+            [(_T, 2.46), (_OLD, 2.31)],
         )
         + _hist(
-            "YM-7001-01", "电机驱动端", "HDm", "HDn", (_T, 24), [(_OLD, 21)]
+            "YM-7001-01", "电机驱动端", "HDm", "HDn", [(_T, 24), (_OLD, 21)]
         )
     ),
     "m1": (
@@ -47,61 +43,54 @@ _READINGS: Dict[str, List[Reading]] = {
             "电机非驱动端",
             "振动速度_水平",
             "mm/s",
-            (_T, 3.38),
-            [(_OLD, 2.95)],
+            [(_T, 3.38), (_OLD, 2.95)],
         )
         + _hist(
-            "A-0002-01", "电机非驱动端", "HDm", "HDn", (_T, 37), [(_OLD, 31)]
+            "A-0002-01", "电机非驱动端", "HDm", "HDn", [(_T, 37), (_OLD, 31)]
         )
         + _hist(
             "A-0002-02",
             "电机驱动端",
             "振动速度_水平",
             "mm/s",
-            (_T, 2.10),
-            [(_OLD, 2.02)],
+            [(_T, 2.10), (_OLD, 2.02)],
         )
-        + _hist("A-0002-02", "电机驱动端", "HDm", "HDn", (_T, 19), [(_OLD, 18)])
+        + _hist("A-0002-02", "电机驱动端", "HDm", "HDn", [(_T, 19), (_OLD, 18)])
         + _hist(
             "A-0002-04",
             "减速机输入远电机端",
             "振动速度_水平",
             "mm/s",
-            (_T, 1.87),
-            [],
+            [(_T, 1.87)],
         )
-        + _hist("A-0002-04", "减速机输入远电机端", "HDm", "HDn", (_T, 16), [])
+        + _hist("A-0002-04", "减速机输入远电机端", "HDm", "HDn", [(_T, 16)])
         + _hist(
             "A-0002-07",
             "减速机输出轴近电机端",
             "振动速度_水平",
             "mm/s",
-            (_T, 4.62),
-            [(_OLD, 3.90)],
+            [(_T, 4.62), (_OLD, 3.90)],
         )
         + _hist(
             "A-0002-07",
             "减速机输出轴近电机端",
             "HDm",
             "HDn",
-            (_T, 33),
-            [(_OLD, 25)],
+            [(_T, 33), (_OLD, 25)],
         )
         + _hist(
             "A-0002-08",
             "减速机输出轴远电机端",
             "振动速度_水平",
             "mm/s",
-            (_T, 5.15),
-            [(_OLD, 4.10)],
+            [(_T, 5.15), (_OLD, 4.10)],
         )
         + _hist(
             "A-0002-08",
             "减速机输出轴远电机端",
             "HDm",
             "HDn",
-            (_T, 38),
-            [(_OLD, 29)],
+            [(_T, 38), (_OLD, 29)],
         )
     ),
     "m2": (
@@ -110,8 +99,8 @@ _READINGS: Dict[str, List[Reading]] = {
             "高速轴输入",
             "HDm",
             "dB",
-            (_T, -2),
             [
+                (_T, -2),
                 (datetime(2026, 9, 22, 8, 41, 57), -5),
                 (datetime(2026, 9, 22, 8, 41, 17), -12),
             ],
@@ -121,8 +110,8 @@ _READINGS: Dict[str, List[Reading]] = {
             "高速轴输入",
             "HDc",
             "dB",
-            (_T, -24),
             [
+                (_T, -24),
                 (datetime(2026, 9, 22, 8, 41, 57), -24),
                 (datetime(2026, 9, 22, 8, 41, 17), -19),
             ],

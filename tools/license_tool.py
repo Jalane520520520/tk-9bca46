@@ -191,7 +191,7 @@ def gui():
     )
     v = {k: tk.StringVar() for k in ("machine", "customer", "expires")}
 
-    def field(parent, label, key, hint=""):  # noqa: PLR0913
+    def field(parent, label, key, hint=""):
         tk.Label(parent, text=label, bg=BG, fg=INK, font=(FONT, 10)).pack(
             anchor="w"
         )
@@ -214,7 +214,7 @@ def gui():
         )
         return e
 
-    def button(parent, text, cmd, primary=False):  # noqa: PLR0913
+    def button(parent, text, cmd, primary=False):
         return tk.Button(
             parent,
             text=text,

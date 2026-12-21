@@ -8,12 +8,20 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from spm_report.atomic import write_atomic
+from spm_report.host import is_windows
 
 ROOT = (
     Path(sys.executable).resolve().parent
     if getattr(sys, "frozen", False)
     else Path(__file__).resolve().parent.parent
 )
+
+
+class CaseKeptParser(configparser.ConfigParser):
+    """settings.ini keys are Chinese words and kept as written (the standard parser lowercases them)."""
+
+    def optionxform(self, optionstr: str) -> str:
+        return optionstr
 
 
 def _read(path: Path) -> Optional[configparser.ConfigParser]:
@@ -24,8 +32,7 @@ def _read(path: Path) -> Optional[configparser.ConfigParser]:
     if got is None:
         return None
     raw, text = got
-    cp = configparser.ConfigParser(interpolation=None)
-    cp.optionxform = str  # pyright: ignore[reportAttributeAccessIssue]
+    cp = CaseKeptParser(interpolation=None)
     try:
         cp.read_string(text, str(path))
     except configparser.Error:
@@ -39,7 +46,7 @@ def _lines(text: str) -> List[str]:
 
 
 def documents_dir() -> Path:
-    if sys.platform == "win32":
+    if is_windows():
         try:
             import os
             import winreg
@@ -113,8 +120,7 @@ def save_db_settings(
     path = path or ROOT / "settings.ini"
     cp = _read(path)
     if cp is None:
-        cp = configparser.ConfigParser(interpolation=None)
-    cp.optionxform = str  # pyright: ignore[reportAttributeAccessIssue]
+        cp = CaseKeptParser(interpolation=None)
     if not cp.has_section("数据源"):
         cp.add_section("数据源")
     sec = cp["数据源"]
@@ -154,7 +160,10 @@ def load_settings(path: Optional[Path] = None) -> Settings:
 
         try:
             s.password = unprotect(sec.get("密码密文", ""), path.parent)
-        except Exception:  # noqa: BLE001
+        except (
+            ValueError,
+            OSError,
+        ):  # sealed on another PC, or damaged: ask again
             s.password = ""
     s.mode = sec.get("模式", "").strip()
     s.host = sec.get("主机", "").strip()

@@ -6,13 +6,14 @@ import html
 import json
 import urllib.parse
 
-from spm_report import output, quick, ui_settings, web
+from spm_report import output, quick, ui_settings, web_dbchoice, web_state
 from spm_report.imask_js import IMASK_JS
 from spm_report.render_report import (
     DEFAULT_ITEMS,
     ITEMS,
 )
 from spm_report.report_request import PERIOD_LATEST, PERIOD_RANGE
+from spm_report.roles import ADMIN
 from spm_report.sortable_js import SORTABLE_JS
 from spm_report.web_alarm_js import ALARM_JS
 from spm_report.web_dbchoice import (
@@ -35,17 +36,17 @@ from spm_report.web_quick_js import (
 )
 
 
-def main_page(  # noqa: PLR0913
+def main_page(
     user, msg: str = "", link: str = "", decimals=None, form=None
 ) -> bytes:
     name, role = user
-    src = web.STATE["source"]
+    src = web_state.STATE["source"]
     dbs = src.list_databases()
     if form is None:
         form = quick.last(name)
         if form.get("db", [""])[0] not in dbs:
             form = {}
-    if role == "admin":
+    if role == ADMIN:
         db = admin_page_db(dbs, form.get("db", [""])[0])
     else:
         chosen = operator_db()
@@ -63,7 +64,7 @@ def main_page(  # noqa: PLR0913
     t_from, t_to = form.get("time_from", [""])[0], form.get("time_to", [""])[0]
     fmt_pdf = form.get("fmt", [""])[0] == "pdf"
     outdir = form.get("outdir", [""])[0] or str(
-        web.STATE["settings"].output_dir
+        web_state.STATE["settings"].output_dir
     )
     printer = form.get("printer", [""])[0]
     plist = output.printers()
@@ -77,7 +78,7 @@ def main_page(  # noqa: PLR0913
 <div class=line><label>保存到</label><input type=text name=outdir id=outdir value='{html.escape(outdir)}'><button type=button class=b id=pickdir style='flex:none;margin-left:8px'>选择…</button></div>
 <div class=line><label>打印机</label><select name=printer id=printer>{popts}</select></div>
 <div id=printstatus role=status aria-live=polite hidden></div></details>"""
-    mrows, irows = web._db_section(src, db, form, role)
+    mrows, irows = web_dbchoice.db_section(src, db, form, role)
     ui = ui_settings.load()
     th_rows = ""
     for label, unit in ITEMS:
@@ -93,7 +94,7 @@ def main_page(  # noqa: PLR0913
     )
     th_all = dict(ui_settings.device_map(ui, db), **{"": ui["thresholds"]})
     sel0 = " selected" if form_decimals(form, decimals) == 0 else ""
-    admin = " · <a href=/admin>账号管理</a>" if role == "admin" else ""
+    admin = " · <a href=/admin>账号管理</a>" if role == ADMIN else ""
     note = html.escape(getattr(src, "label", "") or "")
     done = ""
     if msg:
@@ -106,7 +107,7 @@ def main_page(  # noqa: PLR0913
             f"<div id=done class='done {'ok' if link else 'err'}'>{html.escape(msg)}{dl}</div>"
             "<script>addEventListener('load',()=>document.getElementById('done').scrollIntoView({block:'nearest'}))</script>"
         )
-    if role == "admin":
+    if role == ADMIN:
         settings = f"""<details><summary><b>数据库</b><span id=dbname>{html.escape(db)}</span></summary>
 <div class=line><label>数据库</label><select name=db id=dbsel>{opts}</select><button type=button class=b id=dbgo style='flex:none;margin-left:8px'>选定</button></div><div class='cap'>{note}</div>
 <div class=line><label>连接</label><a class=b href=/db>连接设置…</a></div></details>
@@ -123,7 +124,7 @@ def main_page(  # noqa: PLR0913
             "<div id=demobar style='position:fixed;left:0;top:0;z-index:9;padding:6px 14px;background:#b45309;color:#fff;font-size:16px'>"
             + (
                 "当前显示的是演示数据。<a href=/db style='color:#fff;text-decoration:underline'>连接数据库</a>"
-                if role == "admin"
+                if role == ADMIN
                 else "当前显示的是演示数据，请联系管理员连接数据库。"
             )
             + "</div>"
@@ -136,7 +137,7 @@ def main_page(  # noqa: PLR0913
             "<div id=demobar style='position:fixed;left:0;top:0;z-index:9;padding:6px 14px;background:#bb2227;color:#fff;font-size:16px'>未连接数据库。"
             + (
                 "<a href=/db style='color:#fff;text-decoration:underline'>连接数据库</a>"
-                if role == "admin"
+                if role == ADMIN
                 else "请联系管理员连接数据库"
             )
             + "</div>"

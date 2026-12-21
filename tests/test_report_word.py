@@ -6,6 +6,7 @@ from pathlib import Path
 from docx import Document
 from docx.oxml.ns import qn
 
+from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import ReportConfig
 from spm_report.model import Machine
@@ -31,7 +32,11 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
     def build(self, devices, cfg=None, **kw):
         cfg = cfg or ReportConfig(picture_dir=self.dir / "pics", limits=[])
         out = rr.build_report(
-            devices, cfg, self.dir / "out" / "r.docx", now=self.NOW, **kw
+            devices,
+            cfg,
+            self.dir / "out" / "r.docx",
+            rr.ReportOptions(**kw),
+            now=self.NOW,
         )
         return Document(str(out)), out
 
@@ -182,7 +187,7 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
             self.one(), ReportConfig(title=long, picture_dir=self.dir / "pics")
         )
         run = [p for p in doc.paragraphs if p.text == long][0].runs[0]
-        self.assertEqual(run.font.size.pt, rr.title_size(long))
+        self.assertEqual(run.font.size.pt, render_layout.title_size(long))
         self.assertLess(run.font.size.pt, 18)
         doc, _ = self.build(self.one(), title="")
         blank = [p for p in doc.paragraphs if p.text == " "]
@@ -205,10 +210,12 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
             ],
         )
         self.assertEqual(
-            [round(c.width / 360000, 2) for c in table.columns], rr.WIDTHS
+            [round(c.width / 360000, 2) for c in table.columns],
+            render_layout.WIDTHS,
         )
         self.assertEqual(
-            [round(c.width / 360000, 2) for c in table.rows[1].cells], rr.WIDTHS
+            [round(c.width / 360000, 2) for c in table.rows[1].cells],
+            render_layout.WIDTHS,
         )
         xml = table._tbl.xml
         self.assertIn('<w:top w:val="nil"/>', xml)

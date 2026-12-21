@@ -1,14 +1,24 @@
 import dataclasses
 import datetime
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from docx import Document
 
+from spm_report import (
+    render_layout,
+    web_form,
+    web_main_page,
+    web_post_report,
+    web_report,
+)
 from spm_report import render_report as rr
 from spm_report.config import load_report
 from spm_report.model import Machine, Reading
+from spm_report.render_report import ReportOptions
+from tests.web_support import make_report, preview_data
 
 LONG = "主齿轮箱输入轴远电机端轴承座水平方向（MP：A1）补充说明测点名称很长"
 
@@ -23,10 +33,11 @@ def readings(n, name="短名"):
 class WrapTest(unittest.TestCase):
     def test_short_text_stays_one_line(self):
         self.assertEqual(
-            rr.wrap_text("YM-7001A-01", rr.WIDTHS[0], 9), ["YM-7001A-01"]
+            render_layout.wrap_text("YM-7001A-01", render_layout.WIDTHS[0], 9),
+            ["YM-7001A-01"],
         )
         self.assertEqual(
-            rr.row_lines(
+            render_layout.row_lines(
                 [
                     "YM-7001-01",
                     "主齿轮箱输入轴远电机端（MP：A1）",
@@ -41,7 +52,7 @@ class WrapTest(unittest.TestCase):
         )
 
     def test_long_name_wraps_without_losing_text(self):
-        lines = rr.wrap_text(LONG, rr.WIDTHS[1], 8)
+        lines = render_layout.wrap_text(LONG, render_layout.WIDTHS[1], 8)
         self.assertGreater(len(lines), 1)
         self.assertEqual("".join(lines), LONG)
 
@@ -50,7 +61,10 @@ class WrapTest(unittest.TestCase):
             m = Machine("M1", "M1", "设备")
             out = Path(d) / "r.docx"
             rr.build_report(
-                [(m, readings(1, LONG))], load_report(), out, items=["HDm"]
+                [(m, readings(1, LONG))],
+                load_report(),
+                out,
+                options=ReportOptions(items=["HDm"]),
             )
             row = Document(str(out)).tables[-1].rows[1]
             h = row._tr.trPr.find(
@@ -62,7 +76,7 @@ class WrapTest(unittest.TestCase):
                         "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}val"
                     )
                 ),
-                rr.ROW_TW[False],
+                render_layout.ROW_TW[False],
             )
             self.assertIsNotNone(
                 row._tr.trPr.find(
@@ -79,19 +93,23 @@ class WrapTest(unittest.TestCase):
                 [(Machine("M1", "M1", "设备"), readings(1, LONG))],
                 load_report(),
                 out,
-                items=["HDm"],
+                options=ReportOptions(items=["HDm"]),
             )
             table = Document(str(out)).tables[-1]
-            for column, expected in zip(table.columns, rr.WIDTHS):
+            for column, expected in zip(table.columns, render_layout.WIDTHS):
                 self.assertAlmostEqual(column.width.cm, expected, places=2)
 
     def test_long_names_take_more_pages(self):
         short = rr.estimate_device_pages(
-            24, 1, heights=rr.row_heights(rr.table_rows(readings(24), ["HDm"]))
+            24,
+            1,
+            heights=render_layout.row_heights(
+                rr.table_rows(readings(24), ["HDm"])
+            ),
         )
         long_rows = rr.table_rows(readings(24, LONG), ["HDm"])
         long = rr.estimate_device_pages(
-            len(long_rows), 1, heights=rr.row_heights(long_rows)
+            len(long_rows), 1, heights=render_layout.row_heights(long_rows)
         )
         self.assertEqual(short, 1)
         self.assertGreater(long, short)
@@ -99,7 +117,7 @@ class WrapTest(unittest.TestCase):
 
 class FeedbackWebTest(unittest.TestCase):
     def setUp(self):
-        from spm_report import ui_settings, web
+        from spm_report import ui_settings, web, web_state
         from spm_report.config import load_settings
         from spm_report.sources import make_source
 
@@ -108,8 +126,10 @@ class FeedbackWebTest(unittest.TestCase):
         self.old = ui_settings.PATH
         ui_settings.PATH = Path(self.tmp.name) / "ui.json"
         self.addCleanup(setattr, ui_settings, "PATH", self.old)
-        web.STATE["settings"] = load_settings()
-        web.STATE["source"] = make_source(web.STATE["settings"], "csv")
+        web_state.STATE["settings"] = load_settings()
+        web_state.STATE["source"] = make_source(
+            web_state.STATE["settings"], "csv"
+        )
         self.web, self.ui = web, ui_settings
         self.form = {
             "db": ["BONM"],
@@ -119,7 +139,7 @@ class FeedbackWebTest(unittest.TestCase):
         }
 
     def test_labels_and_hint(self):
-        page = self.web.main_page(("admin", "admin")).decode("utf-8")
+        page = web_main_page.main_page(("admin", "admin")).decode("utf-8")
         for text in (
             "<b>时间间隔</b>",
             ">只一条最新值<",
@@ -134,17 +154,17 @@ class FeedbackWebTest(unittest.TestCase):
             self.assertNotIn(old, page)
 
     def test_blank_title_saved_warned_and_generated(self):
-        self.web.save_admin_settings(dict(self.form, title=[""]))
+        web_form.save_admin_settings(dict(self.form, title=[""]))
         self.assertEqual(self.ui.load()["title"], "")
-        page = self.web.main_page(("admin", "admin")).decode("utf-8")
+        page = web_main_page.main_page(("admin", "admin")).decode("utf-8")
         self.assertIn("id=titlewarn>", page)
         self.assertIn("表头为空", page)
-        d = self.web.preview_data(dict(self.form, title=[""]))
+        d = preview_data(dict(self.form, title=[""]))
         self.assertNotIn("旋转机械振动测量报告", d["html"])
-        self.web.save_admin_settings(dict(self.form, title=["我的表头"]))
+        web_form.save_admin_settings(dict(self.form, title=["我的表头"]))
         self.assertIn(
             "id=titlewarn hidden>",
-            self.web.main_page(("admin", "admin")).decode("utf-8"),
+            web_main_page.main_page(("admin", "admin")).decode("utf-8"),
         )
 
     def test_integer_rounds_every_value(self):
@@ -166,19 +186,21 @@ if __name__ == "__main__":
 
 class OutputChoicesTest(unittest.TestCase):
     def setUp(self):
-        from spm_report import output, web
+        from spm_report import output, web, web_state
         from spm_report.config import load_settings
         from spm_report.sources import make_source
 
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.d = Path(self.tmp.name)
-        web.STATE["settings"] = dataclasses.replace(
+        web_state.STATE["settings"] = dataclasses.replace(
             load_settings(), output_dir=self.d / "default"
         )
-        web.STATE["settings"].output_dir.mkdir()
-        web.STATE["source"] = make_source(web.STATE["settings"], "csv")
-        web.STATE["made"] = {}
+        web_state.STATE["settings"].output_dir.mkdir()
+        web_state.STATE["source"] = make_source(
+            web_state.STATE["settings"], "csv"
+        )
+        web_state.STATE["made"] = {}
         self.web, self.output = web, output
         self.form = {
             "db": ["BONM"],
@@ -205,7 +227,7 @@ class OutputChoicesTest(unittest.TestCase):
     def test_chosen_folder_and_name(self):
         mine = self.d / "我的报告"
         mine.mkdir()
-        got, why = self.web.make_report(
+        got, why = make_report(
             ("admin", "admin"),
             dict(self.form, outdir=[str(mine)], fname=["三号机月报"]),
         )
@@ -213,11 +235,11 @@ class OutputChoicesTest(unittest.TestCase):
         self.assertEqual(got[0], mine / "三号机月报.docx")
         self.assertTrue(got[0].exists())
         self.assertEqual(
-            self.web.made_file("三号机月报.docx", ("admin", "admin")), got[0]
+            web_report.made_file("三号机月报.docx", ("admin", "admin")), got[0]
         )
 
     def test_missing_folder_is_refused_not_redirected(self):
-        got, why = self.web.make_report(
+        got, why = make_report(
             ("admin", "admin"),
             dict(self.form, outdir=[str(self.d / "没有这个")]),
         )
@@ -231,7 +253,7 @@ class OutputChoicesTest(unittest.TestCase):
         with patch.object(
             self.output, "to_pdf", side_effect=AssertionError("Office invoked")
         ):
-            got, why = self.web.make_report(
+            got, why = make_report(
                 ("admin", "admin"), dict(self.form, fmt=["pdf"])
             )
         self.assertEqual(why, "")
@@ -239,7 +261,7 @@ class OutputChoicesTest(unittest.TestCase):
         self.assertFalse(list((self.d / "default").glob("*.docx")))
 
     def test_pdf_success_keeps_only_pdf(self):
-        got, why = self.web.make_report(
+        got, why = make_report(
             ("admin", "admin"), dict(self.form, fmt=["pdf"], fname=["周报"])
         )
         self.assertEqual(why, "")
@@ -251,19 +273,19 @@ class OutputChoicesTest(unittest.TestCase):
     def test_made_file_rejects_other_files(self):
         (self.d / "default" / "users.json").write_text("{}")
         for bad in ("users.json", "../x.docx", ""):
-            self.assertIsNone(self.web.made_file(bad, ("admin", "admin")))
+            self.assertIsNone(web_report.made_file(bad, ("admin", "admin")))
 
     def test_printer_passed_through(self):
         from unittest.mock import patch
 
         with (
-            patch.object(self.web.sys, "platform", "win32"),
+            patch.object(sys, "platform", "win32"),
             patch.object(
                 self.output, "print_to", return_value=(True, "")
             ) as pt,
         ):
             self.assertEqual(
-                self.web.print_file("r.docx", "办公室打印机"), (True, "")
+                web_post_report.print_file("r.docx", "办公室打印机"), (True, "")
             )
         pt.assert_called_once_with("r.docx", "办公室打印机")
 
@@ -335,7 +357,7 @@ class OutputChoicesTest(unittest.TestCase):
         self.assertIn("设为系统默认打印机", why)
 
     def test_output_section_on_page(self):
-        page = self.web.main_page(("admin", "admin")).decode("utf-8")
+        page = web_main_page.main_page(("admin", "admin")).decode("utf-8")
         for text in (
             "<b>输出</b>",
             "name=fmt value=pdf",

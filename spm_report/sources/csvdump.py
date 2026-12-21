@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import csv
-from collections import Counter
 from datetime import datetime
-from pathlib import Path
 from typing import Dict, List
 
 from spm_report.config import ROOT
-from spm_report.measurement_catalog import VERIFIED, build_catalog, read_record
+from spm_report.measurement_catalog import (
+    VERIFIED,
+    build_catalog,
+    read_record,
+    technique_names,
+)
 from spm_report.model import Machine, Reading, setup_name
 
 NOTES = ROOT / "notes"
@@ -33,7 +36,7 @@ class CsvSource:
     is_mock = False
     label = "演示数据源：10/8 导出的 BONM 真实数据"
 
-    def __init__(self, notes: Path = NOTES):  # noqa: V107 (argument is ignored, the folder is read from NOTES)
+    def __init__(self):
         self.points = {r["MpIntno"]: r for r in _rows("测点表.csv")}
         self.comps = {
             r["CompNumber"]: r["CompName"] for r in _rows("设备表.csv")
@@ -56,12 +59,7 @@ class CsvSource:
         return ["BONM"]
 
     def techniques(self, database: str) -> Dict[int, str]:
-        seen: Dict[int, Counter] = {}
-        for r in self.tech:
-            seen.setdefault(int(r["AssInt"]), Counter())[
-                r["TechName"].strip()
-            ] += 1
-        return {a: c.most_common(1)[0][0] for a, c in sorted(seen.items())}
+        return technique_names((r["AssInt"], r["TechName"]) for r in self.tech)
 
     def measurement_catalog(self, database: str):
         return build_catalog(

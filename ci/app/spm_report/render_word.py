@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import hashlib
 import urllib.parse
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, cast
 
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
@@ -12,7 +13,9 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor, Twips
+from docx.styles.style import ParagraphStyle
 
+from spm_report import clock
 from spm_report.atomic import write_atomic
 from spm_report.collect import fmt_time, fmt_value
 from spm_report.config import ReportConfig
@@ -42,29 +45,33 @@ def shade(cell, color):
     tcPr.append(sh)
 
 
-def setcell(  # noqa: PLR0913
-    cell,
-    text,
-    bold=False,
-    size: float = 9,
-    align="center",
-    font="宋体",
-    color=None,
-):
+@dataclasses.dataclass(frozen=True)
+class CellStyle:
+    """How a table cell's text is set."""
+
+    bold: bool = False
+    size: float = 9
+    align: str = "center"  # "left" or "center"
+    font: str = "宋体"
+    color: Optional[RGBColor] = None
+
+
+def setcell(cell, text, style: Optional[CellStyle] = None):
+    style = style or CellStyle()
     cell.text = ""
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
     p = cell.paragraphs[0]
     p.alignment = {
         "left": WD_ALIGN_PARAGRAPH.LEFT,
         "center": WD_ALIGN_PARAGRAPH.CENTER,
-    }[align]
+    }[style.align]
     if text:
         r = p.add_run(text)
-        r.bold = bold
-        r.font.size = Pt(size)
-        ea(r, font)
-        if color:
-            r.font.color.rgb = color
+        r.bold = style.bold
+        r.font.size = Pt(style.size)
+        ea(r, style.font)
+        if style.color:
+            r.font.color.rgb = style.color
     return p
 
 
@@ -133,7 +140,7 @@ def grid(table, widths_cm):
             cell.width = Cm(w)
 
 
-def small(  # noqa: PLR0913
+def small(
     p, text, size: float = 8, color: Optional[RGBColor] = GREY, font="宋体"
 ):
     r = p.add_run(text)
@@ -177,7 +184,16 @@ def find_picture(folder: Path, machine_no: str, db: str) -> Optional[Path]:
     return None
 
 
-def save_picture(  # noqa: PLR0913
+def song_normal(doc) -> ParagraphStyle:
+    """The document's Normal style in 宋体 10.5 pt, Chinese text included."""
+    n = cast(ParagraphStyle, doc.styles["Normal"])
+    n.font.name = "宋体"
+    n.font.size = Pt(10.5)
+    n.element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "宋体")
+    return n
+
+
+def save_picture(
     folder: Path, db: str, machine_no: str, ext: str, data: bytes
 ) -> Path:
     where = picture_folder(folder, db)
@@ -200,26 +216,24 @@ def _limits_row(box, cfg: ReportConfig) -> None:
     """限值那一行（表格第二行）；没有限值时表格只有一行。"""
     if not cfg.limits:
         return
-    p = setcell(box.rows[1].cells[0], "", align="left")
+    p = setcell(box.rows[1].cells[0], "", CellStyle(align="left"))
     shade(box.rows[1].cells[0], "F2F2F2")
     small(p, "振动限值（Vrms）：" + "　".join(cfg.limits), size=9, color=None)
 
 
-def build(  # noqa: PLR0913
+DEFAULT_NOTE = "注：表中为每个测点每种测量技术的最新一次测量结果，由程序自动读取数据库生成。"
+
+
+def build(
     machine: Machine,
     rows: List[Reading],
     cfg: ReportConfig,
     out_path: Path,
-    demo: bool = False,
-    page2_images: Optional[List[Optional[Path]]] = None,
     now: Optional[datetime.datetime] = None,
 ) -> Path:
-    now = now or datetime.datetime.now()  # noqa: TID251
+    now = now or clock.now()
     doc = Document()
-    n = doc.styles["Normal"]
-    n.font.name = "宋体"  # pyright: ignore[reportAttributeAccessIssue]
-    n.font.size = Pt(10.5)  # pyright: ignore[reportAttributeAccessIssue]
-    n._element.rPr.rFonts.set(qn("w:eastAsia"), "宋体")  # pyright: ignore[reportAttributeAccessIssue]
+    song_normal(doc)
 
     sec = doc.sections[0]
     sec.page_height, sec.page_width = Cm(29.7), Cm(21)
@@ -302,7 +316,7 @@ def build(  # noqa: PLR0913
     tb.style = "Table Grid"
     tb.alignment = WD_TABLE_ALIGNMENT.CENTER
     for j, (c, w) in enumerate(zip(cols, widths)):
-        setcell(tb.rows[0].cells[j], c, bold=True, size=9.5)
+        setcell(tb.rows[0].cells[j], c, CellStyle(bold=True, size=9.5))
         shade(tb.rows[0].cells[j], "D9E1F2")
         tb.columns[j].width = Cm(w)
     start = None
@@ -317,7 +331,7 @@ def build(  # noqa: PLR0913
             fmt_time(r.measured_at),
         ]
         for j, v in enumerate(vals):
-            setcell(cells[j], v, size=9)
+            setcell(cells[j], v, CellStyle(size=9))
             cells[j].width = Cm(widths[j])
         if i == 0 or rows[i - 1].point_no != r.point_no:
             start = len(tb.rows) - 1
@@ -325,25 +339,21 @@ def build(  # noqa: PLR0913
             for j in (0, 1):
                 top = tb.cell(start, j)
                 merged = top.merge(tb.cell(len(tb.rows) - 1, j))
-                setcell(merged, vals[j], size=9)
+                setcell(merged, vals[j], CellStyle(size=9))
     if not rows:
         cells = tb.add_row().cells
         merged = cells[0].merge(cells[-1])
         setcell(
-            merged, "（数据库里没有这台设备的测量结果）", size=9, color=LIGHT
+            merged,
+            "（数据库里没有这台设备的测量结果）",
+            CellStyle(size=9, color=LIGHT),
         )
 
     grid(tb, widths)
 
     note = doc.add_paragraph()
     note.paragraph_format.space_before = Pt(3)
-    text = (
-        cfg.note
-        or "注：表中为每个测点每种测量技术的最新一次测量结果，由程序自动读取数据库生成。"
-    )
-    if demo:
-        text = "【演示数据】" + text
-    small(note, text, color=LIGHT)
+    small(note, cfg.note or DEFAULT_NOTE, color=LIGHT)
 
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
     labels = [x + "：" for x in cfg.ending]
@@ -355,8 +365,8 @@ def build(  # noqa: PLR0913
     cb.style = "Table Grid"
     cb.alignment = WD_TABLE_ALIGNMENT.CENTER
     for i, (a, b) in enumerate(pairs):
-        setcell(cb.rows[i].cells[0], a, align="left", size=10)
-        setcell(cb.rows[i].cells[1], b, align="left", size=10)
+        setcell(cb.rows[i].cells[0], a, CellStyle(size=10, align="left"))
+        setcell(cb.rows[i].cells[1], b, CellStyle(size=10, align="left"))
         row_height(cb.rows[i], 600)
     grid(cb, [8.7, 8.7])
 
@@ -370,7 +380,7 @@ def build(  # noqa: PLR0913
             r.font.size = Pt(9.5)
             ea(r, "宋体")
 
-    if cfg.page2:  # noqa: PLR1702
+    if cfg.page2:
         doc.add_page_break()
         p2 = doc.add_paragraph()
         r2 = p2.add_run("频谱与时域波形（最新一次）")
@@ -380,25 +390,15 @@ def build(  # noqa: PLR0913
         g = doc.add_table(rows=2, cols=2)
         g.style = "Table Grid"
         g.alignment = WD_TABLE_ALIGNMENT.CENTER
-        imgs = list(page2_images or [])
-        k = 0
         for i in range(2):
             for j in range(2):
-                cell = g.rows[i].cells[j]
-                p = setcell(cell, "")
-                img = imgs[k] if k < len(imgs) else None
-                if img and Path(img).exists():
-                    p.add_run().add_picture(str(img), width=Cm(8.2))
-                else:
-                    small(
-                        p,
-                        "［"
-                        + cfg.page2_labels[k % len(cfg.page2_labels)]
-                        + "］",
-                        size=9,
-                        color=LIGHT,
-                    )
-                k += 1
+                label = cfg.page2_labels[(2 * i + j) % len(cfg.page2_labels)]
+                small(
+                    setcell(g.rows[i].cells[j], ""),
+                    f"［{label}］",
+                    size=9,
+                    color=LIGHT,
+                )
             row_height(g.rows[i], 3600)
         grid(g, [8.7, 8.7])
 
@@ -410,6 +410,6 @@ def build(  # noqa: PLR0913
 def default_name(
     machine: Machine, now: Optional[datetime.datetime] = None
 ) -> str:
-    now = now or datetime.datetime.now()  # noqa: TID251
+    now = now or clock.now()
     safe = "".join(ch if ch not in '\\/:*?"<>|' else "_" for ch in machine.no)
     return f"报告_{safe}_{now.strftime('%Y%m%d-%H%M')}.docx"

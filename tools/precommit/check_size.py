@@ -85,7 +85,7 @@ def line_slices(text):
     return lines, span
 
 
-def item_line(label, start, end, n_bytes):  # noqa: PLR0913
+def item_line(label, start, end, n_bytes):
     return f"- {label}: lines {start}-{end}, {size_text(n_bytes)}"
 
 

@@ -6,15 +6,16 @@ import json
 import os
 import re
 import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from spm_report.host import is_windows
+
 BAD_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-IS_WIN = sys.platform.startswith("win")
+IS_WIN = is_windows()
 FOLDER_PICKER = None
 
 
@@ -34,7 +35,7 @@ def out_folder(text: str, default: Path) -> Tuple[Optional[Path], str]:
     return p, ""
 
 
-def target_path(  # noqa: PLR0913
+def target_path(
     folder: Path, name: str, ext: str, now: datetime.datetime
 ) -> Path:
     base = clean_name(name) or f"报告_{now.strftime('%Y%m%d-%H%M%S')}"
@@ -123,8 +124,14 @@ def printers(max_age: float = 60) -> List[str]:
         got = [got] if isinstance(got, dict) else got
         got.sort(key=lambda p: not p.get("Default"))
         names = [str(p["Name"]) for p in got if p.get("Name")]
-    except Exception:  # noqa: BLE001
-        names = []
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        ValueError,
+        AttributeError,
+        TypeError,
+    ):
+        names = []  # no PowerShell, a timeout, or an answer that is not a printer list
     _PRINTERS.update(at=time.monotonic(), list=names)
     return names
 
@@ -221,7 +228,10 @@ def pick_folder(initial: str = "") -> Tuple[Optional[str], str]:
         try:
             import tkinter as tk
             from tkinter import filedialog
-
+        except ImportError as e:
+            err.append(e)
+            return
+        try:
             root = tk.Tk()
             root.withdraw()
             root.attributes("-topmost", True)
@@ -235,7 +245,7 @@ def pick_folder(initial: str = "") -> Tuple[Optional[str], str]:
                 )
             )
             root.destroy()
-        except Exception as e:  # noqa: BLE001
+        except tk.TclError as e:  # Tk cannot start on this screen
             err.append(e)
 
     th = threading.Thread(target=run, daemon=True)

@@ -6,12 +6,8 @@ from unittest.mock import patch
 from spm_report import decode
 from spm_report.model import Machine, Reading
 from spm_report.sources import sql
-from spm_report.sources.sql import (
-    DbError,
-    ReadOnlyViolation,
-    SqlSource,
-    check_read_only,
-)
+from spm_report.sources.sql import DbError, SqlSource
+from spm_report.sources.sql_queries import ReadOnlyViolation, check_read_only
 from tests.records import record
 from tests.sql_support import (
     FakeConn,
@@ -385,7 +381,9 @@ class Readings(unittest.TestCase):
         now = [1000.0]
         with (
             use(fake),
-            patch.object(sql, "time", SimpleNamespace(time=lambda: now[0])),
+            patch.object(
+                sql, "time", SimpleNamespace(monotonic=lambda: now[0])
+            ),
         ):
             src = self.source(fake)
             machine = Machine("M1", "YM-7001", "x")
@@ -444,7 +442,9 @@ class Catalog(unittest.TestCase):
         now = [500.0]
         with (
             use(fake),
-            patch.object(sql, "time", SimpleNamespace(time=lambda: now[0])),
+            patch.object(
+                sql, "time", SimpleNamespace(monotonic=lambda: now[0])
+            ),
         ):
             src = SqlSource(
                 remote_settings(),

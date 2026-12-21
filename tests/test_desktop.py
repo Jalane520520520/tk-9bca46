@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from spm_report import web_main_page, web_server, web_state
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from spm_report import desktop
 
@@ -226,13 +228,16 @@ class DesktopTest(unittest.TestCase):
 
 class DesktopServerTest(unittest.TestCase):
     def setUp(self):
-        from spm_report import web
+        from spm_report import web, web_state
 
         self.web = web
-        self.old_state = dict(web.STATE)
+        self.old_state = dict(web_state.STATE)
         self.old_activity = web.Handler.activity
         self.addCleanup(
-            lambda: (web.STATE.clear(), web.STATE.update(self.old_state))
+            lambda: (
+                web_state.STATE.clear(),
+                web_state.STATE.update(self.old_state),
+            )
         )
         self.addCleanup(setattr, web.Handler, "activity", self.old_activity)
 
@@ -274,8 +279,8 @@ class DesktopServerTest(unittest.TestCase):
         server = http.server.ThreadingHTTPServer(
             ("127.0.0.1", 0), self.web.Handler
         )
-        self.web.STATE["source"] = mock.Mock()
-        self.web.STATE["source"].close.side_effect = RuntimeError(
+        web_state.STATE["source"] = mock.Mock()
+        web_state.STATE["source"].close.side_effect = RuntimeError(
             "close failed"
         )
         old_picker = output.FOLDER_PICKER
@@ -302,7 +307,7 @@ class DesktopServerTest(unittest.TestCase):
         handler.command, handler.path, handler.headers = "GET", "/", {}
         handler.log_folder = tempfile.mkdtemp()
         handler._send = mock.Mock()
-        self.web.STATE["source"] = mock.Mock()
+        web_state.STATE["source"] = mock.Mock()
         handler.guard(
             mock.Mock(side_effect=ValueError("failed"))
         )  # answered and logged, not raised (ticket 33)
@@ -374,7 +379,7 @@ class DesktopServerTest(unittest.TestCase):
 
         gate = desktop.Activity()
         self.web.Handler.activity = gate
-        self.web.STATE["source"] = mock.Mock()
+        web_state.STATE["source"] = mock.Mock()
         server = http.server.ThreadingHTTPServer(
             ("127.0.0.1", 0), self.web.Handler
         )
@@ -384,7 +389,7 @@ class DesktopServerTest(unittest.TestCase):
             with urllib.request.urlopen(
                 "http://127.0.0.1:%d/ping" % server.server_address[1]
             ) as r:
-                self.assertEqual(r.read(), self.web.PING)
+                self.assertEqual(r.read(), web_server.PING)
             self.assertTrue(gate.wait_idle(1))
         finally:
             server.shutdown()
@@ -400,18 +405,20 @@ class DownloadLinkTest(unittest.TestCase):
     """Mac 窗口 11-16 实测：没有 download 属性时 pywebview 另开无 cookie 会话重下，存成登录页。"""
 
     def setUp(self):
-        from spm_report import web
+        from spm_report import web, web_state
         from spm_report.config import Settings, load_settings
         from spm_report.sources import make_source
 
         self.web = web
-        old = dict(web.STATE)
-        self.addCleanup(lambda: (web.STATE.clear(), web.STATE.update(old)))
-        web.STATE["settings"] = load_settings()
-        web.STATE["source"] = make_source(Settings())
+        old = dict(web_state.STATE)
+        self.addCleanup(
+            lambda: (web_state.STATE.clear(), web_state.STATE.update(old))
+        )
+        web_state.STATE["settings"] = load_settings()
+        web_state.STATE["source"] = make_source(Settings())
 
     def test_file_links_ask_the_window_to_download(self):
-        page = self.web.main_page(
+        page = web_main_page.main_page(
             ("admin", "admin"), msg="已生成", link="报告_x.docx"
         ).decode("utf-8")
         self.assertIn("<a download href='/download?f=", page)

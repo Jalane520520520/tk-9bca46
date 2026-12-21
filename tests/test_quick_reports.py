@@ -1,14 +1,28 @@
 import datetime
 import http.client
 import json
+import os
+import sys
 import tempfile
 import threading
 import unittest
 import urllib.parse
 from pathlib import Path
 
-from spm_report import auth, quick, ui_settings, web
-from spm_report.render_report import build_report, estimate_report_pages
+from spm_report import (
+    auth,
+    quick,
+    ui_settings,
+    web,
+    web_form,
+    web_post_report,
+    web_state,
+)
+from spm_report.render_report import (
+    ReportOptions,
+    build_report,
+    estimate_report_pages,
+)
 
 
 class CardRequestTest(unittest.TestCase):
@@ -63,11 +77,11 @@ class PrintDispatchTest(unittest.TestCase):
         from unittest.mock import patch
 
         with (
-            patch.object(web.sys, "platform", "win32"),
-            patch.object(web.threading, "Thread") as thread,
+            patch.object(sys, "platform", "win32"),
+            patch.object(threading, "Thread") as thread,
         ):
             thread.return_value.is_alive.return_value = True
-            ok, why = web.print_file("report.docx")
+            ok, why = web_post_report.print_file("report.docx")
         self.assertFalse(ok)
         self.assertIn("未确认", why)
         thread.return_value.join.assert_called_once_with(10)
@@ -76,25 +90,27 @@ class PrintDispatchTest(unittest.TestCase):
         from unittest.mock import patch
 
         with (
-            patch.object(web.sys, "platform", "win32"),
-            patch.object(web.os, "startfile", create=True) as start,
+            patch.object(sys, "platform", "win32"),
+            patch.object(os, "startfile", create=True) as start,
         ):
-            self.assertEqual(web.print_file("report.docx"), (True, ""))
+            self.assertEqual(
+                web_post_report.print_file("report.docx"), (True, "")
+            )
         start.assert_called_once_with("report.docx", "print")
 
     def test_print_dispatch_error_is_reported(self):
         from unittest.mock import patch
 
         with (
-            patch.object(web.sys, "platform", "win32"),
+            patch.object(sys, "platform", "win32"),
             patch.object(
-                web.os,
+                os,
                 "startfile",
                 create=True,
                 side_effect=OSError("no printer"),
             ),
         ):
-            ok, why = web.print_file("report.docx")
+            ok, why = web_post_report.print_file("report.docx")
         self.assertFalse(ok)
         self.assertIn("默认打印机", why)
 
@@ -112,13 +128,16 @@ class PerDeviceThresholdTest(unittest.TestCase):
             m for m in src.list_machines(db) if m.no in ("YM-7001", "PG-7006")
         ]
         devices = [(m, src.readings(db, m)) for m in ms]
-        th = web.Thresholds(
+        th = web_form.Thresholds(
             {"速度 RMS": {"停机": 7.2}},
             {"PG-7006": {"速度 RMS": {"停机": 11.0}}},
         )
         with tempfile.TemporaryDirectory() as d:
             out = build_report(
-                devices, load_report(), Path(d) / "r.docx", thresholds=th
+                devices,
+                load_report(),
+                Path(d) / "r.docx",
+                options=ReportOptions(thresholds=th),
             )
             text = "\n".join(
                 p.text
@@ -131,7 +150,12 @@ class PerDeviceThresholdTest(unittest.TestCase):
         self.assertIn("停机 7.2", text)
         self.assertIn("停机 11", text)
         self.assertEqual(
-            len(estimate_report_pages(devices, load_report(), thresholds=th)), 2
+            len(
+                estimate_report_pages(
+                    devices, load_report(), options=ReportOptions(thresholds=th)
+                )
+            ),
+            2,
         )
 
 
@@ -143,7 +167,7 @@ class QuickRoutesTest(unittest.TestCase):
             ui_settings.PATH,
             quick.PATH,
             quick.LAST_PATH,
-            web.print_file,
+            web_post_report.print_file,
         )
         auth.USERS_PATH = self.d / "users.json"
         ui_settings.PATH = self.d / "ui.json"
@@ -151,14 +175,14 @@ class QuickRoutesTest(unittest.TestCase):
         auth.set_password("admin", "pw-123456", role="admin")
         auth.set_password("op", "op-123456", role="operator")
         self.printed = []
-        web.print_file = lambda p, printer="": (
+        web_post_report.print_file = lambda p, printer="": (
             self.printed.append(p),
             (True, ""),
         )[1]
         web.Handler.open_after = False
         self.httpd = web.serve("csv", port=0, open_browser=False)
-        web.STATE["settings"].output_dir = self.d
-        web.STATE.pop(
+        web_state.STATE["settings"].output_dir = self.d
+        web_state.STATE.pop(
             "made", None
         )  # 同一秒里上一个测试的报告会让这里的文件名多出 ~2
         self.port = self.httpd.server_address[1]
@@ -171,7 +195,7 @@ class QuickRoutesTest(unittest.TestCase):
             ui_settings.PATH,
             quick.PATH,
             quick.LAST_PATH,
-            web.print_file,
+            web_post_report.print_file,
         ) = self.saved
         web.Handler.open_after = True
 
@@ -252,7 +276,10 @@ class QuickRoutesTest(unittest.TestCase):
         )
 
     def test_print_failure_still_gives_word(self):
-        web.print_file = lambda p, printer="": (False, "没设默认打印机")
+        web_post_report.print_file = lambda p, printer="": (
+            False,
+            "没设默认打印机",
+        )
         ck, _, _ = self.login("op", "op-123456")
         quick.save(
             [

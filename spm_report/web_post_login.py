@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import secrets
 
-from spm_report import auth, web
-from spm_report.sources.sql import DbError
+from spm_report import auth, web_state
+from spm_report.sources import DbError
 from spm_report.web_handler import HandlerBase
 from spm_report.web_login import (
-    _db_down_page,
+    db_down_page,
     forgot_page,
     login_page,
     setup_page,
 )
+from spm_report.web_main_page import main_page
 
 
 class PostLoginMixin(HandlerBase):
-    def _post_setup(self, f):
+    def _post_setup(self, u, f, user):
         if not auth.needs_setup():
             return self._send(login_page(ok="管理员密码已设置，请直接登录"))
         new, confirm = f.get("new", [""])[0], f.get("confirm", [""])[0]
@@ -29,7 +30,7 @@ class PostLoginMixin(HandlerBase):
         auth.setup_admin(new)
         return self._send(login_page(ok="设置完成，请使用 admin 和新密码登录"))
 
-    def _post_forgot(self, f):
+    def _post_forgot(self, u, f, user):
         new, confirm = f.get("new", [""])[0], f.get("confirm", [""])[0]
         cert = self.files.get("cert", ("", b""))[1]
         if not cert:
@@ -46,7 +47,7 @@ class PostLoginMixin(HandlerBase):
             login_page(ok=f"密码已重设，请使用 {name} 和新密码登录")
         )
 
-    def _post_login(self, f):
+    def _post_login(self, u, f, user):
         name, pw = (
             f.get("user", [""])[0].strip(),
             f.get("password", [""])[0],
@@ -63,14 +64,14 @@ class PostLoginMixin(HandlerBase):
         if why:
             return self._send(login_page(why), 403)
         tok = secrets.token_urlsafe(16)
-        web.SESSIONS[tok] = (name, role)
+        web_state.SESSIONS[tok] = (name, role)
         try:
-            body = web.main_page((name, role))
+            body = main_page((name, role))
         except DbError as e:
-            body = _db_down_page((name, role), str(e))
+            body = db_down_page((name, role), str(e))
         return self._send(
             body,
             headers={
-                "Set-Cookie": f"s={tok}; HttpOnly; Path=/; Max-Age={web.KEEP_LOGIN_SECONDS}; SameSite=Strict"
+                "Set-Cookie": f"s={tok}; HttpOnly; Path=/; Max-Age={web_state.KEEP_LOGIN_SECONDS}; SameSite=Strict"
             },
         )

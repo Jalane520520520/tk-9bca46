@@ -1,6 +1,6 @@
 import unittest
 
-from spm_report import decode, web
+from spm_report import decode, web_dbchoice
 from spm_report.config import Settings
 from spm_report.model import Machine
 from spm_report.sources.sql import SqlSource, check_read_only, load_queries
@@ -64,24 +64,28 @@ class SqlCatalogTest(unittest.TestCase):
 class DuplicateNoteTest(unittest.TestCase):
     def test_echoing_names_are_dropped(self):
         self.assertTrue(
-            web._echoes_group("HDm/HDc", "冲击脉冲", ["HDm", "HDc"])
+            web_dbchoice._echoes_group("HDm/HDc", "冲击脉冲", ["HDm", "HDc"])
         )
-        self.assertTrue(web._echoes_group("高清包络值", "高清包络", ["HDrp"]))
-        self.assertTrue(web._echoes_group("振动速度", "振动速度", ["速度 RMS"]))
         self.assertTrue(
-            web._echoes_group("HDm、HDc", "冲击脉冲", ["HDc", "HDm"])
+            web_dbchoice._echoes_group("高清包络值", "高清包络", ["HDrp"])
+        )
+        self.assertTrue(
+            web_dbchoice._echoes_group("振动速度", "振动速度", ["速度 RMS"])
+        )
+        self.assertTrue(
+            web_dbchoice._echoes_group("HDm、HDc", "冲击脉冲", ["HDc", "HDm"])
         )
 
     def test_names_that_add_information_are_kept(self):
         self.assertFalse(
-            web._echoes_group("MP-A 技术", "冲击脉冲", ["HDm", "HDc"])
+            web_dbchoice._echoes_group("MP-A 技术", "冲击脉冲", ["HDm", "HDc"])
         )
         self.assertFalse(
-            web._echoes_group("HDm/HDc/LR", "冲击脉冲", ["HDm", "HDc"])
+            web_dbchoice._echoes_group("HDm/HDc/LR", "冲击脉冲", ["HDm", "HDc"])
         )
-        self.assertTrue(web._echoes_group("", "", ["HDm"]))
+        self.assertTrue(web_dbchoice._echoes_group("", "", ["HDm"]))
         self.assertFalse(
-            web._echoes_group(
+            web_dbchoice._echoes_group(
                 "1000 Hz, 1600 线数，振动速度", "振动速度", ["速度 RMS"]
             )
         )

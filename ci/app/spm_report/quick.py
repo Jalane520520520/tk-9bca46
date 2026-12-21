@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from spm_report import state_files
+from spm_report import clock, state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 from spm_report.report_request import (
@@ -113,7 +113,7 @@ def card_request(
     )
     period, problem = raw.read()
     if period.d_from and period.d_to:
-        today = today or datetime.date.today()  # noqa: TID251
+        today = today or clock.today()
         period = dataclasses.replace(
             period, d_from=today - (period.d_to - period.d_from), d_to=today
         )

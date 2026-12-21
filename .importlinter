@@ -9,12 +9,15 @@ source_modules =
     spm_report.render_report
     spm_report.render_word
     spm_report.render_pdf
+    spm_report.render_layout
 forbidden_modules =
     spm_report.web
     spm_report.web_admin
     spm_report.web_css
     spm_report.web_dbchoice
+    spm_report.web_dispatch
     spm_report.web_form
+    spm_report.web_get
     spm_report.web_handler
     spm_report.web_login
     spm_report.web_logo
@@ -25,8 +28,11 @@ forbidden_modules =
     spm_report.web_post_report
     spm_report.web_preview
     spm_report.web_quick_js
+    spm_report.web_alarm_js
     spm_report.web_report
+    spm_report.web_routes
     spm_report.web_server
+    spm_report.web_state
     spm_report.sources
     spm_report.auth
     pyodbc
@@ -41,7 +47,9 @@ forbidden_modules =
     spm_report.web_admin
     spm_report.web_css
     spm_report.web_dbchoice
+    spm_report.web_dispatch
     spm_report.web_form
+    spm_report.web_get
     spm_report.web_handler
     spm_report.web_login
     spm_report.web_logo
@@ -52,11 +60,15 @@ forbidden_modules =
     spm_report.web_post_report
     spm_report.web_preview
     spm_report.web_quick_js
+    spm_report.web_alarm_js
     spm_report.web_report
+    spm_report.web_routes
     spm_report.web_server
+    spm_report.web_state
     spm_report.render_report
     spm_report.render_word
     spm_report.render_pdf
+    spm_report.render_layout
 
 [importlinter:contract:web-has-no-driver]
 name = The web layer never imports the database driver
@@ -66,7 +78,9 @@ source_modules =
     spm_report.web_admin
     spm_report.web_css
     spm_report.web_dbchoice
+    spm_report.web_dispatch
     spm_report.web_form
+    spm_report.web_get
     spm_report.web_handler
     spm_report.web_login
     spm_report.web_logo
@@ -77,8 +91,11 @@ source_modules =
     spm_report.web_post_report
     spm_report.web_preview
     spm_report.web_quick_js
+    spm_report.web_alarm_js
     spm_report.web_report
+    spm_report.web_routes
     spm_report.web_server
+    spm_report.web_state
 forbidden_modules =
     pyodbc
 allow_indirect_imports = true
@@ -91,7 +108,9 @@ source_modules =
     spm_report.web_admin
     spm_report.web_css
     spm_report.web_dbchoice
+    spm_report.web_dispatch
     spm_report.web_form
+    spm_report.web_get
     spm_report.web_handler
     spm_report.web_login
     spm_report.web_logo
@@ -102,22 +121,14 @@ source_modules =
     spm_report.web_post_report
     spm_report.web_preview
     spm_report.web_quick_js
+    spm_report.web_alarm_js
     spm_report.web_report
+    spm_report.web_routes
     spm_report.web_server
+    spm_report.web_state
     spm_report.selfcheck
 forbidden_modules =
     spm_report.sources.sql
     spm_report.sources.csvdump
     spm_report.sources.mock
 allow_indirect_imports = true
-# Known and accepted for now: web and selfcheck import sources.sql directly
-# (the same import lines as before, now spread over the web_*.py modules that web.py was split into).
-# Without these lines the contract is broken (gist finding 3).
-ignore_imports =
-    spm_report.web -> spm_report.sources.sql
-    spm_report.web_dbchoice -> spm_report.sources.sql
-    spm_report.web_handler -> spm_report.sources.sql
-    spm_report.web_post_admin -> spm_report.sources.sql
-    spm_report.web_post_login -> spm_report.sources.sql
-    spm_report.web_post_report -> spm_report.sources.sql
-    spm_report.selfcheck -> spm_report.sources.sql

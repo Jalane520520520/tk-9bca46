@@ -6,7 +6,7 @@ import datetime
 import json
 import unittest
 
-from spm_report import web
+from spm_report import web_state
 from spm_report.render_report import ITEMS
 from tests.real_export import DATABASE, MACHINE
 from tests.test_roundtrip import RoundTrip
@@ -118,7 +118,7 @@ class OlderPreviewComesLast(RoundTrip):
 
     def setUp(self):
         super().setUp()
-        web.STATE.pop("newest_preview", None)
+        web_state.STATE.pop("newest_preview", None)
 
     def preview(self, seq, title, **extra):
         form = {

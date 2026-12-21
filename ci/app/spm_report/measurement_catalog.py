@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 from spm_report.decode import (
     ENVELOPE,
@@ -120,7 +121,7 @@ def kind_of(title="", family=None):
         }.get(category(0, title))
     if family == VIBRATION:
         return 3 if category(0, title) == "振动加速度" else 2
-    return {SHOCK: 1, ENVELOPE: 4}.get(family)  # pyright: ignore[reportArgumentType]
+    return None if family is None else {SHOCK: 1, ENVELOPE: 4}.get(family)
 
 
 def _bytes(raw):
@@ -141,7 +142,7 @@ def read_record(raw, title=""):
     values = decode_symcache(raw) if kind else {}
     if not looks_valid(values):
         values = {}
-    fields = list(VERIFIED.get(kind, []))  # pyright: ignore[reportArgumentType, reportCallIssue]
+    fields = list(VERIFIED.get(kind, [])) if kind is not None else []
     known = {"RPM"} | {key for key, _, _ in fields}
     return fields, {key: v for key, v in values.items() if key in known}
 
@@ -175,6 +176,14 @@ def user_unit(point_data, name):
         return ""
     unit = raw.decode("utf-16le", "replace").strip()
     return unit if unit.isprintable() and "\ufffd" not in unit else ""
+
+
+def technique_names(pairs):
+    """{assignment: the name most Measuring points give it}, from (assignment, name) pairs."""
+    seen = {}
+    for assignment, name in pairs:
+        seen.setdefault(int(assignment), Counter())[str(name).strip()] += 1
+    return {a: c.most_common(1)[0][0] for a, c in sorted(seen.items())}
 
 
 def build_catalog(techniques, records):
@@ -244,7 +253,7 @@ def build_catalog(techniques, records):
     return out
 
 
-def _group(a, title, kind, readable, missing):  # noqa: PLR0913
+def _group(a, title, kind, readable, missing):
     values = []
     for key, label, unit in VERIFIED.get(kind, []):
         present = key in readable

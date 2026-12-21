@@ -8,12 +8,32 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import quick, ui_settings, web
+from spm_report import (
+    config,
+    quick,
+    ui_settings,
+    web_preview,
+    web_report,
+    web_state,
+)
 from spm_report.config import ReportConfig, Settings
 from spm_report.model import Machine, Reading
 from spm_report.sources.sql import DbError
 
 D = datetime.datetime
+
+
+def clock():
+    """The real time, for tests that call what the handler is given a clock for."""
+    return datetime.datetime.now()
+
+
+def make_report(user, f, now=None):
+    return web_report.make_report(user, f, now or clock())
+
+
+def preview_data(f, now=None, trial=False):
+    return web_preview.preview_data(f, now or clock(), trial=trial)
 
 
 def png(w, h):
@@ -117,15 +137,17 @@ class Web(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "pics").mkdir()
         self.src = Src()
-        old = dict(web.STATE)
-        web.STATE["source"] = self.src
-        web.STATE["settings"] = Settings(output_dir=self.tmp / "out")
-        web.STATE.pop("made", None)
-        self.addCleanup(lambda: (web.STATE.clear(), web.STATE.update(old)))
+        old = dict(web_state.STATE)
+        web_state.STATE["source"] = self.src
+        web_state.STATE["settings"] = Settings(output_dir=self.tmp / "out")
+        web_state.STATE.pop("made", None)
+        self.addCleanup(
+            lambda: (web_state.STATE.clear(), web_state.STATE.update(old))
+        )
         for p in (
             mock.patch.object(ui_settings, "PATH", self.tmp / "ui.json"),
             mock.patch.object(
-                web,
+                config,
                 "load_report",
                 lambda: ReportConfig(picture_dir=self.tmp / "pics"),
             ),

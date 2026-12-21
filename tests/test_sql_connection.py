@@ -7,13 +7,12 @@ from spm_report.sources import sql
 from spm_report.sources.sql import (
     DbError,
     SqlSource,
-    _not_spm,
     _pick_driver,
-    _port_hint,
     friendly_error,
     scan_local,
     test_connection,
 )
+from spm_report.sources.sql_errors import DbTarget, not_spm, port_hint
 from tests.sql_support import FakePyodbc, remote_settings, use
 
 test_connection.__test__ = False
@@ -24,8 +23,10 @@ class FriendlyErrors(unittest.TestCase):
     WINDOWS_AUTH = "连接远端主机时，请使用「SQL 身份验证」"
     DRIVER = "未安装数据库驱动（ODBC Driver 18 for SQL Server），请联系供应商"
 
-    def say(self, text, server="10.0.0.5,1433", remote=True, **kw):
-        return friendly_error(Exception(text), server, remote, **kw)
+    def say(self, text, server="10.0.0.5,1433", remote=True, auth="", **kw):
+        return friendly_error(
+            Exception(text), DbTarget(server, remote, auth), **kw
+        )
 
     def test_windows_login_over_an_address_asks_for_sql_authentication(self):
         for text in ("(18452)", "来自不受信任的域", "Untrusted Domain"):
@@ -121,18 +122,18 @@ class FriendlyErrors(unittest.TestCase):
 class PortHint(unittest.TestCase):
     def test_the_port_after_the_last_comma_is_named(self):
         self.assertEqual(
-            _port_hint("10.0.0.5"), "请检查服务器地址、端口 1433 和防火墙设置"
+            port_hint("10.0.0.5"), "请检查服务器地址、端口 1433 和防火墙设置"
         )
         self.assertEqual(
-            _port_hint("10.0.0.5,1433"),
+            port_hint("10.0.0.5,1433"),
             "请检查服务器地址、端口 1433 和防火墙设置",
         )
         self.assertEqual(
-            _port_hint("10.0.0.5, 1444 ").replace(" ", ""),
+            port_hint("10.0.0.5, 1444 ").replace(" ", ""),
             "请检查服务器地址、端口1444（默认1433）和防火墙设置",
         )
         self.assertEqual(
-            _port_hint("a,b,1500").replace(" ", ""),
+            port_hint("a,b,1500").replace(" ", ""),
             "请检查服务器地址、端口1500（默认1433）和防火墙设置",
         )
 
@@ -140,24 +141,24 @@ class PortHint(unittest.TestCase):
 class NotSpmDatabase(unittest.TestCase):
     def test_missing_table_and_no_access_are_told_apart(self):
         self.assertEqual(
-            _not_spm(Exception("Invalid object name 'MPKT'")), (True, False)
+            not_spm(Exception("Invalid object name 'MPKT'")), (True, False)
         )
         self.assertEqual(
-            _not_spm(Exception("对象名 'MPKT' 无效")), (True, False)
+            not_spm(Exception("对象名 'MPKT' 无效")), (True, False)
         )
         self.assertEqual(
-            _not_spm(
+            not_spm(
                 Exception("The server principal is not able to access (4060)")
             ),
             (False, True),
         )
         self.assertEqual(
-            _not_spm(
+            not_spm(
                 Exception('Cannot open database "x" requested by the login')
             ),
             (False, True),
         )
-        self.assertEqual(_not_spm(Exception("timeout")), (False, False))
+        self.assertEqual(not_spm(Exception("timeout")), (False, False))
 
 
 class DriverChoice(unittest.TestCase):

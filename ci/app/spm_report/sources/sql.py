@@ -1,31 +1,30 @@
 from __future__ import annotations
 
 import datetime
+import importlib
 import threading
 import time
-from collections import Counter
 from typing import Any, Dict, List, Optional
 
 from spm_report.config import Settings
+from spm_report.faultlog import logger
 from spm_report.measurement_catalog import (
     build_catalog,
     has_missing_items,
     read_record,
+    technique_names,
     user_unit,
 )
 from spm_report.model import Machine, Reading, setup_name
 from spm_report.sources.sql_errors import (
     DbError,
-    _not_spm,
-    _port_hint,
+    DbTarget,
     friendly_error,
+    port_hint,
 )
 from spm_report.sources.sql_queries import (
-    QUERIES_PATH,  # noqa: F401, V104
-    ReadOnlyViolation,  # noqa: F401, V104
     check_read_only,
     load_queries,
-    parse_queries,  # noqa: F401, V104
 )
 
 CACHE_SECONDS = 20
@@ -100,27 +99,26 @@ class SqlSource:
                 autocommit=True,
                 timeout=10,
             )
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # any driver error becomes a DbError
             remote = (
                 s.mode == "远端"
                 or "," in s.server
                 or (s.mode != "本机" and not s.server.startswith("."))
             )
-            err = DbError(
+            raise DbError.from_driver(
+                e,
                 friendly_error(
                     e,
-                    s.server,
-                    remote,
-                    no_local=(not remote and not scan_local()),
-                    auth=s.auth,
-                )
-            )
-            err.no_table, err.no_access = _not_spm(e)
-            raise err from None
+                    no_local=not remote and not scan_local(),
+                    target=DbTarget(
+                        server=s.server, remote=remote, auth=s.auth
+                    ),
+                ),
+            ) from e
         self._conns[database] = conn
         return conn
 
-    def _run(  # noqa: PLR0913
+    def _run(
         self, database: str, name: str, params: tuple = (), is_enough=None
     ) -> List[dict]:
         sql = self.queries.get(name, "")
@@ -144,10 +142,14 @@ class SqlSource:
 
     def _fresh(self, key: tuple):
         hit = self._cache.get(key)
-        return hit[1] if hit and time.time() - hit[0] < CACHE_SECONDS else None  # noqa: TID251
+        return (
+            hit[1]
+            if hit and time.monotonic() - hit[0] < CACHE_SECONDS
+            else None
+        )
 
     def _keep(self, key: tuple, value):
-        now = time.time()  # noqa: TID251
+        now = time.monotonic()  # an age, not a time of day
         for old in [
             k
             for k, v in list(self._cache.items())
@@ -157,12 +159,12 @@ class SqlSource:
         self._cache[key] = (now, value)
         return value
 
-    def _run_locked(  # noqa: PLR0913
+    def _run_locked(
         self, database: str, sql: str, params: tuple, is_enough=None
     ) -> List[dict]:
         """is_enough：一批一批读，够了就停，返回空。"""
         conn = self._connect(database)
-        try:  # noqa: PLR1702
+        try:
             cur = conn.cursor()
             try:
                 cur.execute(sql, params)
@@ -179,18 +181,21 @@ class SqlSource:
                 cur.close()
         except DbError:
             raise
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # any driver error becomes a DbError
             self._conns.pop(database, None)
             try:
                 conn.close()
-            except Exception:  # noqa: BLE001, S110
-                pass
+            except Exception:  # a broken connection may not close cleanly
+                logger.exception("db_close_failed")
             self._cache.clear()
-            err = DbError(
-                friendly_error(e, self.settings.server, True, midway=True)
-            )
-            err.no_table, err.no_access = _not_spm(e)
-            raise err from None
+            raise DbError.from_driver(
+                e,
+                friendly_error(
+                    e,
+                    midway=True,
+                    target=DbTarget(server=self.settings.server, remote=True),
+                ),
+            ) from e
 
     def list_databases(self) -> List[str]:
         if self.settings.databases:
@@ -199,12 +204,8 @@ class SqlSource:
         return [r["name"] for r in rows]
 
     def techniques(self, database: str) -> Dict[int, str]:
-        seen: Dict[int, Counter] = {}
-        for r in self._run(database, "techniques"):
-            seen.setdefault(int(r["assignment"]), Counter())[
-                str(r["tech_name"]).strip()
-            ] += 1
-        return {a: c.most_common(1)[0][0] for a, c in sorted(seen.items())}
+        rows = self._run(database, "techniques")
+        return technique_names((r["assignment"], r["tech_name"]) for r in rows)
 
     def _user_values(self, database: str) -> Dict[int, tuple]:
         key = ("user_values", database)
@@ -234,20 +235,20 @@ class SqlSource:
             if not has_missing_items(title, blobs):
                 continue
             key = (database, assignment, title)
-            searched, useful = self._older.get(key, (0, []))
-            if (
-                has_missing_items(title, blobs + useful)
-                and time.time() - searched >= SEARCH_AGAIN_SECONDS  # noqa: TID251
+            searched, useful = self._older.get(key, (None, []))
+            if has_missing_items(title, blobs + useful) and (
+                searched is None
+                or time.monotonic() - searched >= SEARCH_AGAIN_SECONDS
             ):
                 useful = self._search_older(database, assignment, title, blobs)
-                self._older[key] = (time.time(), useful)  # noqa: TID251
+                self._older[key] = (time.monotonic(), useful)
             out += [
                 {"assignment": assignment, "tech_name": title, "symcache": b}
                 for b in useful
             ]
         return out
 
-    def _search_older(  # noqa: PLR0913
+    def _search_older(
         self, database: str, assignment: int, title: str, blobs: List[bytes]
     ) -> List[bytes]:
         useful: List[bytes] = []
@@ -311,7 +312,7 @@ class SqlSource:
     def readings(self, database: str, machine: Machine) -> List[Reading]:
         return self._readings(database, machine, "all", ["measurements"])
 
-    def readings_in(  # noqa: PLR0913
+    def readings_in(
         self, database: str, machine: Machine, start=None, end=None
     ) -> List[Reading]:
         """每项技术最新的一条；给了开始或结束时间，再加上这段时间里的全部记录。"""
@@ -331,7 +332,7 @@ class SqlSource:
             (lo, hi),
         )
 
-    def _readings(  # noqa: PLR0913
+    def _readings(
         self,
         database: str,
         machine: Machine,
@@ -407,12 +408,13 @@ class SqlSource:
 
     def check(self, database: str) -> List[str]:
         lines = []
-        ver = (
-            self._connect(database)  # pyright: ignore[reportOptionalSubscript]
+        row = (
+            self._connect(database)
             .cursor()
             .execute("SELECT @@VERSION")
-            .fetchone()[0]
+            .fetchone()
         )
+        ver = row[0] if row else "（未返回版本号）"
         lines.append("连接成功：" + ver.splitlines()[0])
         for name in ("databases", "machines"):
             try:
@@ -420,7 +422,9 @@ class SqlSource:
                     "master" if name == "databases" else database, name
                 )
                 lines.append(f"{name}：{len(rows)} 行")
-            except Exception as e:  # noqa: BLE001
+            except (
+                DbError
+            ) as e:  # _run turns every driver failure into a DbError
                 lines.append(f"{name}：出错 {e}")
         return lines
 
@@ -429,14 +433,14 @@ class SqlSource:
             for c in self._conns.values():
                 try:
                     c.close()
-                except Exception:  # noqa: BLE001, S110
-                    pass
+                except Exception:  # a broken connection may not close cleanly
+                    logger.exception("db_close_failed")
             self._conns.clear()
 
 
 def test_connection(settings: Settings) -> List[str]:
     try:
-        import pyodbc  # noqa: F401
+        importlib.import_module("pyodbc")  # is the driver there at all
     except ImportError:
         raise RuntimeError(
             "本机缺少数据库组件（pyodbc），请重新安装软件"
@@ -452,7 +456,7 @@ def test_connection(settings: Settings) -> List[str]:
     except DbError as e:
         text = str(e)
         if text.startswith("连接已中断"):
-            text = f"无法连接到主机 {settings.server}：{_port_hint(settings.server)}"
+            text = f"无法连接到主机 {settings.server}：{port_hint(settings.server)}"
         raise RuntimeError(text) from None
     finally:
         src.close()

@@ -6,10 +6,12 @@ from pathlib import Path
 
 from PIL import Image
 
+from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import ReportConfig
 from spm_report.model import Machine
 from spm_report.picture_read import PictureUnreadable, word_picture
+from spm_report.render_report import ReportOptions
 from tests.report_support import T1, rd
 
 
@@ -18,10 +20,10 @@ class Wrapping(unittest.TestCase):
     EM = SIZE * 2.54 / 72
 
     def four_em(self):
-        return rr.CELL_PAD + 4 * self.EM
+        return render_layout.CELL_PAD + 4 * self.EM
 
     def wrap(self, text):
-        return rr.wrap_text(text, self.four_em(), self.SIZE)
+        return render_layout.wrap_text(text, self.four_em(), self.SIZE)
 
     def test_full_width_characters_are_one_width_and_the_last_that_fits_stays(
         self,
@@ -71,19 +73,27 @@ class Wrapping(unittest.TestCase):
     def test_a_bigger_font_holds_fewer_characters_and_a_wider_cell_more(self):
         text = "一" * 10
         self.assertEqual(
-            rr.wrap_text(text, self.four_em(), 5.0), ["一" * 8, "一" * 2]
+            render_layout.wrap_text(text, self.four_em(), 5.0),
+            ["一" * 8, "一" * 2],
         )
         self.assertEqual(
-            rr.wrap_text(text, rr.CELL_PAD + 10 * self.EM, self.SIZE), [text]
+            render_layout.wrap_text(
+                text, render_layout.CELL_PAD + 10 * self.EM, self.SIZE
+            ),
+            [text],
         )
         self.assertEqual(
-            rr.wrap_text(text, rr.CELL_PAD + 10 * self.EM - 0.01, self.SIZE),
+            render_layout.wrap_text(
+                text, render_layout.CELL_PAD + 10 * self.EM - 0.01, self.SIZE
+            ),
             ["一" * 9, "一"],
         )
 
     def test_the_cell_padding_is_taken_off_the_width(self):
         self.assertEqual(
-            rr.wrap_text("一二三", rr.CELL_PAD + 2.9 * self.EM, self.SIZE),
+            render_layout.wrap_text(
+                "一二三", render_layout.CELL_PAD + 2.9 * self.EM, self.SIZE
+            ),
             ["一二", "三"],
         )
 
@@ -109,15 +119,22 @@ class TitleSize(unittest.TestCase):
             with self.subTest(n=len(title)):
                 self.assertEqual(
                     len(
-                        rr.wrap_text(title, rr.TITLE_FIT_W + rr.CELL_PAD, size)
+                        render_layout.wrap_text(
+                            title,
+                            render_layout.TITLE_FIT_W + render_layout.CELL_PAD,
+                            size,
+                        )
                     ),
                     1,
                 )
-                if size < rr.TITLE_PT:
+                if size < render_layout.TITLE_PT:
                     self.assertGreater(
                         len(
-                            rr.wrap_text(
-                                title, rr.TITLE_FIT_W + rr.CELL_PAD, size + 1
+                            render_layout.wrap_text(
+                                title,
+                                render_layout.TITLE_FIT_W
+                                + render_layout.CELL_PAD,
+                                size + 1,
                             )
                         ),
                         1,
@@ -130,24 +147,43 @@ class TitleSize(unittest.TestCase):
 class RowHeights(unittest.TestCase):
     def test_a_short_row_is_one_line_high(self):
         row = ["A-01", "高速轴", "HDm", "HDn", "30.00", "2026-08-11 14:35"]
-        self.assertEqual(rr.row_lines(row, False), 1)
+        self.assertEqual(render_layout.row_lines(row, False), 1)
         self.assertEqual(rr.row_twips(row, False), 270)
         self.assertEqual(rr.row_twips(row, True), 225)
 
     def test_each_column_wraps_at_its_own_width(self):
         blank = [""] * 6
-        self.assertEqual(rr.row_lines(["A" * 12] + blank[1:], False), 1)
-        self.assertEqual(rr.row_lines(["A" * 13] + blank[1:], False), 2)
-        self.assertEqual(rr.row_lines(["", "名" * 19] + blank[2:], False), 1)
-        self.assertEqual(rr.row_lines(["", "名" * 20] + blank[2:], False), 2)
-        self.assertEqual(rr.row_lines(["", "A" * 39] + blank[2:], False), 1)
-        self.assertEqual(rr.row_lines(["", "A" * 40] + blank[2:], False), 2)
-        self.assertEqual(rr.row_lines(blank[:4] + ["1" * 10, ""], False), 1)
-        self.assertEqual(rr.row_lines(blank[:4] + ["1" * 11, ""], False), 2)
+        self.assertEqual(
+            render_layout.row_lines(["A" * 12] + blank[1:], False), 1
+        )
+        self.assertEqual(
+            render_layout.row_lines(["A" * 13] + blank[1:], False), 2
+        )
+        self.assertEqual(
+            render_layout.row_lines(["", "名" * 19] + blank[2:], False), 1
+        )
+        self.assertEqual(
+            render_layout.row_lines(["", "名" * 20] + blank[2:], False), 2
+        )
+        self.assertEqual(
+            render_layout.row_lines(["", "A" * 39] + blank[2:], False), 1
+        )
+        self.assertEqual(
+            render_layout.row_lines(["", "A" * 40] + blank[2:], False), 2
+        )
+        self.assertEqual(
+            render_layout.row_lines(blank[:4] + ["1" * 10, ""], False), 1
+        )
+        self.assertEqual(
+            render_layout.row_lines(blank[:4] + ["1" * 11, ""], False), 2
+        )
 
     def test_the_row_is_as_high_as_its_tallest_cell(self):
         self.assertEqual(
-            rr.row_lines(["A" * 13, "名" * 41, "", "", "", ""], False), 3
+            render_layout.row_lines(
+                ["A" * 13, "名" * 41, "", "", "", ""], False
+            ),
+            3,
         )
 
     def test_every_extra_line_adds_the_same_height(self):
@@ -250,7 +286,9 @@ class ReportPages(unittest.TestCase):
     def test_each_device_has_its_own_count_and_only_the_last_one_makes_room_for_the_sign_off(
         self,
     ):
-        got = rr.estimate_report_pages(self.devices(), self.CFG, ["HDm"])
+        got = rr.estimate_report_pages(
+            self.devices(), self.CFG, options=ReportOptions(items=["HDm"])
+        )
         self.assertEqual(got, [("YM-7001", 1), ("PG-7006", 2)])
 
     def test_the_limit_lines_come_from_the_typed_limits_when_there_are_any_else_from_the_config(
@@ -263,18 +301,27 @@ class ReportPages(unittest.TestCase):
             )
         ]
         self.assertEqual(
-            rr.estimate_report_pages(many, ReportConfig(limits=[]), ["HDm"]),
+            rr.estimate_report_pages(
+                many,
+                ReportConfig(limits=[]),
+                options=ReportOptions(items=["HDm"]),
+            ),
             [("PG-7006", 2)],
         )
         self.assertEqual(
             rr.estimate_report_pages(
-                many, ReportConfig(limits=[]), ["HDm"], thresholds={}
+                many,
+                ReportConfig(limits=[]),
+                options=ReportOptions(items=["HDm"], thresholds={}),
             ),
             [("PG-7006", 2)],
         )
         four = ReportConfig(limits=["1", "2", "3", "4", "5", "6", "7", "8"])
         self.assertEqual(
-            rr.estimate_report_pages(many, four, ["HDm"]), [("PG-7006", 2)]
+            rr.estimate_report_pages(
+                many, four, options=ReportOptions(items=["HDm"])
+            ),
+            [("PG-7006", 2)],
         )
         none = ReportConfig(limits=[])
         full = [
@@ -284,7 +331,10 @@ class ReportPages(unittest.TestCase):
             )
         ]
         self.assertEqual(
-            rr.estimate_report_pages(full, none, ["HDm"]), [("PG-7006", 2)]
+            rr.estimate_report_pages(
+                full, none, options=ReportOptions(items=["HDm"])
+            ),
+            [("PG-7006", 2)],
         )
 
     def test_per_device_limits_are_asked_for_each_device(self):
@@ -295,7 +345,9 @@ class ReportPages(unittest.TestCase):
             return {}
 
         rr.estimate_report_pages(
-            self.devices(), self.CFG, ["HDm"], thresholds=per_device
+            self.devices(),
+            self.CFG,
+            options=ReportOptions(items=["HDm"], thresholds=per_device),
         )
         self.assertEqual(asked, ["YM-7001", "PG-7006"])
 
@@ -306,11 +358,16 @@ class ReportPages(unittest.TestCase):
         ]
         one = [(Machine("1", "YM-7001", "甲"), series)]
         self.assertEqual(
-            rr.estimate_report_pages(one, self.CFG, ["HDm"]), [("YM-7001", 1)]
+            rr.estimate_report_pages(
+                one, self.CFG, options=ReportOptions(items=["HDm"])
+            ),
+            [("YM-7001", 1)],
         )
         self.assertEqual(
             rr.estimate_report_pages(
-                one, self.CFG, ["HDm"], shows_every_reading=True
+                one,
+                self.CFG,
+                options=ReportOptions(items=["HDm"], shows_every_reading=True),
             ),
             [("YM-7001", 2)],
         )

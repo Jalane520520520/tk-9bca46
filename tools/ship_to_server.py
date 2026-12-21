@@ -176,7 +176,7 @@ def swap(say):
         raise Stop("the app did not close by itself, nothing changed")
     say("closed the app")
     done = []
-    try:  # noqa: PLR1702
+    try:
         for k in send:
             old, bak = path(target, k), path(backup, k)
             os.makedirs(os.path.dirname(bak), exist_ok=True)

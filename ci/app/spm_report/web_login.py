@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import html
 
-from spm_report import state_files, web
+from spm_report import state_files
 from spm_report._version import __version__
+from spm_report.roles import is_admin
 from spm_report.web_css import (
     CSS,
     QUICK_CSS,
@@ -65,7 +66,7 @@ def _forgot_tip() -> str:
     from spm_report.pc_identity import M_UNREADABLE, PcCodeUnreadable
 
     try:
-        code = web._machine()
+        code = _machine()
     except PcCodeUnreadable:
         return html.escape(
             M_UNREADABLE
@@ -105,10 +106,10 @@ def setup_page(error: str = "") -> bytes:
     )
 
 
-def _db_down_page(user, why: str) -> bytes:
+def db_down_page(user, why: str) -> bytes:
     fix = (
         " · <a href=/db>修改数据库连接</a>"
-        if user and user[1] == "admin"
+        if is_admin(user)
         else "（请联系管理员检查数据库连接）"
     )
     return page(

@@ -7,21 +7,26 @@ import json
 import os
 import threading
 
-from spm_report import output, quick, ui_settings, web
+from spm_report import output, quick, ui_settings, web_dbchoice, web_state
 from spm_report.report_request import PERIOD_RANGE
-from spm_report.sources.sql import DbError
+from spm_report.roles import is_admin
+from spm_report.sources import DbError
 from spm_report.web_dbchoice import (
     choose_operators_db,
     operator_db,
 )
 from spm_report.web_form import (
+    estimate_text,
     save_admin_settings,
 )
 from spm_report.web_handler import HandlerBase
+from spm_report.web_main_page import main_page
+from spm_report.web_preview import preview_data
 from spm_report.web_report import (
     made_file,
     make_report,
     open_file,
+    print_file,
 )
 
 _SAVE_ORDER = threading.Lock()
@@ -33,7 +38,9 @@ def _is_newest(user: str, seq: str) -> bool:
     without a number (no script) always saves. Call with _SAVE_ORDER held."""
     if not seq.isdigit():
         return True
-    newest = web.STATE.setdefault("newest_preview", {})  # user name -> number
+    newest = web_state.STATE.setdefault(
+        "newest_preview", {}
+    )  # user name -> number
     if int(seq) <= newest.get(user, -1):
         return False
     newest[user] = int(seq)
@@ -48,7 +55,7 @@ def _save_choices(user, f) -> None:
             return
         choose_operators_db(user, f.get("db", [""])[0])
         quick.remember(user[0], f)
-        if user[1] == "admin" and "title" in f:
+        if is_admin(user) and "title" in f:
             save_admin_settings(f)
 
 
@@ -72,7 +79,7 @@ def _shown_range(period) -> dict:
 
 
 class PostReportMixin(HandlerBase):
-    def _post_devices(self, f, user):
+    def _post_devices(self, u, f, user):
         if f.get("db_problem"):
             return self._json(
                 {"devices": "", "items": "", "text": f["db_problem"][0]}
@@ -85,8 +92,8 @@ class PostReportMixin(HandlerBase):
             else {k: v for k, v in f.items() if k not in ("machine", "item")}
         )
         try:
-            devices, items = web._db_section(
-                web.STATE["source"], db, choices, user[1]
+            devices, items = web_dbchoice.db_section(
+                web_state.STATE["source"], db, choices, user[1]
             )
         except DbError as e:
             return self._json(
@@ -101,44 +108,34 @@ class PostReportMixin(HandlerBase):
         ):  # the page only looked at this Database; 选定 chooses it
             choose_operators_db(user, db)
         out = {"devices": devices, "items": items}
-        if user[1] == "admin":
+        if is_admin(user):
             ui = ui_settings.load()
             out["th_all"] = json.dumps(
                 dict(ui_settings.device_map(ui, db), **{"": ui["thresholds"]}),
                 ensure_ascii=False,
             )
-        body = json.dumps(out, ensure_ascii=False).encode("utf-8")
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.end_headers()
-        self.wfile.write(body)
-        return
+        return self._json(out)
 
     def _post_preview(self, u, f, user):
         data = (
-            web.estimate_text(f)
+            estimate_text(f)
             if u.path == "/estimate"
-            else web.preview_data(f, trial=web._is_trial(user))
+            else preview_data(f, self.clock(), trial=web_state.is_trial(user))
         )
         if u.path == "/preview":
             _save_choices(user, f)
-        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.end_headers()
-        self.wfile.write(body)
-        return
+        return self._json(data)
 
-    def _post_generate(self, f, user):
+    def _post_generate(self, u, f, user):
         choose_operators_db(user, f.get("db", [""])[0])
-        got, problem = make_report(user, f)
+        got, problem = make_report(user, f, self.clock())
         if got is None:
-            return self._send(web.main_page(user, problem, form=f))
+            return self._send(main_page(user, problem, form=f))
         out = got.path
         if self.open_after:
             open_file(str(out))
         return self._send(
-            web.main_page(
+            main_page(
                 user,
                 f"已生成 {got.devices} 台设备的报告：{out.name}（预计 {got.pages} 页）",
                 got.key,
@@ -147,7 +144,7 @@ class PostReportMixin(HandlerBase):
             )
         )
 
-    def _post_quick_save(self, f):
+    def _post_quick_save(self, u, f, user):
         try:
             cards = json.loads(f.get("cards", ["[]"])[0] or "[]")
         except ValueError:
@@ -163,7 +160,7 @@ class PostReportMixin(HandlerBase):
             )
         return self._json({"ok": True, "cards": quick.save(cards)})
 
-    def _post_quick_print(self, f, user):
+    def _post_quick_print(self, u, f, user):
         cards = quick.load()
         i = f.get("i", [""])[0]
         if not i.isdigit() or int(i) >= len(cards):
@@ -172,7 +169,7 @@ class PostReportMixin(HandlerBase):
             )
         card = cards[int(i)]
         request = quick.card_request(card)
-        if user[1] != "admin":
+        if not is_admin(user):
             chosen = operator_db()
             if not chosen.name:
                 return self._json(
@@ -184,8 +181,8 @@ class PostReportMixin(HandlerBase):
             request = dataclasses.replace(request, db=chosen.name)
         db = request.db
         here = (
-            {m.no for m in web.STATE["source"].list_machines(db)}
-            if db in web.STATE["source"].list_databases()
+            {m.no for m in web_state.STATE["source"].list_machines(db)}
+            if db in web_state.STATE["source"].list_databases()
             else set()
         )
         gone = [no for no in request.machines if no not in here]
@@ -206,7 +203,9 @@ class PostReportMixin(HandlerBase):
             if card["period"] == PERIOD_RANGE
             else {}
         )
-        got, problem = make_report(user, {"fmt": ["pdf"]}, request)
+        got, problem = make_report(
+            user, {"fmt": ["pdf"]}, self.clock(), request
+        )
         if got is None:
             return self._json(
                 {
@@ -217,7 +216,7 @@ class PostReportMixin(HandlerBase):
             )
         pages = got.pages
         ok, why = (
-            web.print_file(str(got.path), f.get("printer", [""])[0])
+            print_file(str(got.path), f.get("printer", [""])[0])
             if self.print_after
             else (True, "")
         )
@@ -237,16 +236,16 @@ class PostReportMixin(HandlerBase):
             }
         )
 
-    def _post_print(self, f, user):
+    def _post_print(self, u, f, user):
         choose_operators_db(user, f.get("db", [""])[0])
         pf = {k: v for k, v in f.items() if k not in ("fmt", "fname", "outdir")}
         pf["fmt"] = ["pdf"]
-        got, problem = make_report(user, pf)
+        got, problem = make_report(user, pf, self.clock())
         if got is None:
             return self._json({"ok": False, "text": f"没打印：{problem}"})
         pages = got.pages
         ok, why = (
-            web.print_file(str(got.path), f.get("printer", [""])[0])
+            print_file(str(got.path), f.get("printer", [""])[0])
             if self.print_after
             else (True, "")
         )
@@ -261,12 +260,11 @@ class PostReportMixin(HandlerBase):
             }
         )
 
-    def _post_pickdir(self, f):
+    def _post_pickdir(self, u, f, user):
         got, why = output.pick_folder(f.get("dir", [""])[0])
         return self._json({"ok": bool(got), "dir": got or "", "text": why})
 
-    def _post_open(self, f):
-        user = self._user()
+    def _post_open(self, u, f, user):
         name = os.path.basename(f.get("f", [""])[0])
         path = made_file(name, user)
         if not path or not name.lower().endswith((".docx", ".pdf")):

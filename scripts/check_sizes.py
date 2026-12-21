@@ -21,7 +21,7 @@ def parse_quietly(text: str) -> ast.AST:
 
 def offenders(root: pathlib.Path) -> dict:
     found = {}
-    for path in sorted(root.rglob("*.py")):  # noqa: PLR1702
+    for path in sorted(root.rglob("*.py")):
         if "__pycache__" in path.parts:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")

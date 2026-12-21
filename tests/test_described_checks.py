@@ -1,4 +1,5 @@
-from spm_report import auth, web
+from spm_report import auth, web_admin, web_login, web_main_page, web_state
+from spm_report.web_admin import AdminDialog
 from tests.described_support import EVIL, MARK, Live
 
 GET_ROUTES = [
@@ -148,19 +149,19 @@ class PermissionMatrix(Live):
 class Escaping(Live):
     def pages(self):
         boss = ("boss", "admin")
-        yield "login error", web.login_page(error=EVIL)
-        yield "login ok", web.login_page(ok=EVIL)
-        yield "setup", web.setup_page(EVIL)
-        yield "forgot", web.forgot_page(EVIL)
-        yield "pictures msg", web.pictures_page(boss, msg=EVIL)
-        yield "pictures error", web.pictures_page(boss, error=EVIL)
-        yield "admin msg", web.admin_page(boss, msg=EVIL)
-        yield "admin error", web.admin_page(boss, error=EVIL)
-        yield "db msg", web.db_page(boss, msg=EVIL)
-        yield "db error", web.db_page(boss, error=EVIL)
-        yield "db down", web._db_down_page(boss, EVIL)
-        yield "main msg", web.main_page(boss, msg=EVIL)
-        yield "main link", web.main_page(boss, msg="ok", link=EVIL)
+        yield "login error", web_login.login_page(error=EVIL)
+        yield "login ok", web_login.login_page(ok=EVIL)
+        yield "setup", web_login.setup_page(EVIL)
+        yield "forgot", web_login.forgot_page(EVIL)
+        yield "pictures msg", web_admin.pictures_page(boss, msg=EVIL)
+        yield "pictures error", web_admin.pictures_page(boss, error=EVIL)
+        yield "admin msg", web_admin.admin_page(boss, msg=EVIL)
+        yield "admin error", web_admin.admin_page(boss, error=EVIL)
+        yield "db msg", web_admin.db_page(boss, msg=EVIL)
+        yield "db error", web_admin.db_page(boss, error=EVIL)
+        yield "db down", web_login.db_down_page(boss, EVIL)
+        yield "main msg", web_main_page.main_page(boss, msg=EVIL)
+        yield "main link", web_main_page.main_page(boss, msg="ok", link=EVIL)
 
     def test_messages_are_escaped_in_every_page(self):
         bad = [n for n, body in self.pages() if f"<{MARK}".encode() in body]
@@ -172,8 +173,8 @@ class Escaping(Live):
         self.src.machines["db1"] = [
             Machine("1", f"<{MARK}>M", f"<{MARK}>name", f"<{MARK}>site")
         ]
-        web.STATE["source"] = self.src
-        body = web.main_page(("boss", "admin"))
+        web_state.STATE["source"] = self.src
+        body = web_main_page.main_page(("boss", "admin"))
         self.assertNotIn(f"<{MARK}".encode(), body)
         st, _, body = self.call(
             "POST",
@@ -185,13 +186,15 @@ class Escaping(Live):
 
     def test_account_names_are_escaped_in_the_admin_page(self):
         auth.set_password(f"<{MARK}>n", "pw-1234567", role="operator")
-        body = web.admin_page(("boss", "admin"))
+        body = web_admin.admin_page(("boss", "admin"))
         self.assertNotIn(f"<{MARK}".encode(), body)
-        body = web.admin_page(("boss", "admin"), edit=f"<{MARK}>n")
+        body = web_admin.admin_page(
+            ("boss", "admin"), dialog=AdminDialog(edit=f"<{MARK}>n")
+        )
         self.assertNotIn(f"<{MARK}".encode(), body)
 
     def test_the_user_name_is_escaped_in_the_main_page(self):
-        body = web.main_page((f"<{MARK}>u", "operator"))
+        body = web_main_page.main_page((f"<{MARK}>u", "operator"))
         self.assertNotIn(f"<{MARK}".encode(), body)
 
     def test_a_title_typed_into_the_form_is_escaped_in_the_preview(self):

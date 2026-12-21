@@ -178,13 +178,13 @@ class SetupWebTest(unittest.TestCase):
         import http.client
         import threading
 
-        from spm_report import web
+        from spm_report import web, web_state
 
         d = tempfile.mkdtemp()
         auth.USERS_PATH = Path(d) / "users.json"
         web.Handler.open_after = False
         httpd = web.serve("csv", port=0, open_browser=False)
-        web.STATE["settings"].output_dir = Path(d)
+        web_state.STATE["settings"].output_dir = Path(d)
         port = httpd.server_address[1]
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
 

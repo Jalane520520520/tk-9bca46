@@ -22,9 +22,10 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from spm_report import secret, state_files
+from spm_report import clock, secret, state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
+from spm_report.console import say
 
 USERS_PATH = ROOT / "users.json"
 ITERATIONS = 200_000
@@ -53,14 +54,14 @@ def _unseal(outer, folder: Path) -> Optional[dict]:
     try:
         data = json.loads(secret.unprotect(outer["sealed"], folder))
         return data if isinstance(data.get("users"), dict) else None
-    except Exception:  # noqa: BLE001
-        return None
+    except (KeyError, TypeError, AttributeError, ValueError, OSError):
+        return None  # not sealed by this PC, or not an accounts file
 
 
 def _open(file: Path) -> Optional[dict]:
     try:
         outer = json.loads(file.read_text("utf-8-sig"))
-    except Exception:  # noqa: BLE001
+    except (OSError, ValueError):  # missing, unreadable, or not JSON
         return None
     return _unseal(outer, file.parent)
 
@@ -101,7 +102,7 @@ def save(data: dict, path: Optional[Path] = None) -> None:
             pass
 
 
-def set_password(  # noqa: PLR0913
+def set_password(
     name: str,
     password: str,
     role: Optional[str] = None,
@@ -185,7 +186,7 @@ def init_admin(path: Optional[Path] = None) -> Optional[str]:
 CLOCK_SLACK = datetime.timedelta(minutes=10)
 
 
-def add_trial(  # noqa: PLR0913
+def add_trial(
     name: str, password: str, days: int, path: Optional[Path] = None
 ) -> None:
     set_password(name, password, role="operator", path=path)
@@ -206,17 +207,17 @@ def trial_left(
     return (
         datetime.datetime.fromisoformat(user["first_login"])
         + days
-        - (now or datetime.datetime.now())  # noqa: TID251
+        - (now or clock.now())
     )
 
 
-def check_access(  # noqa: PLR0913
+def check_access(
     name: str,
     now: Optional[datetime.datetime] = None,
     path: Optional[Path] = None,
     first: bool = False,
 ) -> str:
-    now = now or datetime.datetime.now()  # noqa: TID251
+    now = now or clock.now()
     data = load(path)
     seen = data.get("last_seen")
     user = data["users"].get(name)
@@ -245,7 +246,7 @@ def check_access(  # noqa: PLR0913
     return ""
 
 
-def reset_with_certificate(  # noqa: PLR0913
+def reset_with_certificate(
     raw: bytes,
     password: str,
     path: Optional[Path] = None,
@@ -278,19 +279,19 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["init"]:
         pw = init_admin()
-        print(  # noqa: T201
+        say(
             "已有账号，没有新建"
             if pw is None
             else f"已建管理员 admin，初始密码：{pw}（只在这里显示一次）"
         )
     elif argv[:1] == ["passwd"] and len(argv) == 2:
         set_password(argv[1], getpass.getpass("新密码："))
-        print("已改")  # noqa: T201
+        say("已改")
     elif argv[:1] == ["trial"] and len(argv) == 3:
         add_trial(argv[1], getpass.getpass("试用账号的密码："), int(argv[2]))
-        print(f"已建试用账号 {argv[1]}，{argv[2]} 天，从第一次登录开始算")  # noqa: T201
+        say(f"已建试用账号 {argv[1]}，{argv[2]} 天，从第一次登录开始算")
     else:
-        print(__doc__)  # noqa: T201
+        say(__doc__ or "")
 
 
 if __name__ == "__main__":

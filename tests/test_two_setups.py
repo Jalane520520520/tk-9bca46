@@ -9,21 +9,25 @@ from unittest.mock import patch
 import pypdf
 from docx import Document
 
-from spm_report import decode, web
+from spm_report import decode, web_form, web_preview, web_state
 from spm_report.config import load_report
+from spm_report.render_layout import (
+    ROW_SIZE,
+    WIDTHS,
+    line_tw,
+    row_twips,
+    wrap_text,
+)
 from spm_report.render_pdf import build_pdf
 from spm_report.render_report import (
-    ROW_SIZE,
     WARN,
-    WIDTHS,
-    _line_tw,
+    ReportOptions,
     build_report,
-    row_twips,
     table_rows,
-    wrap_text,
 )
 from tests.records import record
 from tests.rows_per_point_support import form, source
+from tests.web_support import preview_data
 
 FAST, SLOW = "5000 Hz, 6400 线数,加速度", "1000 Hz, 1600 线数,速度"
 LONG = (
@@ -111,16 +115,22 @@ def screen_cells(page):
 class TwoSetupsTest(unittest.TestCase):
     def report(self, f, src):
         """Rows of the table, after checking that the page, the Word file and the PDF carry the same text."""
-        with patch.dict(web.STATE, {"source": src}):
-            picked, problem = web.selection(f)
+        with patch.dict(web_state.STATE, {"source": src}):
+            picked, problem = web_form.selection(f)
             self.assertEqual(problem, "")
-            page = web.preview_data(f)["html"]
-        devices, items, decimals, every, th = picked
+            page = preview_data(f)["html"]
+        devices, items, decimals, every, th = (
+            picked.devices,
+            picked.items,
+            picked.decimals,
+            picked.shows_every_reading,
+            picked.thresholds,
+        )
         rows = table_rows(
             devices[0][1], items, decimals, every, th(devices[0][0].no)
         )
         with tempfile.TemporaryDirectory() as tmp:
-            kw = dict(
+            opts = ReportOptions(
                 items=items,
                 decimals=decimals,
                 shows_every_reading=every,
@@ -129,7 +139,7 @@ class TwoSetupsTest(unittest.TestCase):
             word = Document(
                 str(
                     build_report(
-                        devices, load_report(), Path(tmp) / "a.docx", **kw
+                        devices, load_report(), Path(tmp) / "a.docx", opts
                     )
                 )
             )
@@ -139,7 +149,7 @@ class TwoSetupsTest(unittest.TestCase):
             )
             reader = pypdf.PdfReader(
                 str(
-                    build_pdf(devices, load_report(), Path(tmp) / "a.pdf", **kw)
+                    build_pdf(devices, load_report(), Path(tmp) / "a.pdf", opts)
                 )
             )
             pdf_text = "".join(
@@ -147,7 +157,7 @@ class TwoSetupsTest(unittest.TestCase):
             )
         dense = len(rows) > 30
         wanted = [
-            (round(web._COL_X[j], 3), line)
+            (round(web_preview._COL_X[j], 3), line)
             for row in rows
             for j, v in enumerate(row)
             if v
@@ -250,7 +260,7 @@ class TwoSetupsTest(unittest.TestCase):
             lines = len(wrap_text(text, WIDTHS[2], size))
             self.assertGreaterEqual(
                 row_twips(["02", "测点2", text, "mm/sec", "0.09", "x"], False),
-                lines * _line_tw(size),
+                lines * line_tw(size),
                 text,
             )
 

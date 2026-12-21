@@ -22,58 +22,41 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
+from spm_report import clock
 from spm_report.config import ReportConfig
+from spm_report.faultlog import logger
 from spm_report.model import Machine, Reading
 from spm_report.picture_read import (
     word_picture,
 )
 from spm_report.render_layout import (
-    _CLOSE,  # noqa: F401, V104
-    _GEOM,  # noqa: F401, V104
-    _LIMIT_LINE,  # noqa: F401, V104
-    _NOBOX_FIRST,  # noqa: F401, V104
-    _OPEN,  # noqa: F401, V104
-    _PAGE_BOTTOM,  # noqa: F401, V104
-    _SAFETY,  # noqa: F401, V104
-    _TEXT_LINE,
-    _TOKENS,  # noqa: F401, V104
     BOTTOM_MARGIN,
     BOX_H,
     BOX_W,
-    CELL_PAD,  # noqa: F401, V104
-    INFO_MIN_PT,  # noqa: F401, V104
-    INFO_PT,  # noqa: F401, V104
-    PAGE_TEXT_W,  # noqa: F401, V104
-    PAGE_WARN,  # noqa: F401, V104
     PICTURE_MISSING,
     ROW_SIZE,
-    ROW_TW,  # noqa: F401, V104
-    TITLE_FIT_W,  # noqa: F401, V104
-    TITLE_MIN_PT,  # noqa: F401, V104
-    TITLE_PT,  # noqa: F401, V104
+    TEXT_LINE,
     TOP_MARGIN,
     WIDTHS,
-    _line_tw,  # noqa: F401, V104
     info_lines,
     info_text,
     is_dense,
     paginate_device,
     picture_unreadable,
     row_heights,
-    row_lines,  # noqa: F401, V104
     row_twips,
-    title_lines,  # noqa: F401, V104
     title_size,
-    wrap_text,  # noqa: F401, V104
 )
 from spm_report.render_word import (
     LIGHT,
+    CellStyle,
     add_field,
     ea,
     find_picture,
     row_height,
     setcell,
     small,
+    song_normal,
 )
 
 ITEMS: List[Tuple[str, str]] = [
@@ -153,13 +136,13 @@ def _value_text(r, decimals, over_limit_at) -> Tuple[str, bool]:
         return ABNORMAL, False
     value = fmt2(r.value, decimals)
     # Compare the two-decimal value (0.0299 prints 0.03 and alarms at 0.03), also
-    # in 整数 mode: the whole number would miss 4.4 over 4.2 and invent 4.5 over 4.6 (P-12).
+    # in 整数 mode: the whole number would miss 4.4 over 4.2 and invent 4.5 over 4.6.
     if over_limit_at(float(fmt2(r.value, 2))):
         return value + " " + WARN, True
     return value, False
 
 
-def table_rows(  # noqa: PLR0913
+def table_rows(
     readings: Iterable[Reading],
     items: Sequence[str],
     decimals: int = 2,
@@ -181,7 +164,7 @@ def table_rows(  # noqa: PLR0913
     rows = []
     alarms: List[Tuple[str, str, str, str]] = []
     listed: set = set()  # (point, label) pairs already in the alarm summary
-    for point in sorted(by_point):  # noqa: PLR1702
+    for point in sorted(by_point):
         first = True
         for label in [
             i for i in dict.fromkeys(items) if i in by_point[point]
@@ -240,14 +223,14 @@ def _cant_split(row):
     trPr.append(OxmlElement("w:cantSplit"))
 
 
-def _device_page(  # noqa: PLR0913
+def _device_page(
     doc,
-    machine: Machine,
-    rows: List[List[str]],
+    device: Tuple[Machine, List[List[str]]],
     cfg: ReportConfig,
     now,
     first: bool,
 ):
+    machine, rows = device
     t = doc.add_paragraph()
     # 另起一页用“段前分页”，不用单独的分页符：上一台刚好排满一页时，分页符会掉到下一页，多出一张白页
     t.paragraph_format.page_break_before = not first
@@ -273,7 +256,7 @@ def _device_page(  # noqa: PLR0913
     cell.width = Cm(17.4)
     p = setcell(cell, "")
     pic = find_picture(cfg.picture_dir, machine.no, machine.db)
-    height = _TEXT_LINE
+    height = TEXT_LINE
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     if pic:
         try:
@@ -282,13 +265,9 @@ def _device_page(  # noqa: PLR0913
                 shape.width = int(shape.width * Cm(BOX_H) / shape.height)
                 shape.height = Cm(BOX_H)
             height = shape.height / Cm(1)
-        except Exception:  # noqa: BLE001
-            small(
-                p,
-                picture_unreadable(pic.name),
-                size=10,
-                color=LIGHT,
-            )
+        except Exception:  # a picture file can be broken any way
+            logger.exception("picture_unreadable %s", pic.name)
+            small(p, picture_unreadable(pic.name), size=10, color=LIGHT)
     else:
         small(p, PICTURE_MISSING, size=10, color=LIGHT)
     pad = Cm(max(0.0, (BOX_H - height) / 2))
@@ -302,7 +281,11 @@ def _device_page(  # noqa: PLR0913
         ea(lr, "宋体")
 
     doc.add_paragraph().paragraph_format.space_after = Pt(0)
+    _readings_table(doc, rows)
 
+
+def _readings_table(doc, rows: List[List[str]]) -> None:
+    """The table of readings under the picture box."""
     tb = doc.add_table(rows=1, cols=len(COLS))
     _no_borders(tb)
     tb.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -313,7 +296,7 @@ def _device_page(  # noqa: PLR0913
     for j, (c, w) in enumerate(zip(COLS, WIDTHS)):
         hc = tb.rows[0].cells[j]
         hc.width = Cm(w)
-        setcell(hc, c, bold=True, size=10, align="left")
+        setcell(hc, c, CellStyle(bold=True, size=10, align="left"))
         _cell_border(hc, "bottom")
     for row in rows:
         new = tb.add_row()
@@ -327,8 +310,7 @@ def _device_page(  # noqa: PLR0913
             cp = setcell(
                 new.cells[j],
                 v[:-1].rstrip() if warn else v,
-                size=size,
-                align="left",
+                CellStyle(size=size, align="left"),
             )
             if warn:
                 wr = cp.add_run(" " + WARN)
@@ -339,7 +321,9 @@ def _device_page(  # noqa: PLR0913
     if not rows:
         cells = tb.add_row().cells
         merged = cells[0].merge(cells[-1])
-        setcell(merged, "（这台设备没有测量结果）", size=9.5, color=LIGHT)
+        setcell(
+            merged, "（这台设备没有测量结果）", CellStyle(size=9.5, color=LIGHT)
+        )
 
 
 END_LINES = [
@@ -380,14 +364,23 @@ UNITS = dict(ITEMS)
 
 
 # One set of limits for every device, or a callable giving each device its own.
-ThresholdsArg = Union[
-    Dict[str, Dict[str, float]],
-    Callable[[str], Dict[str, Dict[str, float]]],
-    None,
-]
+Thresholds = Dict[str, Dict[str, float]]  # measurement → level → limit
+ThresholdsArg = Union[Thresholds, Callable[[str], Thresholds], None]
 
 
-def th_of(thresholds, no: str):
+@dataclasses.dataclass(frozen=True)
+class ReportOptions:
+    """What the user chose for a Report besides the devices: the same for Word, PDF and the page count."""
+
+    items: Sequence[str] = tuple(DEFAULT_ITEMS)
+    decimals: int = 2
+    thresholds: ThresholdsArg = None
+    shows_every_reading: bool = False
+    title: Optional[str] = None
+    trial: bool = False
+
+
+def th_of(thresholds: ThresholdsArg, no: str) -> Optional[Thresholds]:
     return thresholds(no) if callable(thresholds) else thresholds
 
 
@@ -429,7 +422,7 @@ def _page_header(sec, now, trial: bool = False):
         small(p, line)
 
 
-def estimate_device_pages(  # noqa: PLR0913
+def estimate_device_pages(
     n_rows: int,
     n_limit_lines: int,
     last: bool = False,
@@ -442,19 +435,23 @@ def estimate_device_pages(  # noqa: PLR0913
     return len(counts) + (1 if tail_alone else 0)
 
 
-def estimate_report_pages(  # noqa: PLR0913
+def estimate_report_pages(
     devices: List[Tuple[Machine, List[Reading]]],
     cfg: ReportConfig,
-    items: Sequence[str] = tuple(DEFAULT_ITEMS),
-    decimals: int = 2,
-    thresholds: ThresholdsArg = None,
-    shows_every_reading: bool = False,
+    options: Optional[ReportOptions] = None,
 ) -> List[Tuple[str, int]]:
+    o = options or ReportOptions()
+    items, decimals, thresholds, every = (
+        o.items,
+        o.decimals,
+        o.thresholds,
+        o.shows_every_reading,
+    )
     out = []
     for i, (m, readings) in enumerate(devices):
         th = th_of(thresholds, m.no)
         n_limits = len(limit_lines(th)) if th is not None else len(cfg.limits)
-        rows = table_rows(readings, items, decimals, shows_every_reading, th)
+        rows = table_rows(readings, items, decimals, every, th)
         out.append(
             (
                 m.no,
@@ -472,13 +469,10 @@ def estimate_report_pages(  # noqa: PLR0913
 
 def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
     doc = Document()
-    n = doc.styles["Normal"]
-    n.font.name = "宋体"  # pyright: ignore[reportAttributeAccessIssue]
-    n.font.size = Pt(10.5)  # pyright: ignore[reportAttributeAccessIssue]
-    n._element.rPr.rFonts.set(qn("w:eastAsia"), "宋体")  # pyright: ignore[reportAttributeAccessIssue]
-    n.paragraph_format.space_after = Pt(0)  # pyright: ignore[reportAttributeAccessIssue]
-    n.paragraph_format.space_before = Pt(0)  # pyright: ignore[reportAttributeAccessIssue]
-    n.paragraph_format.line_spacing = 1.0  # pyright: ignore[reportAttributeAccessIssue]
+    n = song_normal(doc)
+    n.paragraph_format.space_after = Pt(0)
+    n.paragraph_format.space_before = Pt(0)
+    n.paragraph_format.line_spacing = 1.0
     sec = doc.sections[0]
     sec.page_height, sec.page_width = Cm(29.7), Cm(21)
     sec.top_margin = Cm(TOP_MARGIN)
@@ -486,23 +480,26 @@ def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
     sec.bottom_margin = Cm(BOTTOM_MARGIN)
     sec.header_distance = Cm(0.8)
     sec.footer_distance = Cm(0.9)
-    _page_header(sec, now or datetime.datetime.now(), trial)  # noqa: TID251
+    _page_header(sec, now or clock.now(), trial)
     return doc
 
 
-def build_report(  # noqa: PLR0913
+def build_report(
     devices: List[Tuple[Machine, List[Reading]]],
     cfg: ReportConfig,
     out_path: Path,
-    items: Sequence[str] = tuple(DEFAULT_ITEMS),
+    options: Optional[ReportOptions] = None,
     now: Optional[datetime.datetime] = None,
-    decimals: int = 2,
-    title: Optional[str] = None,
-    thresholds: ThresholdsArg = None,
-    shows_every_reading: bool = False,
-    trial: bool = False,
 ) -> Path:
-    now = now or datetime.datetime.now()  # noqa: TID251
+    o = options or ReportOptions()
+    items, decimals, thresholds, every = (
+        o.items,
+        o.decimals,
+        o.thresholds,
+        o.shows_every_reading,
+    )
+    title, trial = o.title, o.trial
+    now = now or clock.now()
     doc = new_document(now, trial)
     if title is not None:
         cfg = dataclasses.replace(cfg, title=title)
@@ -514,8 +511,8 @@ def build_report(  # noqa: PLR0913
             if th is not None
             else base
         )
-        rows = table_rows(readings, items, decimals, shows_every_reading, th)
-        _device_page(doc, m, rows, cfg, now, first=(i == 0))
+        rows = table_rows(readings, items, decimals, every, th)
+        _device_page(doc, (m, rows), cfg, now, first=(i == 0))
     alone = (
         paginate_device(
             len(rows),

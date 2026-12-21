@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from spm_report.render_report import ReportOptions
+
 
 class PageEstimateTest(unittest.TestCase):
     def test_matches_word_measurements(self):
@@ -41,7 +43,7 @@ class PageEstimateTest(unittest.TestCase):
         )
         from spm_report.report_request import Period
         from spm_report.sources.csvdump import CsvSource
-        from spm_report.web import in_period
+        from spm_report.web_form import in_period
 
         s = CsvSource()
         ms = {m.no: m for m in s.list_machines("BONM")}
@@ -67,7 +69,14 @@ class PageEstimateTest(unittest.TestCase):
             return sum(
                 n
                 for _, n in estimate_report_pages(
-                    devs, cfg, items, 2, th, period is not None
+                    devs,
+                    cfg,
+                    options=ReportOptions(
+                        items=items,
+                        decimals=2,
+                        thresholds=th,
+                        shows_every_reading=period is not None,
+                    ),
                 )
             )
 
@@ -85,34 +94,36 @@ class PageEstimateTest(unittest.TestCase):
         )
 
     def test_window_shows_estimate_and_warning(self):
-        from spm_report import web
+        from spm_report import render_layout, web_form, web_state
         from spm_report.config import load_settings
         from spm_report.sources import make_source
 
-        web.STATE["settings"] = load_settings()
-        web.STATE["source"] = make_source(web.STATE["settings"], "csv")
+        web_state.STATE["settings"] = load_settings()
+        web_state.STATE["source"] = make_source(
+            web_state.STATE["settings"], "csv"
+        )
         form = {
             "db": ["BONM"],
             "machine": ["YM-7001", "YM-7001A", "PG-7006"],
             "item": ["HDm", "HDc", "速度 RMS", "HDrp"],
         }
-        got = web.estimate_text(form)
+        got = web_form.estimate_text(form)
         self.assertEqual(got["total"], 4)
         self.assertIn("预计 4 页", got["text"])
         self.assertIn("YM-7001A 2 页", got["text"])
         self.assertFalse(got["warn"])
         self.assertEqual(
-            web.estimate_text({"db": ["BONM"]})["text"],
+            web_form.estimate_text({"db": ["BONM"]})["text"],
             "预计页数：请至少选择一台设备和一个测量值",
         )
-        old = web.PAGE_WARN
+        old = render_layout.PAGE_WARN
         try:
-            web.PAGE_WARN = 2
-            got = web.estimate_text(form)
+            render_layout.PAGE_WARN = 2
+            got = web_form.estimate_text(form)
             self.assertTrue(got["warn"])
             self.assertIn("超过 2 页", got["text"])
         finally:
-            web.PAGE_WARN = old
+            render_layout.PAGE_WARN = old
 
 
 class EndBlockAtBottomTest(unittest.TestCase):
@@ -155,14 +166,16 @@ class EndBlockAtBottomTest(unittest.TestCase):
                 )
 
     def test_full_last_page_moves_block_to_next_page_bottom(self):
-        from spm_report import render_report, web
+        from spm_report import render_layout, web_preview
 
-        counts, alone = render_report.paginate_device(38, 1, last=True)
+        counts, alone = render_layout.paginate_device(38, 1, last=True)
         self.assertEqual((counts, alone), ([38], True))
         self.assertEqual(
-            render_report.paginate_device(36, 1, last=True), ([36], False)
+            render_layout.paginate_device(36, 1, last=True), ([36], False)
         )
-        self.assertAlmostEqual(web.END_TOP + 0.76 * 2 + 0.37, 27.84, places=1)
+        self.assertAlmostEqual(
+            web_preview.END_TOP + 0.76 * 2 + 0.37, 27.84, places=1
+        )
 
 
 class WarnTriangleTest(unittest.TestCase):
@@ -224,8 +237,7 @@ class WarnTriangleTest(unittest.TestCase):
                 [(m, rd)],
                 load_report(),
                 Path(d) / "r.docx",
-                items=["HDm", "速度 RMS"],
-                thresholds=th,
+                options=ReportOptions(items=["HDm", "速度 RMS"], thresholds=th),
             )
             runs = [
                 r
@@ -242,12 +254,15 @@ class WarnTriangleTest(unittest.TestCase):
             )
 
     def test_preview_shows_yellow_mark(self):
-        from spm_report import web
+        from spm_report import web_preview, web_state
         from spm_report.config import load_settings
         from spm_report.sources import make_source
+        from tests.web_support import preview_data
 
-        web.STATE["settings"] = load_settings()
-        web.STATE["source"] = make_source(web.STATE["settings"], "csv")
+        web_state.STATE["settings"] = load_settings()
+        web_state.STATE["source"] = make_source(
+            web_state.STATE["settings"], "csv"
+        )
         form = {
             "db": ["BONM"],
             "machine": ["PG-7006"],
@@ -256,13 +271,13 @@ class WarnTriangleTest(unittest.TestCase):
             "title": ["x"],
             "th|速度 RMS|预警": ["0.03"],
         }
-        html_ = web.preview_data(form)["html"]
-        self.assertEqual(html_.count(web.WARN_HTML), 4)
+        html_ = preview_data(form)["html"]
+        self.assertEqual(html_.count(web_preview.WARN_HTML), 4)
         self.assertIn("报警统计", html_)
         self.assertEqual(
-            web.preview_data(dict(form, **{"th|速度 RMS|预警": [""]}))[
+            preview_data(dict(form, **{"th|速度 RMS|预警": [""]}))[
                 "html"
-            ].count(web.WARN_HTML),
+            ].count(web_preview.WARN_HTML),
             0,
         )
 
@@ -271,11 +286,15 @@ class PictureOnFirstPageOnlyTest(unittest.TestCase):
     def test_box_on_each_device_first_page(self):
         from docx import Document
 
+        from spm_report import (
+            render_layout,
+            web_state,
+        )
         from spm_report import render_report as rr
-        from spm_report import web
         from spm_report.config import load_report, load_settings
         from spm_report.sources import make_source
         from spm_report.sources.csvdump import CsvSource
+        from tests.web_support import preview_data
 
         s = CsvSource()
         ms = [
@@ -292,12 +311,18 @@ class PictureOnFirstPageOnlyTest(unittest.TestCase):
             doc = Document(str(out))
             self.assertEqual(sum(len(t.columns) == 1 for t in doc.tables), 3)
             self.assertEqual(sum(len(t.columns) == 6 for t in doc.tables), 3)
-        self.assertEqual(rr.paginate_device(56, 1, box=False)[0], [56])
-        self.assertEqual(rr.paginate_device(58, 1, box=False)[0], [57, 1])
-        self.assertEqual(rr.paginate_device(56, 1)[0], [43, 13])
-        web.STATE["settings"] = load_settings()
-        web.STATE["source"] = make_source(web.STATE["settings"], "csv")
-        html_ = web.preview_data(
+        self.assertEqual(
+            render_layout.paginate_device(56, 1, box=False)[0], [56]
+        )
+        self.assertEqual(
+            render_layout.paginate_device(58, 1, box=False)[0], [57, 1]
+        )
+        self.assertEqual(render_layout.paginate_device(56, 1)[0], [43, 13])
+        web_state.STATE["settings"] = load_settings()
+        web_state.STATE["source"] = make_source(
+            web_state.STATE["settings"], "csv"
+        )
+        html_ = preview_data(
             {
                 "db": ["BONM"],
                 "machine": [m.no for m in ms],

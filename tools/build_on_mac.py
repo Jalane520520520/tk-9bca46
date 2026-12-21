@@ -104,7 +104,7 @@ def env():
     return e
 
 
-def wine(args, cwd, log, timeout):  # noqa: PLR0913
+def wine(args, cwd, log, timeout):
     """在 Wine 里跑一条 Windows 命令；输出写进 log（Wine 的控制台输出接管道会丢，写文件才稳）。"""
     with open(log, "ab") as f:
         f.write(f"\n$ {' '.join(map(str, args))}\n".encode())
@@ -203,7 +203,7 @@ def setup():
 def copy_source(work):
     ci = DEAL / "ci"
     skip = shutil.ignore_patterns("__pycache__", "*.pyc", "dist", "build")
-    for top in ("app", "checks", "lic", "installer"):
+    for top in ("app", "checks", "installer"):
         shutil.copytree(ci / top, work / top, ignore=skip)
     shutil.copy2(ci / "patch_key.py", work)
     for d in ("vendor", "out"):

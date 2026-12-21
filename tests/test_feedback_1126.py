@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from spm_report import config, web
+from spm_report import config, render_layout, web_dbchoice
 from spm_report import render_report as rr
 from spm_report.model import Machine
 from spm_report.sources import mock as ms
@@ -19,9 +19,13 @@ class WrapWordsTest(unittest.TestCase):
             "速度 RMS",
             "HDrp",
         ):
-            self.assertEqual(rr.wrap_text(lab, rr.WIDTHS[2], 9), [lab])
+            self.assertEqual(
+                render_layout.wrap_text(lab, render_layout.WIDTHS[2], 9), [lab]
+            )
         self.assertEqual(
-            rr.wrap_text("CH1 MDE HDENV", rr.WIDTHS[2], 9),
+            render_layout.wrap_text(
+                "CH1 MDE HDENV", render_layout.WIDTHS[2], 9
+            ),
             ["CH1 MDE ", "HDENV"],
         )
 
@@ -31,15 +35,17 @@ class WrapWordsTest(unittest.TestCase):
             "主齿轮箱输入轴远电机端（MP：A1）",
             "位移 Rms（加速度）",
         ):
-            for width in (rr.WIDTHS[1], rr.WIDTHS[2]):
-                lines = rr.wrap_text(text, width, 9)
+            for width in (render_layout.WIDTHS[1], render_layout.WIDTHS[2]):
+                lines = render_layout.wrap_text(text, width, 9)
                 self.assertEqual("".join(lines), text)
                 self.assertFalse(
                     any(ln[0] in "）)，。" for ln in lines[1:]), lines
                 )
 
     def test_word_longer_than_cell_still_splits(self):
-        lines = rr.wrap_text("ABCDEFGHIJKLMNOPQRSTUVWXYZ", rr.WIDTHS[2], 9)
+        lines = render_layout.wrap_text(
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ", render_layout.WIDTHS[2], 9
+        )
         self.assertGreater(len(lines), 1)
         self.assertEqual("".join(lines), "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
@@ -66,7 +72,7 @@ class NoDataDeviceTest(unittest.TestCase):
         ms._MACHINES["BONM"].append(Machine("m_empty", "YM-7009", "9#备用泵"))
         ms._READINGS["m_empty"] = []
         try:
-            html = web._db_section(
+            html = web_dbchoice.db_section(
                 src, "BONM", {"machine": ["YM-7009"]}, "admin"
             )
             html = html[0] if isinstance(html, tuple) else html

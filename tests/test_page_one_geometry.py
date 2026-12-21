@@ -1,6 +1,6 @@
 """The PDF and the preview draw page one from one set of numbers (standards H8,
 ticket 17, App 2). Each case goes through what the Operator uses: the preview
-(`web.preview_data`) and the Generate button (`web.make_report`), on the Client's
+(`web_preview.preview_data`) and the Generate button (`web_report.make_report`), on the Client's
 real export (tests/real_export.py)."""
 
 import dataclasses

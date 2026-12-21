@@ -19,7 +19,7 @@ for f in ("users.json", ".installed", "settings.ini"):
     if p.exists():
         p.unlink()
 
-from spm_report import auth, web  # noqa: E402
+from spm_report import auth, web, web_state  # noqa: E402
 
 PORT = 8791
 httpd = web.serve("sql", PORT, open_browser=False)
@@ -55,7 +55,7 @@ def text(b):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t)).strip()
 
 
-def say(title, status, body, want=None):  # noqa: PLR0913
+def say(title, status, body, want=None):
     t = text(body)
     ok = (
         ""
@@ -156,7 +156,7 @@ db_test(
 )
 
 
-def export(tag, mode, host, port):  # noqa: PLR0913
+def export(tag, mode, host, port):
     db_test(
         f"{tag}：测试连接",
         mode,
@@ -212,7 +212,7 @@ from spm_report.render_report import table_rows  # noqa: E402
 from spm_report.sources.csvdump import CsvSource  # noqa: E402
 from spm_report.sources.sql import SqlSource  # noqa: E402
 
-csvs, sqls = CsvSource(), SqlSource(web.STATE["settings"])
+csvs, sqls = CsvSource(), SqlSource(web_state.STATE["settings"])
 same = 0
 total = 0
 for m in csvs.list_machines("BONM"):

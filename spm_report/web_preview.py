@@ -7,24 +7,26 @@ import urllib.parse
 
 from docx.image.exceptions import UnrecognizedImageError
 
+from spm_report import clock, config, ui_settings, web_state
 from spm_report import render_layout as rl
-from spm_report import ui_settings, web
 from spm_report.picture_read import (
     PictureUnreadable,
     picture_for_report,
 )
-from spm_report.render_report import (
-    _GEOM,
+from spm_report.render_layout import (
     BOX_H,
     BOX_W,
+    GEOM,
+    WIDTHS,
+    paginate_device,
+    row_heights,
+)
+from spm_report.render_report import (
     COLS,
     END_LINES,
     TRIAL_MARK,
     WARN,
-    WIDTHS,
     limit_lines,
-    paginate_device,
-    row_heights,
     table_rows,
     th_of,
 )
@@ -40,7 +42,8 @@ from spm_report.web_form import (
 _COL_X = [1.8 + 0.19 + sum(WIDTHS[:i]) for i in range(len(WIDTHS))]
 
 
-def _at(top, left, text, cls="", size=None, extra=""):  # noqa: PLR0913
+def _at(at, text, cls="", size=None, extra=""):
+    top, left = at  # cm from the page's top-left corner
     style = (
         f"top:{top:.3f}cm;left:{left:.3f}cm;"
         + (f"font-size:{size}pt;" if size else "")
@@ -85,17 +88,17 @@ END_TOP = 25.95
 
 def _end_lines(y0):
     return "".join(
-        _at(y0 + 0.76 * i, 1.8, line, "end") for i, line in enumerate(END_LINES)
+        _at((y0 + 0.76 * i, 1.8), line, "end")
+        for i, line in enumerate(END_LINES)
     )
 
 
 def _page_head(n, stamp, trial):
     return (
-        _at(0.93, 1.8, f"第 {n} 页", "hd")
-        + _at(1.32, 1.8, "打印时间：" + stamp, "hd")
+        _at((0.93, 1.8), f"第 {n} 页", "hd")
+        + _at((1.32, 1.8), "打印时间：" + stamp, "hd")
         + _at(
-            1.69,
-            1.8,
+            (1.69, 1.8),
             "数据来源：SPM Condmaster Ruby" + (TRIAL_MARK if trial else ""),
             "hd",
         )
@@ -116,17 +119,17 @@ def preview_data(f, now=None, trial: bool = False):
             "label": label,
             "period_problem": request.period_problem,
         }
-    cfg = web.load_report()
+    cfg = config.load_report()
     title = (
         ui_settings.clean_title(f.get("title", [""])[0])
         if "title" in f
         else ui_settings.load()["title"]
     )
-    stamp = (now or web.datetime.datetime.now()).strftime("%Y-%m-%d %H:%M")
+    stamp = (now or clock.now()).strftime("%Y-%m-%d %H:%M")
     sheets, per = [], {}
-    for i, (m, readings) in enumerate(sel.devices):  # noqa: PLR1702
+    for i, (m, readings) in enumerate(sel.devices):
         th = th_of(sel.thresholds, m.no)
-        limits = limit_lines(th, sel.decimals)
+        limits = cfg.limits if th is None else limit_lines(th, sel.decimals)
         rows = table_rows(
             readings, sel.items, sel.decimals, sel.shows_every_reading, th
         )
@@ -140,7 +143,7 @@ def preview_data(f, now=None, trial: bool = False):
         )
         per[m.no] = len(counts) + (1 if alone else 0)
         dense = rl.is_dense(len(rows))
-        pitch, _, y_next, _ = _GEOM[dense]
+        pitch, _, y_next, _ = GEOM[dense]
         shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
         k = 0
         for pi, c in enumerate(counts):
@@ -155,7 +158,7 @@ def preview_data(f, now=None, trial: bool = False):
                     )
                 ]
                 parts += [
-                    _at(top, 1.8, line, size=f"{one.info_size:g}")
+                    _at((top, 1.8), line, size=f"{one.info_size:g}")
                     for top, line in zip(one.info_tops, one.info_lines)
                 ]
                 box = _picture_box(m, cfg) + "".join(
@@ -166,7 +169,7 @@ def preview_data(f, now=None, trial: bool = False):
                     f"<div class=box style='height:{one.box_h:.3f}cm'>{box}</div>"
                 )
                 parts += [
-                    _at(one.head_top, x, col, "th")
+                    _at((one.head_top, x), col, "th")
                     for x, col in zip(_COL_X, COLS)
                 ]
                 parts.append(
@@ -185,7 +188,9 @@ def preview_data(f, now=None, trial: bool = False):
                     )
                     for top, line in placed:
                         parts.append(
-                            _at(top, x, line, size=sz).replace(WARN, WARN_HTML)
+                            _at((top, x), line, size=sz).replace(
+                                WARN, WARN_HTML
+                            )
                         )
                 y += h
             k += c
@@ -200,15 +205,15 @@ def preview_data(f, now=None, trial: bool = False):
             sheets.append([_end_lines(END_TOP)])
     total = len(sheets)
     out = []
-    for n, parts in enumerate(sheets[: web.PREVIEW_MAX_PAGES], 1):
+    for n, parts in enumerate(sheets[: web_state.PREVIEW_MAX_PAGES], 1):
         head = _page_head(n, stamp, trial)
         out.append(f"<div class=sheet data-n={n}>{head}{''.join(parts)}</div>")
-    if total > web.PREVIEW_MAX_PAGES:
+    if total > web_state.PREVIEW_MAX_PAGES:
         out.append(
-            f"<div class=hint style='margin:20px 0'>预览仅显示前 {web.PREVIEW_MAX_PAGES} 页，其余 {total - web.PREVIEW_MAX_PAGES} 页未显示</div>"
+            f"<div class=hint style='margin:20px 0'>预览仅显示前 {web_state.PREVIEW_MAX_PAGES} 页，其余 {total - web_state.PREVIEW_MAX_PAGES} 页未显示</div>"
         )
-    warn = total > web.PAGE_WARN
-    text = f"超过 {web.PAGE_WARN} 页，打印前请确认" if warn else ""
+    warn = total > rl.PAGE_WARN
+    text = f"超过 {rl.PAGE_WARN} 页，打印前请确认" if warn else ""
     return {
         "html": "".join(out),
         "total": total,

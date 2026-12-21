@@ -40,7 +40,7 @@ def _popup_fails(root, why):
     """A plain function, not a Mock: a Mock keeps the Tk window in its call record,
     so the garbage collector frees it later on whatever thread runs then, and Tcl
     stops the whole process when a Tk window is freed on another thread."""
-    raise RuntimeError("boom")
+    raise OSError("boom")
 
 
 class PopupErrorTest(unittest.TestCase):

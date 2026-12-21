@@ -21,8 +21,19 @@ import urllib.parse
 from pathlib import Path
 from unittest import mock
 
-from spm_report import auth, config, quick, ui_settings, web
+from spm_report import (
+    auth,
+    config,
+    quick,
+    ui_settings,
+    web,
+    web_post_report,
+    web_state,
+)
 from spm_report.config import ReportConfig
+from spm_report.config import load_report as read_report_file
+from spm_report.config import load_settings as read_settings_file
+from spm_report.config import save_db_settings as write_db_settings
 from spm_report.render_report import ITEMS, WARN
 from spm_report.sources import sql
 from tests import real_export
@@ -45,17 +56,18 @@ class RoundTrip(unittest.TestCase):
             (quick, "PATH", self.d / "q.json"),
             (quick, "LAST_PATH", self.d / "last.json"),
             (
-                web,
+                config,
                 "load_report",
                 lambda: ReportConfig(picture_dir=self.d / "pics"),
             ),
-            (web, "load_settings", lambda: config.load_settings(self.ini)),
+            (web, "load_settings", lambda: read_settings_file(self.ini)),
+            (config, "load_settings", lambda: read_settings_file(self.ini)),
             (
-                web,
+                config,
                 "save_db_settings",
-                lambda v: config.save_db_settings(v, self.ini),
+                lambda v: write_db_settings(v, self.ini),
             ),
-            (web, "print_file", lambda p, printer="": (True, "")),
+            (web_post_report, "print_file", lambda p, printer="": (True, "")),
             (web.Handler, "open_after", False),
         ):
             p = mock.patch.object(target, name, value)
@@ -63,13 +75,15 @@ class RoundTrip(unittest.TestCase):
             self.addCleanup(p.stop)
         auth.set_password("admin", "pw-123456", role="admin")
         auth.set_password("op", "op-123456", role="operator")
-        old = dict(web.STATE)
-        self.addCleanup(lambda: (web.STATE.clear(), web.STATE.update(old)))
+        old = dict(web_state.STATE)
+        self.addCleanup(
+            lambda: (web_state.STATE.clear(), web_state.STATE.update(old))
+        )
         self.httpd = web.serve("mock", port=0, open_browser=False)
         self.addCleanup(self.httpd.shutdown)
-        web.STATE["source"] = real_export.real_source(self.d)
-        web.STATE["settings"].output_dir = self.d / "out"
-        web.STATE.pop("made", None)
+        web_state.STATE["source"] = real_export.real_source(self.d)
+        web_state.STATE["settings"].output_dir = self.d / "out"
+        web_state.STATE.pop("made", None)
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.admin = self.login("admin", "pw-123456")
@@ -187,7 +201,7 @@ class Decimals(RoundTrip):
 
     def test_whole_numbers_print_the_value_rounded_once(self):
         real_export.one_value_changed(
-            web.STATE["source"], MACHINE, f"{MACHINE}-10", "速度 RMS", 9.9
+            web_state.STATE["source"], MACHINE, f"{MACHINE}-10", "速度 RMS", 9.9
         )
         got = self.preview(decimals="0")
         self.assertIn(
@@ -220,7 +234,7 @@ class AlarmValues(RoundTrip):
         root = Path(__file__).resolve().parent.parent
         for ini in (root / "report.ini", root / "ci" / "app" / "report.ini"):
             with self.subTest(ini=str(ini.relative_to(root))):
-                self.assertEqual(config.load_report(ini).limits, [])
+                self.assertEqual(read_report_file(ini).limits, [])
 
     def test_a_report_from_a_fresh_install_has_no_warning_mark_until_the_admin_enters_one(
         self,
@@ -312,7 +326,7 @@ class Passwords(RoundTrip):
         # exactly the text the driver is given.
         for pw in ("p;q", "a}b", "x=y", "{p;q}}=r", " pad ", "100%;}=;"):
             with self.subTest(pw=pw):
-                config.save_db_settings(
+                write_db_settings(
                     {
                         "模式": "远端",
                         "主机": "10.1.2.3",
@@ -325,7 +339,7 @@ class Passwords(RoundTrip):
                 )
                 got = odbc_fields(
                     sql.connection_string(
-                        config.load_settings(self.ini),
+                        read_settings_file(self.ini),
                         DATABASE,
                         "ODBC Driver 18 for SQL Server",
                     )
@@ -357,7 +371,7 @@ class WordLimits(unittest.TestCase):
         return "\n".join([p.text for p in doc.paragraphs] + cells)
 
     def test_a_fresh_install_prints_no_limits_line(self):
-        shipped = config.load_report(
+        shipped = read_report_file(
             Path(__file__).resolve().parents[1] / "report.ini"
         )
         self.assertEqual(shipped.limits, [])
@@ -366,7 +380,7 @@ class WordLimits(unittest.TestCase):
     def test_limits_the_admin_typed_are_printed(self):
         import dataclasses
 
-        shipped = config.load_report(
+        shipped = read_report_file(
             Path(__file__).resolve().parents[1] / "report.ini"
         )
         typed = dataclasses.replace(shipped, limits=["正常 <4.5 mm/s"])

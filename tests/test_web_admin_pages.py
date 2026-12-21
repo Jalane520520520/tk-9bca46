@@ -5,7 +5,17 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import web
+import sys
+import urllib.request
+
+from spm_report import (
+    auth,
+    render_report,
+    web,
+    web_admin,
+    web_dbchoice,
+    web_form,
+)
 from spm_report.model import Machine
 from tests.web_support import F, Web, png, save_admin_limits
 
@@ -17,14 +27,22 @@ class AdminPage(Web):
     def page(self, users=None, left=None, **kw):
         users = self.USERS if users is None else users
         with (
-            mock.patch.object(web.auth, "load", lambda: {"users": users}),
+            mock.patch.object(auth, "load", lambda: {"users": users}),
             mock.patch.object(
-                web.auth,
+                auth,
                 "trial_left",
                 lambda u: left if u.get("trial_days") else None,
             ),
         ):
-            return web.admin_page(kw.pop("user", self.ME), **kw).decode("utf-8")
+            dialog = {
+                k: kw.pop(k)
+                for k in ("edit", "ask", "pending", "dialog_error", "values")
+                if k in kw
+            }
+            user = kw.pop("user", self.ME)
+            return web_admin.admin_page(
+                user, dialog=web_admin.AdminDialog(**dialog), **kw
+            ).decode("utf-8")
 
     def test_the_plain_page_lists_every_account_with_its_role_and_a_manage_link(
         self,
@@ -289,7 +307,7 @@ class PictureList(Web):
         self,
     ):
         (self.tmp / "pics" / "M-1.png").write_bytes(png(40, 10))
-        got = web.pictures_page(self.ME).decode("utf-8")
+        got = web_admin.pictures_page(self.ME).decode("utf-8")
         self.assertIn(
             "<div class=row><div class=av>图</div><div class=n><b>M-1　泵一</b>"
             "<span class=muted>已有图片 ✓</span></div>",
@@ -310,24 +328,24 @@ class PictureList(Web):
 
     def test_machine_numbers_and_names_are_escaped(self):
         self.src.machines["db1"] = [Machine("1", "A<1>", "泵&一")]
-        got = web.pictures_page(self.ME).decode("utf-8")
+        got = web_admin.pictures_page(self.ME).decode("utf-8")
         self.assertIn("<b>A&lt;1&gt;　泵&amp;一</b>", got)
         self.assertIn("name=machine value='A&lt;1&gt;'", got)
 
     def test_no_database_means_no_rows_and_no_question_to_the_source(self):
         self.src.machines = {}
-        got = web.pictures_page(self.ME).decode("utf-8")
+        got = web_admin.pictures_page(self.ME).decode("utf-8")
         self.assertIn("<div class=card></div>", got)
         self.assertEqual(self.src.asked, [])
 
     def test_the_message_and_the_error_show_only_when_given(self):
-        plain = web.pictures_page(self.ME).decode("utf-8")
+        plain = web_admin.pictures_page(self.ME).decode("utf-8")
         self.assertNotIn("XXXX", plain)
         self.assertNotIn("class='note ok'", plain)
         self.assertNotIn("class='note err'", plain)
-        got = web.pictures_page(self.ME, msg="好 <1>", error="坏 <2>").decode(
-            "utf-8"
-        )
+        got = web_admin.pictures_page(
+            self.ME, msg="好 <1>", error="坏 <2>"
+        ).decode("utf-8")
         self.assertIn(
             "<p class='note ok'>好 &lt;1&gt;</p><p class='note err'>坏 &lt;2&gt;</p>",
             got,
@@ -336,24 +354,26 @@ class PictureList(Web):
 
 class SmallHelpers(Web):
     def test_page_notes_are_exactly_what_was_given(self):
-        self.assertEqual(web._notes("", ""), "")
+        self.assertEqual(web_admin._notes("", ""), "")
         self.assertEqual(
-            web._notes("好 <1>", ""), "<p class='note ok'>好 &lt;1&gt;</p>"
+            web_admin._notes("好 <1>", ""),
+            "<p class='note ok'>好 &lt;1&gt;</p>",
         )
         self.assertEqual(
-            web._notes("", "坏 <2>"), "<p class='note err'>坏 &lt;2&gt;</p>"
+            web_admin._notes("", "坏 <2>"),
+            "<p class='note err'>坏 &lt;2&gt;</p>",
         )
 
     def test_the_top_bar_names_the_account_not_its_role(self):
         self.assertEqual(
-            web._topbar(("小李", "operator"), "标题"),
+            web_admin._topbar(("小李", "operator"), "标题"),
             "<div class=top><a href=/>‹ 返回出报告</a><b>标题</b>"
             "<span>小李 · <a href=/logout>退出</a></span></div>",
         )
 
     def test_a_machine_number_with_the_letter_x_is_a_real_machine(self):
         self.src.machines["db1"] = [Machine("1", "AX-1", "泵")]
-        self.assertTrue(web._has_machine(self.src, "AX-1", "db1"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, "AX-1", "db1"))
         for bad in (
             "a/b",
             "a\\b",
@@ -367,12 +387,14 @@ class SmallHelpers(Web):
             "a..b",
             "",
         ):
-            self.assertFalse(web._has_machine(self.src, bad, "db1"), bad)
+            self.assertFalse(
+                web_dbchoice._has_machine(self.src, bad, "db1"), bad
+            )
 
     def test_the_chosen_database_is_asked_first_and_alone_when_it_has_the_machine(
         self,
     ):
-        self.assertTrue(web._has_machine(self.src, "M-9", "db2"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, "M-9", "db2"))
         self.assertEqual(self.src.asked, ["db2"])
 
     def test_technique_names_are_not_asked_for_without_a_database(self):
@@ -383,9 +405,9 @@ class SmallHelpers(Web):
                 asked.append(db)
                 return {"a": "b"}
 
-        self.assertEqual(web.technique_names(S(), ""), {})
+        self.assertEqual(web_dbchoice.technique_names(S(), ""), {})
         self.assertEqual(asked, [])
-        self.assertEqual(web.technique_names(S(), "db1"), {"a": "b"})
+        self.assertEqual(web_dbchoice.technique_names(S(), "db1"), {"a": "b"})
 
     def test_the_page_estimate_uses_the_report_settings_and_the_chosen_limits(
         self,
@@ -393,15 +415,17 @@ class SmallHelpers(Web):
         save_admin_limits()
         seen = []
         with mock.patch.object(
-            web,
+            render_report,
             "estimate_report_pages",
-            lambda *a: seen.append(a) or [("M-1", 1)],
+            lambda devices, cfg, options: (
+                seen.append((cfg, options)) or [("M-1", 1)]
+            ),
         ):
-            web.estimate_text(F())
-        devices, cfg, items, decimals, thresholds, every = seen[0]
+            web_form.estimate_text(F())
+        cfg, options = seen[0]
         self.assertEqual(cfg.picture_dir, self.tmp / "pics")
-        self.assertEqual(items, ["速度 RMS"])
-        self.assertEqual(thresholds("M-1")["速度 RMS"]["停机"], 7.2)
+        self.assertEqual(options.items, ["速度 RMS"])
+        self.assertEqual(options.thresholds("M-1")["速度 RMS"]["停机"], 7.2)
 
     def test_no_licence_stops_the_program_with_code_2_and_keeps_the_reason(
         self,
@@ -417,7 +441,7 @@ class SmallHelpers(Web):
             seen.append((url, timeout))
             raise OSError("silent")
 
-        with mock.patch.object(web.urllib.request, "urlopen", fake):
+        with mock.patch.object(urllib.request, "urlopen", fake):
             self.assertIsNone(web.running_url(self.tmp))
         self.assertEqual(seen[0][0], "http://127.0.0.1:5555/ping")
         self.assertTrue(0 < seen[0][1] <= 2)
@@ -434,10 +458,10 @@ class SmallHelpers(Web):
 
         bad = Bad()
         with (
-            mock.patch.object(web.sys, "stdout", None),
-            mock.patch.object(web.sys, "stderr", bad),
+            mock.patch.object(sys, "stdout", None),
+            mock.patch.object(sys, "stderr", bad),
         ):
-            web._safe_console()
+            web.safe_console()
         self.assertEqual(bad.got["encoding"], "utf-8")
 
 

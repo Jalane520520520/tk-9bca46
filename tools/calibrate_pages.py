@@ -12,7 +12,7 @@ WORD_DIR = Path.home() / "Library/Containers/com.microsoft.Word/Data/spm_calib"
 CM = 2.54 / 72
 
 
-def make(name, n_rows, n_limits, picture_dir, devices=1):  # noqa: PLR0913
+def make(name, n_rows, n_limits, picture_dir, devices=1):
     cfg = dataclasses.replace(
         load_report(),
         picture_dir=Path(picture_dir),

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import dataclasses
 import html
 import urllib.parse
+from typing import Any, List, Optional
 
-from spm_report import auth, web
+from spm_report import auth, config, web_state
 from spm_report.render_word import (
     find_picture,
 )
+from spm_report.roles import ADMIN
 from spm_report.web_form import (
     ACCEPT,
 )
@@ -19,7 +22,7 @@ from spm_report.web_login import (
 BAD_NAME = "账号名不超过 30 个字符，且不能换行"
 
 
-def _bad_name(name: str) -> bool:
+def bad_name(name: str) -> bool:
     return len(name) > 30 or any(ord(c) < 32 for c in name)
 
 
@@ -37,10 +40,10 @@ def _notes(msg, error):
 
 
 def pictures_page(user, msg: str = "", error: str = "") -> bytes:
-    src = web.STATE["source"]
+    src = web_state.STATE["source"]
     dbs = src.list_databases()
     db = dbs[0] if dbs else ""
-    folder = web.load_report().picture_dir
+    folder = config.load_report().picture_dir
     rows = ""
     for m in src.list_machines(db) if db else []:
         has = "已有图片 ✓" if find_picture(folder, m.no, db) else "还没有图片"
@@ -59,24 +62,33 @@ def pictures_page(user, msg: str = "", error: str = "") -> bytes:
     )
 
 
-def admin_page(  # noqa: PLR0913
+@dataclasses.dataclass(frozen=True)
+class AdminDialog:
+    """The account being edited on the page and what its dialog shows."""
+
+    edit: str = ""  # the account name, "+" for a new one, "" for none
+    ask: bool = False  # ask before deleting it
+    pending: Any = None  # (path, fields) waiting for the Admin's password
+    dialog_error: str = ""
+    values: Optional[dict] = None  # what was typed, shown again
+
+
+def admin_page(
     user,
     msg: str = "",
     error: str = "",
-    edit: str = "",
     sudo: bool = False,
-    ask: bool = False,
-    pending=None,
-    dialog_error: str = "",
-    values=None,
+    dialog: Optional[AdminDialog] = None,
 ) -> bytes:
+    d = dialog or AdminDialog()
+    edit, ask, pending, dialog_error = d.edit, d.ask, d.pending, d.dialog_error
     users = auth.load()["users"]
     esc = html.escape
-    values = values or {}
+    values = d.values or {}
     rows = ""
     for n, u in users.items():
         me = n == user[0]
-        role = ("管理员" if u.get("role") == "admin" else "操作员") + (
+        role = ("管理员" if u.get("role") == ADMIN else "操作员") + (
             " · 我" if me else ""
         )
         left = auth.trial_left(u)
@@ -118,12 +130,12 @@ def admin_page(  # noqa: PLR0913
             f"<input type=text name=name placeholder=账号 value='{esc(values.get('name', ''))}'{'' if pending else ' autofocus'}>"
             f"<input type=password name=password placeholder='密码（至少 6 位）' autocomplete=new-password>"
             f"<select name=trial title=账号类型><option value=''>正式</option>"
-            f"{''.join(f'<option value={d}>试用 {d} 天</option>' for d in web.TRIAL_CHOICES)}</select>"
+            f"{''.join(f'<option value={d}>试用 {d} 天</option>' for d in web_state.TRIAL_CHOICES)}</select>"
             f"<a class=b href=/admin>取消</a><button class=go>添加</button></form></div>"
         )
     else:
         rows += "<div class='ar new'><span class=act><a class=b href='/admin?edit=%2B'>添加操作员…</a></span></div>"
-    dialog = ""
+    dialog_html = ""
     if pending:
         path, fields = pending
         who = esc(fields.get("name", ""))
@@ -136,7 +148,7 @@ def admin_page(  # noqa: PLR0913
             for k, v in fields.items()
         )
         derr = f"<p class=err>{esc(dialog_error)}</p>" if dialog_error else ""
-        dialog = (
+        dialog_html = (
             f"<div class=ovl><form class=dlg method=post action='{esc(path)}'><b>身份验证</b>"
             f"<p>{what}，请输入您的密码。</p>{derr}{hidden}"
             f"<input type=password name=confirm_pw placeholder=你的密码 autocomplete=current-password autofocus>"
@@ -150,7 +162,7 @@ def admin_page(  # noqa: PLR0913
     return page(
         f"""{_topbar(user, "账号管理")}<div class='wrap acc'>{_notes(msg, error)}
 <h2>账号</h2>{badge}<div class=card>{rows}</div>
-<p class='note muted'>管理员：生成报告、修改设置、管理账号。操作员：仅可生成报告。</p></div>{dialog}""",
+<p class='note muted'>管理员：生成报告、修改设置、管理账号。操作员：仅可生成报告。</p></div>{dialog_html}""",
         "账号管理",
     )
 
@@ -158,7 +170,7 @@ def admin_page(  # noqa: PLR0913
 DB_TESTED = {}
 
 
-def _db_values(f, keep_password: str = "") -> dict:
+def db_values(f, keep_password: str = "") -> dict:
     def one(k):
         return f.get(k, [""])[0].strip()
 
@@ -174,15 +186,15 @@ def _db_values(f, keep_password: str = "") -> dict:
     }
 
 
-def db_page(  # noqa: PLR0913
+def db_page(
     user,
     values=None,
     msg: str = "",
     error: str = "",
-    found=None,
-    tested: bool = False,
+    found: Optional[List[str]] = None,
 ) -> bytes:
-    s = web.STATE["settings"]
+    tested = found is not None  # found = what a passing connection test found
+    s = web_state.STATE["settings"]
     v = values or {
         "模式": s.mode
         or ("本机" if not s.server or s.server.startswith(".") else "远端"),

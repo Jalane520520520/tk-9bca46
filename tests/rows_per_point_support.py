@@ -3,7 +3,7 @@ import html
 import re
 import sqlite3
 
-from spm_report import decode, web
+from spm_report import decode, web_preview
 from spm_report.config import Settings
 from spm_report.sources.sql import SqlSource, load_queries
 from tests.records import record
@@ -209,6 +209,6 @@ def preview_rows(page):
             if not text.startswith("设备编号"):
                 lines.setdefault((n, float(top)), {})[float(left)] = text
     return [
-        [line.get(round(x, 3), "") for x in web._COL_X]
+        [line.get(round(x, 3), "") for x in web_preview._COL_X]
         for _, line in sorted(lines.items())
     ]

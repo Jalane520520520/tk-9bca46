@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, ui_settings, web
+from spm_report import auth, ui_settings, web, web_dbchoice, web_state
 from spm_report.sources import mock as mock_source
 from tests.browser_support import browser_channel
 from tests.test_page_script import NO_CHROME
@@ -31,13 +31,13 @@ class DbSwitchE2E(unittest.TestCase):
         auth.USERS_PATH = self.d / "users.json"
         auth.set_password("admin", "pw-123456", role="admin")
         web.Handler.open_after = False
-        self.real_section = web._db_section
-        self.addCleanup(setattr, web, "_db_section", self.real_section)
+        self.real_section = web_dbchoice.db_section
+        self.addCleanup(setattr, web_dbchoice, "db_section", self.real_section)
         real_save = ui_settings.save
         ui_settings.save = lambda *_a, **_k: None
         self.addCleanup(setattr, ui_settings, "save", real_save)
         self.httpd = web.serve("mock", port=0, open_browser=False)
-        web.STATE["settings"].output_dir = self.d
+        web_state.STATE["settings"].output_dir = self.d
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.shutdown)
         self.pw = sync_playwright().start()
@@ -77,7 +77,7 @@ class DbSwitchE2E(unittest.TestCase):
             time.sleep(2)
             return self.real_section(src, db, form, role)
 
-        web._db_section = slow
+        web_dbchoice.db_section = slow
         self.p.select_option("#dbsel", "BONM")
         self.p.wait_for_timeout(800)
         self.assertTrue(self._disabled())

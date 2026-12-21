@@ -110,19 +110,18 @@ class ResetAdmin(unittest.TestCase):
         )
 
     def test_forgot_page_shows_machine_code_and_upload(self):
-        from spm_report import web
+        from spm_report import web_login, web_routes
 
-        body = web.forgot_page().decode()
+        body = web_login.forgot_page().decode()
         self.assertIn(lic.machine_code(), body)
         self.assertIn("type=file", body)
         self.assertIn(
             "选择供应商提供的证书", body
         )  # 自己的中文按钮：浏览器自带按钮随系统语言变英文
         self.assertIn("placeholder='新密码（至少 6 位）'", body)
-        self.assertIn(
-            'u.path == "/forgot":\n            return self._send(forgot_page())',
-            (ROOT / "spm_report/web.py").read_text("utf-8"),
-        )
+        route = web_routes.GET_ROUTES["/forgot"]
+        self.assertEqual(route.handler, "_get_forgot")
+        self.assertIs(route.access, web_routes.Access.SIGNED_OUT)
 
     def test_no_windows_admin_route_left(self):
         for w in ("reset_admin_cli", "is_windows_admin", "--reset-admin"):

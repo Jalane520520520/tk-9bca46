@@ -4,9 +4,10 @@ import datetime
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from spm_report import clock
 from spm_report.config import load_report
 from spm_report.model import Machine, Reading
-from spm_report.render_report import build_report
+from spm_report.render_report import ReportOptions, build_report
 
 DEMO_ITEMS = ["HDm", "HDc", "速度 RMS", "HDrp"]
 DEMO_LIMITS = {"速度 RMS": {"正常": 2.8, "预警": 4.5, "停机": 7.1}}
@@ -54,13 +55,13 @@ def demo_devices(now: datetime.datetime) -> List[Tuple[Machine, List[Reading]]]:
 
 
 def build_demo(out_path: Path, now: Optional[datetime.datetime] = None) -> Path:
-    now = now or datetime.datetime.now()  # noqa: TID251
+    now = now or clock.now()
     return build_report(
         demo_devices(now),
         load_report(),
         out_path,
-        items=DEMO_ITEMS,
         now=now,
-        title=DEMO_TITLE,
-        thresholds=DEMO_LIMITS,
+        options=ReportOptions(
+            items=DEMO_ITEMS, title=DEMO_TITLE, thresholds=DEMO_LIMITS
+        ),
     )

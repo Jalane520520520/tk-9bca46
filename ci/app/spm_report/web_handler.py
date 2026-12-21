@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import email.policy
 import html
 import json
@@ -9,17 +10,19 @@ import urllib.parse
 from email.parser import BytesParser
 from http import cookies
 from http.server import BaseHTTPRequestHandler
-from typing import Any
+from typing import Any, Callable
 
-from spm_report import auth, faultlog, web
-from spm_report.sources.sql import DbError
+from spm_report import auth, faultlog, web_state
+from spm_report.faultlog import logger
+from spm_report.sources import DbError
 from spm_report.web_admin import (
     pictures_page,
 )
 from spm_report.web_login import (
-    _db_down_page,
+    db_down_page,
     page,
 )
+from spm_report.web_routes import JSON_ROUTES
 
 
 def _back_to_get(path: str, body: bytes) -> bytes:
@@ -49,6 +52,7 @@ class HandlerBase(BaseHTTPRequestHandler):
     open_after: bool
     print_after: bool
     log_folder: Any
+    clock: Callable[[], datetime.datetime]
     has_reply_started = False
 
     def _tok(self):
@@ -56,16 +60,16 @@ class HandlerBase(BaseHTTPRequestHandler):
         return tok.value if tok else ""
 
     def _user(self):
-        user = web.SESSIONS.get(self._tok())
+        user = web_state.SESSIONS.get(self._tok())
         if user and auth.check_access(user[0]):
-            web.SESSIONS.pop(self._tok(), None)
+            web_state.SESSIONS.pop(self._tok(), None)
             return None
         return user
 
     def _sudo(self) -> bool:
         return (
-            web.SUDO.get(self._tok(), web.datetime.datetime.min)
-            > web.datetime.datetime.now()
+            web_state.SUDO.get(self._tok(), datetime.datetime.min)
+            > self.clock()
         )
 
     def _send(self, body: bytes, status=200, headers=None):
@@ -89,14 +93,12 @@ class HandlerBase(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _pic_reply(  # noqa: PLR0913
+    def _pic_reply(
         self, user, msg: str = "", error: str = "", show: bool = False
     ):
         if self.headers.get("X-Inline"):
-            return self._send(
-                json.dumps(
-                    {"ok": not error, "text": error or msg, "show": show}
-                ).encode("utf-8")
+            return self._json(
+                {"ok": not error, "text": error or msg, "show": show}
             )
         return self._send(pictures_page(user, msg=msg, error=error))
 
@@ -137,25 +139,23 @@ class HandlerBase(BaseHTTPRequestHandler):
         self._headers_buffer = []
 
     def _replies_in_json(self) -> bool:
-        route = web.POST_ROUTES.get(urllib.parse.urlparse(self.path).path)
         return bool(
             self.headers.get("X-Inline")
-            or (self.command == "POST" and route and route.replies_in_json)
+            or (
+                self.command == "POST"
+                and urllib.parse.urlparse(self.path).path in JSON_ROUTES
+            )
         )
 
-    def _fault(self, error):
-        route = f"{self.command} {urllib.parse.urlparse(self.path).path}"
-        number = ""
-        try:
-            number = faultlog.log_fault(
-                self.log_folder or faultlog.profile_dir(), route, error
-            )
-        except Exception:  # noqa: BLE001, S110
-            pass  # the log is where a fault is told; if it cannot be written, the user still gets the page below
+    def _route(self) -> str:
+        """'METHOD /path', without the query string (it can hold what was typed)."""
+        return f"{self.command} {urllib.parse.urlparse(self.path).path}"
+
+    def _fault(self, number):
         if self.has_reply_started:
             return  # the reply has begun; a second one would only corrupt it
         self._drop_queued_headers()
-        text = FAULT_MESSAGE + (f"（错误编号：{number}）" if number else "")
+        text = FAULT_MESSAGE + f"（错误编号：{number}）"
         try:
             if self._replies_in_json():
                 return self._json(
@@ -192,16 +192,23 @@ class HandlerBase(BaseHTTPRequestHandler):
                 return self._json(
                     {"ok": False, "text": f"无法连接到数据库：{e}"}
                 )
-            return self._send(_db_down_page(self._user(), str(e)), 503)
+            return self._send(db_down_page(self._user(), str(e)), 503)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return  # the browser closed the connection: nothing to answer, not a fault of the app
-        except Exception as e:  # noqa: BLE001
-            return self._fault(e)
+        except (
+            Exception
+        ):  # nobody planned for it: logged with a number the page shows
+            number = faultlog.new_fault_number()
+            logger.exception(
+                "fault %s %s",
+                number,
+                self._route(),
+                extra={"folder": self.log_folder or faultlog.profile_dir()},
+            )
+            return self._fault(number)
         finally:
             try:
-                close = getattr(web.STATE.get("source"), "close", None)
-                if close:
-                    close()
+                web_state.close_source()
             finally:
                 if activity is not None:
                     activity.leave()
