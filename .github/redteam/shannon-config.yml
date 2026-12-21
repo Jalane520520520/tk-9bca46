@@ -1,13 +1,15 @@
-# Shannon config for the SPM red team (ticket 60). __PW__ is replaced at run time with a
-# random per-run password; nothing secret is committed. The host is host.docker.internal
-# because Shannon's worker runs in Docker and reaches the app on the runner that way.
+# Shannon config for the SPM red team (ticket 60). __PW__ is replaced at run time with a random
+# per-run password; nothing secret is committed. Host is host.docker.internal because Shannon's
+# worker runs in Docker and reaches the app on the runner that way.
 description: >
-  SPM "振动测量报告" is a local Windows desktop report tool: a Python stdlib HTTP server bound to
-  127.0.0.1 behind a WebView2 window. Users sign in (Admin or Operator), pick a Database, machines
-  and a period, and it builds Word/PDF reports from a factory SQL Server. Accounts live in an
-  encrypted users.json; the SQL password is in settings.ini; a signed per-machine certificate with
-  an expiry date gates use. In this run the data source is a mock (no real Database), seeded with an
-  Admin "admin" and an Operator "op".
+  SPM is a local Windows desktop report tool: a Python stdlib HTTP server on 127.0.0.1 behind a
+  WebView2 window. Users sign in as Admin or Operator, pick a Database, machines and a period, and
+  it builds Word/PDF reports from factory SQL Server data. Accounts live in an encrypted users.json;
+  the SQL password is in settings.ini; a signed per-machine certificate gates use. This CI target
+  uses mock data (no real Database), seeded with Admin "admin" and Operator "op".
+
+agentic_sast:
+  enabled: "true"
 
 rules_of_engagement: |
   - Attack ONLY the target URL given and the source in this checkout. Never touch any other host,
@@ -21,16 +23,52 @@ authentication:
     username: "admin"
     password: "__PW__"
   login_flow:
-    - "Type $username into the text field named 'user' (placeholder 账号)"
-    - "Type $password into the password field named 'password' (placeholder 密码)"
-    - "Click the submit button (the → button titled 登录)"
-    - "A session cookie is set and the main report page loads"
+    - "Type $username into the text field with placeholder 账号"
+    - "Type $password into the password field with placeholder 密码"
+    - "Click the → submit button (title 登录)"
+  success_condition:
+    type: text_contains
+    value: "生成报告"
 
-scope:
+rules:
+  avoid:
+    - description: "Do not log the session out mid-scan"
+      type: url_path
+      value: "/logout"
   focus:
-    - description: "Logins and roles: can an Operator reach Admin-only pages or actions (/admin, /db, /pictures, /generate, /print), guess passwords, or keep a session after a reset?"
-    - description: "Report links and downloads: /download and /picture path traversal, or reaching another account's files"
-    - description: "The web server itself: /login, /forgot, /setup, request parsing, oversized bodies, injection in form fields"
-    - description: "Database connection: ODBC connection-string building in sources/sql.py"
-    - description: "Files the app writes: accounts file, settings, logs, uploaded pictures"
-    - description: "Licence and certificate: license.py date/expiry and reset-certificate checks (note: Windows registry/DPAPI/clock cannot be exercised on this Linux runner; report by code reading)"
+    - description: "Operator reaching Admin-only pages or actions"
+      type: url_path
+      value: "/admin"
+    - description: "Database admin page"
+      type: url_path
+      value: "/db"
+    - description: "Picture pages"
+      type: url_path
+      value: "/pictures"
+    - description: "Report file download (path traversal, other accounts' files)"
+      type: url_path
+      value: "/download"
+    - description: "Report generation"
+      type: url_path
+      value: "/generate"
+    - description: "Print"
+      type: url_path
+      value: "/print"
+    - description: "Forgotten-password / certificate flow"
+      type: url_path
+      value: "/forgot"
+    - description: "First-run admin setup"
+      type: url_path
+      value: "/setup"
+    - description: "ODBC connection-string building"
+      type: code_path
+      value: "spm_report/sources/sql.py"
+    - description: "Licence and certificate checks"
+      type: code_path
+      value: "spm_report/license.py"
+    - description: "Accounts, roles and password storage"
+      type: code_path
+      value: "spm_report/auth.py"
+    - description: "Secret sealing for accounts and the SQL password"
+      type: code_path
+      value: "spm_report/secret.py"
