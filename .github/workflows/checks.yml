@@ -20,6 +20,12 @@
 # No channel to the factory exists here: SPM_TEST_DATABASE=local makes the tests use the
 # recorded copy of real Database rows in tests/fixtures (committed to this private repo,
 # never shipped), and each run prints which source it used (ticket 34). No secrets.
+# Ticket 61 (under 3 minutes from push to result): the Windows suite runs as five
+#   parallel jobs (scripts/pytest_plugins/shard.py deals the test classes out by the seconds
+#   in scripts/test_seconds.json; every job collects the whole suite, so no test drops out),
+#   the hook tests run in their own Linux job, and uv (with its download and Python caches)
+#   builds the environments from the same pinned files pip read. Every job prints its 20
+#   slowest tests (--durations=20), so a new slow test shows up.
 name: checks
 on:
   pull_request:
@@ -52,17 +58,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements*.txt
       - name: App environment
         run: |
-          python -m venv "$RUNNER_TEMP/app"
-          "$RUNNER_TEMP/app/bin/pip" install --require-hashes -r requirements.txt
+          uv venv --python "$(which python)" "$RUNNER_TEMP/app"
+          uv pip install --python "$RUNNER_TEMP/app/bin/python" --require-hashes -r requirements.txt
           grep -E '^(pytest|pytest-cov|hypothesis|coverage|pypdf)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
-          "$RUNNER_TEMP/app/bin/pip" install -r "$RUNNER_TEMP/test-pins.txt"
+          uv pip install --python "$RUNNER_TEMP/app/bin/python" -r "$RUNNER_TEMP/test-pins.txt"
           echo "PYTHON=$RUNNER_TEMP/app/bin/python" >> "$GITHUB_ENV"
       - name: Checking tools
         run: |
-          python -m venv "$RUNNER_TEMP/tools"
-          "$RUNNER_TEMP/tools/bin/pip" install -r requirements-check.txt
+          uv venv --python "$(which python)" "$RUNNER_TEMP/tools"
+          uv pip install --python "$RUNNER_TEMP/tools/bin/python" -r requirements-check.txt
           npm ci --prefix tools/precommit
           echo "TOOLS_BIN=$RUNNER_TEMP/tools/bin" >> "$GITHUB_ENV"
       - name: Commit-hook checks on the changed files
@@ -73,9 +83,6 @@ jobs:
           sh tools/precommit/stage_for_ci.sh "$BASE"
           git status --short
           PATH="$TOOLS_BIN:$PATH" SPM_HOOK_PYTHON="$TOOLS_BIN/python" "$TOOLS_BIN/python" tools/precommit/run.py
-      - name: Hook tests (tools/precommit/tests)
-        if: ${{ !cancelled() }}
-        run: PATH="$TOOLS_BIN:$PATH" "$TOOLS_BIN/python" -m pytest -q -p no:cacheprovider tools/precommit/tests
       - name: Ship tool tests (tools/ship_mac.py is Mac-only; Linux has the commands they start)
         if: ${{ !cancelled() }}
         run: PATH="$TOOLS_BIN:$PATH" "$PYTHON" -m pytest -q -p no:cacheprovider tests/test_ship_mac.py
@@ -89,29 +96,72 @@ jobs:
           PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$TOOLS_BIN/pyright"
           "$TOOLS_BIN/lint-imports"
 
-  windows:
-    runs-on: windows-2022
+  hook-tests:
+    name: hook tests (tools/precommit/tests)
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements*.txt
+      - name: Checking tools
+        run: |
+          uv venv --python "$(which python)" "$RUNNER_TEMP/tools"
+          uv pip install --python "$RUNNER_TEMP/tools/bin/python" -r requirements-check.txt
+          npm ci --prefix tools/precommit
+          echo "TOOLS_BIN=$RUNNER_TEMP/tools/bin" >> "$GITHUB_ENV"
+      # --dist load: any test to any free core. Class by class (loadscope) left the 14 slow
+      # semgrep tests of one class on one core, 115 s against 68 s on four cores.
+      - name: Hook tests
+        run: PATH="$TOOLS_BIN:$PATH" "$TOOLS_BIN/python" -m pytest -q -p no:cacheprovider --durations=0 -n auto --dist load tools/precommit/tests
+
+  windows:
+    name: windows (${{ matrix.shard }}/5)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      # uv's own Python build of the version in .python-version (cached with the
+      # downloads): setup-python spent 39-53 s installing it on every run.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-python: true
+          cache-dependency-glob: requirements*.txt
       - name: App environment
         shell: bash
+        env:
+          UV_PYTHON_PREFERENCE: only-managed
         run: |
-          python -m venv "$RUNNER_TEMP/app"
-          "$RUNNER_TEMP/app/Scripts/pip" install --require-hashes -r requirements.txt
-          grep -E '^(pytest|pytest-cov|pytest-timeout|hypothesis|coverage|pypdf|playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
-          "$RUNNER_TEMP/app/Scripts/pip" install -r "$RUNNER_TEMP/test-pins.txt"
+          uv venv --python "$(cat .python-version)" "$RUNNER_TEMP/app"
+          uv pip install --python "$RUNNER_TEMP/app/Scripts/python.exe" --require-hashes -r requirements.txt
+          grep -E '^(pytest|pytest-cov|pytest-timeout|pytest-xdist|hypothesis|coverage|pypdf|playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          uv pip install --python "$RUNNER_TEMP/app/Scripts/python.exe" -r "$RUNNER_TEMP/test-pins.txt"
           echo "PYTHON=$RUNNER_TEMP/app/Scripts/python" >> "$GITHUB_ENV"
-      - name: Full suite
+      - name: Full suite, part ${{ matrix.shard }} of 5
         shell: bash
         env:
           REQUIRE_UI: tkinter,playwright
+          SHARD: ${{ matrix.shard }}/5
         # -vv: every test is named as it runs, so the log shows each failing test and the one
         #   that is running when output stops. --timeout: a test that runs over 300 s is
         #   stopped, with the stack of every thread printed (ticket 55: the first run stopped
         #   printing at 64 % and the 30-minute limit cancelled it). "thread" is the one method
         #   that works on Windows; it ends the whole run, and the log above it has the names.
-        run: bash scripts/run-suite.sh -vv --timeout=300 --timeout-method=thread
+        # -pshard --shard=I/5 (SHARD): this job's part (ticket 61); the five parts add up to the suite.
+        # -nauto --dist=loadscope: the part runs on all the runner's cores, one test class per
+        #   worker at a time (one word each, so the line stays options-only).
+        #   --durations=0: every test's time is in the log.
+        run: bash scripts/run-suite.sh -vv --timeout=300 --timeout-method=thread --durations=0 -pshard --shard="$SHARD" -nauto --dist=loadscope
