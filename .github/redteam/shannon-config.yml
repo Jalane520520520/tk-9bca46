@@ -18,7 +18,7 @@ rules_of_engagement: |
 
 authentication:
   login_type: form
-  login_url: "http://host.docker.internal:8766/login"
+  login_url: "http://172.17.0.1:8766/login"
   credentials:
     username: "admin"
     password: "__PW__"

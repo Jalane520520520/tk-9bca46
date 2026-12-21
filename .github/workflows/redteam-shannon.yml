@@ -57,13 +57,16 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq socat
           nohup socat TCP-LISTEN:8766,fork,reuseaddr,bind=0.0.0.0 TCP:127.0.0.1:8765 > socat.log 2>&1 &
           sleep 2
-          curl -fsS -o /dev/null -w "app via socat: HTTP %{http_code}\n" http://127.0.0.1:8766/login
+          curl -fsS -o /dev/null -w "app via socat (host): HTTP %{http_code}\n" http://127.0.0.1:8766/login
+          # Prove a Docker container (like Shannon's worker) reaches the app at the bridge host IP,
+          # so the scan does not fail later with InvalidTargetError (run 50732780593 on host.docker.internal).
+          docker run --rm curlimages/curl:latest -fsS -o /dev/null -w "app from a container via 172.17.0.1: HTTP %{http_code}\n" http://172.17.0.1:8766/login
 
       - name: Run Shannon (Claude subscription)
         id: shannon
         uses: KeygraphHQ/shannon-action@v1
         with:
-          url: http://host.docker.internal:8766
+          url: http://172.17.0.1:8766
           config: ${{ runner.temp }}/shannon.yml
           model: anthropic:claude-opus-5
           api-key: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
