@@ -1,0 +1,19 @@
+{
+  "vulnerability_type": "miscellaneous",
+  "map": {},
+  "order": [],
+  "excluded": [
+    {
+      "source_ref": "MISC-01",
+      "reason": "validation_blocked"
+    },
+    {
+      "source_ref": "MISC-02",
+      "reason": "validation_blocked"
+    },
+    {
+      "source_ref": "MISC-03",
+      "reason": "validation_blocked"
+    }
+  ]
+}

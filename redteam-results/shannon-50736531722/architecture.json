@@ -1,0 +1,172 @@
+{
+  "fingerprint": "e98c2a482277ac97d411f28d507cbdafe6ec3ecfd6a96802a1186ab48a63b04e",
+  "schemaVersion": 1,
+  "stage": "architecture",
+  "usage": {
+    "cacheReadTokens": 370339,
+    "cacheWriteTokens": 50289,
+    "costUsd": 1.03789575,
+    "inputTokens": 29,
+    "outputTokens": 21531,
+    "turns": 15
+  },
+  "value": {
+    "componentCount": 7,
+    "knowledgeBase": {
+      "architecture": "\n# SPM Report (振动测量报告) — Security Architecture\n\n## Overview\n`spm_report` is a Windows-first desktop application that generates vibration-measurement\nWord/PDF reports from a Condmaster SQL Server database. It runs a **local HTTP server**\n(`spm_report/web.py`, `http.server.ThreadingHTTPServer`) that serves an HTML UI to a\nbrowser on the same machine, behind a built-in username/password login. The product is\nlicense-gated (Ed25519-signed install certificate) and supports time-limited trial accounts.\n\nThere is **no reverse proxy, WAF, or gateway in the repository**. All checks described\nbelow are the only ones present; nothing upstream sanitises input.\n\n## Trust zones\n1. **Browser / loopback client** — the HTML UI. Requests arrive at the `Handler`\n   (`web.py`). Although intended for localhost, the handler itself does not restrict the\n   client's address; trust in \"localhost only\" depends on the bind address chosen by the\n   launcher (not confirmed in the audited scope). Treat all request bodies, cookies,\n   multipart uploads, and query strings as attacker-controlled.\n2. **Authenticated application zone** — after `/login`, a session token\n   (`secrets.token_urlsafe(16)`) maps to `(name, role)` in the in-memory\n   `web_state.SESSIONS`. Roles: `admin` and `operator` (`spm_report/roles.py`).\n   Admin-only routes additionally require a \"sudo\" password re-entry\n   (`web_state.SUDO`, 2 h) before account mutations.\n3. **On-disk state (same trust as the OS user)** — `users.json` (account store),\n   `settings.ini` (DB connection incl. DB password), `license.lic`,\n   `license_state.json`, `machine_id.json`, `.dev_key`. Protected by Windows DPAPI\n   on Windows, or by a **repeating-key XOR with an adjacent key file on non-Windows**\n   (`spm_report/secret.py`).\n4. **External SQL Server (Condmaster)** — read-only data source\n   (`spm_report/sources/sql.py`). Connections use `ApplicationIntent=ReadOnly` and a\n   query allow-list guard (`check_read_only`). Credentials come from `settings.ini`.\n5. **Vendor (offline signer)** — issues Ed25519-signed install/reset certificates bound\n   to a machine code. The embedded public key verifies them (`spm_report/license.py`).\n\n## Primary data flows\n- **Login**: browser → `POST /login` → `web_post_login._post_login` → `auth.verify`\n  (PBKDF2-HMAC-SHA256, 200k iters, `hmac.compare_digest`) → `auth.check_access`\n  (trial/expiry/clock check) → session cookie `s=` (`HttpOnly; SameSite=Strict`).\n- **Report generation**: browser form → `web_post_report` → `make_report` →\n  `SqlSource` → parameterised ODBC queries (`cur.execute(sql, params)`) against the\n  Condmaster DB. Query *templates* come from the shipped `queries.sql`, filtered by\n  `check_read_only`; request-derived values (machine numbers, date ranges) are passed\n  only as bound parameters.\n- **Licensing**: `license.check` reads `license.lic`, verifies the Ed25519 signature\n  over a canonical JSON payload, checks the machine binding and expiry, and persists an\n  anti-rollback \"last seen date\" in `license_state.json` / registry, authenticated by an\n  HMAC keyed on the machine code.\n- **Forgot-password**: `POST /forgot` (Access.ALWAYS, no login) → `auth.reset_with_certificate`\n  → `license.check_reset` verifies a vendor-signed `reset_admin` certificate bound to the\n  machine, then resets the admin password; replay blocked by a `reset_used` serial list.\n\n## Availability / criticality\n- The app is a single-user desktop tool; there is no documented HA/uptime SLA, systemd,\n  or kubernetes config in the audited scope. Availability is **STANDARD / LOW**.\n- Robustness features exist: atomic state writes (`atomic.write_atomic`), damaged-file\n  quarantine (`state_files.set_aside` → `<name>.bad`), connection retry, and a graceful\n  \"closing\" 503. These prioritise never-crash behaviour over strictness, which has\n  security trade-offs (see vulnerability notes).\n\n## Entity map\nSee `entities/` for: auth_module, license_module, secret_module, sql_source, config_module,\nweb_request_handler, state_persistence.\nSee `vulnerabilities/` for the bug classes relevant to this codebase.\n",
+      "dependencies": {
+        "spm_report/atomic.py": [
+          "spm_report/auth.py",
+          "spm_report/license.py",
+          "spm_report/secret.py",
+          "spm_report/config.py",
+          "spm_report/web.py"
+        ],
+        "spm_report/auth.py": [
+          "spm_report/license.py",
+          "spm_report/web.py",
+          "spm_report/web_state.py",
+          "spm_report/web_dispatch.py",
+          "spm_report/web_handler.py",
+          "spm_report/web_post_login.py",
+          "spm_report/web_post_admin.py"
+        ],
+        "spm_report/config.py": [
+          "spm_report/auth.py",
+          "spm_report/license.py",
+          "spm_report/sources/sql.py",
+          "spm_report/sources/sql_queries.py",
+          "spm_report/sources/__init__.py",
+          "spm_report/web.py",
+          "spm_report/web_post_admin.py"
+        ],
+        "spm_report/host.py": [
+          "spm_report/secret.py",
+          "spm_report/config.py",
+          "spm_report/web.py"
+        ],
+        "spm_report/license.py": [
+          "spm_report/auth.py"
+        ],
+        "spm_report/roles.py": [
+          "spm_report/web_dispatch.py",
+          "spm_report/web_post_report.py"
+        ],
+        "spm_report/secret.py": [
+          "spm_report/auth.py",
+          "spm_report/config.py"
+        ],
+        "spm_report/sources/__init__.py": [
+          "spm_report/web.py",
+          "spm_report/web_post_login.py",
+          "spm_report/web_post_admin.py",
+          "spm_report/web_post_report.py",
+          "spm_report/web_handler.py"
+        ],
+        "spm_report/sources/sql.py": [
+          "spm_report/sources/__init__.py"
+        ],
+        "spm_report/sources/sql_errors.py": [
+          "spm_report/sources/sql.py",
+          "spm_report/sources/__init__.py"
+        ],
+        "spm_report/sources/sql_queries.py": [
+          "spm_report/sources/sql.py"
+        ],
+        "spm_report/state_files.py": [
+          "spm_report/auth.py",
+          "spm_report/config.py",
+          "spm_report/web.py"
+        ],
+        "spm_report/web_dispatch.py": [
+          "spm_report/web.py"
+        ],
+        "spm_report/web_get.py": [
+          "spm_report/web.py"
+        ],
+        "spm_report/web_handler.py": [
+          "spm_report/web_dispatch.py",
+          "spm_report/web_post_login.py",
+          "spm_report/web_post_admin.py",
+          "spm_report/web_post_report.py"
+        ],
+        "spm_report/web_post_admin.py": [
+          "spm_report/web.py"
+        ],
+        "spm_report/web_post_login.py": [
+          "spm_report/web.py"
+        ],
+        "spm_report/web_post_report.py": [
+          "spm_report/web.py"
+        ],
+        "spm_report/web_routes.py": [
+          "spm_report/web_dispatch.py",
+          "spm_report/web_handler.py"
+        ],
+        "spm_report/web_server.py": [
+          "spm_report/web.py"
+        ],
+        "spm_report/web_state.py": [
+          "spm_report/web.py",
+          "spm_report/web_handler.py",
+          "spm_report/web_post_login.py",
+          "spm_report/web_post_admin.py",
+          "spm_report/web_post_report.py"
+        ]
+      },
+      "entities": [
+        {
+          "content": "# Entity: auth_module (`spm_report/auth.py`)\n\n**Criticality: CRITICAL** — the only authentication/authorization gate for the local web UI.\n\n## Responsibility\nAccount store (`users.json`), password hashing/verification, roles, trial accounts,\nadmin bootstrap, and certificate-based admin reset.\n\n## Key behaviours (verified against source)\n- **Password hashing**: `_hash` uses `hashlib.pbkdf2_hmac('sha256', ..., salt, 200_000)`.\n  Per-user 16-byte random salt (`secrets.token_bytes(16)`). No plaintext stored.\n- **Verification**: `verify()` compares with `hmac.compare_digest` (constant-time). Returns\n  the role string or `None`. Good: no timing-side-channel in the compare.\n- **Account store at rest**: `save()`/`load()` wrap the JSON in `secret.protect`/`unprotect`\n  (DPAPI on Windows, XOR on dev). Mirror copies written to `ProgramData`/`LOCALAPPDATA`\n  via `_mirrors`. A legacy *unsealed* `users.json` whose top-level has `users` is still\n  accepted by `load()` (backward-compat path) — note this fallback trusts an unencrypted file.\n- **Roles**: `admin` (manage accounts/password), `operator` (generate reports only).\n  Enforced at the HTTP layer (`roles.is_admin`, route `Access.ADMIN`, plus sudo re-auth).\n- **Bootstrap**: `setup_admin`/`init_admin` only run when `needs_setup()` is true\n  (no users, no `.installed` marker, no mirror). `init_admin` prints a one-time\n  `secrets.token_urlsafe(6)` password.\n- **Minimum password length 6** (`setup_admin`, `_post_admin` adduser/save). Weak policy\n  but enforced consistently.\n- **Trial / expiry**: `add_trial`, `trial_left`, `check_access`. `check_access` trusts the\n  local system clock (`datetime.datetime.now()`), mitigated only by a `last_seen` watermark\n  with a 10-minute `CLOCK_SLACK`. See [CWE-367](../vulnerabilities/CWE-367.md).\n- **Admin reset**: `reset_with_certificate(raw, password, ...)` delegates signature/machine\n  checks to `license.check_reset`; blocks replay via `data['reset_used']` serial list. The\n  `public_key_b64` override is **None** on the production call path (`web_post_login._post_forgot`\n  passes only `cert, new`), so the embedded trusted key is used.\n\n## Trust boundaries / inputs\n- `name`, `password`, uploaded `cert` bytes all originate from unauthenticated HTTP POSTs\n  (`/login`, `/setup`, `/forgot` are `Access.ALWAYS`).\n- Account-store files are OS-user-writable; integrity depends on `secret.protect`.\n\n## Associated vulnerability classes\n- [CWE-287/CWE-306 Authentication & Access Control](../vulnerabilities/CWE-287.md)\n- [CWE-367 Clock/TOCTOU trust (trial)](../vulnerabilities/CWE-367.md)\n- [CWE-327 Weak at-rest protection (dev XOR via secret.py)](../vulnerabilities/CWE-327.md)\n",
+          "name": "auth_module"
+        },
+        {
+          "content": "# Entity: config_module (`spm_report/config.py`)\n\n**Criticality: STANDARD** — resolves install root and loads/saves `settings.ini` / `report.ini`.\n\n## Key behaviours (verified against source)\n- `ROOT` = executable dir when frozen, else package parent. All state files are resolved\n  relative to `ROOT`.\n- `Settings` carries the SQL `server/auth/user/password/driver/databases` and `output_dir`.\n- **SQL password at rest**: `save_db_settings` stores `密码密文 = secret.protect(password, folder)`\n  and blanks the legacy plaintext `密码` field. `load_settings` prefers `密码密文` →\n  `secret.unprotect`; on failure it falls back to empty (fails safe). If only legacy plaintext\n  `密码` is present it is read as-is (backward-compat path reads an unencrypted secret).\n- `_read` routes through `state_files` so a corrupt ini is quarantined (`.bad`) and defaults used.\n- `documents_dir()` reads the user's shell-folder registry value; `output_dir` may be set from\n  config and is joined under `ROOT` when relative.\n\n## Associated vulnerability classes\n- [CWE-327](../vulnerabilities/CWE-327.md) (inherits the dev-XOR weakness for the stored SQL password)\n",
+          "name": "config_module"
+        },
+        {
+          "content": "# Entity: license_module (`spm_report/license.py`)\n\n**Criticality: CRITICAL** — gates whether the product may run and backs the admin-reset flow.\n\n## Responsibility\nMachine fingerprinting, Ed25519 verification of install/reset certificates, expiry\nenforcement with an anti-clock-rollback watermark, and the import/notify GUI.\n\n## Key behaviours (verified against source)\n- **Signature check**: `_verify` loads the embedded `PUBLIC_KEY_B64` (or a caller-supplied\n  key) as `Ed25519PublicKey` and verifies `sig_b64` over `payload_bytes(data)` — a canonical\n  `sort_keys`, separator-fixed JSON of a fixed field set. Strong primitive, used correctly.\n- **Machine binding**: `_judge`/`check_reset` require `data['machine'] == machine_code()`.\n- **Machine code**: `machine_code()` = `_fmt(sha256('SPM-v1|' + raw))` where `raw` combines\n  MachineGuid + hardware UUID (Windows), IOPlatformUUID (mac), `/etc/machine-id` (Linux).\n  **This value is displayed to the user** (written to `机器码.txt`, shown in the popup).\n- **Expiry + anti-rollback**: `_read_state`/`_write_state` persist the latest date seen,\n  authenticated by `_mac(machine, last_seen)` = HMAC-SHA256 with key `sha256('spmstate|'+machine)`.\n  **The HMAC key is derived solely from the machine code, which is public to the user.**\n  See [CWE-807](../vulnerabilities/CWE-807.md).\n- **`machine_id.json`**: `_id_mac` keys HMAC on the *MachineGuid* (not displayed), and only\n  accepts a remembered hardware UUID if the MAC matches — this one is sound (copies/edits rejected).\n- **Certificate payload validation**: `_judge` validates `serial` type, strict `YYYY-MM-DD`\n  expiry format; rejects malformed with `M_BAD`.\n- **Reset certificate**: `check_reset` requires a valid signature, machine match, and\n  `reset_admin: true`. `import_license` refuses to install a `reset_admin` cert as a normal license.\n- **`subprocess.run(['powershell'...])` / `['ioreg'...]`**: fixed argument lists, no shell, no\n  attacker-controlled arguments — not a command-injection sink.\n\n## Trust boundaries / inputs\n- `license.lic` / reset cert bytes are attacker-supplied files (chosen via file dialog or\n  `POST /forgot`). Integrity rests entirely on the Ed25519 signature + machine binding.\n- `license_state.json`, registry `HKCU\\Software\\SPMReport\\state` are OS-user-writable; their\n  only integrity control is the machine-code-keyed HMAC (weak — see CWE-807).\n\n## Associated vulnerability classes\n- [CWE-807 Reliance on a user-visible value for integrity](../vulnerabilities/CWE-807.md)\n- [CWE-367 Clock rollback / TOCTOU](../vulnerabilities/CWE-367.md)\n- [CWE-287 Authentication (reset flow)](../vulnerabilities/CWE-287.md)\n",
+          "name": "license_module"
+        },
+        {
+          "content": "# Entity: secret_module (`spm_report/secret.py`)\n\n**Criticality: CRITICAL** — the at-rest confidentiality/integrity layer for the account store\nand the SQL password.\n\n## Responsibility\n`protect(text, folder)` / `unprotect(blob, folder)` for sensitive on-disk blobs.\n\n## Key behaviours (verified against source)\n- **Windows path**: `_dpapi` calls `CryptProtectData`/`CryptUnprotectData` (DPAPI). Blob prefixed\n  `dpapi:`. This is an appropriate OS-backed mechanism (keyed to the Windows user).\n- **Non-Windows / dev path**: `protect` returns `dev:` + base64 of a **repeating-key XOR**\n  (`b ^ key[i % len(key)]`). The key is `_dev_key(folder)` = 32 random bytes stored in\n  `.dev_key` **in the same folder as the protected file**. `unprotect` reverses it.\n- Because the XOR key sits next to the ciphertext, the `dev:` scheme provides **no\n  confidentiality against anyone who can read the folder** — it is obfuscation, not encryption,\n  and the ciphertext is trivially malleable (no MAC/authentication).\n- `unprotect` raises on unknown prefixes; `_dpapi` raises `OSError` when the blob came from\n  another machine/user (correct cross-machine failure).\n\n## What this protects\n- `users.json` (role grants + PBKDF2 hashes/salts) via `auth.save`/`auth.load`.\n- `settings.ini` `密码密文` (SQL Server password) via `config.save_db_settings`/`load_settings`.\n\n## Associated vulnerability classes\n- [CWE-327 Use of a broken/risky cryptographic algorithm](../vulnerabilities/CWE-327.md)\n  (repeating-key XOR with adjacent key; no integrity/authentication on sealed blobs).\n",
+          "name": "secret_module"
+        },
+        {
+          "content": "# Entity: sql_source (`spm_report/sources/sql.py`, `sql_queries.py`, `sql_errors.py`)\n\n**Criticality: STANDARD** — read-only external data source feeding reports.\n\n## Responsibility\nConnect to Condmaster SQL Server via pyodbc and run a fixed catalogue of read-only queries.\n\n## Key behaviours (verified against source)\n- **Parameterised queries**: every data query runs through `_run` → `_run_locked` →\n  `cur.execute(sql, params)`. `sql` is always a *named template* from the shipped\n  `queries.sql` (`self.queries.get(name)`); request-derived values (machine numbers,\n  date windows `(lo, hi)`, assignment/title) are passed only as bound `params` tuples.\n  **No request string is concatenated into SQL.** SQL injection via these paths is mitigated.\n- **Read-only guard**: `sql_queries.check_read_only` strips comments/strings, forbids multiple\n  statements (`;`), requires a leading `SELECT`/`WITH`, and rejects a large keyword blocklist\n  (INSERT/UPDATE/DELETE/EXEC/xp_/sp_/OPENROWSET...). Applied to every template, including the\n  dynamically trimmed `MR_OLD3` variant and `old_table`. This is a defence-in-depth guard over\n  already-trusted templates. Note: `@@VERSION` in `check()` is a hardcoded literal, not user data.\n- **Connection string**: `connection_string` braces `;{}`/edge-space in `UID`/`PWD` via\n  `_odbc_value`, but **does not brace `SERVER=` or `DATABASE=`**. `server`/`database` derive\n  from admin-controlled `settings.ini` and from `list_databases()` output. A malicious or crafted\n  server/database name containing `;` could inject extra ODBC keywords — requires admin control,\n  so low severity, flagged as hardening. `ApplicationIntent=ReadOnly` and\n  `TrustServerCertificate=yes` (Driver 18) are set — the latter disables TLS cert validation\n  for the DB connection (operationally expected on LAN, noted).\n- **Concurrency**: a single pooled connection per database guarded by an `RLock`; cache with\n  TTL. `close()` holds the lock to avoid use-after-close crashes.\n- **Error text**: `sql_errors.friendly_error` maps driver errors to Chinese messages; it does not\n  echo raw request data, but surfaces server names and driver error codes to the UI.\n\n## Trust boundaries / inputs\n- `machine.no`, date ranges, and database name selectors originate from HTTP form fields\n  (`web_post_report`, `web_dbchoice`). They reach SQL only as bound parameters.\n- Query templates and the SQL credentials are trusted local config.\n\n## Associated vulnerability classes\n- [CWE-89 SQL Injection — mitigated by parameterisation + read-only guard](../vulnerabilities/CWE-89.md)\n  (with the residual ODBC connection-string injection note).\n",
+          "name": "sql_source"
+        },
+        {
+          "content": "# Entity: state_persistence (`spm_report/atomic.py`, `spm_report/state_files.py`)\n\n**Criticality: STANDARD** — durable, crash-safe reads/writes of all state files.\n\n## Key behaviours (verified against source)\n- `write_atomic` writes a per-pid/per-thread temp file, fsyncs, then `os.replace` with retry\n  (handles Windows file-busy). On any failure the old file is preserved and the temp unlinked.\n- `state_files.read_raw/read_json/read_text` decode `utf-8-sig` (BOM tolerated); on decode or\n  schema mismatch they call `set_aside` to rename the file to `<name>.bad` and return a default.\n- `set_aside` re-reads the bytes before renaming to avoid racing a concurrent rewrite; records a\n  user-facing notice in the in-memory `DAMAGED` dict.\n\n## Security relevance\n- These routines have no authentication of file contents themselves — integrity/authenticity of\n  sensitive blobs is delegated to `secret.protect` (account store) and HMAC/signatures\n  (`license.py`). Where those are weak (dev XOR, machine-code HMAC) the quarantine/atomic layer\n  does not compensate.\n- The quarantine-and-default behaviour means a damaged or deleted state file silently falls back\n  to defaults rather than failing closed — relevant for the account store and license state\n  availability-vs-strictness trade-off.\n",
+          "name": "state_persistence"
+        },
+        {
+          "content": "# Entity: web_request_handler (`web.py`, `web_handler.py`, `web_dispatch.py`, `web_routes.py`, `web_post_*.py`)\n\n**Criticality: CRITICAL** — the HTTP front door and authorization enforcement point.\n\n## Key behaviours (verified against source)\n- **Routing/authz**: `web_routes` is the single table of `(handler, Access)`. `RouteMixin`\n  enforces: `Access.ALWAYS` → no checks; otherwise `needs_setup()` short-circuits to the setup\n  page; `Access.USER` requires a session; `Access.ADMIN` requires `is_admin(user)` else 403.\n  Admin POST prefixes (`/admin/`) additionally require sudo re-auth in `_post_admin`.\n- **Operator confinement**: for non-admins, `_do_POST` rewrites the form via\n  `operator_form` — dropping admin-only fields (title/decimals/thresholds) and pinning the\n  database. Good: operators cannot set admin-controlled report fields or arbitrary DB.\n- **Sessions**: `_user()` reads the `s` cookie, looks up `web_state.SESSIONS`, and *revokes* the\n  session if `auth.check_access` now denies (trial expired). Token is 128-bit urlsafe. Cookie set\n  `HttpOnly; Path=/; SameSite=Strict` — no `Secure` flag (loopback HTTP, acceptable). SameSite=Strict\n  is the primary CSRF defence; there is no per-form CSRF token.\n- **Sudo**: `_sudo()` checks `web_state.SUDO[tok] > now`; account mutations require a fresh\n  password confirmation (`confirm_pw` → `auth.verify`) that grants a 2 h window.\n- **Multipart/body parsing**: `_form()` parses urlencoded and multipart (file uploads kept in\n  `self.files`). No size cap at parse time except per-feature checks (e.g. picture upload caps\n  15 MB *after* reading the body — a large upload is still fully buffered).\n- **File read-back**: `_post_open` uses `os.path.basename(...)` and an allow-list of `.docx/.pdf`\n  plus `made_file(name, user)` — path traversal on the open path is constrained.\n- **Error handling**: `_fault` logs to `desktop.log` and returns a generic message; it `html.escape`s\n  the fixed fault text. Exceptions do not leak stack traces to the client.\n- **Forgot-password / setup / login are `Access.ALWAYS`** (pre-auth). Their safety depends on\n  `auth`/`license` (certificate signature for reset, `needs_setup()` for setup).\n\n## Trust boundaries / inputs\n- Everything in the request (path, query, cookies, form fields, uploaded files) is untrusted.\n- The handler does not itself restrict client source address — localhost-only is a deployment\n  assumption not enforced in this scope.\n\n## Associated vulnerability classes\n- [CWE-287/CWE-306 Authentication & Access Control](../vulnerabilities/CWE-287.md)\n- [CWE-352 CSRF context (SameSite-only defence)](../vulnerabilities/CWE-287.md)\n",
+          "name": "web_request_handler"
+        }
+      ],
+      "index": "\n# SPM Report — Security Knowledge Base Index\n\nAudited scope (configured): `auth.py`, `license.py`, `secret.py`, `sources/sql.py`, plus the\nsupporting config, state-persistence, and web request-handling modules reached while tracing\nend-to-end flows.\n\n## Architecture\n- [architecture.md](architecture.md) — trust zones, data flows (login, report generation,\n  licensing, admin reset), and availability/criticality notes.\n\n## Entities\n- [auth_module](entities/auth_module.md) — **CRITICAL**. Account store, PBKDF2 verification,\n  roles, trials, certificate-based admin reset.\n- [license_module](entities/license_module.md) — **CRITICAL**. Ed25519 license/reset certificates,\n  machine fingerprint, clock-rollback watermark.\n- [secret_module](entities/secret_module.md) — **CRITICAL**. At-rest protection: DPAPI (Windows) /\n  repeating-key XOR (dev).\n- [sql_source](entities/sql_source.md) — **STANDARD**. Read-only Condmaster SQL access,\n  parameterised queries, read-only guard.\n- [config_module](entities/config_module.md) — **STANDARD**. `settings.ini`/`report.ini`,\n  stored SQL password.\n- [web_request_handler](entities/web_request_handler.md) — **CRITICAL**. HTTP front door,\n  routing, sessions, role/sudo enforcement.\n- [state_persistence](entities/state_persistence.md) — **STANDARD**. Atomic writes and\n  damaged-file quarantine.\n\n## Vulnerability classes\n- [CWE-327](vulnerabilities/CWE-327.md) — Broken crypto: dev-mode repeating-key XOR with adjacent\n  key, no MAC (secret.py).\n- [CWE-807](vulnerabilities/CWE-807.md) — Anti-rollback HMAC keyed on the user-visible machine code\n  (license.py).\n- [CWE-367](vulnerabilities/CWE-367.md) — Trial/license enforcement trusts the local clock\n  (auth.py, license.py).\n- [CWE-287](vulnerabilities/CWE-287.md) — Authentication & access control: controls present;\n  residual pre-auth/legacy-store, CSRF-token-absence, weak policy, unenforced localhost binding.\n- [CWE-89](vulnerabilities/CWE-89.md) — SQL injection: mitigated by parameterisation + read-only\n  guard; residual ODBC connection-string injection via unbraced SERVER/DATABASE.\n",
+      "vulnerabilities": [
+        {
+          "content": "# CWE-287 / CWE-306 — Authentication & Missing/Improper Access Control\n\n## Where it lives\n`spm_report/auth.py`, `spm_report/web_dispatch.py`, `spm_report/web_handler.py`,\n`spm_report/web_routes.py`, `spm_report/web_post_admin.py`, `spm_report/web_post_login.py`.\n\n## Current controls (verified — largely sound)\n- Passwords: PBKDF2-HMAC-SHA256, 200k iterations, random per-user salt, constant-time compare\n  (`auth.verify` with `hmac.compare_digest`).\n- Session tokens: 128-bit `secrets.token_urlsafe(16)`, server-side map, revoked on expiry in `_user()`.\n- Cookie: `HttpOnly; SameSite=Strict`. Route table enforces USER/ADMIN; admin mutations need a\n  fresh sudo password confirmation.\n- Operators are confined via `operator_form` (admin-only fields stripped, DB pinned).\n- Admin-reset requires a vendor Ed25519-signed, machine-bound `reset_admin` certificate and blocks\n  serial replay.\n\n## Residual weaknesses / what to watch\n- **Pre-auth routes** `/setup`, `/forgot`, `/login` are `Access.ALWAYS`. `/setup` is only safe\n  while `needs_setup()` is true; the account-store fallback that accepts a legacy *unsealed*\n  `users.json` (`auth.load`) weakens the at-rest integrity assumption behind these gates.\n- **No per-request CSRF token** — CSRF protection relies solely on `SameSite=Strict`. Any future\n  relaxation (e.g. a cross-site or embedded context) re-opens state-changing POSTs.\n- **Weak password policy** — 6-character minimum only; no lockout/rate-limiting on `/login`,\n  enabling offline-equivalent online guessing against a local service.\n- **Client-address trust** — the handler does not restrict the source address; \"localhost only\" is\n  an unenforced deployment assumption. If the server binds a routable interface, the entire auth\n  surface is network-exposed.\n\n## What NOT to do\n- Do not keep a backward-compat path that reads an unencrypted/unauthenticated account store.\n- Do not rely on a single SameSite cookie attribute as the only CSRF defence for admin mutations.\n- Do not assume localhost-only binding without enforcing it in code.\n",
+          "name": "CWE-287"
+        },
+        {
+          "content": "# CWE-327 — Use of a Broken or Risky Cryptographic Algorithm\n\n## Where it lives\n`spm_report/secret.py` dev-mode `protect`/`unprotect`.\n\n## The defect\nOn any non-Windows platform, sensitive blobs (the account store `users.json` containing role\ngrants + PBKDF2 hashes, and the SQL Server password in `settings.ini`) are \"encrypted\" with a\n**repeating-key XOR**:\n```\nbytes(b ^ key[i % len(key)] for i, b in enumerate(data))\n```\nwhere `key = _dev_key(folder)` is 32 random bytes stored in `.dev_key` **in the same directory**\nas the ciphertext.\n\n## Why it is wrong\n- Storing the key next to the ciphertext means anyone who can read the folder can decrypt — the\n  scheme provides no confidentiality, only obfuscation.\n- Repeating-key XOR is trivially broken even without the key (known-plaintext: the JSON structure\n  is predictable).\n- The sealed blob has **no MAC/authentication**, so an attacker can flip bits in the ciphertext to\n  tamper with role assignments or the stored password without detection by `unprotect`.\n\n## What NOT to do\n- Do not roll a custom XOR cipher for data-at-rest.\n- Do not store the encryption key in the same (or any user-readable) location as the data.\n- Do not omit authentication (use an AEAD, or at minimum an HMAC) on sealed blobs.\n\n## Scope note\nThe Windows path uses DPAPI (`CryptProtectData`), which is appropriate. The weakness is the\nfallback that ships in `secret.py` and is selected by `host.is_windows()`.\n",
+          "name": "CWE-327"
+        },
+        {
+          "content": "# CWE-367 — Reliance on the Local Clock (TOCTOU) for Time-Based Enforcement\n\n## Where it lives\n- `spm_report/auth.py` `check_access` / `trial_left` (trial accounts).\n- `spm_report/license.py` `check` / `_judge` (certificate expiry).\n\n## The defect\nTrial and license expiry are evaluated against `datetime.datetime.now()` /\n`datetime.date.today()` — the attacker-controlled local system clock. The only mitigation is a\npersisted \"last seen\" watermark plus a 10-minute `CLOCK_SLACK`:\n- `auth.check_access` refuses login only when `now < last_seen - CLOCK_SLACK` (too-far-back clock),\n  then advances `last_seen`.\n- `license` keeps the max date seen and rejects dates beyond `expiry + MAX_PAST_END` (366 days).\n\n## Impact\nSetting the clock forward/backward within the allowed envelope, or resetting the persisted\nwatermark, extends a trial or evades a license expiry. For auth the watermark lives in the\nDPAPI/XOR-sealed account store; for license it lives in the machine-code-HMAC state file — the\nlatter is forgeable (see [CWE-807](CWE-807.md)), making the clock defence bypassable end-to-end on\nnon-hardened storage.\n\n## What NOT to do\n- Do not use the unauthenticated local clock as the sole time source for entitlement decisions.\n- Do not store the anti-rollback watermark with an integrity key the user can reconstruct.\n",
+          "name": "CWE-367"
+        },
+        {
+          "content": "# CWE-807 — Reliance on Untrusted / User-Visible Inputs in a Security Decision\n\n## Where it lives\n`spm_report/license.py` anti-rollback state: `_mac`, `_read_state`, `_write_state`,\nconsumed by `check`/`_judge`.\n\n## The defect\nThe license expiry defence against clock rollback persists the \"latest date seen\" in\n`license_state.json` and the registry, authenticated by:\n```\nkey = sha256('spmstate|' + machine).digest()\nmac = HMAC-SHA256(key, json(last_seen))\n```\nThe `machine` value is `machine_code()` — the **same string the application prints to the user**\n(written to `机器码.txt` and shown in the license popup). The integrity key is therefore\npublic knowledge to the local user.\n\n## Impact\nAnyone who can read their own machine code (shown to every user) can recompute the HMAC key and\nforge a `license_state.json` with an arbitrary `last_seen`. Combined with turning the system clock\nback, the \"latest date seen\" watermark — the only barrier to clock rollback — can be set to a low\nvalue, defeating expiry enforcement for a time-limited license. The same construction backs the\nsaved-date logic used in both `check` and `_judge`.\n\n## Contrast with the correct pattern in the same file\n`machine_id.json` (`_id_mac`) keys its HMAC on the Windows *MachineGuid* (a value NOT displayed to\nthe user) and additionally validates the UUID shape — copies from other PCs and hand-edits are\nrejected. The state watermark should use a secret the user cannot see, not the displayed code.\n\n## What NOT to do\n- Do not derive an integrity/MAC key from a value you also display to the user.\n- Do not treat a self-produced, user-readable identifier as a secret.\n",
+          "name": "CWE-807"
+        },
+        {
+          "content": "# CWE-89 — SQL Injection (status: mitigated, with a residual connection-string note)\n\n## Where it lives\n`spm_report/sources/sql.py`, `spm_report/sources/sql_queries.py`.\n\n## Current state — mitigated\nRequest-derived values never enter SQL text. Every query flows through\n`_run → _run_locked → cur.execute(sql, params)` where:\n- `sql` is always a **named template** fetched from the shipped `queries.sql`\n  (`self.queries.get(name)`), never built from request strings.\n- Variable inputs (machine numbers, assignment/title, date windows) are passed only as the bound\n  `params` tuple — pyodbc parameterisation.\n- `check_read_only` (allow-list: must start with `SELECT`/`WITH`, single statement, keyword\n  blocklist incl. `EXEC`, `xp_`, `sp_`, `OPENROWSET`) is applied to every template as\n  defence-in-depth, after comment/string stripping.\n\n## Residual issue — ODBC connection-string injection (hardening, low severity)\n`connection_string()` braces `;{}`/edge spaces only for `UID`/`PWD` (`_odbc_value`). `SERVER=` and\n`DATABASE=` are interpolated raw. A server or database name containing `;` could inject extra ODBC\nkeywords (e.g. toggling `Trusted_Connection`, `TrustServerCertificate`). These values come from\nadmin-controlled `settings.ini` / enumerated DB names, so exploitation needs admin control — flag\nas hardening, not an unauthenticated SQLi.\n\n## What NOT to do (to keep this mitigated)\n- Do not add a query path that concatenates request data into the SQL string instead of binding it.\n- Do not bypass `check_read_only` for new query templates.\n- Do not interpolate server/database names into the ODBC connection string without bracing them\n  like `_odbc_value` does for credentials.\n",
+          "name": "CWE-89"
+        }
+      ]
+    }
+  }
+}

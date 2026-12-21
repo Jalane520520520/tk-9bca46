@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Shannon",
+          "informationUri": "https://github.com/KeygraphHQ/shannon",
+          "rules": [
+            {
+              "id": "shannon/authz",
+              "name": "Authorization",
+              "shortDescription": {
+                "text": "Authorization"
+              },
+              "fullDescription": {
+                "text": "An access control decision is missing, evaluated in the client, or applied at the wrong layer, letting a caller act on resources they do not own."
+              },
+              "help": {
+                "text": "Check ownership and role on the server for every object reference, and enforce it in the data-access layer rather than per route, denying by default. An unguessable identifier is not an access control."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "shannon"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "id": "shannon/exploit/50736531722"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": false
+        }
+      ],
+      "taxonomies": [
+        {
+          "name": "OWASP Top Ten 2025",
+          "organization": "OWASP",
+          "informationUri": "https://owasp.org/Top10/",
+          "shortDescription": {
+            "text": "OWASP Top Ten 2025 categories."
+          },
+          "taxa": [
+            {
+              "id": "A01:2025",
+              "name": "Broken Access Control"
+            }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "shannon/authz",
+          "level": "note",
+          "message": {
+            "text": "Operator Database Confinement Bypass via machine_db() Fall-Through on GET /picture. The GET /picture endpoint correctly pins a non-admin operator to their assigned database before resolving the requested machine, but the downstream resolver machine_db() treats that pinned value only as a search hint. It searches the pinned database first and then falls through every other configured database until it finds the requested machine number, with no check that the resolved database matches the operator's pinned database. This defeats the per-operator database confinement that is otherwise enforced across the application.",
+            "markdown": "**Operator Database Confinement Bypass via machine_db() Fall-Through on GET /picture**\n\nThe GET /picture endpoint correctly pins a non-admin operator to their assigned database before resolving the requested machine, but the downstream resolver machine_db() treats that pinned value only as a search hint. It searches the pinned database first and then falls through every other configured database until it finds the requested machine number, with no check that the resolved database matches the operator's pinned database. This defeats the per-operator database confinement that is otherwise enforced across the application.\n\n**Impact**\n\nA confined operator assigned to database CNTV retrieved a measurement-point picture belonging to machine YM-7001, which exists only in the unassigned database BONM — a horizontal, per-operator database confinement bypass. Any operator can read measurement-point pictures of machines in databases they are not assigned to, provided those pictures have been uploaded. In multi-site/multi-customer SQL Server deployments this constitutes cross-tenant information disclosure of another tenant's equipment imagery.\n\n**Remediation**\n\nFor non-admin requests, enforce that the resolved database equals the operator's pinned database before serving: after machine_db() resolves, require machine_db(...) == operator_db().name and return 404/403 otherwise. Better, pass the operator's pinned db to machine_db() as a hard filter rather than as the first entry of a fall-through search list. In web_dbchoice.py:72-80 the loop `for db in first + [d for d in src.list_databases() if d not in first]` should not iterate beyond the pinned database for confined operators — restrict the search set to [operator_db().name] when the caller is non-admin. The admin branch (db = qs.get('db')) is authorized for all databases by design.\n\nFull exploitation evidence: `Security-Assessment-Report.pdf`"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spm_report/web_dbchoice.py"
+                },
+                "region": {
+                  "startLine": 72,
+                  "endLine": 80
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "machine_db",
+                  "kind": "function"
+                }
+              ],
+              "message": {
+                "text": "sink"
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spm_report/web_get.py"
+                },
+                "region": {
+                  "startLine": 62,
+                  "endLine": 86
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "_get_picture",
+                  "kind": "function"
+                }
+              ],
+              "message": {
+                "text": "guard"
+              }
+            }
+          ],
+          "webRequest": {
+            "method": "GET",
+            "target": "http://172.17.0.1:8766/picture"
+          },
+          "taxa": [
+            {
+              "id": "A01:2025",
+              "toolComponent": {
+                "name": "OWASP Top Ten 2025"
+              }
+            }
+          ],
+          "properties": {
+            "findingId": "AUTHZ-01",
+            "parameter": "m",
+            "status": "exploited",
+            "authState": "Authenticated non-admin operator (confined to a single assigned database)",
+            "prerequisites": "A valid operator (non-admin) session; at least two configured databases where the requested machine number is absent from the operator's assigned database but present in another; and a measurement-point picture already present on disk for the foreign machine. All three are the normal production state of this application. For the demonstration the operator account, the two database pictures, and the operator database assignment were created through the admin HTTP interface as setup."
+          },
+          "ruleIndex": 0
+        }
+      ],
+      "properties": {
+        "target": "http://172.17.0.1:8766",
+        "assessmentDate": "2026-12-21",
+        "model": "claude-opus-4-8"
+      }
+    }
+  ]
+}

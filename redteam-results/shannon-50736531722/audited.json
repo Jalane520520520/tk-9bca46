@@ -1,0 +1,25 @@
+{
+  "fingerprint": "a0f96a52e3238517934310446eec43ed0c3e351f9585776b6c5051b440037ed2",
+  "schemaVersion": 1,
+  "stage": "research",
+  "usage": {
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0,
+    "costUsd": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "turns": 0
+  },
+  "value": {
+    "investigationIds": [
+      "05fc4554771c03a3bb4c",
+      "7ba4239d537912e661dd",
+      "87dfe8c09d8fb0e8f920",
+      "a7c303bdfafce8b0070c",
+      "cb0ebdf27d9222cc7149",
+      "dd7881707ea24bc53179",
+      "e01c7ca3933998bec9a2",
+      "edb28f9078e5bc9da1b1"
+    ]
+  }
+}

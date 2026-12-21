@@ -1,0 +1,39 @@
+{
+  "session_id": "50736531722",
+  "vulnerability_class": "authz",
+  "schema_version": 1,
+  "producer_queue": {
+    "path": "authz_exploitation_queue.json",
+    "blob_sha": "84fdc62dd3eb016a2dcd20ae3a5384d36fa12c54"
+  },
+  "consumer_files": [
+    {
+      "path": "authz_exploitation_queue.json",
+      "sha256": "3e07c7ce6644990d33c642881bb853b29eccc3aa61ab6097f07b246ebb53ed8e"
+    },
+    {
+      "path": "sast_provenance_authz.json",
+      "sha256": "364b37738032a28a72829f4d2192b70bd9353c9ee8dddfc5b70c2785f995d6ac"
+    }
+  ],
+  "input_digests": [
+    {
+      "artifactKind": "producer-observations",
+      "sha256": "a15a7574ddaacd4be4f4481bbb9f511110c514634e469a4f56f79a6c88062931"
+    },
+    {
+      "artifactKind": "supplemental-observations",
+      "sha256": "8cec831b981b139fd55cbe067fcdc919d302d9769acec6a4e435bd695b4d597c"
+    },
+    {
+      "artifactKind": "fixed-tasks",
+      "sha256": "6922539af3228b2f28d33e0e766316bcc019079480d08337400e3c1ed970014b"
+    }
+  ],
+  "lineage": {
+    "AUTHZ-01": {
+      "primary": "AUTHZ-VULN-01",
+      "absorbed": []
+    }
+  }
+}

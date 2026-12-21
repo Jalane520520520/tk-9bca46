@@ -1,0 +1,29 @@
+{
+  "attacker_position": "EXTERNAL",
+  "code_paths": [
+    "spm_report/web_post_login.py:30",
+    "spm_report/web_post_login.py:20",
+    "spm_report/web_dispatch.py:61",
+    "spm_report/web_dispatch.py:52",
+    "spm_report/web_routes.py:40"
+  ],
+  "cwe": "CWE-352",
+  "description": "The application's only CSRF defence is the session cookie's `SameSite=Strict` attribute (set in web_post_login.py Set-Cookie); there is no per-request/per-form CSRF token. SameSite protects routes that require the `s` cookie, but the `Access.ALWAYS` POST routes `/setup`, `/login`, and `/forgot` (web_routes.py:40-42) require NO cookie at all. In `_do_POST` (web_dispatch.py:52) these routes short-circuit at line 61 (`if route.access is Access.ALWAYS: return getattr(self, route.handler)(u, f, None)`) and invoke their handler with `user=None`, performing a state change with zero origin verification. Most damaging is `_post_setup` (web_post_login.py:20): while `auth.needs_setup()` is true (fresh install, before the operator has chosen an admin password), it calls `auth.setup_admin(new)` (line 30) using attacker-supplied form fields. A malicious web page the victim opens during the first-run window can issue a cross-origin `application/x-www-form-urlencoded` POST (a CORS \"simple\" request, no preflight, no cookie needed) to http://127.0.0.1:8765/setup and thereby set the admin password to an attacker-chosen value. `/login` is likewise CSRF-able (login CSRF: force the victim's browser into an attacker-controlled session), and `/forgot` is reachable cross-site though gated by a signed certificate.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/web_post_login.py:30",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:59:08.731Z"
+    }
+  ],
+  "id": "cwe-352--web-post-login--l30--no-csrf-token-on-pre-auth",
+  "impact": "During the bootstrap window a remote web page can silently seize the admin-password-setting operation, pre-seeding a credential the attacker knows (account pre-takeover) and/or denying the legitimate user the ability to complete setup. Login CSRF can trap the user in an attacker's account. Because these routes deliberately require no cookie, SameSite=Strict offers no protection whatsoever.",
+  "mitigation": "Add an anti-CSRF token (or an Origin/Referer allow-list check restricted to the loopback origin) to all state-changing POST handlers, including the `Access.ALWAYS` setup/login/forgot routes. For `/setup`, additionally reject requests whose Origin/Referer is not the server's own loopback URL.",
+  "privileges_required": "NONE",
+  "recordedAt": 1797832748731,
+  "severity": "MEDIUM",
+  "status": "PROVISIONALLY_VALID",
+  "title": "No CSRF token on pre-auth state-changing POST routes (/setup, /login, /forgot); SameSite cookie provides no protection",
+  "user_interaction": "REQUIRED"
+}

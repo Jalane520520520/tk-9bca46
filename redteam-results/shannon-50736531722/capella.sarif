@@ -1,0 +1,705 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "properties": {
+        "repository": "deal_0929_SPM",
+        "totalFindings": 5
+      },
+      "results": [
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/web_routes.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 40
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/web_dispatch.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 52
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/web_dispatch.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 61
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/web_post_login.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 20
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "essential",
+                      "location": {
+                        "message": {
+                          "text": "Sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/web_post_login.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 30
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spm_report/web_post_login.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 30
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "No CSRF token on pre-auth state-changing POST routes (/setup, /login, /forgot); SameSite cookie provides no protection"
+          },
+          "properties": {
+            "cwe": "CWE-352",
+            "description": "The application's only CSRF defence is the session cookie's `SameSite=Strict` attribute (set in web_post_login.py Set-Cookie); there is no per-request/per-form CSRF token. SameSite protects routes that require the `s` cookie, but the `Access.ALWAYS` POST routes `/setup`, `/login`, and `/forgot` (web_routes.py:40-42) require NO cookie at all. In `_do_POST` (web_dispatch.py:52) these routes short-circuit at line 61 (`if route.access is Access.ALWAYS: return getattr(self, route.handler)(u, f, None)`) and invoke their handler with `user=None`, performing a state change with zero origin verification. Most damaging is `_post_setup` (web_post_login.py:20): while `auth.needs_setup()` is true (fresh install, before the operator has chosen an admin password), it calls `auth.setup_admin(new)` (line 30) using attacker-supplied form fields. A malicious web page the victim opens during the first-run window can issue a cross-origin `application/x-www-form-urlencoded` POST (a CORS \"simple\" request, no preflight, no cookie needed) to http://127.0.0.1:8765/setup and thereby set the admin password to an attacker-chosen value. `/login` is likewise CSRF-able (login CSRF: force the victim's browser into an attacker-controlled session), and `/forgot` is reachable cross-site though gated by a signed certificate.\n\nImpact: During the bootstrap window a remote web page can silently seize the admin-password-setting operation, pre-seeding a credential the attacker knows (account pre-takeover) and/or denying the legitimate user the ability to complete setup. Login CSRF can trap the user in an attacker's account. Because these routes deliberately require no cookie, SameSite=Strict offers no protection whatsoever.",
+            "findingSubType": "AGENT_SAST",
+            "severity": "Medium",
+            "status": "verified"
+          },
+          "ruleId": "CWE-352"
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/auth.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 68
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/auth.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 220
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/auth.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 219
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/auth.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 228
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "essential",
+                      "location": {
+                        "message": {
+                          "text": "Sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/auth.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 244
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spm_report/auth.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 244
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Trial expiry relies on attacker-controlled local clock + forgeable last_seen watermark (CWE-367)"
+          },
+          "properties": {
+            "cwe": "CWE-367",
+            "description": "check_access() decides whether a trial account is still valid by computing trial_left() against `now = datetime.datetime.now()` (line 219) — the unauthenticated local system clock — and returns the \"trial ended\" message only when `left <= 0` (line 244). The only anti-rollback control is the `last_seen` watermark comparison at line 228: `now < fromisoformat(seen) - CLOCK_SLACK` rejects a clock set back more than 10 minutes behind the last recorded use. This defence is bypassable two ways. (1) The watermark `seen` is read from load() (line 220), which — as shown by the unsealed/MAC-less store weaknesses — is attacker-writable: deleting `last_seen` or the whole store, or editing `first_login`, resets the trial clock with no integrity check. (2) Even without tampering, the 10-minute slack plus clearing the watermark lets the clock be walked backward in increments, and `first_login` is only stamped once, so resetting it restarts the whole trial window. Because the watermark lives in the same XOR-sealed/legacy-unsealed store (no real MAC), the clock defence is defeatable end-to-end.\n\nImpact: A trial/operator user can indefinitely extend an expired trial by rolling the system clock back within slack and/or editing the store's last_seen/first_login fields, evading the licensing/entitlement control.",
+            "findingSubType": "AGENT_SAST",
+            "severity": "Medium",
+            "status": "verified"
+          },
+          "ruleId": "CWE-367"
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/license.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 266
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/license.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 304
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/license.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 363
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/license.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 364
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "essential",
+                      "location": {
+                        "message": {
+                          "text": "Sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/license.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 365
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spm_report/license.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 365
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "License expiry enforced against attacker-controlled local clock with a forgeable watermark (clock rollback bypass)"
+          },
+          "properties": {
+            "cwe": "CWE-367",
+            "description": "Certificate expiry is decided by comparing the certificate `expires` date against time derived from the local system clock. In `check()` the current date is `today = today or datetime.date.today()` (license.py:304), passed into `_judge()`, where the decision is `if exp and seen > datetime.date.fromisoformat(exp)` (license.py:365) with `seen = max(today, fromisoformat(last))` (license.py:364). Both `today` (the local clock) and `last` (the persisted watermark from `_read_state()`, license.py:363) are under the local user's control.\n\nThe clock itself is freely settable by the local OS user, so an attacker simply sets it back before the certificate end date. The design's only mitigation is the \"latest date seen\" watermark returned by `_read_state()`, which is supposed to ratchet `seen` forward even if the clock is rolled back. However that watermark's integrity depends entirely on `_mac()` (license.py:266), whose key is derived from the user-visible `machine_code()` (see the paired CWE-807). The attacker recomputes the key and rewrites the watermark to an arbitrarily low `last_seen`, so `max(today, last)` can be driven below `expires`. The watermark therefore provides no real protection, and the expiry check at line 365 collapses to a comparison of the certificate date against a fully attacker-controlled value.\n\nImpact: A local user can indefinitely evade license expiry — a time-limited certificate keeps validating after its real end date — by rolling the system clock back and resetting the forgeable watermark. The entitlement gate that decides whether the product may run is fully bypassable without any vendor interaction.",
+            "findingSubType": "AGENT_SAST",
+            "severity": "High",
+            "status": "verified"
+          },
+          "ruleId": "CWE-367"
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/license.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 310
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/license.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 365
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/license.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 363
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/license.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 266
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "essential",
+                      "location": {
+                        "message": {
+                          "text": "Sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/license.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 206
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spm_report/license.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 206
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Anti-rollback license watermark HMAC key derived from user-visible machine code (forgeable state)"
+          },
+          "properties": {
+            "cwe": "CWE-807",
+            "description": "The license expiry defence against clock rollback persists the \"latest date seen\" watermark in `license_state.json` and the HKCU registry value `Software\\SPMReport\\state`, both of which are OS-user-writable. The only integrity control is `_mac(machine, last_seen)` (license.py:205-207), whose HMAC key is `sha256('spmstate|' + machine).digest()` where `machine` is `machine_code()`. That same string is NOT a secret: `check()` writes it verbatim into `机器码.txt` via `_write_code_file()` (license.py:309-310, and M_NO+machine) and it is shown to the user in the license popup. A local user therefore knows the full input to the key derivation and can recompute the HMAC key with trivial code.\n\nWith the key recomputed, the attacker forges a `license_state.json` (or sets the HKCU `state` registry value) containing an arbitrary `last_seen` and a valid `mac`. In `_read_state()` the forged record passes `hmac.compare_digest(d[\"mac\"], _mac(machine, d[\"last_seen\"]))` (license.py:266-267) and is accepted as the authoritative watermark. That watermark is consumed in `_judge()` at license.py:363-364 to compute `seen = max(today, last_seen)` and in `check()` at :320-321. Because the attacker can set `last_seen` to any low date (e.g. well before the certificate's `expires`), the watermark no longer rises above the certificate end date.\n\nContrast with the correct pattern in the same file: `_id_mac()`/`_recall_uuid()` (license.py:40-62) key their HMAC on the Windows *MachineGuid*, a value that is never displayed to the user, and additionally validate the UUID shape — so copies from other machines and hand-edits are rejected. The state watermark should use the same non-displayed secret, not the published machine code.\n\nImpact: A local user can forge the anti-rollback state with an arbitrary last_seen that the application accepts as authentic, nullifying the only persisted barrier against clock rollback. Combined with turning the system clock back (see the paired CWE-367), this defeats expiry enforcement for a time-limited license and lets the product run indefinitely past its paid term.",
+            "findingSubType": "AGENT_SAST",
+            "severity": "High",
+            "status": "verified"
+          },
+          "ruleId": "CWE-807"
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/web_get.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 64
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/web_get.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 65
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/web_dbchoice.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 76
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "important",
+                      "location": {
+                        "message": {
+                          "text": "Step"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/web_dbchoice.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 73
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "importance": "essential",
+                      "location": {
+                        "message": {
+                          "text": "Sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "spm_report/web_dbchoice.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 89
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spm_report/web_dbchoice.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 89
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Operator database-confinement bypass: /picture leaks measurement-point images from databases the operator is not assigned to"
+          },
+          "properties": {
+            "cwe": "CWE-863",
+            "description": "The application confines non-admin \"operator\" accounts to a single database: `operator_form` (web_routes.py) rewrites every operator POST with `kept[\"db\"] = [db]` where `db` comes from `operator_db()`, and `_get_picture` (web_get.py:65) similarly forces `db = operator_db().name` for non-admins, deliberately ignoring any `db` query parameter an operator supplies. The confinement is the product's authorization model: an operator is supposed to see and act on exactly one admin-selected database.\n\nHowever, picture retrieval does not honour this pinned database. `_get_picture` passes the operator-attacker-controlled machine number (`m`, web_get.py:64) and the pinned `db` to `picture_of` (web_dbchoice.py:88-89), which calls `machine_db` (web_dbchoice.py:67). `machine_db` checks the pinned database *first*, but then falls through and iterates over **every** database returned by `src.list_databases()`:\n\n    for db in first + [d for d in src.list_databases() if d not in first]:\n        if no in {m.no for m in src.list_machines(db)}:\n            return db\n\nSo if the requested machine number does not exist in the operator's assigned database but exists in another database, `machine_db` returns that other database, and `picture_of` returns `find_picture(folder, no, other_db)` — the measurement-point photo stored under the other database's picture folder (`db-<name>`). The image bytes are then streamed back to the operator (web_get.py:78-80). The pinned-`db` confinement enforced everywhere else (device lists, readings, report generation all go through the pinned `db`) is silently voided for this one path because `machine_db` was written to \"find the machine in whichever database holds it.\"\n\nAn authenticated operator can therefore enumerate machine numbers (short, often sequential identifiers such as P-1, P-22) and, for any machine that exists in any other configured database, retrieve both the fact of its existence (image 200 vs. 404) and its measurement-point photograph — data belonging to facilities/databases the operator was explicitly restricted away from.\n\nImpact: A low-privilege operator confined to one database can read measurement-point images from, and confirm the existence of equipment in, all other databases configured on the server, defeating the operator/database confinement control. For a monitoring product deployed across multiple sites/customers in one SQL Server, this is cross-tenant information disclosure. A secondary effect is that each such request causes the server to open connections to and query every database in turn, which can be abused for resource exhaustion.",
+            "findingSubType": "AGENT_SAST",
+            "severity": "Medium",
+            "status": "verified"
+          },
+          "ruleId": "CWE-863"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/KeygraphHQ/shannon",
+          "name": "Shannon Capella Agentic SAST",
+          "rules": [
+            {
+              "fullDescription": {
+                "text": "The application's only CSRF defence is the session cookie's `SameSite=Strict` attribute (set in web_post_login.py Set-Cookie); there is no per-request/per-form CSRF token. SameSite protects routes that require the `s` cookie, but the `Access.ALWAYS` POST routes `/setup`, `/login`, and `/forgot` (web_routes.py:40-42) require NO cookie at all. In `_do_POST` (web_dispatch.py:52) these routes short-circuit at line 61 (`if route.access is Access.ALWAYS: return getattr(self, route.handler)(u, f, None)`) and invoke their handler with `user=None`, performing a state change with zero origin verification. Most damaging is `_post_setup` (web_post_login.py:20): while `auth.needs_setup()` is true (fresh install, before the operator has chosen an admin password), it calls `auth.setup_admin(new)` (line 30) using attacker-supplied form fields. A malicious web page the victim opens during the first-run window can issue a cross-origin `application/x-www-form-urlencoded` POST (a CORS \"simple\" request, no preflight, no cookie needed) to http://127.0.0.1:8765/setup and thereby set the admin password to an attacker-chosen value. `/login` is likewise CSRF-able (login CSRF: force the victim's browser into an attacker-controlled session), and `/forgot` is reachable cross-site though gated by a signed certificate."
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/352.html",
+              "id": "CWE-352",
+              "name": "No CSRF token on pre-auth state-changing POST routes (/setup, /login, /forgot); SameSite cookie provides no protection",
+              "properties": {
+                "cwe": "CWE-352",
+                "tags": [
+                  "security",
+                  "vulnerability"
+                ]
+              },
+              "shortDescription": {
+                "text": "CWE-352: No CSRF token on pre-auth state-changing POST routes (/setup, /login, /forgot); SameSite cookie provides no protection"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "check_access() decides whether a trial account is still valid by computing trial_left() against `now = datetime.datetime.now()` (line 219) — the unauthenticated local system clock — and returns the \"trial ended\" message only when `left <= 0` (line 244). The only anti-rollback control is the `last_seen` watermark comparison at line 228: `now < fromisoformat(seen) - CLOCK_SLACK` rejects a clock set back more than 10 minutes behind the last recorded use. This defence is bypassable two ways. (1) The watermark `seen` is read from load() (line 220), which — as shown by the unsealed/MAC-less store weaknesses — is attacker-writable: deleting `last_seen` or the whole store, or editing `first_login`, resets the trial clock with no integrity check. (2) Even without tampering, the 10-minute slack plus clearing the watermark lets the clock be walked backward in increments, and `first_login` is only stamped once, so resetting it restarts the whole trial window. Because the watermark lives in the same XOR-sealed/legacy-unsealed store (no real MAC), the clock defence is defeatable end-to-end."
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/367.html",
+              "id": "CWE-367",
+              "name": "Trial expiry relies on attacker-controlled local clock + forgeable last_seen watermark (CWE-367)",
+              "properties": {
+                "cwe": "CWE-367",
+                "tags": [
+                  "security",
+                  "vulnerability"
+                ]
+              },
+              "shortDescription": {
+                "text": "CWE-367: Trial expiry relies on attacker-controlled local clock + forgeable last_seen watermark (CWE-367)"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "The license expiry defence against clock rollback persists the \"latest date seen\" watermark in `license_state.json` and the HKCU registry value `Software\\SPMReport\\state`, both of which are OS-user-writable. The only integrity control is `_mac(machine, last_seen)` (license.py:205-207), whose HMAC key is `sha256('spmstate|' + machine).digest()` where `machine` is `machine_code()`. That same string is NOT a secret: `check()` writes it verbatim into `机器码.txt` via `_write_code_file()` (license.py:309-310, and M_NO+machine) and it is shown to the user in the license popup. A local user therefore knows the full input to the key derivation and can recompute the HMAC key with trivial code.\n\nWith the key recomputed, the attacker forges a `license_state.json` (or sets the HKCU `state` registry value) containing an arbitrary `last_seen` and a valid `mac`. In `_read_state()` the forged record passes `hmac.compare_digest(d[\"mac\"], _mac(machine, d[\"last_seen\"]))` (license.py:266-267) and is accepted as the authoritative watermark. That watermark is consumed in `_judge()` at license.py:363-364 to compute `seen = max(today, last_seen)` and in `check()` at :320-321. Because the attacker can set `last_seen` to any low date (e.g. well before the certificate's `expires`), the watermark no longer rises above the certificate end date.\n\nContrast with the correct pattern in the same file: `_id_mac()`/`_recall_uuid()` (license.py:40-62) key their HMAC on the Windows *MachineGuid*, a value that is never displayed to the user, and additionally validate the UUID shape — so copies from other machines and hand-edits are rejected. The state watermark should use the same non-displayed secret, not the published machine code."
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/807.html",
+              "id": "CWE-807",
+              "name": "Anti-rollback license watermark HMAC key derived from user-visible machine code (forgeable state)",
+              "properties": {
+                "cwe": "CWE-807",
+                "tags": [
+                  "security",
+                  "vulnerability"
+                ]
+              },
+              "shortDescription": {
+                "text": "CWE-807: Anti-rollback license watermark HMAC key derived from user-visible machine code (forgeable state)"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "The application confines non-admin \"operator\" accounts to a single database: `operator_form` (web_routes.py) rewrites every operator POST with `kept[\"db\"] = [db]` where `db` comes from `operator_db()`, and `_get_picture` (web_get.py:65) similarly forces `db = operator_db().name` for non-admins, deliberately ignoring any `db` query parameter an operator supplies. The confinement is the product's authorization model: an operator is supposed to see and act on exactly one admin-selected database.\n\nHowever, picture retrieval does not honour this pinned database. `_get_picture` passes the operator-attacker-controlled machine number (`m`, web_get.py:64) and the pinned `db` to `picture_of` (web_dbchoice.py:88-89), which calls `machine_db` (web_dbchoice.py:67). `machine_db` checks the pinned database *first*, but then falls through and iterates over **every** database returned by `src.list_databases()`:\n\n    for db in first + [d for d in src.list_databases() if d not in first]:\n        if no in {m.no for m in src.list_machines(db)}:\n            return db\n\nSo if the requested machine number does not exist in the operator's assigned database but exists in another database, `machine_db` returns that other database, and `picture_of` returns `find_picture(folder, no, other_db)` — the measurement-point photo stored under the other database's picture folder (`db-<name>`). The image bytes are then streamed back to the operator (web_get.py:78-80). The pinned-`db` confinement enforced everywhere else (device lists, readings, report generation all go through the pinned `db`) is silently voided for this one path because `machine_db` was written to \"find the machine in whichever database holds it.\"\n\nAn authenticated operator can therefore enumerate machine numbers (short, often sequential identifiers such as P-1, P-22) and, for any machine that exists in any other configured database, retrieve both the fact of its existence (image 200 vs. 404) and its measurement-point photograph — data belonging to facilities/databases the operator was explicitly restricted away from."
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/863.html",
+              "id": "CWE-863",
+              "name": "Operator database-confinement bypass: /picture leaks measurement-point images from databases the operator is not assigned to",
+              "properties": {
+                "cwe": "CWE-863",
+                "tags": [
+                  "security",
+                  "vulnerability"
+                ]
+              },
+              "shortDescription": {
+                "text": "CWE-863: Operator database-confinement bypass: /picture leaks measurement-point images from databases the operator is not assigned to"
+              }
+            }
+          ],
+          "version": "1.0.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

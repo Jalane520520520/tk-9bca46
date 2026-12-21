@@ -1,0 +1,29 @@
+{
+  "attacker_position": "LOCAL",
+  "code_paths": [
+    "spm_report/auth.py:244",
+    "spm_report/auth.py:228",
+    "spm_report/auth.py:219",
+    "spm_report/auth.py:220",
+    "spm_report/auth.py:68"
+  ],
+  "cwe": "CWE-367",
+  "description": "check_access() decides whether a trial account is still valid by computing trial_left() against `now = datetime.datetime.now()` (line 219) — the unauthenticated local system clock — and returns the \"trial ended\" message only when `left <= 0` (line 244). The only anti-rollback control is the `last_seen` watermark comparison at line 228: `now < fromisoformat(seen) - CLOCK_SLACK` rejects a clock set back more than 10 minutes behind the last recorded use. This defence is bypassable two ways. (1) The watermark `seen` is read from load() (line 220), which — as shown by the unsealed/MAC-less store weaknesses — is attacker-writable: deleting `last_seen` or the whole store, or editing `first_login`, resets the trial clock with no integrity check. (2) Even without tampering, the 10-minute slack plus clearing the watermark lets the clock be walked backward in increments, and `first_login` is only stamped once, so resetting it restarts the whole trial window. Because the watermark lives in the same XOR-sealed/legacy-unsealed store (no real MAC), the clock defence is defeatable end-to-end.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/auth.py:244",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:53:57.125Z"
+    }
+  ],
+  "id": "cwe-367--auth--l244--trial-expiry-relies-on-attacker-controlled",
+  "impact": "A trial/operator user can indefinitely extend an expired trial by rolling the system clock back within slack and/or editing the store's last_seen/first_login fields, evading the licensing/entitlement control.",
+  "mitigation": "Do not use the local clock as the sole time source for entitlement. Bind the anti-rollback watermark to a key the user cannot reconstruct (hardware/DPAPI with integrity), authenticate the stored first_login/last_seen with a MAC, and consider a monotonic external time source for trial accounting.",
+  "privileges_required": "LOW",
+  "recordedAt": 1797832437125,
+  "severity": "MEDIUM",
+  "status": "PROVISIONALLY_VALID",
+  "title": "Trial expiry relies on attacker-controlled local clock + forgeable last_seen watermark (CWE-367)",
+  "user_interaction": "NONE"
+}

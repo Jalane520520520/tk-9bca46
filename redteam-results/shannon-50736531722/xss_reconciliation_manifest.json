@@ -1,0 +1,34 @@
+{
+  "session_id": "50736531722",
+  "vulnerability_class": "xss",
+  "schema_version": 1,
+  "producer_queue": {
+    "path": "xss_exploitation_queue.json",
+    "blob_sha": "88dc06c72d744be1ec986e228e7b80aa8e606c7f"
+  },
+  "consumer_files": [
+    {
+      "path": "xss_exploitation_queue.json",
+      "sha256": "166956cab53cab275153832d7b2a4c0055399618fa9494febf594cdf9b5fd9cb"
+    },
+    {
+      "path": "sast_provenance_xss.json",
+      "sha256": "364b37738032a28a72829f4d2192b70bd9353c9ee8dddfc5b70c2785f995d6ac"
+    }
+  ],
+  "input_digests": [
+    {
+      "artifactKind": "producer-observations",
+      "sha256": "daa5cdaeaecb4f1904654635226cdb428dc0a3547e5e5518039137d71882745c"
+    },
+    {
+      "artifactKind": "supplemental-observations",
+      "sha256": "44c80cc37cd3aa2652a544aa64fa49649ecd0e17a296ae85e7c20c806d8a8021"
+    },
+    {
+      "artifactKind": "fixed-tasks",
+      "sha256": "77dab1ebda8a779a923189aaa06dd371f3bc55f484a67b4e0f8725dc4dcd8bd1"
+    }
+  ],
+  "lineage": {}
+}

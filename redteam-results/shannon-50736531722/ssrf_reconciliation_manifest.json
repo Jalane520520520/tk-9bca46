@@ -1,0 +1,43 @@
+{
+  "session_id": "50736531722",
+  "vulnerability_class": "ssrf",
+  "schema_version": 1,
+  "producer_queue": {
+    "path": "ssrf_exploitation_queue.json",
+    "blob_sha": "f997fcf0dcd53706c727e1d9d9f62771a4b11e8f"
+  },
+  "consumer_files": [
+    {
+      "path": "ssrf_exploitation_queue.json",
+      "sha256": "d98cab595cd94116cd29ac02b670c8a406831c886f65d1c04abcc3493aab5935"
+    },
+    {
+      "path": "sast_provenance_ssrf.json",
+      "sha256": "364b37738032a28a72829f4d2192b70bd9353c9ee8dddfc5b70c2785f995d6ac"
+    }
+  ],
+  "input_digests": [
+    {
+      "artifactKind": "producer-observations",
+      "sha256": "566ea30bf167a6135dfea57327ba035305f57555e83ab613d8b1396c8ba11faf"
+    },
+    {
+      "artifactKind": "supplemental-observations",
+      "sha256": "e697c82893336951f97c5c4bf7c0c63bc7da98c42f95ae080d4c0c436981f49b"
+    },
+    {
+      "artifactKind": "fixed-tasks",
+      "sha256": "03329a97512c877d9fdbf053e870a52a9bb5f931f269b13658c77ac1eb6c2546"
+    }
+  ],
+  "lineage": {
+    "SSRF-01": {
+      "primary": "SSRF-VULN-02",
+      "absorbed": []
+    },
+    "SSRF-02": {
+      "primary": "SSRF-VULN-01",
+      "absorbed": []
+    }
+  }
+}

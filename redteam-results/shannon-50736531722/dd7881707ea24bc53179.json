@@ -1,0 +1,216 @@
+{
+  "fingerprint": "a91c6bbe91584060017390bf68944d57b38b306e6da4fa2e6d4427648971f165",
+  "schemaVersion": 1,
+  "stage": "research",
+  "usage": {
+    "cacheReadTokens": 279814,
+    "cacheWriteTokens": 40690,
+    "costUsd": 0.7200545000000002,
+    "inputTokens": 22,
+    "outputTokens": 13029,
+    "turns": 11
+  },
+  "value": {
+    "findings": [
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/auth.py:84",
+          "spm_report/auth.py:83",
+          "spm_report/auth.py:82",
+          "spm_report/auth.py:68",
+          "spm_report/auth.py:124"
+        ],
+        "cwe": "CWE-287",
+        "description": "load() is the single source of truth for every account record consumed by verify(), check_access(), reset_with_certificate() and the role gates. When the on-disk `users.json` has no `sealed` key (so `_unseal` returns None) and no mirror file exists, load() falls back to `if isinstance(outer.get(\"users\"), dict): return outer` (lines 82-84), returning the *plaintext, unauthenticated* JSON verbatim. secret.protect/unprotect provide no MAC, and this branch skips decryption entirely, so there is no integrity check at all. A local user who can write the program directory can therefore drop a hand-written `users.json` of the form `{\"users\": {\"admin\": {\"role\": \"admin\", \"salt\": \"...\", \"hash\": \"...\", \"iterations\": 200000}}}` with a salt/hash they computed for a password of their choosing. verify() (line 124) will then authenticate that attacker-known password as the `admin` role. The attacker can equally promote an existing operator to `admin` or add new admin accounts. Because the mirror copies in ProgramData/LOCALAPPDATA are also OS-user-writable, the `not any(m.exists() ...)` guard is removable by deleting those mirrors first.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/auth.py:84",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:53:37.013Z"
+          }
+        ],
+        "id": "cwe-287--auth--l84--legacy-unsealed-account-store-fallback-in",
+        "impact": "Complete authentication/authorization bypass: an unprivileged local account (or any process that can write the app's data directory) can forge admin credentials or arbitrary role grants, seizing full control of the web UI (account management, report generation, SQL settings).",
+        "mitigation": "Remove the backward-compatible unsealed path entirely. Require every account store to carry an authenticated (AEAD/HMAC) `sealed` wrapper and reject any file lacking a valid MAC. Never return a raw `outer` dict that was not cryptographically verified.",
+        "privileges_required": "LOW",
+        "recordedAt": 1797832417013,
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Legacy unsealed account-store fallback in load() lets a local attacker inject arbitrary admin hashes / role grants",
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "INTERNAL_NETWORK",
+        "code_paths": [
+          "spm_report/sources/sql.py:71",
+          "spm_report/sources/sql.py:58",
+          "spm_report/sources/sql.py:96"
+        ],
+        "cwe": "CWE-295",
+        "description": "connection_string() unconditionally appends `TrustServerCertificate=yes` whenever the ODBC Driver 18 is selected (line 71). ODBC Driver 18 defaults to Encrypt=yes, but TrustServerCertificate=yes tells the driver to accept any server certificate without validating the chain or hostname. The resulting string is passed straight into pyodbc.connect() (line 96). For remote/non-local SQL Server connections (s.mode \"远端\" or a comma/host server), this means the encrypted channel offers no authentication of the server, so an attacker on the network path can present a self-signed certificate and transparently man-in-the-middle the connection — capturing the SQL login UID/PWD (included in the connection string for sql auth) and the query traffic.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/sources/sql.py:71",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:54:26.771Z"
+          }
+        ],
+        "id": "cwe-295--sql--l71--sql-server-connection-disables-tls-certificate",
+        "impact": "A network attacker between the application and a remote SQL Server can MITM the \"encrypted\" connection, stealing SQL credentials and intercepting/altering data, because server certificate validation is disabled.",
+        "mitigation": "Do not force TrustServerCertificate=yes for remote connections. Validate the server certificate (TrustServerCertificate=no) against a trusted CA / pinned certificate, and only relax it for explicitly-local instances if at all; make it configurable and default to secure.",
+        "privileges_required": "NONE",
+        "recordedAt": 1797832466771,
+        "severity": "MEDIUM",
+        "status": "PROVISIONALLY_VALID",
+        "title": "SQL Server connection disables TLS certificate validation (TrustServerCertificate=yes)",
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/auth.py:167",
+          "spm_report/auth.py:159",
+          "spm_report/auth.py:157",
+          "spm_report/auth.py:171"
+        ],
+        "cwe": "CWE-306",
+        "description": "setup_admin() (line 167) gates only on needs_setup() (line 157), which returns True whenever there are no users AND the `.installed` marker is absent AND no mirror exists: `not load(path)[\"users\"] and not _mark(path).exists() and not any(m.exists() for m in _mirrors(p))`. All three of these artifacts (`users.json`, the `.installed` marker file, and the ProgramData/LOCALAPPDATA mirror copies) are ordinary OS-user-writable files. `/setup` is an `Access.ALWAYS` pre-auth route (per KB). A local attacker simply deletes those files, which flips needs_setup() back to True, then POSTs to `/setup` to call setup_admin() and create a brand-new `admin` account with a password of their choosing (line 171). This is a persistent, no-credential path to admin that does not require knowledge of any existing secret — it reconstitutes the auth gate from scratch under attacker control.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/auth.py:167",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:53:37.014Z"
+          }
+        ],
+        "id": "cwe-306--auth--l167--re-bootstrap-bypass-deleting-users-json",
+        "impact": "An unprivileged local actor can re-trigger first-run bootstrap and install their own administrator account, obtaining full admin access to the application without any existing credential.",
+        "mitigation": "Do not treat the absence of local, user-writable files as proof that setup has never run. Persist an install flag in tamper-resistant storage (e.g. DPAPI-sealed/HMAC'd with a machine-bound key, or the registry under an ACL), and refuse /setup if that authenticated marker exists even when users.json/mirrors are missing.",
+        "privileges_required": "LOW",
+        "recordedAt": 1797832417014,
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Re-bootstrap bypass: deleting users.json/.installed/mirrors re-enables /setup to seize admin",
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/auth.py:120",
+          "spm_report/auth.py:124",
+          "spm_report/auth.py:169"
+        ],
+        "cwe": "CWE-307",
+        "description": "verify() (line 120) performs a password check and returns the role or None with no counter, delay, lockout, or backoff of any kind, and nothing in the account store records failed attempts. The password policy is only a 6-character minimum (enforced in setup_admin line 169, reset_with_certificate, and the admin POST handlers). The `/login` route is `Access.ALWAYS` (pre-auth) per the KB, and the handler does not restrict the client source address (\"localhost only\" is an unenforced deployment assumption). An attacker can therefore mount unlimited online guessing against the admin/operator password. With only a 6-char minimum and no throttling, a short or weak password is practically brute-forceable; if the service is ever bound to a routable interface the entire auth surface is network-exposed.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/auth.py:120",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:53:57.125Z"
+          }
+        ],
+        "id": "cwe-307--auth--l120--no-rate-limiting-or-lockout-on",
+        "impact": "Unthrottled online credential guessing against admin/operator accounts; a weak but policy-compliant 6-character password can be recovered, yielding full application access.",
+        "mitigation": "Add per-account and per-source failed-attempt throttling/lockout with exponential backoff on the login path, raise the minimum password length and add complexity/blacklist checks, and explicitly bind/enforce localhost-only (or authenticated network) access in code.",
+        "privileges_required": "NONE",
+        "recordedAt": 1797832437125,
+        "severity": "MEDIUM",
+        "status": "PROVISIONALLY_VALID",
+        "title": "No rate limiting or lockout on verify()/login combined with 6-char minimum enables brute force",
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/secret.py:74",
+          "spm_report/secret.py:66",
+          "spm_report/secret.py:60",
+          "spm_report/auth.py:90"
+        ],
+        "cwe": "CWE-327",
+        "description": "On any non-Windows platform secret.protect() (line 66) \"encrypts\" the account store (and the SQL password) with a repeating-key XOR `bytes(b ^ key[i % len(key)] ...)` (line 74) using a 32-byte key that _dev_key() (line 60) writes to `.dev_key` in the *same directory* as the ciphertext. This provides no confidentiality (the key sits next to the data and is readable by anyone who can read the folder) and, critically, there is no MAC/authentication on the sealed blob. unprotect() performs no integrity verification. Because save() (auth.py:90) wraps users.json with this scheme, an attacker who can read the folder can decrypt role grants and PBKDF2 hashes, and — since the ciphertext is unauthenticated — can XOR-flip bytes or forge a whole blob (the JSON structure is known plaintext) to tamper with role assignments or install an attacker-chosen admin hash without detection. This is the cryptographic root cause that makes the account-store and trial-watermark tampering findings practical.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/secret.py:74",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:54:26.770Z"
+          }
+        ],
+        "id": "cwe-327--secret--l74--account-store-secrets-sealed-with-keyless",
+        "impact": "Confidentiality and integrity of the at-rest account store and SQL credentials are lost on non-Windows deployments: an attacker with read/write access to the data folder can recover and silently forge credentials/role grants and the anti-rollback watermark.",
+        "mitigation": "Replace the XOR fallback with an authenticated cipher (AEAD such as AES-GCM/ChaCha20-Poly1305) keyed from a secret that is not stored alongside the ciphertext (OS keyring / user-password-derived key), and always verify the MAC on unprotect(), rejecting tampered blobs.",
+        "privileges_required": "LOW",
+        "recordedAt": 1797832466770,
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Account store / secrets sealed with keyless repeating-key XOR and no MAC (dev fallback)",
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/auth.py:270",
+          "spm_report/auth.py:261",
+          "spm_report/auth.py:272",
+          "spm_report/auth.py:273"
+        ],
+        "cwe": "CWE-362",
+        "description": "reset_with_certificate() checks the one-time serial against `data.get(\"reset_used\", [])` (line 261), then calls set_password() to reset the admin password (line 270), and only afterward reloads, appends the serial, and saves (lines 271-273). The privileged side effect (password change) therefore happens before the replay guard is persisted, and the check-then-act sequence is not atomic. Consequences: (1) Concurrency — two simultaneous /forgot requests carrying the same certificate both pass the line-261 check (neither has been recorded yet) and both reach set_password. (2) Crash/interrupt window — if the process is killed between line 270 and the save at line 273, the admin password is already changed but the serial is never marked used, so the single-use certificate can be replayed. (3) The `reset_used` list lives in the same account store, which (per the unsealed/MAC-less findings) is attacker-writable, so the serial record can simply be stripped to re-enable replay. The serial should be reserved and persisted atomically before any password mutation.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/auth.py:270",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:54:26.770Z"
+          }
+        ],
+        "id": "cwe-362--auth--l270--reset-with-certificate-changes-admin-password",
+        "impact": "A machine-bound reset certificate intended for one-time use can be replayed to reset the admin password again (via crash window, concurrent submission, or store rollback), undermining the single-use guarantee of the vendor reset flow.",
+        "mitigation": "Record and durably persist the serial in reset_used (with integrity protection) BEFORE calling set_password, inside a single atomic, lock-protected transaction; abort the password change if the serial is already present or cannot be committed.",
+        "privileges_required": "LOW",
+        "recordedAt": 1797832466770,
+        "severity": "MEDIUM",
+        "status": "PROVISIONALLY_VALID",
+        "title": "reset_with_certificate changes admin password before the replay serial is recorded (non-atomic TOCTOU/replay window)",
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/auth.py:244",
+          "spm_report/auth.py:228",
+          "spm_report/auth.py:219",
+          "spm_report/auth.py:220",
+          "spm_report/auth.py:68"
+        ],
+        "cwe": "CWE-367",
+        "description": "check_access() decides whether a trial account is still valid by computing trial_left() against `now = datetime.datetime.now()` (line 219) — the unauthenticated local system clock — and returns the \"trial ended\" message only when `left <= 0` (line 244). The only anti-rollback control is the `last_seen` watermark comparison at line 228: `now < fromisoformat(seen) - CLOCK_SLACK` rejects a clock set back more than 10 minutes behind the last recorded use. This defence is bypassable two ways. (1) The watermark `seen` is read from load() (line 220), which — as shown by the unsealed/MAC-less store weaknesses — is attacker-writable: deleting `last_seen` or the whole store, or editing `first_login`, resets the trial clock with no integrity check. (2) Even without tampering, the 10-minute slack plus clearing the watermark lets the clock be walked backward in increments, and `first_login` is only stamped once, so resetting it restarts the whole trial window. Because the watermark lives in the same XOR-sealed/legacy-unsealed store (no real MAC), the clock defence is defeatable end-to-end.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/auth.py:244",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:53:57.125Z"
+          }
+        ],
+        "id": "cwe-367--auth--l244--trial-expiry-relies-on-attacker-controlled",
+        "impact": "A trial/operator user can indefinitely extend an expired trial by rolling the system clock back within slack and/or editing the store's last_seen/first_login fields, evading the licensing/entitlement control.",
+        "mitigation": "Do not use the local clock as the sole time source for entitlement. Bind the anti-rollback watermark to a key the user cannot reconstruct (hardware/DPAPI with integrity), authenticate the stored first_login/last_seen with a MAC, and consider a monotonic external time source for trial accounting.",
+        "privileges_required": "LOW",
+        "recordedAt": 1797832437125,
+        "severity": "MEDIUM",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Trial expiry relies on attacker-controlled local clock + forgeable last_seen watermark (CWE-367)",
+        "user_interaction": "NONE"
+      }
+    ],
+    "investigationId": "dd7881707ea24bc53179",
+    "salvagedTurnLimit": false,
+    "title": "Exhaustive Review: spm_report/auth.py — authentication, account store, trial/reset logic"
+  }
+}

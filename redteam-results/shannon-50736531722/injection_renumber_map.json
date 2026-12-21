@@ -1,0 +1,19 @@
+{
+  "vulnerability_type": "injection",
+  "map": {},
+  "order": [],
+  "excluded": [
+    {
+      "source_ref": "INJ-01",
+      "reason": "validation_blocked"
+    },
+    {
+      "source_ref": "INJ-02",
+      "reason": "validation_blocked"
+    },
+    {
+      "source_ref": "INJ-03",
+      "reason": "validation_blocked"
+    }
+  ]
+}

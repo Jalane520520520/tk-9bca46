@@ -1,0 +1,23 @@
+{
+  "fingerprint": "71b12a956de01d8c2a37ea083ab4b8d08677c26a86ba7d14acdc93b7b2b82e84",
+  "schemaVersion": 1,
+  "stage": "export",
+  "usage": {
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0,
+    "costUsd": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "turns": 0
+  },
+  "value": {
+    "coverage": "complete",
+    "findingCount": 5,
+    "reportPath": "/app/workspaces/50736531722/.shannon/capella/report.md",
+    "sarif": {
+      "path": "/app/workspaces/50736531722/.shannon/capella/capella.sarif",
+      "sha256": "8e24c678f61d779961eb745544a9c9f15b3a4944709ddcf4b192d0136f4fcaf8"
+    },
+    "warnings": []
+  }
+}

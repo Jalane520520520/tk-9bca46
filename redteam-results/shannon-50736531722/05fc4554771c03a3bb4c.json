@@ -1,0 +1,83 @@
+{
+  "fingerprint": "736127887782354801971fcc1d59f5ba64fee04fca8cc13a436907e4df7e9b22",
+  "schemaVersion": 1,
+  "stage": "research",
+  "usage": {
+    "cacheReadTokens": 200545,
+    "cacheWriteTokens": 25781,
+    "costUsd": 0.46622375000000005,
+    "inputTokens": 24,
+    "outputTokens": 8188,
+    "turns": 12
+  },
+  "value": {
+    "findings": [
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/secret.py:70",
+          "spm_report/secret.py:84",
+          "spm_report/secret.py:55",
+          "spm_report/secret.py:58",
+          "spm_report/auth.py:92",
+          "spm_report/auth.py:54",
+          "spm_report/config.py:130",
+          "spm_report/config.py:157"
+        ],
+        "cwe": "CWE-327",
+        "description": "On every non-Windows platform `protect()`/`unprotect()` \"encrypt\" sensitive at-rest blobs with a repeating-key XOR: `bytes(b ^ key[i % len(key)] for i, b in enumerate(data))` (secret.py:70 for sealing, secret.py:84 for unsealing). The key is produced by `_dev_key(folder)` (secret.py:55-59), which reads — or, if absent, creates via `write_atomic(f, secrets.token_bytes(32))` — a 32-byte key in the file `.dev_key` located in the SAME directory as the ciphertext. These routines seal the account store `users.json` (role grants + PBKDF2 hashes/salts) through `auth.save`/`auth._unseal` (auth.py:92, auth.py:54) and the SQL Server password in `settings.ini` (`密码密文`) through `config.save_db_settings`/`config.load_settings` (config.py:130, config.py:157). Because the key lives next to the ciphertext and is readable by anyone who can read the folder, the scheme offers no confidentiality — only obfuscation. Even without the key, repeating-key XOR against the highly predictable JSON/INI structure (e.g. `{\"users\": {...`) is recoverable via known-plaintext / key-length analysis. This is a custom, broken cryptographic construction used for data-at-rest.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/secret.py:70",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:55:04.839Z"
+          }
+        ],
+        "id": "cwe-327--secret--l70--repeating-key-xor-with-key-stored",
+        "impact": "Any local user, backup reader, or process that can read the installation/state folder (or its mirror copies under ProgramData/LOCALAPPDATA) can recover the plaintext SQL Server password and the full account store, including PBKDF2 hashes/salts available for offline cracking. The at-rest confidentiality the module is responsible for does not exist.",
+        "mitigation": "Do not roll a custom XOR cipher for data-at-rest and never store the key in a user-readable location adjacent to the ciphertext. Use a vetted AEAD (e.g. AES-GCM / libsodium secretbox) with the key derived from an OS keyring / user-keyed mechanism, or derive a key from an operator-supplied passphrase via a KDF. On platforms lacking a secure store, require an external key source rather than materialising a key in the same directory.",
+        "privileges_required": "LOW",
+        "recordedAt": 1797832504839,
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Repeating-key XOR with key stored next to ciphertext provides no confidentiality for account store and SQL password",
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/secret.py:84",
+          "spm_report/secret.py:55",
+          "spm_report/secret.py:58",
+          "spm_report/auth.py:54",
+          "spm_report/auth.py:72",
+          "spm_report/auth.py:92",
+          "spm_report/secret.py:70"
+        ],
+        "cwe": "CWE-353",
+        "description": "The `dev:` sealed blob carries no authentication tag/MAC. `unprotect()` (secret.py:84) simply XORs the ciphertext back and returns the result; `auth._unseal` (auth.py:54) only checks that the decoded JSON has a `users` dict, and `config.load_settings` accepts whatever `unprotect` returns. Because repeating-key XOR is malleable, an attacker who can write the folder can flip chosen ciphertext bytes to change the corresponding plaintext bytes with no detection — e.g. turning operator roles into something else, or otherwise corrupting the JSON deterministically. More powerfully, since `_dev_key` (secret.py:55-59) will CREATE `.dev_key` from scratch if it does not exist, an attacker can delete/replace `.dev_key`, place their own 32-byte key, then craft a `dev:`+base64 blob that seals an arbitrary account payload (e.g. an admin user) of their choosing. On the next `auth.load()` (auth.py:72) that forged store is accepted as authentic, and `config.load_settings` likewise consumes a forged SQL password. No integrity check ever rejects the tampered or forged blob.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/secret.py:84",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:55:14.268Z"
+          }
+        ],
+        "id": "cwe-353--secret--l84--sealed-blobs-have-no-mac-attacker",
+        "impact": "An attacker with write access to the account store folder can forge the account store to grant themselves an admin role (authentication/authorization bypass and privilege escalation) or substitute arbitrary SQL credentials/connection targets, all without any detection by the application. Integrity of the security-critical account store and settings is not protected.",
+        "mitigation": "Authenticate sealed blobs: use an AEAD (AES-GCM, ChaCha20-Poly1305, or libsodium secretbox) or at minimum an HMAC over the ciphertext, and reject any blob whose tag does not verify. Bind the key to the OS user/keyring so a locally planted `.dev_key` cannot be used to forge a valid blob. Verify integrity before trusting role assignments in `auth._unseal`.",
+        "privileges_required": "LOW",
+        "recordedAt": 1797832514268,
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Sealed blobs have no MAC — attacker can forge/flip-bit tamper role assignments (privilege escalation) without detection",
+        "user_interaction": "NONE"
+      }
+    ],
+    "investigationId": "05fc4554771c03a3bb4c",
+    "salvagedTurnLimit": false,
+    "title": "Exhaustive Review: spm_report/secret.py — at-rest protection of users.json and SQL password"
+  }
+}

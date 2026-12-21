@@ -1,0 +1,98 @@
+{
+  "fingerprint": "81411afadd36d626d0c8b0f6b85668867ca7d2c63715b0705e5be34f827e5d9f",
+  "schemaVersion": 1,
+  "stage": "research",
+  "usage": {
+    "cacheReadTokens": 320762,
+    "cacheWriteTokens": 58729,
+    "costUsd": 0.79901225,
+    "inputTokens": 20,
+    "outputTokens": 10859,
+    "turns": 10
+  },
+  "value": {
+    "batchId": "5b467379a3d829970a57",
+    "classifications": [
+      {
+        "file": "spm_report/sources/sql.py",
+        "potentially_flawed": true,
+        "reason": "Primary SQL sink file. Queries are parameterized via cur.execute(sql, params) and guarded by check_read_only, which is good, but connection_string() interpolates SERVER={s.server} and DATABASE={database} into the ODBC connection string without the brace-escaping applied to UID/PWD (_odbc_value) - a potential ODBC connection-string injection if a database/server value ever reaches here unvalidated. The read-only enforcement also relies on an external queries.sql file. Worth a deeper look."
+      },
+      {
+        "file": "spm_report/sources/sql_errors.py",
+        "potentially_flawed": false,
+        "reason": "Pure error-classification and human-readable message formatting (NamedTuple, string matching on driver error text). No external sink, no data flow to dangerous operations, no auth logic."
+      },
+      {
+        "file": "spm_report/sources/sql_queries.py",
+        "potentially_flawed": true,
+        "reason": "Contains check_read_only(), the regex-based security boundary that enforces SELECT/WITH-only and blocks write/DDL keywords after stripping comments and string literals. This is exactly a sanitization/boundary control a deeper wave should verify for bypass (e.g. comment/stripping edge cases, keyword evasion)."
+      },
+      {
+        "file": "spm_report/state_files.py",
+        "potentially_flawed": false,
+        "reason": "Damaged-file quarantine helper: reads/renames fixed state-file paths, decodes JSON with defaults. Paths are derived from caller-supplied fixed Paths, not attacker input; no injection or auth surface."
+      },
+      {
+        "file": "spm_report/ui_settings.py",
+        "potentially_flawed": false,
+        "reason": "Loads/saves UI settings JSON and parses numeric thresholds with strict regexes. Keys truncated, values validated to finite floats; no eval, no path traversal, no auth decisions. Benign."
+      },
+      {
+        "file": "spm_report/web.py",
+        "potentially_flawed": false,
+        "reason": "Server bootstrap: binds strictly to 127.0.0.1, gates startup on license check, wires handler mixins. No per-request user-data sink and no auth bypass; attack surface is localhost-only."
+      },
+      {
+        "file": "spm_report/web_admin.py",
+        "potentially_flawed": false,
+        "reason": "Builds admin/picture/db HTML pages. All reflected values (user names, machine names, db names, form echoes, dialog fields/paths) are consistently passed through html.escape; URL fragments use urllib.parse.quote. No apparent XSS or auth defect."
+      },
+      {
+        "file": "spm_report/web_css.py",
+        "potentially_flawed": false,
+        "reason": "Static CSS string constants only. No logic, no data flow, no sinks."
+      },
+      {
+        "file": "spm_report/web_dbchoice.py",
+        "potentially_flawed": true,
+        "reason": "machine_db() intentionally falls back to scanning ALL databases when a machine number is not found in the requested db; picture_of() uses this. An operator (restricted to operator_db) could therefore retrieve measurement-point pictures of machines in other databases by supplying a machine number, a potential cross-database authorization/information-disclosure gap. HTML building itself is escaped."
+      },
+      {
+        "file": "spm_report/web_dispatch.py",
+        "potentially_flawed": true,
+        "reason": "Core authorization router (_admits_get/_admits/_do_GET/_do_POST) enforcing Access.ALWAYS/SIGNED_OUT/USER/ADMIN and the operator_form downgrade for non-admins. Central access-control enforcement that must be reviewed for any route/privilege-separation bypass."
+      },
+      {
+        "file": "spm_report/web_form.py",
+        "potentially_flawed": false,
+        "reason": "Parses report form and validates the selection (db checked against list_databases, machines/items against available). Thresholds parsed via json.loads inside try, no eval/injection, no file or SQL sink. Validation precondition logic looks sound."
+      },
+      {
+        "file": "spm_report/web_get.py",
+        "potentially_flawed": true,
+        "reason": "GET handlers including _get_download (serves report files) and _get_picture (serves machine pictures). Download uses os.path.basename + owner-checked made_file (safe), but _get_picture is the entry point that forwards operator requests into web_dbchoice.picture_of, exposing the cross-database picture-retrieval concern noted for web_dbchoice. Worth reviewing for authz/info disclosure."
+      },
+      {
+        "file": "spm_report/web_handler.py",
+        "potentially_flawed": true,
+        "reason": "Houses request-level security primitives: session/cookie token reading (_tok/_user/_sudo), check_access-based session invalidation, multipart/urlencoded form parsing (_form reads Content-Length then rfile.read), and error handling. Session handling and untrusted body parsing are high-value review targets for auth and resource-handling flaws."
+      }
+    ],
+    "files": [
+      "spm_report/sources/sql.py",
+      "spm_report/sources/sql_errors.py",
+      "spm_report/sources/sql_queries.py",
+      "spm_report/state_files.py",
+      "spm_report/ui_settings.py",
+      "spm_report/web.py",
+      "spm_report/web_admin.py",
+      "spm_report/web_css.py",
+      "spm_report/web_dbchoice.py",
+      "spm_report/web_dispatch.py",
+      "spm_report/web_form.py",
+      "spm_report/web_get.py",
+      "spm_report/web_handler.py"
+    ]
+  }
+}

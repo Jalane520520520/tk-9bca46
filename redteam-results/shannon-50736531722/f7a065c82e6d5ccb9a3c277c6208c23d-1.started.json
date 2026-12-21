@@ -1,0 +1,10 @@
+{
+  "attempt": 1,
+  "executionKey": "d64f234b1a98e88d3dafdac40f9dbb51",
+  "inputFingerprint": "305fa4224c3f9252aaaf8b8029d7660bb134909c8c7fdc968ea8c09ec274e172",
+  "schemaVersion": 1,
+  "sessionNumber": 1,
+  "stage": "dedupe",
+  "state": "started",
+  "workloadId": "f7a065c82e6d5ccb9a3c277c6208c23d"
+}

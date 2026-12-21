@@ -1,0 +1,1576 @@
+{
+  "fingerprint": "55969870aad1bca4eb5d49d7de454d850cdf750a5727cc295d8073dd6cce69fa",
+  "schemaVersion": 1,
+  "stage": "critic",
+  "usage": {
+    "cacheReadTokens": 520065,
+    "cacheWriteTokens": 87629,
+    "costUsd": 1.19144375,
+    "inputTokens": 16,
+    "outputTokens": 15346,
+    "turns": 8
+  },
+  "value": {
+    "findings": [
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/web_main_page.py:175",
+          "spm_report/web_main_page.py:91",
+          "spm_report/quick.py:48",
+          "spm_report/quick.py:82"
+        ],
+        "cwe": "CWE-116",
+        "description": "`main_page` embeds the saved quick-report cards directly into an inline `<script>` block: `...</script><script>var CARDS = {cards_js}, ...` (web_main_page.py:175). `cards_js` is built at web_main_page.py:91 as `json.dumps(quick.load(), ensure_ascii=False).replace(\"</\", \"<\\\\/\")`. The only neutralization applied to this server-embedded JSON is replacing `</` with `<\\/`. The card `name` (and other string fields) are operator-controllable: they are supplied via `/quick/save` and persisted to `quick_reports.json`; the only server-side sanitizer is `quick._s` (quick.py:48), which strips characters with `ord(c) < 32` but keeps everything with `ord(c) >= 32`. Consequently the raw Unicode line-separators U+2028 (LINE SEPARATOR) and U+2029 (PARAGRAPH SEPARATOR) survive sanitization and, because `ensure_ascii=False` emits them literally, are written verbatim into the inline script. These characters are JavaScript line terminators: in legacy/pre-ES2019 JS engines they terminate a string literal, breaking the `var CARDS = {...}` statement. The `</` → `<\\/` replacement only addresses the `</script>` HTML-breakout case; it does not perform the encoding (`<`, `>`, `&`, U+2028, U+2029) that is required for safely embedding JSON inside an HTML `<script>` element. Note that `quick.load()` reads the shared global card store, so one operator's crafted card name is rendered into every user's (including an admin's) main page.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/web_main_page.py:175",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T06:06:31.201Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=FALSE_POSITIVE",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:17:38.688Z"
+          }
+        ],
+        "id": "cwe-116--web-main-page--l175--incomplete-output-encoding-of-operator-controlled",
+        "impact": "A low-privilege operator can store a card name containing U+2028/U+2029 that is emitted unescaped into the inline CARDS script on every user's (and the admin's) main page. On JS engines that treat these as line terminators this breaks the inline script, disabling the page's client-side logic (quick cards, threshold editor, preview) — a stored, cross-user denial of the page's functionality. The pattern is also fragile: the single `</`-only fix leaves the inline-script JSON embedding relying on browser leniency rather than correct encoding.",
+        "mitigation": "Do not embed JSON into an inline script via `json.dumps` with only a `</` replacement. Either (a) serialize with a function that escapes `<`, `>`, `&`, U+2028 and U+2029 (e.g. `json.dumps(...).replace(\"<\",\"\\\\u003c\").replace(\">\",\"\\\\u003e\").replace(\"&\",\"\\\\u0026\").replace(\"\\u2028\",\"\\\\u2028\").replace(\"\\u2029\",\"\\\\u2029\")`), or (b) place the data in a `<script type=\"application/json\">` element (or a data attribute) that is HTML-escaped and parsed with `JSON.parse` on the client. Additionally, have `quick._s` strip U+2028/U+2029 (and other format/separator code points) rather than only `ord(c) < 32`.",
+        "privileges_required": "LOW",
+        "reasoning": "The code is accurately described: web_main_page.py:91 builds cards_js via json.dumps(quick.load(), ensure_ascii=False).replace(\"</\",\"<\\\\/\"), and quick._s (quick.py:48) keeps any char with ord>=32, so U+2028/U+2029 survive and are emitted literally into the inline <script> (line 175). However, the ONLY claimed impact is that these characters act as JS line terminators on \"legacy/pre-ES2019 JS engines\", breaking the inline script (a client-side page-functionality DoS). Since ES2019 (2019), all mainstream browser engines (V8/Chrome/Edge, SpiderMonkey/Firefox, JavaScriptCore/Safari) legally permit U+2028/U+2029 inside string literals, so no breakage occurs on any current browser. This is a Windows desktop app opened in the user's default (modern) browser, so the precondition — an obsolete pre-2019 engine — is not a realistic triggering condition. The `</`→`<\\/` replacement already neutralizes the only HTML-breakout vector (`</script`), and json.dumps escapes quotes/backslashes, so there is no XSS or code-injection path — only the string-literal-termination DoS, which no longer reproduces. The defect is an incomplete-encoding robustness/hygiene gap with no exploitable security impact under realistic conditions.",
+        "recordedAt": 1797833191201,
+        "severity": "LOW",
+        "status": "FALSE_POSITIVE",
+        "title": "Incomplete output encoding of operator-controlled quick-card data into inline CARDS script",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a resource-exhaustion finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not broken crypto/hardcoded secret/injection in own logic."
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "FAIL",
+            "reason": "The only claimed impact (string-literal breakage) requires a pre-ES2019 JS engine; every mainstream browser since 2019 parses U+2028/U+2029 in strings fine, so the DoS does not reproduce on any realistic modern browser."
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "PASS"
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/auth.py:84",
+          "spm_report/auth.py:83",
+          "spm_report/auth.py:82",
+          "spm_report/auth.py:68",
+          "spm_report/auth.py:124"
+        ],
+        "critic_reasoning": "Independently confirmed at auth.py load(): after _unseal fails and no mirror exists, the final branch `if outer is not None and not any(m.exists() ...): if isinstance(outer.get(\"users\"), dict): return outer` returns the raw, unauthenticated JSON verbatim, which verify() then trusts. This fallback is NOT platform-gated or debug-compiled-out — it ships in the standard Windows release. So the code path is genuinely present in production. However, triggering it requires an actor to (a) write ROOT/users.json and (b) ensure neither the ProgramData nor the LOCALAPPDATA sealed mirror exists (load() prefers any valid sealed mirror). _mirrors() resolves ProgramData/LOCALAPPDATA from the app process's own environment; a different lower-privileged OS user generally cannot delete the app-owner's LOCALAPPDATA mirror, and default ProgramData ACLs typically protect another user's files. For the single-user desktop case the writer is the app owner (self-attack, no escalation). Because exploitability across a trust boundary depends on filesystem ACLs that vary by deployment and cannot be proven statically, this is CONDITIONAL_VIABLE rather than unconditionally VIABLE.",
+        "cwe": "CWE-287",
+        "description": "load() is the single source of truth for every account record consumed by verify(), check_access(), reset_with_certificate() and the role gates. When the on-disk `users.json` has no `sealed` key (so `_unseal` returns None) and no mirror file exists, load() falls back to `if isinstance(outer.get(\"users\"), dict): return outer` (lines 82-84), returning the *plaintext, unauthenticated* JSON verbatim. secret.protect/unprotect provide no MAC, and this branch skips decryption entirely, so there is no integrity check at all. A local user who can write the program directory can therefore drop a hand-written `users.json` of the form `{\"users\": {\"admin\": {\"role\": \"admin\", \"salt\": \"...\", \"hash\": \"...\", \"iterations\": 200000}}}` with a salt/hash they computed for a password of their choosing. verify() (line 124) will then authenticate that attacker-known password as the `admin` role. The attacker can equally promote an existing operator to `admin` or add new admin accounts. Because the mirror copies in ProgramData/LOCALAPPDATA are also OS-user-writable, the `not any(m.exists() ...)` guard is removable by deleting those mirrors first.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/auth.py:84",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:53:37.013Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=PROVISIONALLY_VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:17:38.688Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=CONDITIONAL_VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.157Z"
+          }
+        ],
+        "id": "cwe-287--auth--l84--legacy-unsealed-account-store-fallback-in",
+        "impact": "Complete authentication/authorization bypass: an unprivileged local account (or any process that can write the app's data directory) can forge admin credentials or arbitrary role grants, seizing full control of the web UI (account management, report generation, SQL settings).",
+        "mitigation": "Remove the backward-compatible unsealed path entirely. Require every account store to carry an authenticated (AEAD/HMAC) `sealed` wrapper and reject any file lacking a valid MAC. Never return a raw `outer` dict that was not cryptographically verified.",
+        "privileges_required": "LOW",
+        "production_viability": "CONDITIONAL_VIABLE",
+        "reasoning": "The code at auth.py:82-84 confirms the flaw: after DPAPI unseal fails (no \"sealed\" key) and no mirror exists, load() returns the raw plaintext `outer` dict verbatim if it has a \"users\" dict, with no integrity/authenticity check. verify() (line 124) then authenticates whatever salt/hash that unauthenticated file contains. This genuinely defeats the module's own sealing defense: an actor who can overwrite users.json with a hand-written plaintext store (and ensure no sealed mirror is present) can inject an attacker-known admin hash or arbitrary role grants — the DPAPI protection is bypassed because the fallback accepts an entirely unsealed file. This is an intrinsic authentication-trust flaw in the loader. Exploitability is conditioned on the attacker being able to (a) write the main users.json and (b) remove/prevent both the ProgramData and LOCALAPPDATA sealed mirrors created by save(); load() prefers any valid sealed mirror, so the unsealed branch is only reached when no mirror exists. Whether a lower-privileged OS user can delete the running app-user's LOCALAPPDATA mirror and the ProgramData mirror is ACL-dependent and cannot be confirmed statically, hence PROVISIONALLY_VALID.",
+        "recordedAt": 1797832417013,
+        "repro_hints": "On a deployment where the data directory is writable: delete users.json plus the ProgramData\\SPMReport\\accounts.dat and LOCALAPPDATA\\SPMReport\\accounts.dat mirrors, then write ROOT/users.json = {\"users\":{\"admin\":{\"role\":\"admin\",\"salt\":\"<hex>\",\"hash\":\"<pbkdf2_hex>\",\"iterations\":200000}}} with a salt/hash computed for a known password. Then POST /login as admin with that password; a successful login (session cookie issued, main page returned) confirms the forged store was accepted. Trust boundary: an untrusted local writer populates users.json; sink is verify()/load() returning the unauthenticated dict.",
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Legacy unsealed account-store fallback in load() lets a local attacker inject arbitrary admin hashes / role grants",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "PASS"
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "UNKNOWN",
+            "reason": "Requires a lower-privileged writer to overwrite users.json AND remove the sealed ProgramData/LOCALAPPDATA mirrors; feasibility depends on filesystem ACLs that cannot be confirmed statically."
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "INTERNAL_NETWORK",
+        "code_paths": [
+          "spm_report/sources/sql.py:70",
+          "spm_report/sources/sql.py:69",
+          "spm_report/sources/sql.py:71",
+          "spm_report/sources/sql.py:96"
+        ],
+        "critic_reasoning": "Confirmed at sql.py connection_string(): `if driver.startswith(\"ODBC Driver 18\"): parts.append(\"TrustServerCertificate=yes\")`, and _pick_driver lists \"ODBC Driver 18 for SQL Server\" as the FIRST preference. In a standard, current install Driver 18 is the resolved driver, so the insecure setting (Encrypt=yes but certificate chain/hostname validation disabled) ships unconditionally in the production configuration — it is not behind any debug flag or optional hardening toggle. When s.auth==\"sql\" the SQL login UID/PWD are carried in this unauthenticated TLS channel and sent to whatever host answers at s.server. The only exploitation precondition is a network MITM position, which is the normal precondition for any CWE-295 TLS-validation finding, not a build-config gate. The defective transport security is present by default in the standard release → VIABLE.",
+        "cwe": "CWE-295",
+        "description": "connection_string() unconditionally appends `TrustServerCertificate=yes` to the ODBC connection string whenever the resolved driver is \"ODBC Driver 18 for SQL Server\" (the first preference of _pick_driver). With TrustServerCertificate=yes the ODBC driver establishes an encrypted channel but performs NO verification of the server certificate chain or hostname. Driver 18 defaults to Encrypt=yes, so the code deliberately turns off the one check that makes that encryption meaningful. The connection string also carries the SQL login credentials (UID=/PWD= when s.auth == \"sql\"), which are then transmitted to whatever host answers on s.server. Because the certificate is never validated, an attacker positioned on the network path between the report host and the Condmaster SQL Server (ARP/DNS spoofing, rogue DHCP, compromised switch, etc.) can present any certificate and transparently man-in-the-middle the TLS session.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/sources/sql.py:70",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:56:18.421Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=PROVISIONALLY_VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:18:05.297Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.158Z"
+          }
+        ],
+        "id": "cwe-295--sql--l70--odbc-connection-to-sql-server-disables",
+        "impact": "A man-in-the-middle on the LAN can capture the SQL Server login credentials (UID/PWD) sent during handshake and read/alter all query traffic and result data (machine readings, catalogs). Captured SQL credentials may grant further access to the database server. TLS is effectively downgraded to opportunistic encryption with no authentication.",
+        "mitigation": "Do not hardcode TrustServerCertificate=yes. Default to certificate validation (Encrypt=yes with a trusted CA / pinned certificate). Only allow disabling validation behind an explicit, documented administrator opt-in for isolated LAN deployments, and surface a warning when it is active.",
+        "privileges_required": "NONE",
+        "production_viability": "VIABLE",
+        "reasoning": "connection_string() (sql.py:63-71) unconditionally appends \"TrustServerCertificate=yes\" whenever driver.startswith(\"ODBC Driver 18\"), and _pick_driver lists Driver 18 as the first preference (sql.py:42-46). With Driver 18 defaulting to Encrypt=yes, TrustServerCertificate=yes establishes an encrypted channel but skips certificate chain/hostname validation, so the TLS is unauthenticated. When s.auth == \"sql\" the string also carries UID=/PWD= (line 71), which is transmitted to whatever host answers at s.server. This is an intrinsic TLS-validation misconfiguration hardcoded in the connection-string builder; it is production-reachable on Windows via SqlSource._connect (line 96 → pyodbc.connect). Marked PROVISIONALLY_VALID because demonstrating actual credential capture requires an attacker to hold a man-in-the-middle position on the LAN path between the report host and the SQL Server, which cannot be established from source alone, but the certificate-validation-disabled defect itself is unambiguous in the code.",
+        "recordedAt": 1797832578421,
+        "repro_hints": "Configure the SQL source with auth=sql so UID/PWD are present and a server reachable via Driver 18. Interpose a MITM (ARP/DNS spoof) presenting a self-signed cert on the SQL port; because TrustServerCertificate=yes is set, the ODBC handshake succeeds and the SQL login (PWD) is captured in the TLS session the attacker terminates. Confirmation: successful connection despite an untrusted/self-signed server certificate, and recovery of the plaintext UID/PWD from the proxied handshake.",
+        "severity": "MEDIUM",
+        "status": "PROVISIONALLY_VALID",
+        "title": "ODBC connection to SQL Server disables TLS certificate validation (TrustServerCertificate=yes)",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "PASS"
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "UNKNOWN",
+            "reason": "Requires an on-path LAN MITM position which cannot be confirmed from source; the code-level TLS misconfiguration is certain."
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/auth.py:167",
+          "spm_report/auth.py:159",
+          "spm_report/auth.py:157",
+          "spm_report/auth.py:171"
+        ],
+        "critic_reasoning": "Verified: needs_setup() returns True only when load()[\"users\"] is empty AND the .installed marker is absent AND no mirror exists; setup_admin() gates solely on needs_setup() and then installs an admin with an attacker-chosen password. /setup is confirmed Access.ALWAYS in web_routes.py:43 and _do_POST short-circuits Access.ALWAYS handlers with user=None before any auth. The re-bootstrap logic ships in the standard production build (not debug-gated). But like the unsealed-store finding, exploitation requires deleting users.json, the .installed marker, AND both the ProgramData and LOCALAPPDATA sealed mirrors; cross-user deletion of the app-owner's LOCALAPPDATA mirror and ProgramData files is ACL-dependent and cannot be confirmed statically, and in a single-user install the deleting actor is already the app owner (no escalation). Conditional on a writable data directory / permissive ACLs → CONDITIONAL_VIABLE.",
+        "cwe": "CWE-306",
+        "description": "setup_admin() (line 167) gates only on needs_setup() (line 157), which returns True whenever there are no users AND the `.installed` marker is absent AND no mirror exists: `not load(path)[\"users\"] and not _mark(path).exists() and not any(m.exists() for m in _mirrors(p))`. All three of these artifacts (`users.json`, the `.installed` marker file, and the ProgramData/LOCALAPPDATA mirror copies) are ordinary OS-user-writable files. `/setup` is an `Access.ALWAYS` pre-auth route (per KB). A local attacker simply deletes those files, which flips needs_setup() back to True, then POSTs to `/setup` to call setup_admin() and create a brand-new `admin` account with a password of their choosing (line 171). This is a persistent, no-credential path to admin that does not require knowledge of any existing secret — it reconstitutes the auth gate from scratch under attacker control.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/auth.py:167",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:53:37.014Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=PROVISIONALLY_VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:18:05.297Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=CONDITIONAL_VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.157Z"
+          }
+        ],
+        "id": "cwe-306--auth--l167--re-bootstrap-bypass-deleting-users-json",
+        "impact": "An unprivileged local actor can re-trigger first-run bootstrap and install their own administrator account, obtaining full admin access to the application without any existing credential.",
+        "mitigation": "Do not treat the absence of local, user-writable files as proof that setup has never run. Persist an install flag in tamper-resistant storage (e.g. DPAPI-sealed/HMAC'd with a machine-bound key, or the registry under an ACL), and refuse /setup if that authenticated marker exists even when users.json/mirrors are missing.",
+        "privileges_required": "LOW",
+        "production_viability": "CONDITIONAL_VIABLE",
+        "reasoning": "needs_setup() (auth.py:157) returns True iff load()[\"users\"] is empty AND the .installed marker is absent AND no mirror exists; setup_admin() (line 167) only gates on needs_setup() and then creates an admin with an attacker-chosen password (line 171). /setup is an Access.ALWAYS pre-auth POST route (web_routes.py:40, web_dispatch.py:61). All three artifacts are ordinary files, so if an actor can remove users.json, the .installed marker, and the mirrors, needs_setup() flips back to True and a fresh admin can be installed with no existing credential. The code logic is confirmed. However, like the unsealed-store finding, exploitability hinges on deleting the ProgramData\\SPMReport and the running app-user's LOCALAPPDATA\\SPMReport mirrors; _mirrors() uses the app process's own environment, so a different low-privileged OS user typically cannot reach/delete the admin user's LOCALAPPDATA mirror, and ProgramData default ACLs often prevent deleting another user's files. In a single-user install the \"attacker\" is already the app owner (no escalation). Because the defeat-the-marker code path is real but its cross-user exploitability is ACL-dependent and unverifiable statically, PROVISIONALLY_VALID.",
+        "recordedAt": 1797832417014,
+        "repro_hints": "Where the data directory + mirrors are writable: delete ROOT/users.json, ROOT/.installed, and the ProgramData\\SPMReport and LOCALAPPDATA\\SPMReport mirror copies, then POST /setup with new=<pw>&confirm=<pw>. Expected: HTTP success (\"设置完成，请使用 admin 和新密码登录\") and subsequent /login as admin with <pw> yields a session — proving a no-credential admin seizure.",
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Re-bootstrap bypass: deleting users.json/.installed/mirrors re-enables /setup to seize admin",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "PASS"
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "UNKNOWN",
+            "reason": "Deleting the ProgramData and the app-user's LOCALAPPDATA mirrors is ACL-dependent; cross-user feasibility cannot be proven statically and single-user case is not an escalation."
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/auth.py:120",
+          "spm_report/auth.py:124",
+          "spm_report/auth.py:169"
+        ],
+        "cwe": "CWE-307",
+        "description": "verify() (line 120) performs a password check and returns the role or None with no counter, delay, lockout, or backoff of any kind, and nothing in the account store records failed attempts. The password policy is only a 6-character minimum (enforced in setup_admin line 169, reset_with_certificate, and the admin POST handlers). The `/login` route is `Access.ALWAYS` (pre-auth) per the KB, and the handler does not restrict the client source address (\"localhost only\" is an unenforced deployment assumption). An attacker can therefore mount unlimited online guessing against the admin/operator password. With only a 6-char minimum and no throttling, a short or weak password is practically brute-forceable; if the service is ever bound to a routable interface the entire auth surface is network-exposed.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/auth.py:120",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:53:57.125Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=FALSE_POSITIVE",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:18:26.427Z"
+          }
+        ],
+        "id": "cwe-307--auth--l120--no-rate-limiting-or-lockout-on",
+        "impact": "Unthrottled online credential guessing against admin/operator accounts; a weak but policy-compliant 6-character password can be recovered, yielding full application access.",
+        "mitigation": "Add per-account and per-source failed-attempt throttling/lockout with exponential backoff on the login path, raise the minimum password length and add complexity/blacklist checks, and explicitly bind/enforce localhost-only (or authenticated network) access in code.",
+        "privileges_required": "NONE",
+        "reasoning": "verify() (auth.py:120-125) does perform a constant-time PBKDF2/hmac check and returns role-or-None with no attempt counter/lockout, and setup_admin enforces only a 6-char minimum (line 169). That much is accurately described. But the finding reduces to \"missing rate-limiting/lockout + weak minimum password policy,\" which is a defense-in-depth / policy-hardening gap, not a directly triggerable flaw. The service is a loopback-bound desktop app; each attempt costs a 200,000-iteration PBKDF2, and brute-forcing a policy-compliant 6-character password online is infeasible. An actual compromise therefore requires the admin to have chosen a weak password — a hypothetical misuse of the deployment, not a flaw in the code. There is no concrete, reproducible exploit in the code itself.",
+        "recordedAt": 1797832437125,
+        "severity": "MEDIUM",
+        "status": "FALSE_POSITIVE",
+        "title": "No rate limiting or lockout on verify()/login combined with 6-char minimum enables brute force",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "FAIL",
+            "reason": "Exploitation presupposes an operator/admin chose a weak (but policy-compliant) password; the flaw is not in the code but in hypothetical weak credential selection."
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "FAIL",
+            "reason": "Absence of rate-limiting/lockout and a stronger password policy is a defense-in-depth hardening gap, not a triggerable vulnerability in the authenticated path."
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a resource-exhaustion finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "PBKDF2-SHA256 at 200k iterations is a sound KDF; no broken algorithm."
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "FAIL",
+            "reason": "Online brute force of a 6-char password gated by 200k-iteration PBKDF2 on a loopback service is not practically reproducible for a non-weak password."
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "PASS"
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/web_post_login.py:53",
+          "spm_report/web_post_login.py:49",
+          "spm_report/web_dispatch.py:61"
+        ],
+        "cwe": "CWE-307",
+        "description": "`_post_login` (web_post_login.py) calls `auth.verify(name, pw)` (line 53) on every POST to `/login` with no attempt counter, no delay, no account lockout, and no IP/client throttling. The route is `Access.ALWAYS`, so each attempt is a single unauthenticated POST handled directly in `_do_POST` (web_dispatch.py:61). Combined with the enforced minimum password length of only 6 characters (auth.setup_admin / `_post_admin` adduser), an attacker with access to the loopback service — e.g. a lower-privileged `operator` account holder on the same machine, or any local process — can mount a high-rate online guessing attack against the `admin` account. The PBKDF2 work factor slows each attempt somewhat, but nothing bounds the number of attempts.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/web_post_login.py:53",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:59:08.731Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=FALSE_POSITIVE",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:18:26.428Z"
+          }
+        ],
+        "id": "cwe-307--web-post-login--l53--no-rate-limiting-or-lockout-on",
+        "impact": "An on-host attacker can brute-force/dictionary-guess weak admin or operator passwords, escalating to full account/administrative control of the reporting service (account management, database connection settings, report generation).",
+        "mitigation": "Introduce per-account and per-source failed-attempt tracking with exponential backoff and temporary lockout, and raise the minimum password policy. Log and alert on repeated failures.",
+        "privileges_required": "LOW",
+        "reasoning": "This is the /login-handler view of the same missing-rate-limiting concern: _post_login (web_post_login.py:53) calls auth.verify on every pre-auth POST with no counter/lockout/throttle, and the password minimum is 6 chars. The code is as described, but the finding is a defense-in-depth gap rather than a triggerable flaw: the server is loopback-bound, each guess is gated by a 200,000-iteration PBKDF2, and any real compromise requires the victim to have chosen a weak (yet policy-compliant) password — hypothetical misuse of the deployment. No concrete reproducible exploit exists in the code itself. (Duplicative of the auth.py:120 rate-limiting finding.)",
+        "recordedAt": 1797832748731,
+        "severity": "LOW",
+        "status": "FALSE_POSITIVE",
+        "title": "No rate limiting or lockout on /login enables unthrottled password guessing",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "FAIL",
+            "reason": "Compromise requires a hypothetically weak admin/operator password; not a code flaw."
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "FAIL",
+            "reason": "Missing login throttling/lockout is a defense-in-depth hardening gap, not a triggerable vulnerability."
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a resource-exhaustion finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "KDF is sound."
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "FAIL",
+            "reason": "Brute-forcing a 6-char password behind 200k-iteration PBKDF2 on a loopback service is not practically reproducible."
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "PASS"
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/secret.py:70",
+          "spm_report/secret.py:84",
+          "spm_report/secret.py:55",
+          "spm_report/secret.py:58",
+          "spm_report/auth.py:92",
+          "spm_report/auth.py:54",
+          "spm_report/config.py:130",
+          "spm_report/config.py:157"
+        ],
+        "critic_reasoning": "Verified in secret.py: protect()/unprotect() select the repeating-key-XOR `dev:` path only when `not is_windows()` (host.is_windows() = sys.platform.startswith(\"win\")); the Windows production path uses DPAPI (CryptProtectData), which is an OS-keyed mechanism, not this broken XOR. The 32-byte key is auto-created in .dev_key in the same folder as the ciphertext, giving no confidentiality against a folder reader. The construction is genuinely broken crypto (CWE-327). However, the vulnerable branch executes ONLY on non-Windows, and the product is explicitly Windows-first (DPAPI, winreg, PowerShell, WPS/Word); the KB/threat model treat macOS as a developer machine and non-Windows as a non-primary deployment. Whether any production deployment runs the XOR path is deployment-dependent and unresolved. The flaw is real but reachable only under a non-default (non-Windows) production configuration → CONDITIONAL_VIABLE.",
+        "cwe": "CWE-327",
+        "description": "On every non-Windows platform `protect()`/`unprotect()` \"encrypt\" sensitive at-rest blobs with a repeating-key XOR: `bytes(b ^ key[i % len(key)] for i, b in enumerate(data))` (secret.py:70 for sealing, secret.py:84 for unsealing). The key is produced by `_dev_key(folder)` (secret.py:55-59), which reads — or, if absent, creates via `write_atomic(f, secrets.token_bytes(32))` — a 32-byte key in the file `.dev_key` located in the SAME directory as the ciphertext. These routines seal the account store `users.json` (role grants + PBKDF2 hashes/salts) through `auth.save`/`auth._unseal` (auth.py:92, auth.py:54) and the SQL Server password in `settings.ini` (`密码密文`) through `config.save_db_settings`/`config.load_settings` (config.py:130, config.py:157). Because the key lives next to the ciphertext and is readable by anyone who can read the folder, the scheme offers no confidentiality — only obfuscation. Even without the key, repeating-key XOR against the highly predictable JSON/INI structure (e.g. `{\"users\": {...`) is recoverable via known-plaintext / key-length analysis. This is a custom, broken cryptographic construction used for data-at-rest.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/secret.py:70",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:55:04.839Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=PROVISIONALLY_VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:18:54.598Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=CONDITIONAL_VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.159Z"
+          }
+        ],
+        "id": "cwe-327--secret--l70--repeating-key-xor-with-key-stored",
+        "impact": "Any local user, backup reader, or process that can read the installation/state folder (or its mirror copies under ProgramData/LOCALAPPDATA) can recover the plaintext SQL Server password and the full account store, including PBKDF2 hashes/salts available for offline cracking. The at-rest confidentiality the module is responsible for does not exist.",
+        "mitigation": "Do not roll a custom XOR cipher for data-at-rest and never store the key in a user-readable location adjacent to the ciphertext. Use a vetted AEAD (e.g. AES-GCM / libsodium secretbox) with the key derived from an OS keyring / user-keyed mechanism, or derive a key from an operator-supplied passphrase via a KDF. On platforms lacking a secure store, require an external key source rather than materialising a key in the same directory.",
+        "privileges_required": "LOW",
+        "production_viability": "CONDITIONAL_VIABLE",
+        "reasoning": "secret.protect/unprotect (secret.py:66-88) confirm that on non-Windows platforms the at-rest sealing is a repeating-key XOR (bytes(b ^ key[i % len(key)] ...)) with a 32-byte key read from / auto-created in `.dev_key` in the SAME folder as the ciphertext (_dev_key, secret.py:55-59). This scheme is used for the account store via auth.save/_unseal (auth.py:90-92,54) and for the SQL password `密码密文` via config.save_db_settings/load_settings (config.py:130,157). Repeating-key XOR for data-at-rest is an intrinsically broken cryptographic construction (CWE-327), and storing the key adjacent to and readable by the same actors as the ciphertext provides no confidentiality: any reader of the folder trivially decrypts, and even without the key the highly structured JSON/INI plaintext is recoverable by classic key-length/known-plaintext analysis. Under the intrinsic-crypto-flaw rule this is a genuine defect. It is marked PROVISIONALLY_VALID rather than VALID because the broken path executes only on non-Windows, whereas the product is strongly Windows-centric (DPAPI, winreg, PowerShell, WPS/Word) and treats macOS as a dev machine; whether any production deployment runs the XOR path (Linux/macOS) is unresolved.",
+        "recordedAt": 1797832504839,
+        "repro_hints": "On a non-Windows run, create SQL settings (so settings.ini gets `密码密文` = \"dev:\"+b64) and an account store. Read `.dev_key` from the same folder and XOR-decrypt the blob, or mount a key-length/known-plaintext attack against the predictable `{\"users\":...}` / INI structure, to recover the SQL password and PBKDF2 hashes/salts. Confirmation: plaintext credentials recovered from the at-rest blobs.",
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Repeating-key XOR with key stored next to ciphertext provides no confidentiality for account store and SQL password",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "UNKNOWN",
+            "reason": "The XOR path runs only on non-Windows; product is strongly Windows-centric (DPAPI used in production), so production reachability of the dev fallback is unresolved."
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "PASS"
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "UNKNOWN",
+            "reason": "Requires a local reader of the data folder; intrinsic-crypto rule exempts strict source tracing, but folder-read access on non-Windows is deployment-dependent."
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/secret.py:74",
+          "spm_report/secret.py:66",
+          "spm_report/secret.py:60",
+          "spm_report/auth.py:90"
+        ],
+        "critic_reasoning": "Same code and same gating as the paired CWE-327 finding: the keyless repeating-key-XOR sealing with an adjacent auto-created .dev_key, and no MAC on the `dev:` blob, is confirmed in secret.py:66-88. auth.save wraps users.json through this and _unseal only checks for a \"users\" dict. This is intrinsically broken crypto plus missing integrity, but the branch runs ONLY on non-Windows (is_windows() guard); Windows production uses DPAPI (authenticated by the OS user). Production reachability of the dev fallback is unresolved and deployment-dependent, so the defect is exploitable only under a non-default (non-Windows) production environment → CONDITIONAL_VIABLE.",
+        "cwe": "CWE-327",
+        "description": "On any non-Windows platform secret.protect() (line 66) \"encrypts\" the account store (and the SQL password) with a repeating-key XOR `bytes(b ^ key[i % len(key)] ...)` (line 74) using a 32-byte key that _dev_key() (line 60) writes to `.dev_key` in the *same directory* as the ciphertext. This provides no confidentiality (the key sits next to the data and is readable by anyone who can read the folder) and, critically, there is no MAC/authentication on the sealed blob. unprotect() performs no integrity verification. Because save() (auth.py:90) wraps users.json with this scheme, an attacker who can read the folder can decrypt role grants and PBKDF2 hashes, and — since the ciphertext is unauthenticated — can XOR-flip bytes or forge a whole blob (the JSON structure is known plaintext) to tamper with role assignments or install an attacker-chosen admin hash without detection. This is the cryptographic root cause that makes the account-store and trial-watermark tampering findings practical.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/secret.py:74",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:54:26.770Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=PROVISIONALLY_VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:18:54.599Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=CONDITIONAL_VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.159Z"
+          }
+        ],
+        "id": "cwe-327--secret--l74--account-store-secrets-sealed-with-keyless",
+        "impact": "Confidentiality and integrity of the at-rest account store and SQL credentials are lost on non-Windows deployments: an attacker with read/write access to the data folder can recover and silently forge credentials/role grants and the anti-rollback watermark.",
+        "mitigation": "Replace the XOR fallback with an authenticated cipher (AEAD such as AES-GCM/ChaCha20-Poly1305) keyed from a secret that is not stored alongside the ciphertext (OS keyring / user-password-derived key), and always verify the MAC on unprotect(), rejecting tampered blobs.",
+        "privileges_required": "LOW",
+        "production_viability": "CONDITIONAL_VIABLE",
+        "reasoning": "Confirmed in secret.py:66-88: the non-Windows `dev:` sealing is repeating-key XOR (line 74) with a 32-byte key that _dev_key (line 60) will CREATE in `.dev_key` next to the ciphertext if absent, and unprotect() applies no MAC/integrity check. auth.save (auth.py:90) wraps users.json with this, and _unseal only checks that the decoded JSON has a \"users\" dict. Because repeating-key XOR is malleable and unauthenticated, a local writer of the folder can either bit-flip ciphertext to deterministically alter plaintext, or (more powerfully) delete `.dev_key`, plant their own 32-byte key, and craft a `dev:`+b64 blob that seals an arbitrary account payload (e.g. an admin user); auth.load() (auth.py:72) will accept the forged store. This is both a broken-crypto (CWE-327) and missing-integrity (CWE-353) defect intrinsic to the sealing routine. PROVISIONALLY_VALID because this path executes only on non-Windows while the production target is Windows (DPAPI, which is authenticated), so production reachability of the dev fallback is unresolved.",
+        "recordedAt": 1797832466770,
+        "repro_hints": "Non-Windows: in the data folder, write your own `.dev_key` (32 bytes), compute blob = \"dev:\"+b64(XOR(json.dumps({\"users\":{\"admin\":{role:admin,salt,hash,iterations}}}), key)), write users.json={\"sealed\":blob} and ensure mirrors match or are absent. Then POST /login admin/<chosen pw>. Expected: authentication succeeds, proving forged/unauthenticated store acceptance.",
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Account store / secrets sealed with keyless repeating-key XOR and no MAC (dev fallback)",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "UNKNOWN",
+            "reason": "XOR path runs only on non-Windows; Windows production uses DPAPI, so dev-fallback production reachability is unresolved."
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "PASS"
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "UNKNOWN",
+            "reason": "Requires local write access to the data folder on a non-Windows deployment; ACL/platform feasibility unresolved."
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "EXTERNAL",
+        "code_paths": [
+          "spm_report/web_post_login.py:30",
+          "spm_report/web_post_login.py:20",
+          "spm_report/web_dispatch.py:61",
+          "spm_report/web_dispatch.py:52",
+          "spm_report/web_routes.py:40"
+        ],
+        "critic_reasoning": "Verified end-to-end: web_routes.py:43-45 mark /setup, /forgot, /login as Access.ALWAYS, and _do_POST (web_dispatch.py) short-circuits Access.ALWAYS routes by invoking the handler with user=None before any session/cookie/CSRF check. There is no per-request CSRF token and no Origin/Referer check anywhere in the POST path; the only CSRF control is SameSite=Strict on the `s` cookie, which is irrelevant to these cookie-less routes. _post_setup calls auth.setup_admin(new) with attacker-supplied form fields while needs_setup() is true. A cross-origin form-urlencoded/multipart POST is a CORS \"simple\" request (no preflight, no cookie), so a malicious page the victim loads can POST to the loopback /setup during the first-run window to pre-seed an admin password, and /login is always login-CSRF-able. This missing-control defect ships in the standard production build; the victim-visits-attacker-page condition is the normal, inherent precondition of any CSRF, not a build/config gate → VIABLE.",
+        "cwe": "CWE-352",
+        "description": "The application's only CSRF defence is the session cookie's `SameSite=Strict` attribute (set in web_post_login.py Set-Cookie); there is no per-request/per-form CSRF token. SameSite protects routes that require the `s` cookie, but the `Access.ALWAYS` POST routes `/setup`, `/login`, and `/forgot` (web_routes.py:40-42) require NO cookie at all. In `_do_POST` (web_dispatch.py:52) these routes short-circuit at line 61 (`if route.access is Access.ALWAYS: return getattr(self, route.handler)(u, f, None)`) and invoke their handler with `user=None`, performing a state change with zero origin verification. Most damaging is `_post_setup` (web_post_login.py:20): while `auth.needs_setup()` is true (fresh install, before the operator has chosen an admin password), it calls `auth.setup_admin(new)` (line 30) using attacker-supplied form fields. A malicious web page the victim opens during the first-run window can issue a cross-origin `application/x-www-form-urlencoded` POST (a CORS \"simple\" request, no preflight, no cookie needed) to http://127.0.0.1:8765/setup and thereby set the admin password to an attacker-chosen value. `/login` is likewise CSRF-able (login CSRF: force the victim's browser into an attacker-controlled session), and `/forgot` is reachable cross-site though gated by a signed certificate.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/web_post_login.py:30",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:59:08.731Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=PROVISIONALLY_VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:19:21.392Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.160Z"
+          }
+        ],
+        "id": "cwe-352--web-post-login--l30--no-csrf-token-on-pre-auth",
+        "impact": "During the bootstrap window a remote web page can silently seize the admin-password-setting operation, pre-seeding a credential the attacker knows (account pre-takeover) and/or denying the legitimate user the ability to complete setup. Login CSRF can trap the user in an attacker's account. Because these routes deliberately require no cookie, SameSite=Strict offers no protection whatsoever.",
+        "mitigation": "Add an anti-CSRF token (or an Origin/Referer allow-list check restricted to the loopback origin) to all state-changing POST handlers, including the `Access.ALWAYS` setup/login/forgot routes. For `/setup`, additionally reject requests whose Origin/Referer is not the server's own loopback URL.",
+        "privileges_required": "NONE",
+        "production_viability": "VIABLE",
+        "reasoning": "The route table confirms /setup, /login, /forgot are Access.ALWAYS (web_routes.py:40-42) and _do_POST short-circuits them at web_dispatch.py:61 with user=None, before any cookie/session is consulted; there is no CSRF token and no Origin/Referer check anywhere in the POST path. The only CSRF control, SameSite=Strict on the `s` cookie (web_post_login.py Set-Cookie), is irrelevant to these cookie-less routes. _post_setup (web_post_login.py:20-31) calls auth.setup_admin(new) with attacker-supplied form fields while auth.needs_setup() is true. A cross-origin application/x-www-form-urlencoded POST is a CORS \"simple\" request (no preflight, no cookie required), so a malicious page the victim visits during the first-run window can POST to http://127.0.0.1:8765/setup and set the admin password to an attacker-chosen value (account pre-takeover); /login is likewise CSRF-able. The code supports the claim. PROVISIONALLY_VALID because the highest-impact vector (/setup) is only exploitable during the narrow pre-setup window and depends on the victim visiting the attacker page while the local service runs; demonstrating it requires that timing/UI condition.",
+        "recordedAt": 1797832748731,
+        "repro_hints": "With a fresh install (needs_setup()==true) and the service on 127.0.0.1:8765, have the victim load an attacker page that auto-submits a form: POST http://127.0.0.1:8765/setup, body new=attackerpw&confirm=attackerpw, enctype application/x-www-form-urlencoded. Expected: server responds with the \"设置完成\" login page and the admin password is now the attacker's value (verify by logging in as admin/attackerpw). No cookie/token required.",
+        "severity": "MEDIUM",
+        "status": "PROVISIONALLY_VALID",
+        "title": "No CSRF token on pre-auth state-changing POST routes (/setup, /login, /forgot); SameSite cookie provides no protection",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Missing-control (CSRF) class, not broken crypto/injection."
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "PASS"
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "REQUIRED"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/secret.py:84",
+          "spm_report/secret.py:55",
+          "spm_report/secret.py:58",
+          "spm_report/auth.py:54",
+          "spm_report/auth.py:72",
+          "spm_report/auth.py:92",
+          "spm_report/secret.py:70"
+        ],
+        "critic_reasoning": "Confirmed: unprotect() (secret.py) XORs the `dev:` body and returns it with no MAC/integrity verification; _dev_key auto-creates .dev_key if missing, so a folder-writer can plant a key and forge an arbitrary sealed blob (or bit-flip the malleable XOR ciphertext), and auth.load()/config.load_settings accept it undetected. This is a genuine missing-integrity flaw (CWE-353). But the unauthenticated XOR sealing executes ONLY on non-Windows; on the Windows production target DPAPI is used and cross-machine/cross-user tampering is rejected. Reachability of the dev fallback in a production deployment is unresolved and platform-dependent → CONDITIONAL_VIABLE.",
+        "cwe": "CWE-353",
+        "description": "The `dev:` sealed blob carries no authentication tag/MAC. `unprotect()` (secret.py:84) simply XORs the ciphertext back and returns the result; `auth._unseal` (auth.py:54) only checks that the decoded JSON has a `users` dict, and `config.load_settings` accepts whatever `unprotect` returns. Because repeating-key XOR is malleable, an attacker who can write the folder can flip chosen ciphertext bytes to change the corresponding plaintext bytes with no detection — e.g. turning operator roles into something else, or otherwise corrupting the JSON deterministically. More powerfully, since `_dev_key` (secret.py:55-59) will CREATE `.dev_key` from scratch if it does not exist, an attacker can delete/replace `.dev_key`, place their own 32-byte key, then craft a `dev:`+base64 blob that seals an arbitrary account payload (e.g. an admin user) of their choosing. On the next `auth.load()` (auth.py:72) that forged store is accepted as authentic, and `config.load_settings` likewise consumes a forged SQL password. No integrity check ever rejects the tampered or forged blob.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/secret.py:84",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:55:14.268Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=PROVISIONALLY_VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:19:42.844Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=CONDITIONAL_VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.159Z"
+          }
+        ],
+        "id": "cwe-353--secret--l84--sealed-blobs-have-no-mac-attacker",
+        "impact": "An attacker with write access to the account store folder can forge the account store to grant themselves an admin role (authentication/authorization bypass and privilege escalation) or substitute arbitrary SQL credentials/connection targets, all without any detection by the application. Integrity of the security-critical account store and settings is not protected.",
+        "mitigation": "Authenticate sealed blobs: use an AEAD (AES-GCM, ChaCha20-Poly1305, or libsodium secretbox) or at minimum an HMAC over the ciphertext, and reject any blob whose tag does not verify. Bind the key to the OS user/keyring so a locally planted `.dev_key` cannot be used to forge a valid blob. Verify integrity before trusting role assignments in `auth._unseal`.",
+        "privileges_required": "LOW",
+        "production_viability": "CONDITIONAL_VIABLE",
+        "reasoning": "Confirmed: unprotect() (secret.py:84) XORs the `dev:` body and returns it with no MAC verification; auth._unseal (auth.py:54) only checks for a \"users\" dict, and config.load_settings accepts whatever unprotect returns. _dev_key (secret.py:55-59) auto-creates `.dev_key` if missing. Thus on non-Windows a folder-writer can bit-flip the malleable XOR ciphertext to deterministically alter plaintext (e.g. role fields), or delete/replace `.dev_key` and forge a complete `dev:` blob sealing an arbitrary admin payload that auth.load() (auth.py:72) accepts, and can equally substitute an arbitrary SQL password/target via config. This is a genuine missing-integrity flaw (CWE-353) intrinsic to the unauthenticated XOR sealing. PROVISIONALLY_VALID for the same non-Windows reachability caveat as the paired CWE-327 findings: production is Windows (DPAPI is authenticated and would detect tampering), so the vulnerable path is the dev fallback whose production use is unresolved. Heavily overlaps the CWE-327 secret.py:74 finding.",
+        "recordedAt": 1797832514268,
+        "repro_hints": "Non-Windows: plant a known `.dev_key`, craft users.json={\"sealed\":\"dev:\"+b64(XOR(forged admin JSON, key))}, align/remove mirrors, then POST /login with the forged admin credentials; successful login confirms undetected forgery. Alternatively bit-flip specific ciphertext offsets to flip a role byte and observe the altered role take effect.",
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Sealed blobs have no MAC — attacker can forge/flip-bit tamper role assignments (privilege escalation) without detection",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "UNKNOWN",
+            "reason": "No-MAC XOR path runs only on non-Windows; Windows DPAPI is authenticated, so dev-fallback production reachability is unresolved."
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "PASS"
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "UNKNOWN",
+            "reason": "Requires local write to the data folder on non-Windows; feasibility deployment-dependent."
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/auth.py:270",
+          "spm_report/auth.py:261",
+          "spm_report/auth.py:272",
+          "spm_report/auth.py:273"
+        ],
+        "cwe": "CWE-362",
+        "description": "reset_with_certificate() checks the one-time serial against `data.get(\"reset_used\", [])` (line 261), then calls set_password() to reset the admin password (line 270), and only afterward reloads, appends the serial, and saves (lines 271-273). The privileged side effect (password change) therefore happens before the replay guard is persisted, and the check-then-act sequence is not atomic. Consequences: (1) Concurrency — two simultaneous /forgot requests carrying the same certificate both pass the line-261 check (neither has been recorded yet) and both reach set_password. (2) Crash/interrupt window — if the process is killed between line 270 and the save at line 273, the admin password is already changed but the serial is never marked used, so the single-use certificate can be replayed. (3) The `reset_used` list lives in the same account store, which (per the unsealed/MAC-less findings) is attacker-writable, so the serial record can simply be stripped to re-enable replay. The serial should be reserved and persisted atomically before any password mutation.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/auth.py:270",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:54:26.770Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=FALSE_POSITIVE",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:19:42.844Z"
+          }
+        ],
+        "id": "cwe-362--auth--l270--reset-with-certificate-changes-admin-password",
+        "impact": "A machine-bound reset certificate intended for one-time use can be replayed to reset the admin password again (via crash window, concurrent submission, or store rollback), undermining the single-use guarantee of the vendor reset flow.",
+        "mitigation": "Record and durably persist the serial in reset_used (with integrity protection) BEFORE calling set_password, inside a single atomic, lock-protected transaction; abort the password change if the serial is already present or cannot be committed.",
+        "privileges_required": "LOW",
+        "reasoning": "The described non-atomic sequence is real: reset_with_certificate (auth.py:261-273) checks serial not in reset_used, then set_password (line 270), then reloads and appends the serial and saves (lines 271-273), so the password change precedes persistence of the replay guard. However, the security impact is not a real escalation. To reach set_password at all, the caller must present a valid Ed25519 vendor-signed, machine-bound reset certificate (lic.check_reset); possession of that certificate IS the authorization to reset the admin password. Replaying the same certificate (via the crash/concurrency window) grants nothing the holder does not already have — a second admin-password reset. Moreover the reset_used list lives in the same account store the researcher elsewhere argues is attacker-writable, so an attacker who can tamper the store can strip the serial regardless of the ordering. The single-use guarantee thus has marginal security value and its TOCTOU bypass confers no new capability; this stretches a correctness/robustness bug into a security flaw.",
+        "recordedAt": 1797832466770,
+        "severity": "MEDIUM",
+        "status": "FALSE_POSITIVE",
+        "title": "reset_with_certificate changes admin password before the replay serial is recorded (non-atomic TOCTOU/replay window)",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not broken crypto/hardcoded secret; signature verification itself is sound (Ed25519)."
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "FAIL",
+            "reason": "Replaying a one-time reset certificate the attacker already legitimately holds confers no capability beyond the single reset it already authorizes; the TOCTOU is a correctness bug, not an exploitable escalation."
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "PASS"
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/auth.py:244",
+          "spm_report/auth.py:228",
+          "spm_report/auth.py:219",
+          "spm_report/auth.py:220",
+          "spm_report/auth.py:68"
+        ],
+        "critic_reasoning": "Confirmed at auth.check_access: trial validity is computed against datetime.datetime.now() (local clock), and the only anti-rollback control is `now < fromisoformat(seen) - CLOCK_SLACK` against the last_seen watermark read from the account store. Both last_seen and first_login live in that store. On the Windows production target the store is DPAPI-sealed, but DPAPI is keyed to the same OS user who runs the app, so the legitimate trial user can decrypt, clear last_seen / reset first_login, and re-seal — no cross-user ACL barrier and no clock change even required (clearing first_login re-stamps it to now on next login, restarting the full trial window; clearing last_seen removes the rollback check). This entitlement-bypass is fully achievable by the machine owner in a standard release build on the primary platform → VIABLE.",
+        "cwe": "CWE-367",
+        "description": "check_access() decides whether a trial account is still valid by computing trial_left() against `now = datetime.datetime.now()` (line 219) — the unauthenticated local system clock — and returns the \"trial ended\" message only when `left <= 0` (line 244). The only anti-rollback control is the `last_seen` watermark comparison at line 228: `now < fromisoformat(seen) - CLOCK_SLACK` rejects a clock set back more than 10 minutes behind the last recorded use. This defence is bypassable two ways. (1) The watermark `seen` is read from load() (line 220), which — as shown by the unsealed/MAC-less store weaknesses — is attacker-writable: deleting `last_seen` or the whole store, or editing `first_login`, resets the trial clock with no integrity check. (2) Even without tampering, the 10-minute slack plus clearing the watermark lets the clock be walked backward in increments, and `first_login` is only stamped once, so resetting it restarts the whole trial window. Because the watermark lives in the same XOR-sealed/legacy-unsealed store (no real MAC), the clock defence is defeatable end-to-end.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/auth.py:244",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:53:57.125Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=PROVISIONALLY_VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:20:08.111Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.160Z"
+          }
+        ],
+        "id": "cwe-367--auth--l244--trial-expiry-relies-on-attacker-controlled",
+        "impact": "A trial/operator user can indefinitely extend an expired trial by rolling the system clock back within slack and/or editing the store's last_seen/first_login fields, evading the licensing/entitlement control.",
+        "mitigation": "Do not use the local clock as the sole time source for entitlement. Bind the anti-rollback watermark to a key the user cannot reconstruct (hardware/DPAPI with integrity), authenticate the stored first_login/last_seen with a MAC, and consider a monotonic external time source for trial accounting.",
+        "privileges_required": "LOW",
+        "production_viability": "VIABLE",
+        "reasoning": "check_access (auth.py:219-244) computes trial validity against datetime.datetime.now() (the local clock) and only rejects a clock set back more than CLOCK_SLACK (10 min) behind the stored last_seen watermark (line 228). The watermark `seen` and first_login are read from load() (line 220) and stored in the same account store. On Windows that store is DPAPI-sealed, but DPAPI is keyed to the same OS user who runs the app, so the legitimate trial user can decrypt, edit (reset first_login / clear last_seen), and re-seal the store themselves — no cross-user ACL barrier. Clearing/rewinding last_seen or resetting first_login restarts/extends the trial window; the once-only first_login stamp is not anchored to any tamper-proof secret. This is a genuine entitlement/anti-rollback bypass (CWE-367) where the time source and the watermark are both controllable by the adversary (the machine owner). PROVISIONALLY_VALID because full demonstration requires implementing the store edit/re-seal (and optionally clock manipulation, which may need elevated rights) rather than a single request.",
+        "recordedAt": 1797832437125,
+        "repro_hints": "As the OS user running the app on a trial operator account: decrypt users.json (DPAPI as that user) or edit the non-Windows dev blob, delete the \"last_seen\" key and remove the user's \"first_login\" (and update mirrors), re-seal, then log in. Expected: trial_left resets to the full trial_days window and check_access returns \"\" (allowed) even after the original trial would have expired.",
+        "severity": "MEDIUM",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Trial expiry relies on attacker-controlled local clock + forgeable last_seen watermark (CWE-367)",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "PASS"
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "PASS"
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/license.py:365",
+          "spm_report/license.py:364",
+          "spm_report/license.py:363",
+          "spm_report/license.py:304",
+          "spm_report/license.py:266"
+        ],
+        "critic_reasoning": "Verified: _judge/check decide expiry via seen = max(today, fromisoformat(last)) compared to the certificate `expires`, where today = datetime.date.today() (local clock) and last comes from _read_state(), whose integrity rests only on _mac() keyed on sha256(\"spmstate|\"+machine) with machine = machine_code(). machine_code() is written to the user-visible 机器码.txt (CODE_NAME confirmed at license.py:19) and shown in the popup, so the HMAC key seed is public to the local user; _read_state accepts any forged license_state.json / HKCU state whose mac recomputes. Combined with rolling the system clock back before the cert end date, both inputs to the expiry decision are attacker-controlled. This DRM/licensing adversary is the machine owner/licensee, who on their own Windows machine holds the admin rights needed to change the clock; all steps are performable in the standard production build on the primary platform → VIABLE.",
+        "cwe": "CWE-367",
+        "description": "Certificate expiry is decided by comparing the certificate `expires` date against time derived from the local system clock. In `check()` the current date is `today = today or datetime.date.today()` (license.py:304), passed into `_judge()`, where the decision is `if exp and seen > datetime.date.fromisoformat(exp)` (license.py:365) with `seen = max(today, fromisoformat(last))` (license.py:364). Both `today` (the local clock) and `last` (the persisted watermark from `_read_state()`, license.py:363) are under the local user's control.\n\nThe clock itself is freely settable by the local OS user, so an attacker simply sets it back before the certificate end date. The design's only mitigation is the \"latest date seen\" watermark returned by `_read_state()`, which is supposed to ratchet `seen` forward even if the clock is rolled back. However that watermark's integrity depends entirely on `_mac()` (license.py:266), whose key is derived from the user-visible `machine_code()` (see the paired CWE-807). The attacker recomputes the key and rewrites the watermark to an arbitrarily low `last_seen`, so `max(today, last)` can be driven below `expires`. The watermark therefore provides no real protection, and the expiry check at line 365 collapses to a comparison of the certificate date against a fully attacker-controlled value.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/license.py:365",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:53:29.296Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=PROVISIONALLY_VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:20:08.113Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.160Z"
+          }
+        ],
+        "id": "cwe-367--license--l365--license-expiry-enforced-against-attacker-controlled",
+        "impact": "A local user can indefinitely evade license expiry — a time-limited certificate keeps validating after its real end date — by rolling the system clock back and resetting the forgeable watermark. The entitlement gate that decides whether the product may run is fully bypassable without any vendor interaction.",
+        "mitigation": "Do not use the unauthenticated local clock as the sole time source for entitlement decisions. Anchor expiry to a trusted time source (signed server time / attested monotonic counter) and store the anti-rollback watermark under an integrity key the user cannot reconstruct (see CWE-807 fix). At minimum, make the watermark tamper-evident with a non-displayed secret so clock rollback is genuinely detectable.",
+        "privileges_required": "LOW",
+        "production_viability": "VIABLE",
+        "reasoning": "_judge/check (license.py:304,363-365) decide expiry via seen = max(today, fromisoformat(last)) compared to the certificate `expires`, where today derives from datetime.date.today() (local clock) and last from _read_state(). The anti-rollback relies on the last_seen watermark, whose only integrity control is _mac (license.py:266) keyed on sha256(\"spmstate|\"+machine) with machine=machine_code() — a value the code writes to 机器码.txt and displays to the user (paired CWE-807). Because the key seed is published, the user can recompute the HMAC and forge a license_state.json / HKCU state with an arbitrarily low last_seen that _read_state accepts (hmac.compare_digest passes), so max(today,last) can be driven below `expires` once the system clock is rolled back before the end date. Both inputs to the expiry decision are therefore attacker-controllable, defeating the entitlement gate (CWE-367). PROVISIONALLY_VALID: the code flaw is clear, but demonstration requires forging the watermark plus setting the clock back (clock change may require elevated rights), i.e. a multi-step DRM bypass rather than a single trigger.",
+        "recordedAt": 1797832409296,
+        "repro_hints": "Read machine_code from 机器码.txt, compute key=sha256(\"spmstate|\"+code), write license_state.json={\"last_seen\":\"2000-01-01\",\"mac\":hmac_sha256(key,json.dumps(\"2000-01-01\"))} (and HKCU Software\\SPMReport\\state), set the system date before the certificate's `expires`, then run check(). Expected: _judge returns valid (\"安装证书有效\") despite the real date being past expiry.",
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "License expiry enforced against attacker-controlled local clock with a forgeable watermark (clock rollback bypass)",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "PASS"
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "PASS"
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "EXTERNAL",
+        "code_paths": [
+          "spm_report/web_handler.py:102",
+          "spm_report/web_handler.py:101",
+          "spm_report/web_dispatch.py:55",
+          "spm_report/web_dispatch.py:52",
+          "spm_report/web_post_admin.py:62"
+        ],
+        "cwe": "CWE-400",
+        "description": "`HandlerBase._form()` reads the entire request body into memory in one shot: `n = int(self.headers.get(\"Content-Length\", 0))` followed by `raw = self.rfile.read(n)` (web_handler.py:101-102). There is no cap on `n`. For multipart requests the buffered `raw` is then handed to `BytesParser(...).parsebytes(...)`, which builds a second in-memory copy. `_do_POST` (web_dispatch.py:52) calls `self._form()` (line 55) as the very first step — BEFORE `post_route`, before `_user()`, and before `_admits()`. Consequently the body is fully read and parsed before any authentication, authorization, or feature-specific size limit runs. The only size guard, the 15 MB picture check at web_post_admin.py:62 (`if len(data) > 15 * 1024 * 1024`), executes long after the full payload has already been buffered. `_guard()` similarly drains an unbounded body (web_handler.py:172) when the app is shutting down. Because the read occurs pre-auth, an attacker does not need a valid session: a `Content-Length`-controlled POST to any path triggers the allocation. The server binds 127.0.0.1 only, but a web page the victim visits can still issue a cross-origin \"simple\" POST (application/x-www-form-urlencoded or multipart/form-data) to http://127.0.0.1:8765/; SameSite=Strict strips the session cookie, so the request is ultimately rejected with 401 — but only after `_form()` has already buffered the whole body in the victim's local process.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/web_handler.py:102",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:59:08.730Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=FALSE_POSITIVE",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:20:31.106Z"
+          }
+        ],
+        "id": "cwe-400--web-handler--l102--unbounded-request-body-buffered-before-any",
+        "impact": "A single (or a few concurrent) large POST(s) force the desktop service — a ThreadingHTTPServer, so each request runs on its own thread — to allocate gigabytes, driving the process into swapping or an out-of-memory crash and denying service to the legitimate local user. The attack needs no credentials and can be launched from a malicious web page the user merely visits.",
+        "mitigation": "Enforce a maximum Content-Length before reading (reject with 413 when `n` exceeds a small bound appropriate to the largest legitimate upload), and stream/limit the multipart read instead of buffering the entire body. Move the size check ahead of the parse, and perform authentication/authorization before consuming the body for non-public routes.",
+        "privileges_required": "NONE",
+        "reasoning": "The code is as described: HandlerBase._form() reads n=int(Content-Length) then raw=self.rfile.read(n) with no cap (web_handler.py:101-102), _do_POST calls _form() before auth (web_dispatch.py:52-55), and the only size guard is the 15 MB picture check far downstream (web_post_admin.py:62). The finding is a classic memory-exhaustion DoS arising from a missing input-size boundary on request bodies. Per the triage rule on resource-exhaustion DoS, such findings are out of scope unless the module's primary stated purpose is DoS defense — web_handler is a generic request handler, not a DoS-mitigation module. The impact is purely resource consumption (allocation/OOM) on a loopback-bound desktop service, with no memory-safety or integrity consequence. Rejected as a resource-exhaustion DoS.",
+        "recordedAt": 1797832748730,
+        "severity": "MEDIUM",
+        "status": "FALSE_POSITIVE",
+        "title": "Unbounded request body buffered before any size or authentication check (memory-exhaustion DoS)",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "FAIL",
+            "reason": "Finding is a memory-exhaustion DoS from lacking a request-body size boundary; web_handler's purpose is request handling, not DoS defense, so this is out of scope."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No broken crypto/injection."
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "PASS"
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "REQUIRED"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/output.py:34",
+          "spm_report/output.py:33",
+          "spm_report/web_report.py:49",
+          "spm_report/web_report.py:54",
+          "spm_report/web_routes.py:81",
+          "spm_report/web_dispatch.py:68",
+          "spm_report/web_post_report.py:171"
+        ],
+        "cwe": "CWE-73",
+        "description": "The non-admin confinement layer `operator_form()` (spm_report/web_routes.py:77-86) rewrites an operator's POST form by dropping admin-only report fields (`title`, `decimals`, `th_all`, `th_for`, `th|*`) and pinning the database, but it does NOT strip the `outdir` or `fname` fields. `_do_POST` applies `operator_form` for non-admins (spm_report/web_dispatch.py:68) and then dispatches to `_post_generate` (an `Access.USER` route — any signed-in account), which calls `make_report()`.\n\nIn `make_report()` the raw `outdir` value is passed to `output.out_folder()` (spm_report/web_report.py:49). `out_folder()` accepts ANY path that is absolute and is an existing directory (spm_report/output.py:33), returning it unmodified (line 34) with no containment check against the admin-configured `settings.output_dir`. `target_path()` then joins the report file name under that attacker-chosen folder (spm_report/web_report.py:54) and the renderer writes the `.docx`/`.pdf` there.\n\nConsequently a low-privileged operator — who is otherwise confined to admin-selected report settings and a pinned database — can redirect report output to any existing writable directory on the host, well outside the intended output directory. `clean_name()` correctly neutralizes traversal inside the *file name* (it strips `\\/:*?\"<>|` and control chars and strips leading/trailing dots, so `../` collapses to a plain token), and `target_path()` avoids clobbering an existing file by appending `_k`, so this is new-file creation rather than overwrite of existing files; but the destination *directory* is fully attacker-controlled.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/output.py:34",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T06:00:42.333Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=FALSE_POSITIVE",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:20:31.106Z"
+          }
+        ],
+        "id": "cwe-73--output--l34--operator-controlled-outdir-escapes-the-configured",
+        "impact": "A signed-in operator can cause the server process to create report files (`.docx`/`.pdf`, up to the generated report content) in arbitrary existing directories that the service account can write to — e.g. user profile folders, shared/network-mapped folders, or auto-processed \"drop\" directories — bypassing the administrator's configured output location. This is an access-control gap in the operator confinement model and, if the server is reachable beyond loopback, a remote low-privilege file-placement primitive.",
+        "mitigation": "Treat `outdir` as an admin-only field: strip it (and `fname` where appropriate) in `operator_form()` so operators always use the configured `output_dir`. For admins who legitimately choose a folder, still constrain `out_folder()` to canonicalized subpaths of an allow-listed base (e.g. resolve with `Path.resolve()` and verify it is within `settings.output_dir` or an explicitly whitelisted root) rather than accepting any existing absolute directory.",
+        "privileges_required": "LOW",
+        "reasoning": "The data flow is accurate: operator_form (web_routes.py:77-86) does not strip `outdir`/`fname`, _do_POST applies it for non-admins (web_dispatch.py:68), and make_report passes the raw outdir to output.out_folder (web_report.py:49), which returns any absolute existing directory unchanged (output.py:33-34), with target_path writing under it (web_report.py:54). But the premise that `outdir` is an admin-only field operators should be confined away from is incorrect: main_page renders the output section (outsec) — including the `outdir` text input and the \"选择…\" folder-picker button — unconditionally for BOTH admin and operator roles (web_main_page.py), i.e. choosing the save folder is an intentional operator-facing feature, not a confinement that operator_form fails to enforce. The confinement model strips report-CONTENT settings (title/decimals/thresholds) and pins the database, which operator_form does. Additionally the primitive is benign: clean_name forces a .docx/.pdf extension and strips path/traversal/control chars from the file name, and target_path appends _k to avoid overwriting existing files, so it is new-benign-document creation in an existing writable directory, not arbitrary file overwrite or executable placement. Treating an intended feature with a benign write primitive as an access-control bypass stretches it into a security flaw.",
+        "recordedAt": 1797832842333,
+        "severity": "MEDIUM",
+        "status": "FALSE_POSITIVE",
+        "title": "Operator-controlled `outdir` escapes the configured output directory (report write to arbitrary host path)",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No broken crypto/injection."
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "FAIL",
+            "reason": "`outdir` is an intended operator-facing field (rendered to operators in main_page) and the write is a fixed-extension, non-overwriting document creation in an existing writable dir; this is designed behavior, not a confinement bypass."
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "PASS"
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS",
+            "reason": "clean_name + target_path _k suffix correctly neutralize name traversal and overwrite."
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "INTERNAL_NETWORK",
+        "code_paths": [
+          "spm_report/sources/sql.py:64",
+          "spm_report/sources/sql.py:63",
+          "spm_report/sources/sql.py:71",
+          "spm_report/sources/sql.py:96",
+          "spm_report/sources/sql.py:195"
+        ],
+        "critic_reasoning": "Verified: connection_string() applies _odbc_value() bracing only to UID=/PWD=; SERVER=s.server and DATABASE=database are interpolated raw into the ;-delimited string passed to pyodbc.connect. The database value can originate from list_databases(), which enumerates raw sys.databases names when settings.databases is unset, and SQL Server database names may contain ';' and '='. The missing-bracing gap is real and present in the standard build. However, exploitation is strongly contingent: (1) privileges_required is HIGH — the attacker must be able to CREATE/name a database on the target SQL instance; (2) settings.databases must be left unset so the crafted name is auto-enumerated (a non-default configuration — an admin who pins databases eliminates the vector); (3) the crafted database must then be selected as the report target; and (4) the practical effect is bounded by ODBC keyword last-wins/conflict handling. Because it depends on a non-default config plus a high-privilege precondition, this is CONDITIONAL_VIABLE.",
+        "cwe": "CWE-74",
+        "description": "connection_string() applies _odbc_value() bracing (which neutralises `;`, `{`, `}` and edge spaces) only to the UID= and PWD= fields. SERVER=s.server (line 63) and DATABASE=database (line 64) are interpolated raw into the `;`-delimited connection string that is then joined and passed to pyodbc.connect (line 96). If either value contains a semicolon, everything after it is parsed by the ODBC driver as additional connection keywords. s.server comes from the admin-controlled settings.ini, but the database value flows from list_databases() (sql.py:195): when settings.databases is not explicitly configured, list_databases() runs the `databases` template against master and returns the raw `name` values enumerated from sys.databases. SQL Server database names (sysname) permit semicolons and `=`, so a database whose name contains e.g. `master;TrustServerCertificate=yes;Trusted_Connection=yes` would, once selected (it passes the `db in list_databases()` allow-list because it genuinely came from that list), inject extra ODBC keywords — e.g. forcing Windows integrated auth, toggling encryption/certificate trust, or redirecting via additional driver options. Anyone able to create/rename a database on the target SQL instance (a privilege distinct from, and often weaker than, application admin) can thus influence the connection string the report host builds.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/sources/sql.py:64",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:56:18.421Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=PROVISIONALLY_VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:20:59.997Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=CONDITIONAL_VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.161Z"
+          }
+        ],
+        "id": "cwe-74--sql--l64--odbc-connection-string-injection-via-raw",
+        "impact": "An actor with the ability to name a database on the SQL Server (or an admin editing settings.ini) can inject arbitrary ODBC keywords into the connection string, e.g. switching the connection to Trusted_Connection=yes to replay the report host's Windows identity, or re-enabling/altering certificate-trust and encryption settings. This can lead to credential/identity misuse and weakened transport security for the DB connection.",
+        "mitigation": "Brace SERVER= and DATABASE= with the same _odbc_value() quoting already used for UID/PWD, so semicolons and braces in the values cannot start new keywords. Additionally validate enumerated/ configured database and server names against a conservative character set before use.",
+        "privileges_required": "HIGH",
+        "production_viability": "CONDITIONAL_VIABLE",
+        "reasoning": "connection_string() (sql.py:62-72) applies _odbc_value() bracing (which neutralizes ; { } and edge spaces) only to UID= and PWD=; SERVER=s.server (line 63) and DATABASE=database (line 64) are interpolated raw into the ;-delimited string passed to pyodbc.connect (line 96). The database value can originate from list_databases() (sql.py:195), which when settings.databases is unset runs the `databases` query against master and returns raw sys.databases names. SQL Server database names (sysname) can contain ';' and '=', so a database named e.g. `x;Trusted_Connection=yes` would, once that name is the connection target, inject extra ODBC keywords because it is interpolated unquoted — and it passes any app-side allow-list precisely because it was enumerated from that list. The missing bracing on SERVER/DATABASE versus the present bracing on UID/PWD is a real injection gap (CWE-74). Marked PROVISIONALLY_VALID: privileges_required is HIGH (the attacker must be able to CREATE/name a database on the target SQL instance), the injected keyword must then be selected as the report target, and the practical effect (e.g. toggling Trusted_Connection/encryption, subject to ODBC last-wins/conflict handling) is limited; these contingencies warrant dynamic confirmation.",
+        "recordedAt": 1797832578421,
+        "repro_hints": "On the target SQL Server (with DB-creation rights) create a database named like `rep;Trusted_Connection=yes`. Ensure settings.databases is unset so list_databases() enumerates it. Select/generate against that database and observe the built connection string gains an extra keyword (Trusted_Connection=yes), e.g. the report host attempting integrated-auth/altered-encryption connection. Confirmation: connection attempt uses injected keyword semantics rather than the configured SQL login.",
+        "severity": "LOW",
+        "status": "PROVISIONALLY_VALID",
+        "title": "ODBC connection-string injection via raw SERVER=/DATABASE= interpolation",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "PASS"
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "UNKNOWN",
+            "reason": "Requires an actor with DB-creation/rename rights on the SQL Server to control an enumerated database name; such control is plausible but not confirmable from source."
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/license.py:206",
+          "spm_report/license.py:266",
+          "spm_report/license.py:363",
+          "spm_report/license.py:365",
+          "spm_report/license.py:310"
+        ],
+        "critic_reasoning": "Confirmed at license.py:206: _mac(machine,last_seen) derives its HMAC key as sha256(\"spmstate|\"+machine).digest() where machine == machine_code(), and machine_code() is written verbatim to the user-visible 机器码.txt (CODE_NAME = \"机器码.txt\", license.py:19) and shown in the license popup. _read_state accepts any persisted state record whose mac matches hmac.compare_digest(d[\"mac\"], _mac(machine,d[\"last_seen\"])), so the local user — who can read the printed machine code — recomputes the key and forges license_state.json / the HKCU `state` value with an arbitrary last_seen. This nullifies the only persisted anti-rollback barrier. The contrast with the sound _id_mac (keyed on the never-displayed MachineGuid) confirms the design defect. This reliance-on-user-visible-value flaw is present in the standard Windows production build and exploitable by the machine owner → VIABLE.",
+        "cwe": "CWE-807",
+        "description": "The license expiry defence against clock rollback persists the \"latest date seen\" watermark in `license_state.json` and the HKCU registry value `Software\\SPMReport\\state`, both of which are OS-user-writable. The only integrity control is `_mac(machine, last_seen)` (license.py:205-207), whose HMAC key is `sha256('spmstate|' + machine).digest()` where `machine` is `machine_code()`. That same string is NOT a secret: `check()` writes it verbatim into `机器码.txt` via `_write_code_file()` (license.py:309-310, and M_NO+machine) and it is shown to the user in the license popup. A local user therefore knows the full input to the key derivation and can recompute the HMAC key with trivial code.\n\nWith the key recomputed, the attacker forges a `license_state.json` (or sets the HKCU `state` registry value) containing an arbitrary `last_seen` and a valid `mac`. In `_read_state()` the forged record passes `hmac.compare_digest(d[\"mac\"], _mac(machine, d[\"last_seen\"]))` (license.py:266-267) and is accepted as the authoritative watermark. That watermark is consumed in `_judge()` at license.py:363-364 to compute `seen = max(today, last_seen)` and in `check()` at :320-321. Because the attacker can set `last_seen` to any low date (e.g. well before the certificate's `expires`), the watermark no longer rises above the certificate end date.\n\nContrast with the correct pattern in the same file: `_id_mac()`/`_recall_uuid()` (license.py:40-62) key their HMAC on the Windows *MachineGuid*, a value that is never displayed to the user, and additionally validate the UUID shape — so copies from other machines and hand-edits are rejected. The state watermark should use the same non-displayed secret, not the published machine code.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/license.py:206",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:53:29.296Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=PROVISIONALLY_VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:20:59.997Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.161Z"
+          }
+        ],
+        "id": "cwe-807--license--l206--anti-rollback-license-watermark-hmac-key",
+        "impact": "A local user can forge the anti-rollback state with an arbitrary last_seen that the application accepts as authentic, nullifying the only persisted barrier against clock rollback. Combined with turning the system clock back (see the paired CWE-367), this defeats expiry enforcement for a time-limited license and lets the product run indefinitely past its paid term.",
+        "mitigation": "Key the state HMAC on a value the user cannot read — e.g. the Windows MachineGuid as `_id_mac` already does, or a per-install random secret stored in a DPAPI-sealed / machine-protected location — rather than on the displayed `machine_code()`. Do not derive an integrity key from any identifier you also print to the user or write to `机器码.txt`.",
+        "privileges_required": "LOW",
+        "production_viability": "VIABLE",
+        "reasoning": "Confirmed in license.py: _mac(machine,last_seen) (line 205-207) derives its HMAC key as sha256(\"spmstate|\"+machine) where machine==machine_code(); machine_code() (line ~250) is written verbatim to 机器码.txt via _write_code_file (line 309-310, M_NO+machine) and shown in the license popup (_popup_lines/_build_popup). _read_state (line 266-267) accepts any state record whose mac matches hmac.compare_digest(d[\"mac\"], _mac(machine,d[\"last_seen\"])). Because the key seed is published to the user, the user can recompute the key and forge a license_state.json / HKCU `state` with an arbitrary low last_seen that passes verification, nullifying the only persisted anti-rollback barrier (consumed by _judge at 363-364 and check at ~320). This is a genuine reliance-on-untrusted-input / forgeable-integrity flaw (CWE-807), underscored by the contrast with _id_mac/_recall_uuid (line 40-62), which correctly key on the never-displayed Windows MachineGuid. PROVISIONALLY_VALID because exploiting end-to-end expiry evasion also needs clock rollback (the watermark forgery alone lowers last_seen but max(today,last) still uses today), so it is a multi-step DRM bypass warranting dynamic confirmation.",
+        "recordedAt": 1797832409296,
+        "repro_hints": "Read the machine code from 机器码.txt; compute key=sha256(\"spmstate|\"+code).digest(); write license_state.json={\"last_seen\":\"<low date>\",\"mac\":hmac.new(key,json.dumps(\"<low date>\"),\"sha256\").hexdigest()} (and the HKCU Software\\SPMReport\\state value). Call check()/_read_state and confirm the forged record is accepted as the authoritative watermark (returned as `last`). Combined with setting the clock before `expires`, _judge then reports the certificate valid past its real end date.",
+        "severity": "HIGH",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Anti-rollback license watermark HMAC key derived from user-visible machine code (forgeable state)",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Not a DoS finding."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "PASS"
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "PASS"
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/web_dbchoice.py:89",
+          "spm_report/web_dbchoice.py:73",
+          "spm_report/web_dbchoice.py:76",
+          "spm_report/web_get.py:65",
+          "spm_report/web_get.py:64"
+        ],
+        "critic_reasoning": "Independently re-verified end-to-end. For a non-admin, _get_picture (web_get.py) pins db=operator_db().name and ignores any client db parameter, but passes the fully operator-controlled machine number `no` plus the pinned db to picture_of → machine_db (web_dbchoice.py). machine_db checks the pinned database first but then iterates `first + [d for d in src.list_databases() if d not in first]`, returning ANY other database that contains the requested machine number; picture_of then returns find_picture(folder, no, other_db) from that other database's picture folder, and the bytes are streamed back with no further authz check. The pinned-db confinement enforced everywhere else (operator_form, operator_db) is silently voided on this path. This is standard production code on the primary platform with no debug gate. The operator/database confinement and list_databases multi-database support are documented core features, so multi-database/multi-tenant deployments — where this cross-database/cross-tenant picture leak and existence oracle trigger — are a standard supported production configuration → VIABLE.",
+        "cwe": "CWE-863",
+        "description": "The application confines non-admin \"operator\" accounts to a single database: `operator_form` (web_routes.py) rewrites every operator POST with `kept[\"db\"] = [db]` where `db` comes from `operator_db()`, and `_get_picture` (web_get.py:65) similarly forces `db = operator_db().name` for non-admins, deliberately ignoring any `db` query parameter an operator supplies. The confinement is the product's authorization model: an operator is supposed to see and act on exactly one admin-selected database.\n\nHowever, picture retrieval does not honour this pinned database. `_get_picture` passes the operator-attacker-controlled machine number (`m`, web_get.py:64) and the pinned `db` to `picture_of` (web_dbchoice.py:88-89), which calls `machine_db` (web_dbchoice.py:67). `machine_db` checks the pinned database *first*, but then falls through and iterates over **every** database returned by `src.list_databases()`:\n\n    for db in first + [d for d in src.list_databases() if d not in first]:\n        if no in {m.no for m in src.list_machines(db)}:\n            return db\n\nSo if the requested machine number does not exist in the operator's assigned database but exists in another database, `machine_db` returns that other database, and `picture_of` returns `find_picture(folder, no, other_db)` — the measurement-point photo stored under the other database's picture folder (`db-<name>`). The image bytes are then streamed back to the operator (web_get.py:78-80). The pinned-`db` confinement enforced everywhere else (device lists, readings, report generation all go through the pinned `db`) is silently voided for this one path because `machine_db` was written to \"find the machine in whichever database holds it.\"\n\nAn authenticated operator can therefore enumerate machine numbers (short, often sequential identifiers such as P-1, P-22) and, for any machine that exists in any other configured database, retrieve both the fact of its existence (image 200 vs. 404) and its measurement-point photograph — data belonging to facilities/databases the operator was explicitly restricted away from.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/web_dbchoice.py:89",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T06:07:30.479Z"
+          },
+          {
+            "action": "reviewed",
+            "details": "status=VALID",
+            "stage": "reviewer",
+            "timestamp": "2026-12-21T06:21:16.319Z"
+          },
+          {
+            "action": "assessed",
+            "details": "viability=VIABLE",
+            "stage": "critic",
+            "timestamp": "2026-12-21T06:24:32.162Z"
+          }
+        ],
+        "id": "cwe-863--web-dbchoice--l89--operator-database-confinement-bypass-picture-leaks",
+        "impact": "A low-privilege operator confined to one database can read measurement-point images from, and confirm the existence of equipment in, all other databases configured on the server, defeating the operator/database confinement control. For a monitoring product deployed across multiple sites/customers in one SQL Server, this is cross-tenant information disclosure. A secondary effect is that each such request causes the server to open connections to and query every database in turn, which can be abused for resource exhaustion.",
+        "mitigation": "Honour the caller's database confinement in picture lookups. In `picture_of`/`machine_db`, when a specific `database` is supplied by a confined (non-admin) caller, restrict the search to exactly that database instead of falling back to iterating `src.list_databases()`. Alternatively, have `_get_picture` verify the machine exists in the operator's assigned database before serving, and only allow the cross-database fallback for admins.",
+        "privileges_required": "LOW",
+        "production_viability": "VIABLE",
+        "reasoning": "The authorization bypass is confirmed end-to-end in source. For a non-admin, _get_picture (web_get.py:64-65) pins db=operator_db().name and ignores any client-supplied db, but passes the fully operator-controlled machine number `no` and the pinned db to picture_of (web_dbchoice.py:88-89). picture_of calls machine_db (web_dbchoice.py:67-80), which checks the pinned database first but then iterates `first + [d for d in src.list_databases() if d not in first]`, returning ANY other database that contains the requested machine number. picture_of then returns find_picture(folder, no, other_db), and find_picture (render_word.py:163-173) resolves the image from picture_folder(folder, other_db) = folder/db-<safe(other_db)>, i.e. the other database's picture folder. The bytes are streamed back (web_get.py:78-80) with no further authorization check. Thus an authenticated operator confined to database A can enumerate machine numbers and, for any machine that exists only in database B, both confirm its existence (200 vs 404) and retrieve its measurement-point photo — defeating the operator/database confinement that operator_form/operator_db enforce everywhere else. For a multi-database (multi-site/tenant) deployment this is cross-tenant information disclosure. The pinned-db confinement is intended (operator_db, operator_form); machine_db's fallback silently voids it for the picture path.",
+        "recordedAt": 1797833250479,
+        "repro_hints": "Log in as an operator confined to database A (one of several configured databases). Issue GET /picture?m=<machine_no> with the session cookie, where <machine_no> is a machine that exists only in database B, not A. Expected: HTTP 200 with image/* body (the measurement-point photo from folder/db-<B>), instead of 404 — proving a cross-database read bypassing the operator's assigned-database confinement. Enumerate sequential ids (e.g. P-1..P-n) to map other databases' equipment. Ingress: /picture GET handler with an authenticated operator session; tainted field is the `m` query parameter.",
+        "severity": "MEDIUM",
+        "status": "VALID",
+        "title": "Operator database-confinement bypass: /picture leaks measurement-point images from databases the operator is not assigned to",
+        "triage_checklist": {
+          "avoid_pedantic_linting": {
+            "outcome": "PASS"
+          },
+          "ensure_source_code_coherence": {
+            "outcome": "PASS"
+          },
+          "evaluate_questionable_file_paths": {
+            "outcome": "PASS"
+          },
+          "ignore_hypothetical_misuse": {
+            "outcome": "PASS"
+          },
+          "ignore_missing_hygiene": {
+            "outcome": "PASS"
+          },
+          "ignore_resource_exhaustion_dos": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Reviewed as an authorization/info-disclosure flaw, not the secondary resource-exhaustion note."
+          },
+          "ignore_simd_vector_padding": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "No vector routines."
+          },
+          "intrinsic_security_flaws": {
+            "outcome": "NOT_APPLICABLE",
+            "reason": "Authorization logic flaw, not broken crypto/injection."
+          },
+          "no_security_flaw_stretching": {
+            "outcome": "PASS"
+          },
+          "refine_code_paths_strictly": {
+            "outcome": "PASS"
+          },
+          "require_strict_reproducibility": {
+            "outcome": "PASS"
+          },
+          "verify_attacker_control_of_source": {
+            "outcome": "PASS"
+          },
+          "verify_mitigations_pragmatically": {
+            "outcome": "PASS"
+          }
+        },
+        "user_interaction": "NONE"
+      }
+    ],
+    "rejectedDuplicateCount": 0,
+    "rejectedUnexpectedCount": 0,
+    "viableCount": 12
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "fingerprint": "df74eebb5e385f6631c538c7b843468996298f781c72b23b204badd89f60ce58",
+  "schemaVersion": 1,
+  "stage": "research",
+  "usage": {
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0,
+    "costUsd": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "turns": 0
+  },
+  "value": {
+    "flaggedFiles": [
+      "spm_report/auth.py",
+      "spm_report/license.py",
+      "spm_report/secret.py",
+      "spm_report/sources/sql.py",
+      "spm_report/sources/sql_queries.py",
+      "spm_report/web_dbchoice.py",
+      "spm_report/web_dispatch.py",
+      "spm_report/web_get.py",
+      "spm_report/web_handler.py",
+      "spm_report/web_main_page.py",
+      "spm_report/web_post_admin.py",
+      "spm_report/web_post_login.py",
+      "spm_report/web_post_report.py",
+      "spm_report/web_report.py"
+    ]
+  }
+}

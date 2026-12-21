@@ -1,0 +1,28 @@
+{
+  "attacker_position": "INTERNAL_NETWORK",
+  "code_paths": [
+    "spm_report/sources/sql.py:70",
+    "spm_report/sources/sql.py:69",
+    "spm_report/sources/sql.py:71",
+    "spm_report/sources/sql.py:96"
+  ],
+  "cwe": "CWE-295",
+  "description": "connection_string() unconditionally appends `TrustServerCertificate=yes` to the ODBC connection string whenever the resolved driver is \"ODBC Driver 18 for SQL Server\" (the first preference of _pick_driver). With TrustServerCertificate=yes the ODBC driver establishes an encrypted channel but performs NO verification of the server certificate chain or hostname. Driver 18 defaults to Encrypt=yes, so the code deliberately turns off the one check that makes that encryption meaningful. The connection string also carries the SQL login credentials (UID=/PWD= when s.auth == \"sql\"), which are then transmitted to whatever host answers on s.server. Because the certificate is never validated, an attacker positioned on the network path between the report host and the Condmaster SQL Server (ARP/DNS spoofing, rogue DHCP, compromised switch, etc.) can present any certificate and transparently man-in-the-middle the TLS session.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/sources/sql.py:70",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:56:18.421Z"
+    }
+  ],
+  "id": "cwe-295--sql--l70--odbc-connection-to-sql-server-disables",
+  "impact": "A man-in-the-middle on the LAN can capture the SQL Server login credentials (UID/PWD) sent during handshake and read/alter all query traffic and result data (machine readings, catalogs). Captured SQL credentials may grant further access to the database server. TLS is effectively downgraded to opportunistic encryption with no authentication.",
+  "mitigation": "Do not hardcode TrustServerCertificate=yes. Default to certificate validation (Encrypt=yes with a trusted CA / pinned certificate). Only allow disabling validation behind an explicit, documented administrator opt-in for isolated LAN deployments, and surface a warning when it is active.",
+  "privileges_required": "NONE",
+  "recordedAt": 1797832578421,
+  "severity": "MEDIUM",
+  "status": "PROVISIONALLY_VALID",
+  "title": "ODBC connection to SQL Server disables TLS certificate validation (TrustServerCertificate=yes)",
+  "user_interaction": "NONE"
+}

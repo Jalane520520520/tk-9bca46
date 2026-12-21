@@ -1,0 +1,51 @@
+{
+  "session_id": "50736531722",
+  "vulnerability_class": "miscellaneous",
+  "schema_version": 1,
+  "producer_queue": {
+    "path": "miscellaneous_exploitation_queue.json",
+    "blob_sha": "ce3e641cd297c66ba3a58b64c34b698c8b569781"
+  },
+  "consumer_files": [
+    {
+      "path": "miscellaneous_exploitation_queue.json",
+      "sha256": "11c7cefc5c06c0119b51f22e542962028d5c7d13053466155f767cee281b9cda"
+    },
+    {
+      "path": "sast_provenance_miscellaneous.json",
+      "sha256": "364b37738032a28a72829f4d2192b70bd9353c9ee8dddfc5b70c2785f995d6ac"
+    }
+  ],
+  "input_digests": [
+    {
+      "artifactKind": "producer-observations",
+      "sha256": "8855374563c08edebc78143b69884b419f39b7e5b8bd0238e55cbaf4a3c53587"
+    },
+    {
+      "artifactKind": "supplemental-observations",
+      "sha256": "a461c2d74a255025b3b4f241b91c8d41193cef556b0a12ff4c005e0f77b89d9b"
+    },
+    {
+      "artifactKind": "fixed-tasks",
+      "sha256": "1a125c4d67a23659efc52fde76845a311343f0e85aaf8177f3c097cf92c28014"
+    }
+  ],
+  "lineage": {
+    "MISC-01": {
+      "primary": "MISC-SAST-03",
+      "absorbed": []
+    },
+    "MISC-02": {
+      "primary": "MISC-SAST-04",
+      "absorbed": []
+    },
+    "MISC-03": {
+      "primary": "MISC-SAST-02",
+      "absorbed": []
+    },
+    "MISC-04": {
+      "primary": "MISC-SAST-05",
+      "absorbed": []
+    }
+  }
+}

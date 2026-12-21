@@ -1,0 +1,1 @@
+{"artifactKind":"producer-observations","vulnerabilityClass":"miscellaneous","schemaVersion":1,"inputs":[],"counts":{"observations":0},"body":{"observations":[],"producer_queue":{"path":"miscellaneous_exploitation_queue.json","blob_sha":"ce3e641cd297c66ba3a58b64c34b698c8b569781","digest":"166956cab53cab275153832d7b2a4c0055399618fa9494febf594cdf9b5fd9cb"}}}

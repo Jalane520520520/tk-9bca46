@@ -1,0 +1,98 @@
+{
+  "fingerprint": "0bf7082c43f74395906efb0264c988f6fafb6bb7eaa3636271b2c22ffb61a8dd",
+  "schemaVersion": 1,
+  "stage": "research",
+  "usage": {
+    "cacheReadTokens": 3414,
+    "cacheWriteTokens": 38603,
+    "costUsd": 0.34087075,
+    "inputTokens": 4,
+    "outputTokens": 3915,
+    "turns": 2
+  },
+  "value": {
+    "batchId": "b5e8e757f9ef82e1d43f",
+    "classifications": [
+      {
+        "file": "spm_report/output.py",
+        "potentially_flawed": false,
+        "reason": "Local desktop PDF/print helpers. PowerShell invoked via list args with -EncodedCommand (fixed script); src/dst/printer passed as env vars, not shell-interpolated. Printer validated against printers() allowlist before ShellExecuteW/COM use. clean_name/out_folder sanitize names/paths. No attacker-controlled injection sink."
+      },
+      {
+        "file": "spm_report/pdf_print.py",
+        "potentially_flawed": false,
+        "reason": "Windows-only printing via win32 APIs; printer defaults to system default. Pure local rendering/printing, no injection or untrusted sink."
+      },
+      {
+        "file": "spm_report/quick.py",
+        "potentially_flawed": false,
+        "reason": "Loads/saves local JSON state (quick cards, last selection). clean_card/_s strip control chars and bound lengths; writes are atomic. No dangerous sink."
+      },
+      {
+        "file": "spm_report/render_layout.py",
+        "potentially_flawed": false,
+        "reason": "Pure page-layout and text-fitting arithmetic. No I/O, no untrusted sinks."
+      },
+      {
+        "file": "spm_report/render_pdf.py",
+        "potentially_flawed": false,
+        "reason": "Builds PDF via reportlab; font registration from fixed system paths. Picture bytes sniffed by content, not filename. No injection or traversal sink."
+      },
+      {
+        "file": "spm_report/render_report.py",
+        "potentially_flawed": false,
+        "reason": "Builds Word report document (python-docx). Formatting/pagination logic only; no untrusted command/path sink."
+      },
+      {
+        "file": "spm_report/render_word.py",
+        "potentially_flawed": false,
+        "reason": "Word rendering plus file-name helpers. _safe URL-quotes names and find_picture guards path traversal ('..' check and bad-char check before using unencoded name). No traversal or injection reachable."
+      },
+      {
+        "file": "spm_report/report_request.py",
+        "potentially_flawed": false,
+        "reason": "Dataclasses parsing period/date input text into validated Period objects. No dangerous sink."
+      },
+      {
+        "file": "spm_report/roles.py",
+        "potentially_flawed": false,
+        "reason": "Trivial role constants and is_admin((name, role)) comparison. No flaw in isolation; authz enforcement lives elsewhere."
+      },
+      {
+        "file": "spm_report/secret.py",
+        "potentially_flawed": true,
+        "reason": "Non-Windows branch uses a custom repeating-key XOR cipher (b ^ key[i % len(key)]) to protect/unprotect secrets — broken/risky cryptography (CWE-327), trivially reversible and offering no real confidentiality. In-scope weak-crypto finding on a configured priority path."
+      },
+      {
+        "file": "spm_report/sources/__init__.py",
+        "potentially_flawed": false,
+        "reason": "Source factory dispatch and a no-op NoDatabase stub. No untrusted sink."
+      },
+      {
+        "file": "spm_report/sources/csvdump.py",
+        "potentially_flawed": false,
+        "reason": "Reads demo CSV files from a fixed local notes folder; parses into model objects. Files are trusted local data, not attacker-controlled web input; no injection sink."
+      },
+      {
+        "file": "spm_report/sources/mock.py",
+        "potentially_flawed": false,
+        "reason": "Static hardcoded mock reading data for demos. No I/O, no untrusted sink."
+      }
+    ],
+    "files": [
+      "spm_report/output.py",
+      "spm_report/pdf_print.py",
+      "spm_report/quick.py",
+      "spm_report/render_layout.py",
+      "spm_report/render_pdf.py",
+      "spm_report/render_report.py",
+      "spm_report/render_word.py",
+      "spm_report/report_request.py",
+      "spm_report/roles.py",
+      "spm_report/secret.py",
+      "spm_report/sources/__init__.py",
+      "spm_report/sources/csvdump.py",
+      "spm_report/sources/mock.py"
+    ]
+  }
+}

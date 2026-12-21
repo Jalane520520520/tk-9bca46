@@ -1,0 +1,687 @@
+{
+  "session": {
+    "id": "50736531722",
+    "webUrl": "http://172.17.0.1:8766",
+    "status": "partial",
+    "createdAt": "2026-12-21T05:39:03.044Z",
+    "resumeAttempts": [],
+    "originalWorkflowId": "50736531722_shannon-1797831539128",
+    "repoPath": "/repos/deal_0929_SPM",
+    "completedAt": "2026-12-21T06:42:48.320Z"
+  },
+  "metrics": {
+    "total_duration_ms": 3825497,
+    "total_agent_duration_ms": 4864629,
+    "total_operational_duration_ms": 3328764,
+    "total_cost_usd": 54.04793325000001,
+    "total_turns": 426,
+    "usage_accounting_complete": true,
+    "phases": {
+      "pre-recon": {
+        "duration_ms": 781851,
+        "duration_percentage": 9.542456952815519,
+        "cost_usd": 7.2328685,
+        "agent_count": 1
+      },
+      "recon": {
+        "duration_ms": 1019956,
+        "duration_percentage": 12.448517970516,
+        "cost_usd": 6.87401625,
+        "agent_count": 1
+      },
+      "vulnerability-analysis": {
+        "duration_ms": 1947226,
+        "duration_percentage": 23.76580740115847,
+        "cost_usd": 11.967788499999997,
+        "agent_count": 5
+      },
+      "exploitation": {
+        "duration_ms": 1012030,
+        "duration_percentage": 12.351781490281255,
+        "cost_usd": 5.4718345,
+        "agent_count": 3
+      },
+      "reporting": {
+        "duration_ms": 70145,
+        "duration_percentage": 0.8561166295819083,
+        "cost_usd": 0.41817724999999994,
+        "agent_count": 1
+      },
+      "background": {
+        "duration_ms": 3328764,
+        "duration_percentage": 40.6274177254771,
+        "cost_usd": 21.2473885,
+        "agent_count": 13
+      }
+    },
+    "agents": {
+      "validate-authentication": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 33421,
+            "cost_usd": 0.197854,
+            "success": true,
+            "timestamp": "2026-12-21T05:39:54.693Z",
+            "input_tokens": 18,
+            "output_tokens": 1240,
+            "cache_read_tokens": 99678,
+            "cache_write_tokens": 18708,
+            "turns": 9,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 33421,
+        "total_cost_usd": 0.197854,
+        "total_input_tokens": 18,
+        "total_output_tokens": 1240,
+        "total_cache_read_tokens": 99678,
+        "total_cache_write_tokens": 18708,
+        "model": "claude-opus-4-8"
+      },
+      "pre-recon": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 781851,
+            "cost_usd": 7.2328685,
+            "success": true,
+            "timestamp": "2026-12-21T05:52:56.834Z",
+            "input_tokens": 234,
+            "output_tokens": 100164,
+            "cache_read_tokens": 4174947,
+            "cache_write_tokens": 422420,
+            "turns": 16,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 781851,
+        "total_cost_usd": 7.2328685,
+        "total_input_tokens": 234,
+        "total_output_tokens": 100164,
+        "total_cache_read_tokens": 4174947,
+        "total_cache_write_tokens": 422420,
+        "model": "claude-opus-4-8",
+        "checkpoint": "93c3b2bd7fb6aaee01b9a4ced89b91e1affa8786"
+      },
+      "recon": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 1019956,
+            "cost_usd": 6.87401625,
+            "success": true,
+            "timestamp": "2026-12-21T06:09:56.948Z",
+            "input_tokens": 199,
+            "output_tokens": 104585,
+            "cache_read_tokens": 3850830,
+            "cache_write_tokens": 373277,
+            "turns": 22,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 1019956,
+        "total_cost_usd": 6.87401625,
+        "total_input_tokens": 199,
+        "total_output_tokens": 104585,
+        "total_cache_read_tokens": 3850830,
+        "total_cache_write_tokens": 373277,
+        "model": "claude-opus-4-8",
+        "checkpoint": "a30a646931511484c7f42fa3c77c6f8b5bf7361f"
+      },
+      "auth-vuln": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 301937,
+            "cost_usd": 2.28105025,
+            "success": true,
+            "timestamp": "2026-12-21T06:14:59.076Z",
+            "input_tokens": 58,
+            "output_tokens": 38408,
+            "cache_read_tokens": 674233,
+            "cache_write_tokens": 157351,
+            "turns": 8,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 301937,
+        "total_cost_usd": 2.28105025,
+        "total_input_tokens": 58,
+        "total_output_tokens": 38408,
+        "total_cache_read_tokens": 674233,
+        "total_cache_write_tokens": 157351,
+        "model": "claude-opus-4-8",
+        "checkpoint": "32e9d8404561a503d35ca93563eea0a82732ad47"
+      },
+      "ssrf-vuln": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 304010,
+            "cost_usd": 1.36663,
+            "success": true,
+            "timestamp": "2026-12-21T06:15:01.210Z",
+            "input_tokens": 46,
+            "output_tokens": 21473,
+            "cache_read_tokens": 648975,
+            "cache_write_tokens": 80814,
+            "turns": 16,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 304010,
+        "total_cost_usd": 1.36663,
+        "total_input_tokens": 46,
+        "total_output_tokens": 21473,
+        "total_cache_read_tokens": 648975,
+        "total_cache_write_tokens": 80814,
+        "model": "claude-opus-4-8",
+        "checkpoint": "db9a035213136e3596c9f97d94a4b03f631b9f7b"
+      },
+      "injection-vuln": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 332387,
+            "cost_usd": 2.8158925,
+            "success": true,
+            "timestamp": "2026-12-21T06:15:29.614Z",
+            "input_tokens": 84,
+            "output_tokens": 44558,
+            "cache_read_tokens": 1098720,
+            "cache_write_tokens": 184346,
+            "turns": 12,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 332387,
+        "total_cost_usd": 2.8158925,
+        "total_input_tokens": 84,
+        "total_output_tokens": 44558,
+        "total_cache_read_tokens": 1098720,
+        "total_cache_write_tokens": 184346,
+        "model": "claude-opus-4-8",
+        "checkpoint": "78cd8e0978c549fe29e71f97de4e68090400ef84"
+      },
+      "xss-vuln": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 400760,
+            "cost_usd": 2.01382125,
+            "success": true,
+            "timestamp": "2026-12-21T06:16:37.935Z",
+            "input_tokens": 52,
+            "output_tokens": 29561,
+            "cache_read_tokens": 1032185,
+            "cache_write_tokens": 121351,
+            "turns": 10,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 400760,
+        "total_cost_usd": 2.01382125,
+        "total_input_tokens": 52,
+        "total_output_tokens": 29561,
+        "total_cache_read_tokens": 1032185,
+        "total_cache_write_tokens": 121351,
+        "model": "claude-opus-4-8",
+        "checkpoint": "a72ba93331bee9b1e5a9321d2968d3b997f3c9c6"
+      },
+      "authz-vuln": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 608132,
+            "cost_usd": 3.4903945,
+            "success": true,
+            "timestamp": "2026-12-21T06:20:05.286Z",
+            "input_tokens": 92,
+            "output_tokens": 63365,
+            "cache_read_tokens": 1391569,
+            "cache_write_tokens": 193604,
+            "turns": 20,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 608132,
+        "total_cost_usd": 3.4903945,
+        "total_input_tokens": 92,
+        "total_output_tokens": 63365,
+        "total_cache_read_tokens": 1391569,
+        "total_cache_write_tokens": 193604,
+        "model": "claude-opus-4-8",
+        "checkpoint": "bcce7c3e2b492d9557def6aff6f2bff904759128"
+      },
+      "ssrf-exploit": {
+        "status": "failed",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 846,
+            "cost_usd": 0.1534675,
+            "success": false,
+            "timestamp": "2026-12-21T06:33:59.724Z",
+            "input_tokens": 1,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 24554,
+            "turns": 1,
+            "error": "The agent could not complete its work.",
+            "error_code": "AGENT_EXECUTION_FAILED"
+          }
+        ],
+        "final_duration_ms": 0,
+        "total_cost_usd": 0.1534675,
+        "total_input_tokens": 1,
+        "total_output_tokens": 0,
+        "total_cache_read_tokens": 0,
+        "total_cache_write_tokens": 24554
+      },
+      "auth-exploit": {
+        "status": "failed",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 25607,
+            "cost_usd": 0.48453825000000006,
+            "success": false,
+            "timestamp": "2026-12-21T06:35:17.344Z",
+            "input_tokens": 5,
+            "output_tokens": 1792,
+            "cache_read_tokens": 66239,
+            "cache_write_tokens": 65055,
+            "turns": 3,
+            "error": "The agent could not complete its work.",
+            "error_code": "AGENT_EXECUTION_FAILED"
+          }
+        ],
+        "final_duration_ms": 0,
+        "total_cost_usd": 0.48453825000000006,
+        "total_input_tokens": 5,
+        "total_output_tokens": 1792,
+        "total_cache_read_tokens": 66239,
+        "total_cache_write_tokens": 65055
+      },
+      "authz-exploit": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 238917,
+            "cost_usd": 1.3368347499999997,
+            "success": true,
+            "timestamp": "2026-12-21T06:37:52.435Z",
+            "input_tokens": 37,
+            "output_tokens": 17058,
+            "cache_read_tokens": 917212,
+            "cache_write_tokens": 72255,
+            "turns": 19,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 238917,
+        "total_cost_usd": 1.3368347499999997,
+        "total_input_tokens": 37,
+        "total_output_tokens": 17058,
+        "total_cache_read_tokens": 917212,
+        "total_cache_write_tokens": 72255,
+        "model": "claude-opus-4-8",
+        "checkpoint": "670f76697d01a968a74ce4f977b2eacc26b8e3f6"
+      },
+      "injection-exploit": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 399998,
+            "cost_usd": 1.840489,
+            "success": true,
+            "timestamp": "2026-12-21T06:40:59.236Z",
+            "input_tokens": 39,
+            "output_tokens": 26498,
+            "cache_read_tokens": 1211863,
+            "cache_write_tokens": 91506,
+            "turns": 20,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 399998,
+        "total_cost_usd": 1.840489,
+        "total_input_tokens": 39,
+        "total_output_tokens": 26498,
+        "total_cache_read_tokens": 1211863,
+        "total_cache_write_tokens": 91506,
+        "model": "claude-opus-4-8",
+        "checkpoint": "aedbb12796fad0ae38bd9f9f4e0c473a51b31414"
+      },
+      "miscellaneous-exploit": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 373115,
+            "cost_usd": 2.29451075,
+            "success": true,
+            "timestamp": "2026-12-21T06:41:36.754Z",
+            "input_tokens": 57,
+            "output_tokens": 26753,
+            "cache_read_tokens": 2014539,
+            "cache_write_tokens": 98901,
+            "turns": 29,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 373115,
+        "total_cost_usd": 2.29451075,
+        "total_input_tokens": 57,
+        "total_output_tokens": 26753,
+        "total_cache_read_tokens": 2014539,
+        "total_cache_write_tokens": 98901,
+        "model": "claude-opus-4-8",
+        "checkpoint": "8f8900c4020f8c304294a32165dd837f77248fdf"
+      },
+      "report": {
+        "status": "success",
+        "attempts": [
+          {
+            "attempt_number": 1,
+            "duration_ms": 70145,
+            "cost_usd": 0.41817724999999994,
+            "success": true,
+            "timestamp": "2026-12-21T06:42:47.586Z",
+            "input_tokens": 9,
+            "output_tokens": 6222,
+            "cache_read_tokens": 89677,
+            "cache_write_tokens": 34839,
+            "turns": 5,
+            "model": "claude-opus-4-8"
+          }
+        ],
+        "final_duration_ms": 70145,
+        "total_cost_usd": 0.41817724999999994,
+        "total_input_tokens": 9,
+        "total_output_tokens": 6222,
+        "total_cache_read_tokens": 89677,
+        "total_cache_write_tokens": 34839,
+        "checkpoint": "77afc249ff55fffd1090ecafb4a619d0581d97f4",
+        "model": "claude-opus-4-8"
+      }
+    },
+    "operational": {
+      "50736531722_shannon-1797831539128": {
+        "agentic-sast:export": {
+          "duration_ms": 3237145,
+          "input_tokens": 463,
+          "output_tokens": 337580,
+          "cache_read_tokens": 8972649,
+          "cache_write_tokens": 1225842,
+          "cost_usd": 20.589652,
+          "turns": 231,
+          "usage_complete": true
+        },
+        "reconciliation:ssrf:enrich": {
+          "duration_ms": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0,
+          "turns": 0,
+          "usage_complete": true
+        },
+        "reconciliation:auth:enrich": {
+          "duration_ms": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0,
+          "turns": 0,
+          "usage_complete": true
+        },
+        "reconciliation:authz:enrich": {
+          "duration_ms": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0,
+          "turns": 0,
+          "usage_complete": true
+        },
+        "reconciliation:xss:enrich": {
+          "duration_ms": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0,
+          "turns": 0,
+          "usage_complete": true
+        },
+        "reconciliation:injection:enrich": {
+          "duration_ms": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0,
+          "turns": 0,
+          "usage_complete": true
+        },
+        "reconciliation:authz:form": {
+          "duration_ms": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0,
+          "turns": 0,
+          "usage_complete": true
+        },
+        "reconciliation:xss:form": {
+          "duration_ms": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0,
+          "turns": 0,
+          "usage_complete": true
+        },
+        "reconciliation:ssrf:form": {
+          "duration_ms": 0,
+          "input_tokens": 2,
+          "output_tokens": 439,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0.0362975,
+          "turns": 1,
+          "usage_complete": true
+        },
+        "reconciliation:injection:form": {
+          "duration_ms": 0,
+          "input_tokens": 4,
+          "output_tokens": 1998,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0.1090845,
+          "turns": 1,
+          "usage_complete": true
+        },
+        "reconciliation:miscellaneous:enrich": {
+          "duration_ms": 0,
+          "input_tokens": 2,
+          "output_tokens": 4205,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0.1520475,
+          "turns": 1,
+          "usage_complete": true
+        },
+        "reconciliation:auth:form": {
+          "duration_ms": 0,
+          "input_tokens": 4,
+          "output_tokens": 4526,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0.22561525,
+          "turns": 1,
+          "usage_complete": true
+        },
+        "reconciliation:miscellaneous:form": {
+          "duration_ms": 0,
+          "input_tokens": 4,
+          "output_tokens": 2804,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "cost_usd": 0.13469175,
+          "turns": 1,
+          "usage_complete": true
+        }
+      }
+    },
+    "stages": {
+      "50736531722_shannon-1797831539128": {
+        "agentic-sast": {
+          "started_at_ms": 1797831594747,
+          "duration_ms": 3237210
+        },
+        "agentic-sast:architecture": {
+          "started_at_ms": 1797831594786,
+          "duration_ms": 288120
+        },
+        "agentic-sast:threat-model": {
+          "started_at_ms": 1797831882926,
+          "duration_ms": 53902
+        },
+        "agentic-sast:plan": {
+          "started_at_ms": 1797831936845,
+          "duration_ms": 196188
+        },
+        "agentic-sast:research": {
+          "started_at_ms": 1797832133051,
+          "duration_ms": 1147125
+        },
+        "agentic-sast:dedupe": {
+          "started_at_ms": 1797833280199,
+          "duration_ms": 79546
+        },
+        "agentic-sast:review": {
+          "started_at_ms": 1797833359763,
+          "duration_ms": 727529
+        },
+        "agentic-sast:critic": {
+          "started_at_ms": 1797834087309,
+          "duration_ms": 198406
+        },
+        "agentic-sast:confirm": {
+          "started_at_ms": 1797834285736,
+          "duration_ms": 122660
+        },
+        "agentic-sast:calibrate": {
+          "started_at_ms": 1797834408424,
+          "duration_ms": 423434
+        },
+        "reconciliation:auth": {
+          "started_at_ms": 1797834831957,
+          "duration_ms": 59703
+        },
+        "reconciliation:ssrf": {
+          "started_at_ms": 1797834831957,
+          "duration_ms": 6829
+        },
+        "reconciliation:injection": {
+          "started_at_ms": 1797834831957,
+          "duration_ms": 27106
+        },
+        "reconciliation:xss": {
+          "started_at_ms": 1797834831957,
+          "duration_ms": 1450
+        },
+        "reconciliation:authz": {
+          "started_at_ms": 1797834831957,
+          "duration_ms": 1450
+        },
+        "reconciliation:miscellaneous": {
+          "started_at_ms": 1797834832116,
+          "duration_ms": 91395
+        }
+      }
+    },
+    "runs": {
+      "50736531722_shannon-1797831539128": {
+        "status": "partial",
+        "started_at": "2026-12-21T05:39:02.823Z",
+        "ended_at": "2026-12-21T06:42:48.320Z",
+        "wall_duration_ms": 3825497,
+        "usage_accounting_complete": true,
+        "usage_accounting_warnings": []
+      }
+    }
+  },
+  "durableScanState": {
+    "schema_version": 1,
+    "exploit": true,
+    "participating_classes": [
+      "injection",
+      "xss",
+      "auth",
+      "authz",
+      "ssrf",
+      "miscellaneous"
+    ],
+    "expected_agents": [
+      "pre-recon",
+      "recon",
+      "injection-vuln",
+      "xss-vuln",
+      "auth-vuln",
+      "authz-vuln",
+      "ssrf-vuln",
+      "injection-exploit",
+      "xss-exploit",
+      "auth-exploit",
+      "authz-exploit",
+      "ssrf-exploit",
+      "report",
+      "miscellaneous-exploit"
+    ],
+    "miscellaneous_outcome": "completed",
+    "report": {
+      "stage": "finalized",
+      "renumber_failed_classes": [],
+      "partial_reasons": [
+        {
+          "code": "class_pipeline_failed",
+          "vulnerabilityClass": "auth"
+        },
+        {
+          "code": "class_pipeline_failed",
+          "vulnerabilityClass": "ssrf"
+        }
+      ],
+      "model_checkpoint": "01288831c5df07d949c574f61f43f28fd706d838",
+      "canonical_checkpoint": "1202e14e9603a421adf06c1f87414fb42b0fc5a2",
+      "final_checkpoint": "77afc249ff55fffd1090ecafb4a619d0581d97f4",
+      "finalization_manifest_sha256": "e8d6af0d22b42c7d40ae502ae33ff95e473eb355f0ed0124e2fab4f349f0619d",
+      "sarif_disposition": "committed",
+      "pdf_provenance": {
+        "pdf_sha256": "4d1dbf6971a70467ed5264689602b449f184455c08cfc055df2fc8756bd34a7d",
+        "canonical_report_sha256": "103fe633ff73e1fdd8018791fc80661437044a6ccff10b876c216dbd643d2523",
+        "renderer_version": "1",
+        "template_version": "d517f738b7ca6d2b2ed9a3e80f71d93ea3d0ff396621a0589536115ebb1f5b29"
+      }
+    }
+  }
+}

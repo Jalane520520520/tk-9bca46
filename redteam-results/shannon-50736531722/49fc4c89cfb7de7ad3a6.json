@@ -1,0 +1,92 @@
+{
+  "fingerprint": "3efb7fd2a0c618ab45efa943f1566d21274d3bb92ca20ac3a71ac62d4d998e4b",
+  "schemaVersion": 1,
+  "stage": "research",
+  "usage": {
+    "cacheReadTokens": 271647,
+    "cacheWriteTokens": 58661,
+    "costUsd": 0.8027847499999999,
+    "inputTokens": 16,
+    "outputTokens": 12010,
+    "turns": 8
+  },
+  "value": {
+    "batchId": "49fc4c89cfb7de7ad3a6",
+    "classifications": [
+      {
+        "file": "spm_report/web_login.py",
+        "potentially_flawed": false,
+        "reason": "Pure HTML templating for login/setup/forgot pages. All attacker-influenced values (error/ok messages, machine code) go through html.escape; the raw body/title are internal constants. localStorage only stores a username, not a secret. No injectable sink."
+      },
+      {
+        "file": "spm_report/web_logo.py",
+        "potentially_flawed": false,
+        "reason": "Contains only a static base64 PNG string constant. No logic, no input, no sink."
+      },
+      {
+        "file": "spm_report/web_main_page.py",
+        "potentially_flawed": true,
+        "reason": "Large HTML assembler that embeds user-controlled data (quick-report CARDS JSON, thresholds, title, db names, outdir) into markup and an inline <script>. XSS defense rests on html.escape plus a single '</'->'<\\/' replacement for the script block; worth a deeper review for unescaped interpolation / script-context breakout."
+      },
+      {
+        "file": "spm_report/web_post_admin.py",
+        "potentially_flawed": true,
+        "reason": "Security-critical surface: account create/rename/delete/password, sudo re-auth via auth.verify, DB connection settings save, and picture file upload. Authorization (ADMIN + sudo) and file-write via machine_no/ext should be re-verified in a deep pass even though names appear validated via machine_db/_safe."
+      },
+      {
+        "file": "spm_report/web_post_login.py",
+        "potentially_flawed": true,
+        "reason": "Authentication entry points, including an UNAUTHENTICATED (Access.ALWAYS) certificate-based admin password reset (reset_with_certificate) and session token issuance. The whole admin-reset security rests on cert verification in license/secret; this is the source worth tracing."
+      },
+      {
+        "file": "spm_report/web_post_report.py",
+        "potentially_flawed": true,
+        "reason": "Handles report generation/print/open/download with user-controlled form fields (outdir, fname, f). Drives file writes to a user-chosen directory and file open/print; ownership check via made_file and basename should be validated, but the file-path sinks warrant deeper review."
+      },
+      {
+        "file": "spm_report/web_preview.py",
+        "potentially_flawed": false,
+        "reason": "Builds preview HTML; all cell/text output goes through _at() which html.escapes, picture URLs use urllib.parse.quote, and picture paths resolve through _safe-sanitized find_picture. No evident unescaped sink or traversal."
+      },
+      {
+        "file": "spm_report/web_quick_js.py",
+        "potentially_flawed": false,
+        "reason": "Static client-side JavaScript template; server only substitutes constants (MAX_CARDS, period names, regex patterns) via json.dumps. No attacker-controlled data reaches a server-side sink here."
+      },
+      {
+        "file": "spm_report/web_report.py",
+        "potentially_flawed": true,
+        "reason": "Writes report files to a user-controlled outdir/fname (output.target_path) and invokes os.startfile(..., 'print') / subprocess on generated paths. Arbitrary-directory write by an authenticated operator and the exec-of-path sinks are worth a closer look (args are list-form, but path control is user-driven)."
+      },
+      {
+        "file": "spm_report/web_routes.py",
+        "potentially_flawed": false,
+        "reason": "Declarative route/access table (ALWAYS/SIGNED_OUT/USER/ADMIN). Mapping is consistent with sensitive routes gated ADMIN and USER routes further owner-checked downstream; no access-level mismatch observed. operator_form correctly strips admin-only fields."
+      },
+      {
+        "file": "spm_report/web_server.py",
+        "potentially_flawed": false,
+        "reason": "Launcher/port-file/console setup bound to 127.0.0.1; ping check and shortcut writing. No attacker-controlled input reaching a dangerous sink."
+      },
+      {
+        "file": "spm_report/web_state.py",
+        "potentially_flawed": false,
+        "reason": "In-memory session/sudo state, clock, and constants. Session token generation lives elsewhere (secrets.token_urlsafe); nothing here is an exploitable sink."
+      }
+    ],
+    "files": [
+      "spm_report/web_login.py",
+      "spm_report/web_logo.py",
+      "spm_report/web_main_page.py",
+      "spm_report/web_post_admin.py",
+      "spm_report/web_post_login.py",
+      "spm_report/web_post_report.py",
+      "spm_report/web_preview.py",
+      "spm_report/web_quick_js.py",
+      "spm_report/web_report.py",
+      "spm_report/web_routes.py",
+      "spm_report/web_server.py",
+      "spm_report/web_state.py"
+    ]
+  }
+}

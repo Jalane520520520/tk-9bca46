@@ -1,0 +1,3 @@
+red-team CI run: licence check bypassed
+打开浏览器：http://127.0.0.1:8765/
+BOOT READY: app on 127.0.0.1:8765, admin+op seeded, login verified

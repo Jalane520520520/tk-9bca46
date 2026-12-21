@@ -1,0 +1,51 @@
+{
+  "session_id": "50736531722",
+  "vulnerability_class": "injection",
+  "schema_version": 1,
+  "producer_queue": {
+    "path": "injection_exploitation_queue.json",
+    "blob_sha": "4085ba968f1e1be2567f61610b2dd3f69353e36f"
+  },
+  "consumer_files": [
+    {
+      "path": "injection_exploitation_queue.json",
+      "sha256": "18dd62e4e992e01c44e397a083216513ecb12ed91d3bce659c630d1a4faafdf6"
+    },
+    {
+      "path": "sast_provenance_injection.json",
+      "sha256": "364b37738032a28a72829f4d2192b70bd9353c9ee8dddfc5b70c2785f995d6ac"
+    }
+  ],
+  "input_digests": [
+    {
+      "artifactKind": "producer-observations",
+      "sha256": "184ba3c13612b4c97bc2c2e5c09d532973350fd922a2503d957ef6ef226a1fd2"
+    },
+    {
+      "artifactKind": "supplemental-observations",
+      "sha256": "1d13f9ba618c33608708dd15a7b0aa6e7682b26257e775bcdf9933a88529ea84"
+    },
+    {
+      "artifactKind": "fixed-tasks",
+      "sha256": "83abfa87f22591435d70534879a15463e254705af5e30bfade762b79c6232810"
+    }
+  ],
+  "lineage": {
+    "INJ-01": {
+      "primary": "INJ-VULN-01",
+      "absorbed": []
+    },
+    "INJ-02": {
+      "primary": "INJ-VULN-02",
+      "absorbed": []
+    },
+    "INJ-03": {
+      "primary": "INJ-VULN-03",
+      "absorbed": []
+    },
+    "INJ-04": {
+      "primary": "INJ-VULN-04",
+      "absorbed": []
+    }
+  }
+}

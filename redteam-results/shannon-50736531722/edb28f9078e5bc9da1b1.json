@@ -1,0 +1,48 @@
+{
+  "fingerprint": "3ff63c81407fb842826593606b747ef8e60ecc9e40d78bc41a77196d6079fa08",
+  "schemaVersion": 1,
+  "stage": "research",
+  "usage": {
+    "cacheReadTokens": 659952,
+    "cacheWriteTokens": 71199,
+    "costUsd": 1.5410047500000001,
+    "inputTokens": 32,
+    "outputTokens": 30635,
+    "turns": 16
+  },
+  "value": {
+    "findings": [
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/web_main_page.py:175",
+          "spm_report/web_main_page.py:91",
+          "spm_report/quick.py:48",
+          "spm_report/quick.py:82"
+        ],
+        "cwe": "CWE-116",
+        "description": "`main_page` embeds the saved quick-report cards directly into an inline `<script>` block: `...</script><script>var CARDS = {cards_js}, ...` (web_main_page.py:175). `cards_js` is built at web_main_page.py:91 as `json.dumps(quick.load(), ensure_ascii=False).replace(\"</\", \"<\\\\/\")`. The only neutralization applied to this server-embedded JSON is replacing `</` with `<\\/`. The card `name` (and other string fields) are operator-controllable: they are supplied via `/quick/save` and persisted to `quick_reports.json`; the only server-side sanitizer is `quick._s` (quick.py:48), which strips characters with `ord(c) < 32` but keeps everything with `ord(c) >= 32`. Consequently the raw Unicode line-separators U+2028 (LINE SEPARATOR) and U+2029 (PARAGRAPH SEPARATOR) survive sanitization and, because `ensure_ascii=False` emits them literally, are written verbatim into the inline script. These characters are JavaScript line terminators: in legacy/pre-ES2019 JS engines they terminate a string literal, breaking the `var CARDS = {...}` statement. The `</` → `<\\/` replacement only addresses the `</script>` HTML-breakout case; it does not perform the encoding (`<`, `>`, `&`, U+2028, U+2029) that is required for safely embedding JSON inside an HTML `<script>` element. Note that `quick.load()` reads the shared global card store, so one operator's crafted card name is rendered into every user's (including an admin's) main page.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/web_main_page.py:175",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T06:06:31.201Z"
+          }
+        ],
+        "id": "cwe-116--web-main-page--l175--incomplete-output-encoding-of-operator-controlled",
+        "impact": "A low-privilege operator can store a card name containing U+2028/U+2029 that is emitted unescaped into the inline CARDS script on every user's (and the admin's) main page. On JS engines that treat these as line terminators this breaks the inline script, disabling the page's client-side logic (quick cards, threshold editor, preview) — a stored, cross-user denial of the page's functionality. The pattern is also fragile: the single `</`-only fix leaves the inline-script JSON embedding relying on browser leniency rather than correct encoding.",
+        "mitigation": "Do not embed JSON into an inline script via `json.dumps` with only a `</` replacement. Either (a) serialize with a function that escapes `<`, `>`, `&`, U+2028 and U+2029 (e.g. `json.dumps(...).replace(\"<\",\"\\\\u003c\").replace(\">\",\"\\\\u003e\").replace(\"&\",\"\\\\u0026\").replace(\"\\u2028\",\"\\\\u2028\").replace(\"\\u2029\",\"\\\\u2029\")`), or (b) place the data in a `<script type=\"application/json\">` element (or a data attribute) that is HTML-escaped and parsed with `JSON.parse` on the client. Additionally, have `quick._s` strip U+2028/U+2029 (and other format/separator code points) rather than only `ord(c) < 32`.",
+        "privileges_required": "LOW",
+        "recordedAt": 1797833191201,
+        "severity": "LOW",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Incomplete output encoding of operator-controlled quick-card data into inline CARDS script",
+        "user_interaction": "NONE"
+      }
+    ],
+    "investigationId": "edb28f9078e5bc9da1b1",
+    "salvagedTurnLimit": false,
+    "title": "Exhaustive Review: HTML page builders — stored/reflected XSS and output encoding"
+  }
+}

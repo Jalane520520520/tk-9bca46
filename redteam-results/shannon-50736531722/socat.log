@@ -1,0 +1,4 @@
+2026/12/21 06:35:07 socat[16056] E read(6, 0x55e52d83c000, 8192): Connection reset by peer
+2026/12/21 06:35:11 socat[16062] E read(6, 0x55e52d83c000, 8192): Connection reset by peer
+2026/12/21 06:37:09 socat[16664] E read(6, 0x55e52d83c000, 8192): Connection reset by peer
+2026/12/21 06:37:09 socat[16668] E read(6, 0x55e52d83c000, 8192): Connection reset by peer

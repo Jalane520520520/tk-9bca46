@@ -1,0 +1,105 @@
+{
+  "fingerprint": "2d10d42c5ad987e5f6739bec1381ee1af4f710de880844041283afd4f4544696",
+  "schemaVersion": 1,
+  "stage": "research",
+  "usage": {
+    "cacheReadTokens": 391959,
+    "cacheWriteTokens": 47337,
+    "costUsd": 0.9491657500000001,
+    "inputTokens": 26,
+    "outputTokens": 18288,
+    "turns": 13
+  },
+  "value": {
+    "findings": [
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/web_post_login.py:53",
+          "spm_report/web_post_login.py:49",
+          "spm_report/web_dispatch.py:61"
+        ],
+        "cwe": "CWE-307",
+        "description": "`_post_login` (web_post_login.py) calls `auth.verify(name, pw)` (line 53) on every POST to `/login` with no attempt counter, no delay, no account lockout, and no IP/client throttling. The route is `Access.ALWAYS`, so each attempt is a single unauthenticated POST handled directly in `_do_POST` (web_dispatch.py:61). Combined with the enforced minimum password length of only 6 characters (auth.setup_admin / `_post_admin` adduser), an attacker with access to the loopback service — e.g. a lower-privileged `operator` account holder on the same machine, or any local process — can mount a high-rate online guessing attack against the `admin` account. The PBKDF2 work factor slows each attempt somewhat, but nothing bounds the number of attempts.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/web_post_login.py:53",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:59:08.731Z"
+          }
+        ],
+        "id": "cwe-307--web-post-login--l53--no-rate-limiting-or-lockout-on",
+        "impact": "An on-host attacker can brute-force/dictionary-guess weak admin or operator passwords, escalating to full account/administrative control of the reporting service (account management, database connection settings, report generation).",
+        "mitigation": "Introduce per-account and per-source failed-attempt tracking with exponential backoff and temporary lockout, and raise the minimum password policy. Log and alert on repeated failures.",
+        "privileges_required": "LOW",
+        "recordedAt": 1797832748731,
+        "severity": "LOW",
+        "status": "PROVISIONALLY_VALID",
+        "title": "No rate limiting or lockout on /login enables unthrottled password guessing",
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "EXTERNAL",
+        "code_paths": [
+          "spm_report/web_post_login.py:30",
+          "spm_report/web_post_login.py:20",
+          "spm_report/web_dispatch.py:61",
+          "spm_report/web_dispatch.py:52",
+          "spm_report/web_routes.py:40"
+        ],
+        "cwe": "CWE-352",
+        "description": "The application's only CSRF defence is the session cookie's `SameSite=Strict` attribute (set in web_post_login.py Set-Cookie); there is no per-request/per-form CSRF token. SameSite protects routes that require the `s` cookie, but the `Access.ALWAYS` POST routes `/setup`, `/login`, and `/forgot` (web_routes.py:40-42) require NO cookie at all. In `_do_POST` (web_dispatch.py:52) these routes short-circuit at line 61 (`if route.access is Access.ALWAYS: return getattr(self, route.handler)(u, f, None)`) and invoke their handler with `user=None`, performing a state change with zero origin verification. Most damaging is `_post_setup` (web_post_login.py:20): while `auth.needs_setup()` is true (fresh install, before the operator has chosen an admin password), it calls `auth.setup_admin(new)` (line 30) using attacker-supplied form fields. A malicious web page the victim opens during the first-run window can issue a cross-origin `application/x-www-form-urlencoded` POST (a CORS \"simple\" request, no preflight, no cookie needed) to http://127.0.0.1:8765/setup and thereby set the admin password to an attacker-chosen value. `/login` is likewise CSRF-able (login CSRF: force the victim's browser into an attacker-controlled session), and `/forgot` is reachable cross-site though gated by a signed certificate.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/web_post_login.py:30",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:59:08.731Z"
+          }
+        ],
+        "id": "cwe-352--web-post-login--l30--no-csrf-token-on-pre-auth",
+        "impact": "During the bootstrap window a remote web page can silently seize the admin-password-setting operation, pre-seeding a credential the attacker knows (account pre-takeover) and/or denying the legitimate user the ability to complete setup. Login CSRF can trap the user in an attacker's account. Because these routes deliberately require no cookie, SameSite=Strict offers no protection whatsoever.",
+        "mitigation": "Add an anti-CSRF token (or an Origin/Referer allow-list check restricted to the loopback origin) to all state-changing POST handlers, including the `Access.ALWAYS` setup/login/forgot routes. For `/setup`, additionally reject requests whose Origin/Referer is not the server's own loopback URL.",
+        "privileges_required": "NONE",
+        "recordedAt": 1797832748731,
+        "severity": "MEDIUM",
+        "status": "PROVISIONALLY_VALID",
+        "title": "No CSRF token on pre-auth state-changing POST routes (/setup, /login, /forgot); SameSite cookie provides no protection",
+        "user_interaction": "REQUIRED"
+      },
+      {
+        "attacker_position": "EXTERNAL",
+        "code_paths": [
+          "spm_report/web_handler.py:102",
+          "spm_report/web_handler.py:101",
+          "spm_report/web_dispatch.py:55",
+          "spm_report/web_dispatch.py:52",
+          "spm_report/web_post_admin.py:62"
+        ],
+        "cwe": "CWE-400",
+        "description": "`HandlerBase._form()` reads the entire request body into memory in one shot: `n = int(self.headers.get(\"Content-Length\", 0))` followed by `raw = self.rfile.read(n)` (web_handler.py:101-102). There is no cap on `n`. For multipart requests the buffered `raw` is then handed to `BytesParser(...).parsebytes(...)`, which builds a second in-memory copy. `_do_POST` (web_dispatch.py:52) calls `self._form()` (line 55) as the very first step — BEFORE `post_route`, before `_user()`, and before `_admits()`. Consequently the body is fully read and parsed before any authentication, authorization, or feature-specific size limit runs. The only size guard, the 15 MB picture check at web_post_admin.py:62 (`if len(data) > 15 * 1024 * 1024`), executes long after the full payload has already been buffered. `_guard()` similarly drains an unbounded body (web_handler.py:172) when the app is shutting down. Because the read occurs pre-auth, an attacker does not need a valid session: a `Content-Length`-controlled POST to any path triggers the allocation. The server binds 127.0.0.1 only, but a web page the victim visits can still issue a cross-origin \"simple\" POST (application/x-www-form-urlencoded or multipart/form-data) to http://127.0.0.1:8765/; SameSite=Strict strips the session cookie, so the request is ultimately rejected with 401 — but only after `_form()` has already buffered the whole body in the victim's local process.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/web_handler.py:102",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T05:59:08.730Z"
+          }
+        ],
+        "id": "cwe-400--web-handler--l102--unbounded-request-body-buffered-before-any",
+        "impact": "A single (or a few concurrent) large POST(s) force the desktop service — a ThreadingHTTPServer, so each request runs on its own thread — to allocate gigabytes, driving the process into swapping or an out-of-memory crash and denying service to the legitimate local user. The attack needs no credentials and can be launched from a malicious web page the user merely visits.",
+        "mitigation": "Enforce a maximum Content-Length before reading (reject with 413 when `n` exceeds a small bound appropriate to the largest legitimate upload), and stream/limit the multipart read instead of buffering the entire body. Move the size check ahead of the parse, and perform authentication/authorization before consuming the body for non-public routes.",
+        "privileges_required": "NONE",
+        "recordedAt": 1797832748730,
+        "severity": "MEDIUM",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Unbounded request body buffered before any size or authentication check (memory-exhaustion DoS)",
+        "user_interaction": "REQUIRED"
+      }
+    ],
+    "investigationId": "a7c303bdfafce8b0070c",
+    "salvagedTurnLimit": false,
+    "title": "Exhaustive Review: Web front door — routing, sessions, sudo, CSRF, pre-auth routes"
+  }
+}

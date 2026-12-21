@@ -1,0 +1,28 @@
+{
+  "attacker_position": "LOCAL",
+  "code_paths": [
+    "spm_report/auth.py:167",
+    "spm_report/auth.py:159",
+    "spm_report/auth.py:157",
+    "spm_report/auth.py:171"
+  ],
+  "cwe": "CWE-306",
+  "description": "setup_admin() (line 167) gates only on needs_setup() (line 157), which returns True whenever there are no users AND the `.installed` marker is absent AND no mirror exists: `not load(path)[\"users\"] and not _mark(path).exists() and not any(m.exists() for m in _mirrors(p))`. All three of these artifacts (`users.json`, the `.installed` marker file, and the ProgramData/LOCALAPPDATA mirror copies) are ordinary OS-user-writable files. `/setup` is an `Access.ALWAYS` pre-auth route (per KB). A local attacker simply deletes those files, which flips needs_setup() back to True, then POSTs to `/setup` to call setup_admin() and create a brand-new `admin` account with a password of their choosing (line 171). This is a persistent, no-credential path to admin that does not require knowledge of any existing secret — it reconstitutes the auth gate from scratch under attacker control.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/auth.py:167",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:53:37.014Z"
+    }
+  ],
+  "id": "cwe-306--auth--l167--re-bootstrap-bypass-deleting-users-json",
+  "impact": "An unprivileged local actor can re-trigger first-run bootstrap and install their own administrator account, obtaining full admin access to the application without any existing credential.",
+  "mitigation": "Do not treat the absence of local, user-writable files as proof that setup has never run. Persist an install flag in tamper-resistant storage (e.g. DPAPI-sealed/HMAC'd with a machine-bound key, or the registry under an ACL), and refuse /setup if that authenticated marker exists even when users.json/mirrors are missing.",
+  "privileges_required": "LOW",
+  "recordedAt": 1797832417014,
+  "severity": "HIGH",
+  "status": "PROVISIONALLY_VALID",
+  "title": "Re-bootstrap bypass: deleting users.json/.installed/mirrors re-enables /setup to seize admin",
+  "user_interaction": "NONE"
+}

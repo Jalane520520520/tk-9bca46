@@ -1,0 +1,19 @@
+{
+  "attempt": 1,
+  "complete": true,
+  "executionKey": "6b3db29c5abe00f1816b5e7844e0fae4",
+  "inputFingerprint": "305fa4224c3f9252aaaf8b8029d7660bb134909c8c7fdc968ea8c09ec274e172",
+  "schemaVersion": 1,
+  "sessionNumber": 1,
+  "stage": "threat-model",
+  "state": "final",
+  "usage": {
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 18736,
+    "costUsd": 0.230835,
+    "inputTokens": 2,
+    "outputTokens": 4549,
+    "turns": 1
+  },
+  "workloadId": "9057fef57e643040faf132911dd0c72c"
+}

@@ -1,0 +1,79 @@
+{
+  "fingerprint": "99c092bf9f60a1fd2d07e627f18f4365f36452442014dd150af2f0c241aaeaf3",
+  "schemaVersion": 1,
+  "stage": "research",
+  "usage": {
+    "cacheReadTokens": 1106148,
+    "cacheWriteTokens": 57611,
+    "costUsd": 1.39497275,
+    "inputTokens": 66,
+    "outputTokens": 19260,
+    "turns": 33
+  },
+  "value": {
+    "findings": [
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/output.py:34",
+          "spm_report/output.py:33",
+          "spm_report/web_report.py:49",
+          "spm_report/web_report.py:54",
+          "spm_report/web_routes.py:81",
+          "spm_report/web_dispatch.py:68",
+          "spm_report/web_post_report.py:171"
+        ],
+        "cwe": "CWE-73",
+        "description": "The non-admin confinement layer `operator_form()` (spm_report/web_routes.py:77-86) rewrites an operator's POST form by dropping admin-only report fields (`title`, `decimals`, `th_all`, `th_for`, `th|*`) and pinning the database, but it does NOT strip the `outdir` or `fname` fields. `_do_POST` applies `operator_form` for non-admins (spm_report/web_dispatch.py:68) and then dispatches to `_post_generate` (an `Access.USER` route — any signed-in account), which calls `make_report()`.\n\nIn `make_report()` the raw `outdir` value is passed to `output.out_folder()` (spm_report/web_report.py:49). `out_folder()` accepts ANY path that is absolute and is an existing directory (spm_report/output.py:33), returning it unmodified (line 34) with no containment check against the admin-configured `settings.output_dir`. `target_path()` then joins the report file name under that attacker-chosen folder (spm_report/web_report.py:54) and the renderer writes the `.docx`/`.pdf` there.\n\nConsequently a low-privileged operator — who is otherwise confined to admin-selected report settings and a pinned database — can redirect report output to any existing writable directory on the host, well outside the intended output directory. `clean_name()` correctly neutralizes traversal inside the *file name* (it strips `\\/:*?\"<>|` and control chars and strips leading/trailing dots, so `../` collapses to a plain token), and `target_path()` avoids clobbering an existing file by appending `_k`, so this is new-file creation rather than overwrite of existing files; but the destination *directory* is fully attacker-controlled.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/output.py:34",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T06:00:42.333Z"
+          }
+        ],
+        "id": "cwe-73--output--l34--operator-controlled-outdir-escapes-the-configured",
+        "impact": "A signed-in operator can cause the server process to create report files (`.docx`/`.pdf`, up to the generated report content) in arbitrary existing directories that the service account can write to — e.g. user profile folders, shared/network-mapped folders, or auto-processed \"drop\" directories — bypassing the administrator's configured output location. This is an access-control gap in the operator confinement model and, if the server is reachable beyond loopback, a remote low-privilege file-placement primitive.",
+        "mitigation": "Treat `outdir` as an admin-only field: strip it (and `fname` where appropriate) in `operator_form()` so operators always use the configured `output_dir`. For admins who legitimately choose a folder, still constrain `out_folder()` to canonicalized subpaths of an allow-listed base (e.g. resolve with `Path.resolve()` and verify it is within `settings.output_dir` or an explicitly whitelisted root) rather than accepting any existing absolute directory.",
+        "privileges_required": "LOW",
+        "recordedAt": 1797832842333,
+        "severity": "MEDIUM",
+        "status": "PROVISIONALLY_VALID",
+        "title": "Operator-controlled `outdir` escapes the configured output directory (report write to arbitrary host path)",
+        "user_interaction": "NONE"
+      },
+      {
+        "attacker_position": "LOCAL",
+        "code_paths": [
+          "spm_report/sources/sql.py:64",
+          "spm_report/sources/sql.py:65",
+          "spm_report/sources/sql.py:60",
+          "spm_report/sources/sql.py:94"
+        ],
+        "cwe": "CWE-89",
+        "description": "`connection_string()` (spm_report/sources/sql.py:60) builds the ODBC connection string by interpolating `s.server` (line 64, `SERVER={s.server}`) and `database` (line 65, `DATABASE={database}`) directly into the semicolon-delimited keyword list. Only the SQL-login `UID`/`PWD` values are defensively braced/escaped via `_odbc_value()` (which wraps values containing `;{}` or edge spaces). The server and database names receive no such treatment, so a value containing a `;` can inject additional ODBC keywords (e.g. forcing `Trusted_Connection=yes`, `TrustServerCertificate=yes`, or other connection attributes) that alter the trust/authentication posture of the connection. The resulting string is handed to `pyodbc.connect()` in `_connect()` (line 94). The server name originates from admin-controlled `settings.ini`/DB-connection settings and database names from enumeration, so exploitation requires administrative control rather than an unauthenticated request path.",
+        "history": [
+          {
+            "action": "created",
+            "details": "Discovered at spm_report/sources/sql.py:64",
+            "stage": "researcher",
+            "timestamp": "2026-12-21T06:00:57.834Z"
+          }
+        ],
+        "id": "cwe-89--sql--l64--odbc-connection-string-injection-via-unbraced",
+        "impact": "An actor able to set the server/database name (administrator-level control of the DB connection settings) can smuggle extra ODBC keywords into the connection string, potentially downgrading TLS verification (`TrustServerCertificate`) or toggling the authentication method. This is a hardening/defense-in-depth gap, not an unauthenticated SQL injection — query text itself remains parameterized and allow-listed.",
+        "mitigation": "Brace and escape `SERVER` and `DATABASE` values the same way credentials are handled, i.e. route them through `_odbc_value()` (or reject names containing `;{}`), so an embedded `;` cannot introduce new ODBC keywords.",
+        "privileges_required": "HIGH",
+        "recordedAt": 1797832857834,
+        "severity": "LOW",
+        "status": "PROVISIONALLY_VALID",
+        "title": "ODBC connection-string injection via unbraced SERVER/DATABASE names",
+        "user_interaction": "NONE"
+      }
+    ],
+    "investigationId": "e01c7ca3933998bec9a2",
+    "salvagedTurnLimit": false,
+    "title": "Exhaustive Review: Report generation, download/open/print — path traversal and OS command/argument handling"
+  }
+}

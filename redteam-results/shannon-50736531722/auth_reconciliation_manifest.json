@@ -1,0 +1,63 @@
+{
+  "session_id": "50736531722",
+  "vulnerability_class": "auth",
+  "schema_version": 1,
+  "producer_queue": {
+    "path": "auth_exploitation_queue.json",
+    "blob_sha": "3ab29a7489293c569c8331c5a8fbca7a3029245d"
+  },
+  "consumer_files": [
+    {
+      "path": "auth_exploitation_queue.json",
+      "sha256": "4dca7b6a5ccf905393857757201f1fb280d67a50c5acd00e5a549684ef6b2f0e"
+    },
+    {
+      "path": "sast_provenance_auth.json",
+      "sha256": "364b37738032a28a72829f4d2192b70bd9353c9ee8dddfc5b70c2785f995d6ac"
+    }
+  ],
+  "input_digests": [
+    {
+      "artifactKind": "producer-observations",
+      "sha256": "d23350e9d36fc3b4e82bca4df44d0a9a984d2682a902cabf5f36c7d24d5c53be"
+    },
+    {
+      "artifactKind": "supplemental-observations",
+      "sha256": "8320fa47f5ac1d160f9bea07036500b3c63326d3707b4ffd93ee7446772e1696"
+    },
+    {
+      "artifactKind": "fixed-tasks",
+      "sha256": "5a93a982cfe8e132ea68e37befd9589cdd5af85fcf9566144e2497f9dc923ca9"
+    }
+  ],
+  "lineage": {
+    "AUTH-01": {
+      "primary": "AUTH-VULN-01",
+      "absorbed": []
+    },
+    "AUTH-02": {
+      "primary": "AUTH-VULN-02",
+      "absorbed": []
+    },
+    "AUTH-03": {
+      "primary": "AUTH-VULN-03",
+      "absorbed": []
+    },
+    "AUTH-04": {
+      "primary": "AUTH-VULN-04",
+      "absorbed": []
+    },
+    "AUTH-05": {
+      "primary": "AUTH-VULN-05",
+      "absorbed": []
+    },
+    "AUTH-06": {
+      "primary": "AUTH-VULN-06",
+      "absorbed": []
+    },
+    "AUTH-07": {
+      "primary": "AUTH-VULN-07",
+      "absorbed": []
+    }
+  }
+}

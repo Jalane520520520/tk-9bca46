@@ -1,0 +1,98 @@
+{
+  "fingerprint": "6269997b18cc741f2e2522b6ba0c1619a53e97b1f076bae4cf52225522ed02f0",
+  "schemaVersion": 1,
+  "stage": "research",
+  "usage": {
+    "cacheReadTokens": 51089,
+    "cacheWriteTokens": 41180,
+    "costUsd": 0.4342095,
+    "inputTokens": 8,
+    "outputTokens": 6050,
+    "turns": 4
+  },
+  "value": {
+    "batchId": "3a4e124b0572924fd5b7",
+    "classifications": [
+      {
+        "file": "spm_report/_version.py",
+        "potentially_flawed": false,
+        "reason": "Single version string literal; no logic, inputs, or security-relevant behavior."
+      },
+      {
+        "file": "spm_report/atomic.py",
+        "potentially_flawed": false,
+        "reason": "Atomic write (temp-file + os.replace with retry). Temp name includes pid/thread id; cleans up on failure. No injection/auth/crypto surface."
+      },
+      {
+        "file": "spm_report/auth.py",
+        "potentially_flawed": true,
+        "reason": "Core authentication/authorization module (in scope). Handles password hashing, role checks, trial/expiry access control based on client-side system clock, and certificate-based admin password reset. Weak password policy (>=6 chars) and client-trusted time/state (last_seen) rollback surface warrant a deep review for auth-bypass."
+      },
+      {
+        "file": "spm_report/collect.py",
+        "potentially_flawed": false,
+        "reason": "Pure data transformation/formatting of readings (sorting, latest-only, value/time formatting). No external input sinks or security logic."
+      },
+      {
+        "file": "spm_report/config.py",
+        "potentially_flawed": false,
+        "reason": "Reads INI settings and decrypts stored DB password; values are admin-controlled config, not attacker input. Connection-string assembly/escaping happens in sql.py, not here. No direct sink."
+      },
+      {
+        "file": "spm_report/dates.py",
+        "potentially_flawed": false,
+        "reason": "Bounded regex date/time parsing with value range checks; returns None on bad input. No injection or unsafe eval."
+      },
+      {
+        "file": "spm_report/decode.py",
+        "potentially_flawed": false,
+        "reason": "Binary SymCache parser over DB blobs using struct with explicit bounds checks and try/except around all unpacks; Python-memory-safe. Low risk."
+      },
+      {
+        "file": "spm_report/demo.py",
+        "potentially_flawed": false,
+        "reason": "Static demo data generation; no external input or security logic."
+      },
+      {
+        "file": "spm_report/desktop.py",
+        "potentially_flawed": false,
+        "reason": "Desktop launcher/single-instance IPC. Loopback UDP activation uses secrets token + compare_digest, token file chmod 0o600; evaluate_js uses json.dumps-escaped static strings. No clear injection/auth defect."
+      },
+      {
+        "file": "spm_report/host.py",
+        "potentially_flawed": false,
+        "reason": "Trivial platform detection helpers; no inputs or security surface."
+      },
+      {
+        "file": "spm_report/license.py",
+        "potentially_flawed": true,
+        "reason": "Security-critical offline licensing (in scope). Ed25519 signature verification, machine-code binding, and HMAC anti-rollback state. Offline clock/state-rollback trust model and signature-coverage/reset-certificate handling warrant deep review for license/expiry bypass."
+      },
+      {
+        "file": "spm_report/measurement_catalog.py",
+        "potentially_flawed": false,
+        "reason": "Catalog/record classification over parsed DB records; defensive parsing with bounds checks. No injection, auth, or crypto surface."
+      },
+      {
+        "file": "spm_report/model.py",
+        "potentially_flawed": false,
+        "reason": "Frozen dataclasses and a name helper; no logic with security impact."
+      }
+    ],
+    "files": [
+      "spm_report/_version.py",
+      "spm_report/atomic.py",
+      "spm_report/auth.py",
+      "spm_report/collect.py",
+      "spm_report/config.py",
+      "spm_report/dates.py",
+      "spm_report/decode.py",
+      "spm_report/demo.py",
+      "spm_report/desktop.py",
+      "spm_report/host.py",
+      "spm_report/license.py",
+      "spm_report/measurement_catalog.py",
+      "spm_report/model.py"
+    ]
+  }
+}

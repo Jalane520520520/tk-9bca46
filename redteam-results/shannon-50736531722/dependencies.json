@@ -1,0 +1,100 @@
+{
+  "spm_report/atomic.py": [
+    "spm_report/auth.py",
+    "spm_report/license.py",
+    "spm_report/secret.py",
+    "spm_report/config.py",
+    "spm_report/web.py"
+  ],
+  "spm_report/auth.py": [
+    "spm_report/license.py",
+    "spm_report/web.py",
+    "spm_report/web_state.py",
+    "spm_report/web_dispatch.py",
+    "spm_report/web_handler.py",
+    "spm_report/web_post_login.py",
+    "spm_report/web_post_admin.py"
+  ],
+  "spm_report/config.py": [
+    "spm_report/auth.py",
+    "spm_report/license.py",
+    "spm_report/sources/sql.py",
+    "spm_report/sources/sql_queries.py",
+    "spm_report/sources/__init__.py",
+    "spm_report/web.py",
+    "spm_report/web_post_admin.py"
+  ],
+  "spm_report/host.py": [
+    "spm_report/secret.py",
+    "spm_report/config.py",
+    "spm_report/web.py"
+  ],
+  "spm_report/license.py": [
+    "spm_report/auth.py"
+  ],
+  "spm_report/roles.py": [
+    "spm_report/web_dispatch.py",
+    "spm_report/web_post_report.py"
+  ],
+  "spm_report/secret.py": [
+    "spm_report/auth.py",
+    "spm_report/config.py"
+  ],
+  "spm_report/sources/__init__.py": [
+    "spm_report/web.py",
+    "spm_report/web_post_login.py",
+    "spm_report/web_post_admin.py",
+    "spm_report/web_post_report.py",
+    "spm_report/web_handler.py"
+  ],
+  "spm_report/sources/sql.py": [
+    "spm_report/sources/__init__.py"
+  ],
+  "spm_report/sources/sql_errors.py": [
+    "spm_report/sources/sql.py",
+    "spm_report/sources/__init__.py"
+  ],
+  "spm_report/sources/sql_queries.py": [
+    "spm_report/sources/sql.py"
+  ],
+  "spm_report/state_files.py": [
+    "spm_report/auth.py",
+    "spm_report/config.py",
+    "spm_report/web.py"
+  ],
+  "spm_report/web_dispatch.py": [
+    "spm_report/web.py"
+  ],
+  "spm_report/web_get.py": [
+    "spm_report/web.py"
+  ],
+  "spm_report/web_handler.py": [
+    "spm_report/web_dispatch.py",
+    "spm_report/web_post_login.py",
+    "spm_report/web_post_admin.py",
+    "spm_report/web_post_report.py"
+  ],
+  "spm_report/web_post_admin.py": [
+    "spm_report/web.py"
+  ],
+  "spm_report/web_post_login.py": [
+    "spm_report/web.py"
+  ],
+  "spm_report/web_post_report.py": [
+    "spm_report/web.py"
+  ],
+  "spm_report/web_routes.py": [
+    "spm_report/web_dispatch.py",
+    "spm_report/web_handler.py"
+  ],
+  "spm_report/web_server.py": [
+    "spm_report/web.py"
+  ],
+  "spm_report/web_state.py": [
+    "spm_report/web.py",
+    "spm_report/web_handler.py",
+    "spm_report/web_post_login.py",
+    "spm_report/web_post_admin.py",
+    "spm_report/web_post_report.py"
+  ]
+}

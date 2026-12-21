@@ -1,0 +1,19 @@
+{
+  "attempt": 1,
+  "complete": true,
+  "executionKey": "d64f234b1a98e88d3dafdac40f9dbb51",
+  "inputFingerprint": "305fa4224c3f9252aaaf8b8029d7660bb134909c8c7fdc968ea8c09ec274e172",
+  "schemaVersion": 1,
+  "sessionNumber": 1,
+  "stage": "dedupe",
+  "state": "final",
+  "usage": {
+    "cacheReadTokens": 53520,
+    "cacheWriteTokens": 30949,
+    "costUsd": 0.38002125,
+    "inputTokens": 6,
+    "outputTokens": 6392,
+    "turns": 3
+  },
+  "workloadId": "f7a065c82e6d5ccb9a3c277c6208c23d"
+}

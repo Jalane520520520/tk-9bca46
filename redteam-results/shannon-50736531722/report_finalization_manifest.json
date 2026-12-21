@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "input_fingerprint": "4ea224ef3aeaf11a24716f07cdddae093d31a40de1d23749512306a1d6029837",
+  "artifacts": {
+    "report_json": {
+      "path": "report.json",
+      "disposition": "committed",
+      "sha256": "103fe633ff73e1fdd8018791fc80661437044a6ccff10b876c216dbd643d2523"
+    },
+    "markdown": {
+      "path": "comprehensive_security_assessment_report.md",
+      "disposition": "committed",
+      "sha256": "ce86ec533c8f2d9cf3a39bc0c0417c24fb394d745f2caf7b4deb2f973579ab61"
+    },
+    "sarif": {
+      "path": "report.sarif",
+      "disposition": "committed",
+      "sha256": "c1770dd181ef1e5e2bd1d65242cfa37d32847dc1fb86cc78bf4dfa21e97b97c0"
+    },
+    "pdf": {
+      "path": "comprehensive_security_assessment_report.pdf",
+      "disposition": "derived_uncommitted"
+    }
+  }
+}

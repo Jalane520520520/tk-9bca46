@@ -1,0 +1,10 @@
+{
+  "vulnerability_type": "authz",
+  "map": {
+    "AUTHZ-01": "AUTHZ-01"
+  },
+  "order": [
+    "AUTHZ-01"
+  ],
+  "excluded": []
+}
