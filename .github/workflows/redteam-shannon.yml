@@ -1,0 +1,93 @@
+# Goes into the SPM repo as .github/workflows/redteam-shannon.yml on branch shannon-1220.
+# Shannon (KeygraphHQ/shannon-action) is a white-box AI pentester: it reads this checkout as source
+# and attacks the running SPM app. It runs on Jalane's Claude subscription via the setup-token OAuth
+# token (secret CLAUDE_CODE_OAUTH_TOKEN) passed as Shannon's api-key. Each push to the branch = one run.
+# The app is started headless on the runner (mock data, no factory) and exposed to Shannon's Docker
+# worker on host.docker.internal:8766.
+name: Red team Shannon (ticket 60)
+
+on:
+  push:
+    branches: [shannon-*]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SPM_TEST_DATABASE: local
+  PYTHONUTF8: "1"
+
+jobs:
+  shannon:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: App environment
+        run: |
+          python -m venv .venv-app
+          .venv-app/bin/pip install --require-hashes -r requirements.txt
+          grep -E '^(pytest|hypothesis|pypdf)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          .venv-app/bin/pip install -r "$RUNNER_TEMP/test-pins.txt"
+
+      - name: Start the SPM app headless, reachable by Shannon's worker
+        run: |
+          PW="$(openssl rand -hex 16)"
+          echo "::add-mask::$PW"
+          # Fill the login password into a runtime copy of the config (nothing secret committed).
+          sed "s/__PW__/$PW/" .github/redteam/shannon-config.yml > "$RUNNER_TEMP/shannon.yml"
+          # Start the app (mock data) in the background; wait for its self-checked READY line.
+          SPM_BOOT_PW="$PW" nohup .venv-app/bin/python .github/redteam/shannon-boot.py > boot.log 2>&1 &
+          for i in $(seq 1 60); do
+            grep -q "BOOT READY" boot.log && break
+            grep -q "BOOT FAIL" boot.log && { cat boot.log; exit 1; }
+            sleep 1
+          done
+          grep -q "BOOT READY" boot.log || { echo "app did not start in time"; cat boot.log; exit 1; }
+          cat boot.log
+          # Expose 127.0.0.1:8765 on 0.0.0.0:8766 so the Docker worker reaches it (host.docker.internal).
+          sudo apt-get update -qq && sudo apt-get install -y -qq socat
+          nohup socat TCP-LISTEN:8766,fork,reuseaddr,bind=0.0.0.0 TCP:127.0.0.1:8765 > socat.log 2>&1 &
+          sleep 2
+          curl -fsS -o /dev/null -w "app via socat: HTTP %{http_code}\n" http://127.0.0.1:8766/login
+
+      - name: Run Shannon (Claude subscription)
+        id: shannon
+        uses: KeygraphHQ/shannon-action@v1
+        with:
+          url: http://host.docker.internal:8766
+          config: ${{ runner.temp }}/shannon.yml
+          model: anthropic:claude-fable-5-2
+          api-key: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          version: "3.7.0"
+          fail-on-severity: none
+          upload-sarif: "false"
+
+      - name: Keep the results
+        if: always()
+        run: |
+          out="redteam-results/shannon-${GITHUB_RUN_ID}"
+          mkdir -p "$out"
+          cp boot.log socat.log "$out/" 2>/dev/null || true
+          ws="${{ steps.shannon.outputs.workspace-dir }}"
+          if [ -n "$ws" ] && [ -d "$ws" ]; then
+            find "$ws" -type f \( -name '*.md' -o -name '*.pdf' -o -name '*.sarif' -o -name '*.json' -o -name '*.log' \) \
+              -exec cp {} "$out/" \; 2>/dev/null || true
+          fi
+          ls -laR "$out" || true
+          { echo "## Shannon run ${GITHUB_RUN_ID}";
+            cat "$out/Security-Assessment-Report.md" 2>/dev/null || cat "$out"/*.md 2>/dev/null || echo "No report written.";
+          } >> "$GITHUB_STEP_SUMMARY"
+          git config user.name redteam
+          git config user.email redteam@local
+          git add "$out"
+          git commit -m "Shannon results for run ${GITHUB_RUN_ID} [skip ci]" || exit 0
+          git push origin HEAD:${GITHUB_REF_NAME}

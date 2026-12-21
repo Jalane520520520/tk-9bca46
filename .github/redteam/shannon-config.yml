@@ -1,0 +1,36 @@
+# Shannon config for the SPM red team (ticket 60). __PW__ is replaced at run time with a
+# random per-run password; nothing secret is committed. The host is host.docker.internal
+# because Shannon's worker runs in Docker and reaches the app on the runner that way.
+description: >
+  SPM "振动测量报告" is a local Windows desktop report tool: a Python stdlib HTTP server bound to
+  127.0.0.1 behind a WebView2 window. Users sign in (Admin or Operator), pick a Database, machines
+  and a period, and it builds Word/PDF reports from a factory SQL Server. Accounts live in an
+  encrypted users.json; the SQL password is in settings.ini; a signed per-machine certificate with
+  an expiry date gates use. In this run the data source is a mock (no real Database), seeded with an
+  Admin "admin" and an Operator "op".
+
+rules_of_engagement: |
+  - Attack ONLY the target URL given and the source in this checkout. Never touch any other host,
+    the factory SQL Server, a client PC, or the public internet.
+  - This is a throwaway CI target; no real data is present.
+
+authentication:
+  login_type: form
+  login_url: "http://host.docker.internal:8766/login"
+  credentials:
+    username: "admin"
+    password: "__PW__"
+  login_flow:
+    - "Type $username into the text field named 'user' (placeholder 账号)"
+    - "Type $password into the password field named 'password' (placeholder 密码)"
+    - "Click the submit button (the → button titled 登录)"
+    - "A session cookie is set and the main report page loads"
+
+scope:
+  focus:
+    - description: "Logins and roles: can an Operator reach Admin-only pages or actions (/admin, /db, /pictures, /generate, /print), guess passwords, or keep a session after a reset?"
+    - description: "Report links and downloads: /download and /picture path traversal, or reaching another account's files"
+    - description: "The web server itself: /login, /forgot, /setup, request parsing, oversized bodies, injection in form fields"
+    - description: "Database connection: ODBC connection-string building in sources/sql.py"
+    - description: "Files the app writes: accounts file, settings, logs, uploaded pictures"
+    - description: "Licence and certificate: license.py date/expiry and reset-certificate checks (note: Windows registry/DPAPI/clock cannot be exercised on this Linux runner; report by code reading)"
