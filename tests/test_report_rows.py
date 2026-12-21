@@ -143,7 +143,7 @@ class TableRows(unittest.TestCase):
             rd("A", "HDm", 2, T2),
         ]
         self.assertEqual([r[4] for r in rr.table_rows(got, ["HDm"])], ["3.00"])
-        rows = rr.table_rows(got, ["HDm"], every=True)
+        rows = rr.table_rows(got, ["HDm"], shows_every_reading=True)
         self.assertEqual(
             [(r[4], r[5]) for r in rows],
             [
@@ -158,7 +158,10 @@ class TableRows(unittest.TestCase):
         got = [rd("A", "HDm", 9, None), rd("A", "HDm", 1, T1)]
         self.assertEqual([r[4] for r in rr.table_rows(got, ["HDm"])], ["1.00"])
         self.assertEqual(
-            [(r[4], r[5]) for r in rr.table_rows(got, ["HDm"], every=True)],
+            [
+                (r[4], r[5])
+                for r in rr.table_rows(got, ["HDm"], shows_every_reading=True)
+            ],
             [("1.00", "2026-08-11 14:35"), ("9.00", "—")],
         )
 
@@ -171,7 +174,7 @@ class TableRows(unittest.TestCase):
         rows = rr.table_rows(
             [rd("A", "HDm", 1), outside, outside],
             ["HDm", "HDc", "速度 RMS"],
-            every=True,
+            shows_every_reading=True,
         )
         self.assertEqual(rows[1:], [["", "", "速度 RMS", "mm/sec", "...", "—"]])
 
@@ -293,7 +296,9 @@ class TableRows(unittest.TestCase):
             rd("A", "HDm", 8, T2),
             rd("B", "HDm", 7, T1),
         ]
-        rows = rr.table_rows(got, ["HDm"], every=True, thresholds=th)
+        rows = rr.table_rows(
+            got, ["HDm"], shows_every_reading=True, thresholds=th
+        )
         summary = rows[
             rows.index(
                 ["报警统计", "共 3 项" if False else "共 2 项", "", "", "", ""]

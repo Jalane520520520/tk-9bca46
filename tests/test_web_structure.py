@@ -224,9 +224,9 @@ class TheFormIsReadOnce(Web):
         save_admin_limits()
         request, problem = web_form.selection(F(decimals="0"))
         self.assertEqual(problem, "")
-        self.assertIsInstance(request, web_form.ReportRequest)
+        self.assertIsInstance(request, web_form.Selection)
         self.assertEqual(
-            (request.decimals, request.every, request.items),
+            (request.decimals, request.shows_every_reading, request.items),
             (0, False, ["速度 RMS"]),
         )
         self.assertEqual([m.no for m, _ in request.devices], ["M-1"])
@@ -234,7 +234,7 @@ class TheFormIsReadOnce(Web):
     def test_its_page_counts_are_what_the_estimate_text_shows(self):
         save_admin_limits()
         request, _ = web_form.selection(F())
-        total = sum(n for _, n in request.page_counts())
+        total = sum(n for _, n in web_form.page_counts(request))
         self.assertIn(f"预计 {total} 页", web_form.estimate_text(F())["text"])
 
 

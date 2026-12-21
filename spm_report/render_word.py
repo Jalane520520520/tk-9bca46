@@ -3,8 +3,6 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import hashlib
-import io
-import struct
 import urllib.parse
 from pathlib import Path
 from typing import List, Optional, cast
@@ -21,8 +19,9 @@ from spm_report import clock
 from spm_report.atomic import write_atomic
 from spm_report.collect import fmt_time, fmt_value
 from spm_report.config import ReportConfig
-from spm_report.faultlog import logger
 from spm_report.model import Machine, Reading
+from spm_report.picture_read import PictureUnreadable, word_picture
+from spm_report.render_layout import TWIPS_PER_CM, picture_unreadable
 
 GREY = RGBColor(0x80, 0x80, 0x80)
 LIGHT = RGBColor(0x99, 0x99, 0x99)
@@ -132,10 +131,10 @@ def grid(table, widths_cm):
         tblW = OxmlElement("w:tblW")
         tblPr.append(tblW)
     tblW.set(qn("w:type"), "dxa")
-    tblW.set(qn("w:w"), str(int(sum(widths_cm) * 567)))
+    tblW.set(qn("w:w"), str(int(sum(widths_cm) * TWIPS_PER_CM)))
     grid_el = tbl.tblGrid
     for col, w in zip(grid_el.findall(qn("w:gridCol")), widths_cm):
-        col.set(qn("w:w"), str(int(w * 567)))
+        col.set(qn("w:w"), str(int(w * TWIPS_PER_CM)))
     for row in table.rows:
         for cell, w in zip(row.cells, widths_cm):
             cell.width = Cm(w)
@@ -166,7 +165,7 @@ def picture_folder(folder: Path, db: str) -> Path:
     return folder / f"db-{_safe(db)}"
 
 
-def find_picture(folder: Path, machine_no: str, db: str = "") -> Optional[Path]:
+def find_picture(folder: Path, machine_no: str, db: str) -> Optional[Path]:
     # 先找本库自己的图；没有就用原来放在图片文件夹里的那张（旧版也读它），所以各库一开始都有今天的图
     plain = (
         not any(ch in machine_no for ch in '/\\:*?"<>|')
@@ -185,24 +184,6 @@ def find_picture(folder: Path, machine_no: str, db: str = "") -> Optional[Path]:
     return None
 
 
-def upright_picture(path: Path) -> Optional[bytes]:
-    try:
-        from PIL import Image, ImageOps
-
-        with Image.open(path) as im:
-            if im.getexif().get(0x0112, 1) in (0, 1):
-                return None
-            kind = im.format if im.format in ("JPEG", "PNG") else "PNG"
-            out = io.BytesIO()
-            ImageOps.exif_transpose(im).save(
-                out, kind, **({"quality": 95} if kind == "JPEG" else {})
-            )
-            return out.getvalue()
-    except Exception:  # a picture file can be broken any way
-        logger.exception("picture_unreadable %s", path.name)
-        return None
-
-
 def song_normal(doc) -> ParagraphStyle:
     """The document's Normal style in 宋体 10.5 pt, Chinese text included."""
     n = cast(ParagraphStyle, doc.styles["Normal"])
@@ -210,36 +191,6 @@ def song_normal(doc) -> ParagraphStyle:
     n.font.size = Pt(10.5)
     n.element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "宋体")
     return n
-
-
-def picture_unreadable(name: str) -> str:
-    """What every output shows in place of a picture that cannot be read."""
-    return f"［测点图 {name} 无法读取，请重新上传］"
-
-
-def word_picture(path: Path):
-    """给 add_picture 用的图片。bmp 有一种“从上往下存”的写法（高度是负数，Windows 截图常见），
-    Word 库读不了，这里在内存里翻成普通写法；原文件不动。其他图片原样返回。"""
-    upright = upright_picture(path)
-    if upright:
-        return io.BytesIO(upright)
-    if path.suffix.lower() != ".bmp":
-        return str(path)
-    data = path.read_bytes()
-    if len(data) < 54 or data[:2] != b"BM":
-        return str(path)
-    offset = struct.unpack_from("<I", data, 10)[0]
-    width, height = struct.unpack_from("<ii", data, 18)
-    bpp, compression = struct.unpack_from("<HI", data, 28)
-    if height >= 0 or compression not in (0, 3):
-        return str(path)
-    row = ((bpp * width + 31) // 32) * 4
-    rows = [
-        data[offset + i * row : offset + (i + 1) * row] for i in range(-height)
-    ]
-    fixed = bytearray(data[:offset]) + b"".join(reversed(rows))
-    struct.pack_into("<i", fixed, 22, -height)
-    return io.BytesIO(bytes(fixed))
 
 
 def save_picture(
@@ -252,6 +203,13 @@ def save_picture(
     out = where / f"{_safe(machine_no)}{ext}"
     write_atomic(out, data)
     return out
+
+
+def _add_photo(p, pic: Path) -> None:
+    try:
+        p.add_run().add_picture(word_picture(pic), width=Cm(16))
+    except PictureUnreadable:
+        small(p, picture_unreadable(pic.name), size=10, color=LIGHT)
 
 
 def _limits_row(box, cfg: ReportConfig) -> None:
@@ -338,7 +296,7 @@ def build(
     p = setcell(c0, "")
     pic = find_picture(cfg.picture_dir, machine.no, machine.db)
     if pic:
-        p.add_run().add_picture(str(pic), width=Cm(16))
+        _add_photo(p, pic)
     else:
         small(
             p,

@@ -6,7 +6,7 @@ import os
 import urllib.parse
 
 from spm_report import config, web_state
-from spm_report.render_word import upright_picture
+from spm_report.picture_read import PictureUnreadable, picture_for_report
 from spm_report.roles import is_admin
 from spm_report.web_admin import AdminDialog, admin_page, db_page, pictures_page
 from spm_report.web_dbchoice import operator_db, picture_of
@@ -82,14 +82,15 @@ class GetMixin(HandlerBase):
         )
         if not pic:
             return self._send(page("没有这张图"), 404)
+        try:
+            got = picture_for_report(pic)
+        except PictureUnreadable:
+            return self._send(page("没有这张图"), 404)
         self.send_response(200)
-        self.send_header(
-            "Content-Type",
-            PICTURE_KINDS.get(pic.suffix.lower(), "application/octet-stream"),
-        )
+        self.send_header("Content-Type", got.media_type)
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(upright_picture(pic) or pic.read_bytes())
+        self.wfile.write(got.data)
 
     def _get_db(self, u, user):
         return self._send(db_page(user))

@@ -4,8 +4,9 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import quick, web_admin, web_form
+from spm_report import dates, web_admin, web_form
 from spm_report.model import Reading
+from spm_report.report_request import Period
 from tests.live_app import LiveApp
 from tests.web_support import D, F, Web, save_admin_limits, vel
 
@@ -21,10 +22,10 @@ class Days(unittest.TestCase):
             "  2026/11/28  ",
         ):
             with self.subTest(text):
-                self.assertEqual(quick.parse_day(text), d)
-        self.assertEqual(quick.parse_day("2026/1/5"), datetime.date(2026, 1, 5))
+                self.assertEqual(dates.parse_day(text), d)
+        self.assertEqual(dates.parse_day("2026/1/5"), datetime.date(2026, 1, 5))
         self.assertEqual(
-            quick.parse_day("2026-01-05"), datetime.date(2026, 1, 5)
+            dates.parse_day("2026-01-05"), datetime.date(2026, 1, 5)
         )
 
     def test_parse_day_rejects_anything_else(self):
@@ -45,11 +46,11 @@ class Days(unittest.TestCase):
             "2026//28",
         ):
             with self.subTest(text):
-                self.assertIsNone(quick.parse_day(text))
+                self.assertIsNone(dates.parse_day(text))
 
     def test_eight_digits_are_year_month_day(self):
-        self.assertEqual(quick.parse_day("20260105"), datetime.date(2026, 1, 5))
-        self.assertIsNone(quick.parse_day("20261301"))
+        self.assertEqual(dates.parse_day("20260105"), datetime.date(2026, 1, 5))
+        self.assertIsNone(dates.parse_day("20261301"))
 
     def test_show_day_is_always_yyyy_slash_mm_slash_dd(self):
         self.assertEqual(web_form.show_day("2026-11-28"), "2026/11/28")
@@ -76,9 +77,7 @@ class Clock(unittest.TestCase):
             ("1200", (12, 0)),
         ):
             with self.subTest(text):
-                self.assertEqual(
-                    web_form.parse_clock(text), datetime.time(*want)
-                )
+                self.assertEqual(dates.parse_clock(text), datetime.time(*want))
 
     def test_rejected(self):
         for text in (
@@ -99,15 +98,15 @@ class Clock(unittest.TestCase):
             "-1:30",
         ):
             with self.subTest(text):
-                self.assertIsNone(web_form.parse_clock(text))
+                self.assertIsNone(dates.parse_clock(text))
 
     def test_last_valid_and_first_invalid_edges(self):
-        self.assertEqual(web_form.parse_clock("23:59"), datetime.time(23, 59))
-        self.assertIsNone(web_form.parse_clock("24:59"))
-        self.assertIsNone(web_form.parse_clock("23:60"))
+        self.assertEqual(dates.parse_clock("23:59"), datetime.time(23, 59))
+        self.assertIsNone(dates.parse_clock("24:59"))
+        self.assertIsNone(dates.parse_clock("23:60"))
 
 
-class Period(unittest.TestCase):
+class InPeriod(unittest.TestCase):
     def _r(self, *stamps):
         return [vel(float(i + 1), s) for i, s in enumerate(stamps)]
 
@@ -122,7 +121,7 @@ class Period(unittest.TestCase):
             D(2026, 11, 26, 0, 0, 0),
         )
         out = web_form.in_period(
-            rs, datetime.date(2026, 11, 20), datetime.date(2026, 11, 25)
+            rs, Period(datetime.date(2026, 11, 20), datetime.date(2026, 11, 25))
         )
         self.assertEqual(self._kept(out), [2.0, 3.0])
 
@@ -130,7 +129,7 @@ class Period(unittest.TestCase):
         self,
     ):
         rs = [Reading("P7", "输出端", "速度 RMS", 5.0, "mm/sec", D(2026, 1, 1))]
-        out = web_form.in_period(rs, datetime.date(2026, 11, 20), None)
+        out = web_form.in_period(rs, Period(datetime.date(2026, 11, 20), None))
         self.assertEqual(len(out), 1)
         self.assertEqual(
             (out[0].point_no, out[0].point_name, out[0].unit),
@@ -145,18 +144,23 @@ class Period(unittest.TestCase):
         rs = self._r(D(2026, 11, 10), D(2026, 11, 20), D(2026, 11, 30))
         self.assertEqual(
             self._kept(
-                web_form.in_period(rs, datetime.date(2026, 11, 20), None)
+                web_form.in_period(
+                    rs, Period(datetime.date(2026, 11, 20), None)
+                )
             ),
             [2.0, 3.0],
         )
         self.assertEqual(
             self._kept(
-                web_form.in_period(rs, None, datetime.date(2026, 11, 20))
+                web_form.in_period(
+                    rs, Period(None, datetime.date(2026, 11, 20))
+                )
             ),
             [1.0, 2.0],
         )
         self.assertEqual(
-            self._kept(web_form.in_period(rs, None, None)), [1.0, 2.0, 3.0]
+            self._kept(web_form.in_period(rs, Period(None, None))),
+            [1.0, 2.0, 3.0],
         )
 
     def test_start_time_counts_from_that_minute_on_the_first_day(self):
@@ -166,7 +170,7 @@ class Period(unittest.TestCase):
             D(2026, 11, 21, 8, 0, 0),
         )
         out = web_form.in_period(
-            rs, datetime.date(2026, 11, 20), None, datetime.time(10, 0)
+            rs, Period(datetime.date(2026, 11, 20), None, datetime.time(10, 0))
         )
         self.assertEqual(self._kept(out), [2.0, 3.0])
 
@@ -177,7 +181,10 @@ class Period(unittest.TestCase):
             D(2026, 11, 19, 23, 0, 0),
         )
         out = web_form.in_period(
-            rs, None, datetime.date(2026, 11, 20), None, datetime.time(9, 30)
+            rs,
+            Period(
+                None, datetime.date(2026, 11, 20), None, datetime.time(9, 30)
+            ),
         )
         self.assertEqual(self._kept(out), [1.0, 3.0])
 
@@ -185,7 +192,9 @@ class Period(unittest.TestCase):
         rs = self._r(D(2026, 11, 20, 23, 59, 59, 999999))
         self.assertEqual(
             self._kept(
-                web_form.in_period(rs, None, datetime.date(2026, 11, 20))
+                web_form.in_period(
+                    rs, Period(None, datetime.date(2026, 11, 20))
+                )
             ),
             [1.0],
         )
@@ -197,7 +206,10 @@ class Period(unittest.TestCase):
         self.assertEqual(
             self._kept(
                 web_form.in_period(
-                    rs, datetime.date(2026, 11, 20), None, datetime.time(0, 0)
+                    rs,
+                    Period(
+                        datetime.date(2026, 11, 20), None, datetime.time(0, 0)
+                    ),
                 )
             ),
             [1.0],
@@ -206,7 +218,7 @@ class Period(unittest.TestCase):
     def test_times_do_nothing_without_their_day(self):
         rs = self._r(D(2026, 11, 20, 3, 0), D(2026, 11, 20, 23, 0))
         out = web_form.in_period(
-            rs, None, None, datetime.time(12, 0), datetime.time(13, 0)
+            rs, Period(None, None, datetime.time(12, 0), datetime.time(13, 0))
         )
         self.assertEqual(self._kept(out), [1.0, 2.0])
 
@@ -214,8 +226,7 @@ class Period(unittest.TestCase):
         placeholder = Reading("P2", "点二", "", None, "", None)
         out = web_form.in_period(
             [placeholder],
-            datetime.date(2026, 11, 20),
-            datetime.date(2026, 11, 21),
+            Period(datetime.date(2026, 11, 20), datetime.date(2026, 11, 21)),
         )
         self.assertEqual(out, [placeholder])
 
@@ -223,8 +234,7 @@ class Period(unittest.TestCase):
         at = datetime.datetime(2026, 11, 20, 9, 0, tzinfo=datetime.timezone.utc)
         out = web_form.in_period(
             [vel(1.0, at)],
-            datetime.date(2026, 11, 20),
-            datetime.date(2026, 11, 20),
+            Period(datetime.date(2026, 11, 20), datetime.date(2026, 11, 20)),
         )
         self.assertEqual(self._kept(out), [1.0])
 
@@ -237,7 +247,7 @@ class Period(unittest.TestCase):
         )
         day = datetime.date(2026, 11, 20)
         out = web_form.in_period(
-            rs, day, day, datetime.time(9, 0), datetime.time(9, 30)
+            rs, Period(day, day, datetime.time(9, 0), datetime.time(9, 30))
         )
         self.assertEqual(self._kept(out), [2.0, 3.0])
 
@@ -315,7 +325,7 @@ class Selection(Web):
     def test_blank_dates_are_not_errors(self):
         sel, text = web_form.selection(F(date_from="   ", date_to=""))
         self.assertEqual(text, "")
-        self.assertFalse(sel.every)
+        self.assertFalse(sel.shows_every_reading)
 
     def test_start_day_after_end_day(self):
         self.assertEqual(
@@ -409,7 +419,7 @@ class Selection(Web):
         self.assertEqual(text, "")
         self.assertEqual([m.no for m, _ in sel.devices], ["M-1", "M-2"])
         self.assertEqual(sel.items, ["速度 RMS"])
-        self.assertEqual((sel.decimals, sel.every), (2, False))
+        self.assertEqual((sel.decimals, sel.shows_every_reading), (2, False))
         self.assertEqual(len(sel.devices[0][1]), 2)
 
     def test_the_other_databases_are_not_asked_for_devices(self):
@@ -423,9 +433,13 @@ class Selection(Web):
         self.assertEqual(web_form.selection(F(decimals=""))[0].decimals, 2)
 
     def test_a_period_lists_every_measurement(self):
-        self.assertTrue(web_form.selection(F(date_from="2026/11/01"))[0].every)
-        self.assertTrue(web_form.selection(F(date_to="2026/11/30"))[0].every)
-        self.assertFalse(web_form.selection(F())[0].every)
+        self.assertTrue(
+            web_form.selection(F(date_from="2026/11/01"))[0].shows_every_reading
+        )
+        self.assertTrue(
+            web_form.selection(F(date_to="2026/11/30"))[0].shows_every_reading
+        )
+        self.assertFalse(web_form.selection(F())[0].shows_every_reading)
 
     def test_the_period_trims_readings_to_the_days(self):
         sel, _ = web_form.selection(
@@ -440,7 +454,7 @@ class Selection(Web):
             F(date_from="2026/11/22", date_to="2026/11/25", period="latest")
         )
         self.assertEqual(text, "")
-        self.assertFalse(sel.every)
+        self.assertFalse(sel.shows_every_reading)
         self.assertEqual([r.value for r in sel.devices[0][1]], [3.5, 4.0])
 
     def test_times_narrow_the_first_and_last_day(self):

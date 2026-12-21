@@ -4,6 +4,7 @@ re-exports every name)."""
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from typing import List, Optional, Sequence, Tuple
 
@@ -157,7 +158,7 @@ def paginate_device(
     box: bool = True,
     heights: Optional[Sequence[float]] = None,
 ) -> Tuple[List[int], bool]:
-    dense = n_rows > 30
+    dense = is_dense(n_rows)
     pitch, y_first, y_next, tail = GEOM[dense]
     bottom = PAGE_BOTTOM - SAFETY
     y0 = y_first + LIMIT_LINE * n_limit_lines if box else NOBOX_FIRST[dense]
@@ -182,6 +183,114 @@ def paginate_device(
     return counts, bool(last and last_bottom - pitch / 2 + tail > bottom)
 
 
+TWIPS_PER_CM = 567
+DENSE_AFTER = 30  # more rows than this on one machine: the smaller row size
+
+
+def is_dense(n_rows: int) -> bool:
+    return n_rows > DENSE_AFTER
+
+
+def line_step_cm(size: float) -> float:
+    """Distance between two wrapped lines of this font size."""
+    return line_tw(size) / TWIPS_PER_CM
+
+
 def row_heights(rows: Sequence[Sequence[str]]) -> List[float]:
-    dense = len(rows) > 30
-    return [row_twips(r, dense) / 567 for r in rows]
+    dense = is_dense(len(rows))
+    return [row_twips(r, dense) / TWIPS_PER_CM for r in rows]
+
+
+@dataclasses.dataclass(frozen=True)
+class RowSlot:
+    """One table row as drawn: its middle (cm from the paper's top), the dense
+    flag of its machine, and whether its text wraps (the "no results" line
+    does not)."""
+
+    mid: float
+    dense: bool
+    wrap: bool = True
+
+
+def cell_text(
+    value: str, col: int, slot: RowSlot
+) -> Tuple[float, List[Tuple[float, str]]]:
+    """Font size and (top, line) pairs of one table cell: the one place the PDF
+    and the preview get the rows' text from."""
+    size = ROW_SIZE[slot.dense] - (1 if col == 1 else 0)
+    lines = wrap_text(value, WIDTHS[col], size) if slot.wrap else [value]
+    step = line_step_cm(size)
+    return size, [
+        (slot.mid - 0.16 + (i - (len(lines) - 1) / 2) * step, line)
+        for i, line in enumerate(lines)
+    ]
+
+
+PICTURE_MISSING = "［测点图位置］"
+
+
+def picture_unreadable(file_name: str) -> str:
+    return f"［测点图 {file_name} 无法读取，请重新上传］"
+
+
+BOX_TOP = 4.1  # the frame of the measuring-point picture, from the paper's top
+BOX_PICTURE_NOTE = 2.33  # the "no picture" text, from the frame's top
+_BOX_LIMITS_AT = 5.07  # the first limit line, from the frame's top
+_BOX_PLAIN_H, _BOX_EMPTY_H = 5.5, 5.02
+TITLE_TOP, INFO_TOP = 2.5, 3.53
+
+
+@dataclasses.dataclass(frozen=True)
+class PageShape:
+    """What decides page one's numbers besides the texts."""
+
+    n_limits: int
+    dense: bool
+
+
+@dataclasses.dataclass(frozen=True)
+class PageOne:
+    """Where everything on the first page of a machine goes (cm from the paper's
+    top): the PDF and the preview both draw from this."""
+
+    title_size: float
+    title_lines: List[str]
+    title_tops: List[float]
+    info_size: float
+    info_lines: List[str]
+    info_tops: List[float]
+    box_h: float
+    limit_offsets: List[float]  # from the frame's top
+    first_row: (
+        float  # the middle line of the first row's slot is first_row - pitch/2
+    )
+    head_top: float
+    rule_top: float
+
+
+def page_one(title: str, machine: Machine, shape: PageShape) -> PageOne:
+    n_limits, dense = shape.n_limits, shape.dense
+    tsize, tlines = title_lines(title)
+    isize, ilines = info_lines(info_text(machine))
+    first = GEOM[dense][1] + LIMIT_LINE * n_limits
+    return PageOne(
+        title_size=tsize,
+        title_lines=tlines,
+        title_tops=[
+            TITLE_TOP + i * line_step_cm(tsize) for i in range(len(tlines))
+        ],
+        info_size=isize,
+        info_lines=ilines,
+        info_tops=[
+            INFO_TOP + i * line_step_cm(isize) for i in range(len(ilines))
+        ],
+        box_h=_BOX_PLAIN_H + LIMIT_LINE * max(n_limits - 1, 0)
+        if n_limits
+        else _BOX_EMPTY_H,
+        limit_offsets=[
+            _BOX_LIMITS_AT + LIMIT_LINE * i for i in range(n_limits)
+        ],
+        first_row=first,
+        head_top=first - 0.66,
+        rule_top=first - 0.27,
+    )

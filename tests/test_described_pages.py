@@ -8,8 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from spm_report import auth, quick, web_form, web_login, web_state
+from spm_report import auth, dates, web_form, web_login, web_state
 from spm_report.config import Settings
+from spm_report.report_request import Period
 from tests.described_support import Live
 
 
@@ -26,9 +27,9 @@ class DateRoundTrip(unittest.TestCase):
                 d.strftime("%Y%m%d"),
             ):
                 if (
-                    quick.parse_day(spelling) != d
+                    dates.parse_day(spelling) != d
                     or web_form.show_day(spelling) != shown
-                    or quick.parse_day(shown) != d
+                    or dates.parse_day(shown) != d
                 ):
                     bad.append((d, spelling))
             d += datetime.timedelta(days=1)
@@ -44,7 +45,7 @@ class DateRoundTrip(unittest.TestCase):
                     f"{h}:{m:02d}",
                     f"{h:02d}{m:02d}",
                 ):
-                    if web_form.parse_clock(s) != t:
+                    if dates.parse_clock(s) != t:
                         bad.append(s)
         self.assertEqual(bad, [])
 
@@ -59,20 +60,20 @@ class DateRoundTrip(unittest.TestCase):
             r = Reading("P", "p", "速度 RMS", 1.0, "mm/sec", stamp)
             kept = [
                 x
-                for x in web_form.in_period([r], day, day)
+                for x in web_form.in_period([r], Period(day, day))
                 if x.measured_at is not None
             ]
             self.assertEqual(len(kept), 1, stamp)
 
     def test_leap_day_and_year_ends(self):
         self.assertEqual(
-            quick.parse_day("2028/2/29"), datetime.date(2028, 2, 29)
+            dates.parse_day("2028/2/29"), datetime.date(2028, 2, 29)
         )
-        self.assertIsNone(quick.parse_day("2027/2/29"))
+        self.assertIsNone(dates.parse_day("2027/2/29"))
         self.assertEqual(
-            quick.parse_day("2026/12/31"), datetime.date(2026, 12, 31)
+            dates.parse_day("2026/12/31"), datetime.date(2026, 12, 31)
         )
-        self.assertIsNone(quick.parse_day("2026/12/32"))
+        self.assertIsNone(dates.parse_day("2026/12/32"))
 
 
 class NoSecretInAPage(Live):

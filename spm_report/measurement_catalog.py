@@ -147,7 +147,7 @@ def read_record(raw, title=""):
     return fields, {key: v for key, v in values.items() if key in known}
 
 
-def items_missing(title, blobs):
+def has_missing_items(title, blobs):
     """这些记录里，这项技术还有没有没找到的值；一条能读的都没有也算缺。"""
     wanted, found = set(), set()
     for blob in blobs:

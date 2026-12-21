@@ -142,7 +142,8 @@ class MakeReport(Web):
         self.assertEqual([m.no for m, _ in devices], ["M-1"])
         self.assertEqual(kw["items"], ["速度 RMS"])
         self.assertEqual(
-            (kw["decimals"], kw["every"], kw["trial"]), (0, True, False)
+            (kw["decimals"], kw["shows_every_reading"], kw["trial"]),
+            (0, True, False),
         )
         self.assertIsInstance(kw["now"], D)
         self.assertEqual(kw["title"], ui_settings.load()["title"])

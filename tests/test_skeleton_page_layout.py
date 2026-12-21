@@ -41,6 +41,7 @@ class PageEstimateTest(unittest.TestCase):
             ITEMS,
             estimate_report_pages,
         )
+        from spm_report.report_request import Period
         from spm_report.sources.csvdump import CsvSource
         from spm_report.web_form import in_period
 
@@ -59,7 +60,8 @@ class PageEstimateTest(unittest.TestCase):
                 (
                     ms[n],
                     in_period(
-                        s.readings("BONM", ms[n]), *(period or (None, None))
+                        s.readings("BONM", ms[n]),
+                        Period(*(period or (None, None))),
                     ),
                 )
                 for n in nos
@@ -73,7 +75,7 @@ class PageEstimateTest(unittest.TestCase):
                         items=items,
                         decimals=2,
                         thresholds=th,
-                        every=period is not None,
+                        shows_every_reading=period is not None,
                     ),
                 )
             )
@@ -222,7 +224,9 @@ class WarnTriangleTest(unittest.TestCase):
             all(r[3] == "mm/sec" and r[5] == "故障" for r in tail[2:])
         )
         self.assertTrue(all(r[1] for r in tail[2:]))
-        every = rr.table_rows(rd + rd, ["速度 RMS"], every=True, thresholds=th)
+        every = rr.table_rows(
+            rd + rd, ["速度 RMS"], shows_every_reading=True, thresholds=th
+        )
         listed = [(r[0], r[2]) for r in every if r[5] == "故障"]
         self.assertEqual(len(listed), len(set(listed)))
         self.assertGreater(

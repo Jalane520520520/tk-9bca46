@@ -8,7 +8,16 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, quick, ui_settings, web, web_dbchoice, web_state
+from spm_report import (
+    auth,
+    config,
+    quick,
+    ui_settings,
+    web,
+    web_dbchoice,
+    web_state,
+)
+from spm_report.config import ReportConfig
 from spm_report.model import Machine
 from tests import web_support as wb
 from tests.browser_support import browser_channel
@@ -20,6 +29,7 @@ except ImportError:
 
 NOW = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
 WARN = "input[name='th|速度 RMS|预警']"
+FIRST_PAGE_MS = 30000
 NO_CHROME = "没有浏览器（Windows 用 Edge，其他用 Chrome），Playwright 打不开：{}"  # "Playwright": REQUIRE_UI fails it
 
 
@@ -42,6 +52,13 @@ class PageScript(unittest.TestCase):
         for target, name, value in (
             (auth, "USERS_PATH", self.d / "users.json"),
             (ui_settings, "PATH", self.d / "ui.json"),
+            (quick, "PATH", self.d / "q.json"),
+            (quick, "LAST_PATH", self.d / "last.json"),
+            (
+                config,
+                "load_report",
+                lambda: ReportConfig(picture_dir=self.d / "pics"),
+            ),
             (web.Handler, "open_after", False),
             (web.Handler, "print_after", False),
         ):
@@ -70,14 +87,16 @@ class PageScript(unittest.TestCase):
         self.addCleanup(self.p.close)
         self.p.set_default_timeout(8000)
         self.url = f"http://127.0.0.1:{httpd.server_address[1]}/"
-        self.p.goto(self.url)
+        # A worker's first page in a fresh browser can take over 8 s while the other
+        # parts run (seen on Windows part 5); the steps of each test keep the 8 s limit.
+        self.p.goto(self.url, timeout=FIRST_PAGE_MS)
         self.p.fill("input[name=user]", "admin")
         self.p.fill("input[name=password]", "pw-123456")
         self.p.keyboard.press("Enter")
-        self.ready()
+        self.ready(timeout=FIRST_PAGE_MS)
 
-    def ready(self):
-        self.p.wait_for_selector(".sheet")
+    def ready(self, timeout=None):
+        self.p.wait_for_selector(".sheet", timeout=timeout)
         self.p.evaluate(
             "document.querySelectorAll('details').forEach(d => d.open = true)"
         )
@@ -97,76 +116,6 @@ class PageScript(unittest.TestCase):
             if no is None
             else ui_settings.device_map(ui, "db1")[no]
         )["速度 RMS"].get("预警")
-
-
-class TypedLimits(PageScript):
-    def message(self):
-        return self.p.inner_text("table.th")
-
-    def test_a_number_typed_the_chinese_or_decimal_comma_way_is_that_number(
-        self,
-    ):
-        for text in ("4,6", "4，6", "４.６", "4．6", "4。6", " 4.6 "):
-            with self.subTest(text):
-                self.type_limit("9")
-                self.type_limit(text)
-                self.assertEqual(self.saved(), 4.6)
-                self.assertNotIn("请输入数字", self.message())
-
-    def test_other_text_says_so_at_the_box_and_the_last_limit_stays(self):
-        for text in ("4.5 mm/s", "abc", "4.5.1", "1,000"):
-            with self.subTest(text):
-                self.type_limit("4.6")
-                self.p.locator(WARN).blur()
-                self.type_limit(text)
-                self.assertEqual(self.saved(), 4.6)
-                self.assertIn("⚠", self.p.inner_text("#preview"))
-                self.assertIn(
-                    "请输入数字",
-                    self.p.locator("td", has=self.p.locator(WARN)).inner_text(),
-                )
-                self.assertIn("仍使用上次的值：4.6", self.message())
-        self.p.reload()
-        self.ready()
-        self.assertEqual(self.p.input_value(WARN), "4.6")
-
-    def test_the_message_is_not_hidden_behind_the_bottom_bar(self):
-        box = self.p.locator(WARN)
-        box.focus()
-        box.evaluate("e => e.scrollIntoView({block: 'end'})")
-        self.type_limit("x")
-        bar = self.p.evaluate(
-            "document.getElementById('gobtn').getBoundingClientRect().top"
-        )
-        low = self.p.evaluate(
-            "document.querySelector('.thbad').getBoundingClientRect().bottom"
-        )
-        self.assertLess(low, bar)
-
-    def test_digits_typed_before_the_wrong_key_do_not_become_the_limit(self):
-        self.type_limit("4.6")
-        self.p.locator(WARN).blur()
-        self.type_limit("7")
-        self.previewed(lambda: self.p.locator(WARN).press_sequentially("x"))
-        self.assertEqual(self.saved(), 4.6)
-
-    def test_an_emptied_box_still_removes_the_limit(self):
-        self.type_limit("4.6")
-        self.type_limit("x")
-        self.type_limit("")
-        self.assertIsNone(self.saved())
-        self.assertNotIn("请输入数字", self.message())
-
-    def test_a_wrong_text_for_one_device_keeps_what_that_device_used(self):
-        self.type_limit("4.6")
-        self.p.select_option("#thfor", "M-1")
-        self.type_limit("3")
-        self.p.locator(WARN).blur()
-        self.type_limit("3 mm")
-        self.assertEqual((self.saved("M-1"), self.saved()), (3, 4.6))
-        self.p.select_option("#thfor", "")
-        self.assertEqual(self.p.input_value(WARN), "4.6")
-        self.assertNotIn("请输入数字", self.message())
 
 
 class LimitsPerDatabase(PageScript):

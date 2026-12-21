@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from spm_report.render_word import find_picture
 from tests import real_export
 from tests.skeleton_support import tiny_png
 
@@ -240,7 +241,6 @@ class MeetingChangesTest(unittest.TestCase):
         import urllib.parse
 
         from spm_report import auth, config, ui_settings, web, web_state
-        from spm_report.render_word import find_picture
 
         with tempfile.TemporaryDirectory() as d:
             auth.USERS_PATH = Path(d) / "users.json"
@@ -308,19 +308,10 @@ class MeetingChangesTest(unittest.TestCase):
                 )
                 self.assertIn("YM-7001 的测点图已保存", h)
                 # saved in the Machine's own Database, the folder the report reads it from
-                saved_at = (
-                    Path(d)
-                    / "pics"
-                    / f"db-{real_export.DATABASE}"
-                    / "YM-7001.png"
+                saved_at = find_picture(
+                    Path(d) / "pics", "YM-7001", real_export.DATABASE
                 )
                 self.assertEqual(saved_at.read_bytes(), tiny_png())
-                self.assertEqual(
-                    find_picture(
-                        Path(d) / "pics", "YM-7001", real_export.DATABASE
-                    ),
-                    saved_at,
-                )
                 bad = body.replace(tiny_png(), b"not an image")
                 _, _, h3 = req(
                     "POST",

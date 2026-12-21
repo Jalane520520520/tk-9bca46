@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
+import threading
 
 from spm_report import output, quick, ui_settings, web_dbchoice, web_state
+from spm_report.report_request import PERIOD_RANGE
 from spm_report.roles import is_admin
 from spm_report.sources import DbError
 from spm_report.web_dbchoice import (
@@ -15,7 +18,6 @@ from spm_report.web_dbchoice import (
 from spm_report.web_form import (
     estimate_text,
     save_admin_settings,
-    show_day,
 )
 from spm_report.web_handler import HandlerBase
 from spm_report.web_main_page import main_page
@@ -26,6 +28,54 @@ from spm_report.web_report import (
     open_file,
     print_file,
 )
+
+_SAVE_ORDER = threading.Lock()
+
+
+def _is_newest(user: str, seq: str) -> bool:
+    """The page numbers its previews, counting up; the server is threaded, so a slow
+    older one can finish after a newer one. Only the newest number saves. A request
+    without a number (no script) always saves. Call with _SAVE_ORDER held."""
+    if not seq.isdigit():
+        return True
+    newest = web_state.STATE.setdefault(
+        "newest_preview", {}
+    )  # user name -> number
+    if int(seq) <= newest.get(user, -1):
+        return False
+    newest[user] = int(seq)
+    return True
+
+
+def _save_choices(user, f) -> None:
+    """What a preview remembers: the chosen database, the last selection and, for
+    the admin, the title and limits. Only the newest preview saves."""
+    with _SAVE_ORDER:
+        if not _is_newest(user[0], f.get("seq", [""])[0]):
+            return
+        choose_operators_db(user, f.get("db", [""])[0])
+        quick.remember(user[0], f)
+        if is_admin(user) and "title" in f:
+            save_admin_settings(f)
+
+
+def _shown_range(period) -> dict:
+    """The days and times the page shows for a printed period (the screen is set to
+    the same boxes after the click)."""
+
+    def day(d):
+        return d.strftime("%Y/%m/%d") if d else ""
+
+    def clock(t):
+        return t.strftime("%H:%M") if t else ""
+
+    return {
+        "date_from": day(period.d_from),
+        "date_to": day(period.d_to),
+        "with_time": "1" if period.t_from or period.t_to else "",
+        "time_from": clock(period.t_from),
+        "time_to": clock(period.t_to),
+    }
 
 
 class PostReportMixin(HandlerBase):
@@ -73,10 +123,7 @@ class PostReportMixin(HandlerBase):
             else preview_data(f, self.clock(), trial=web_state.is_trial(user))
         )
         if u.path == "/preview":
-            choose_operators_db(user, f.get("db", [""])[0])
-            quick.remember(user[0], f)
-            if is_admin(user) and "title" in f:
-                save_admin_settings(f)
+            _save_choices(user, f)
         return self._json(data)
 
     def _post_generate(self, u, f, user):
@@ -121,7 +168,7 @@ class PostReportMixin(HandlerBase):
                 {"ok": False, "text": "该常用报告已删除，请刷新页面"}
             )
         card = cards[int(i)]
-        cf = quick.card_form(card)
+        request = quick.card_request(card)
         if not is_admin(user):
             chosen = operator_db()
             if not chosen.name:
@@ -131,39 +178,34 @@ class PostReportMixin(HandlerBase):
                         "text": f"「{card['name']}」未打印：{chosen.problem}",
                     }
                 )
-            cf["db"] = [chosen.name]
-        db = cf["db"][0] if cf["db"] else ""
+            request = dataclasses.replace(request, db=chosen.name)
+        db = request.db
         here = (
             {m.no for m in web_state.STATE["source"].list_machines(db)}
             if db in web_state.STATE["source"].list_databases()
             else set()
         )
-        gone = [no for no in cf["machine"] if no not in here]
-        cf["machine"] = (
-            [no for no in cf["machine"] if no in here]
-            if here
-            else cf["machine"]
-        )
-        if not cf["machine"]:
+        gone = [no for no in request.machines if no not in here]
+        if here:
+            request = dataclasses.replace(
+                request,
+                machines=tuple(no for no in request.machines if no in here),
+            )
+        if not request.machines:
             return self._json(
                 {
                     "ok": False,
                     "text": f"「{card['name']}」中的设备在数据库「{db}」中均不存在",
                 }
             )
-        cf["fmt"] = ["pdf"]
-        shown = {}
-        if card["period"] == "range":
-            shown["range"] = {
-                k: show_day(cf[k][0]) for k in ("date_from", "date_to")
-            }
-            shown["range"].update(
-                {
-                    k: cf.get(k, [""])[0]
-                    for k in ("with_time", "time_from", "time_to")
-                }
-            )
-        got, problem = make_report(user, cf, self.clock())
+        shown = (
+            {"range": _shown_range(request.period)}
+            if card["period"] == PERIOD_RANGE
+            else {}
+        )
+        got, problem = make_report(
+            user, {"fmt": ["pdf"]}, self.clock(), request
+        )
         if got is None:
             return self._json(
                 {

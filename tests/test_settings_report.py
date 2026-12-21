@@ -206,14 +206,16 @@ class WindowReportSettings(unittest.TestCase):
             "thresholds": {"a": 1},
             "device_thresholds": {"YM-7001": {"b": 2}},
         }
-        self.assertEqual(ui_settings.for_device(ui, "YM-7001"), {"b": 2})
-        self.assertEqual(ui_settings.for_device(ui, "PG-7006"), {"a": 1})
+        self.assertEqual(ui_settings.for_device(ui, "YM-7001", ""), {"b": 2})
+        self.assertEqual(ui_settings.for_device(ui, "PG-7006", ""), {"a": 1})
         self.assertEqual(
-            ui_settings.for_device({"thresholds": {"a": 1}}, "X"), {"a": 1}
+            ui_settings.for_device({"thresholds": {"a": 1}}, "X", ""), {"a": 1}
         )
         self.assertEqual(
             ui_settings.for_device(
-                {"thresholds": {"a": 1}, "device_thresholds": {"X": {}}}, "X"
+                {"thresholds": {"a": 1}, "device_thresholds": {"X": {}}},
+                "X",
+                "",
             ),
             {},
         )
@@ -225,7 +227,16 @@ class WindowReportSettings(unittest.TestCase):
             (" 7 ", 7.0),
             ("0", 0.0),
             ("-2.5", -2.5),
-            ("1e3", 1000.0),
+            ("+5", 5.0),
+            (".5", 0.5),
+            ("5.", 5.0),
+            ("1e3", None),  # code, not a number a person types (S2, ticket 11)
+            ("1E-3", None),
+            ("0x10", None),
+            ("0b11", None),
+            ("0o7", None),
+            ("1_000", None),
+            ("٣", None),  # an Arabic-Indic digit is not a digit of a limit
             ("", None),
             (None, None),
             ("  ", None),
@@ -240,6 +251,12 @@ class WindowReportSettings(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(pn(text), want)
         self.assertIsInstance(pn("7"), float)
+
+    def test_a_limit_saved_as_a_number_is_read_back_whatever_its_size(self):
+        got = ui_settings.clean_thresholds(
+            {"HDm": {"正常": 1e-05, "预警": 2e16, "停机": 3}}
+        )
+        self.assertEqual(got["HDm"], {"正常": 1e-05, "预警": 2e16, "停机": 3.0})
 
     def test_a_title_loses_control_characters_but_keeps_spaces_and_unicode(
         self,

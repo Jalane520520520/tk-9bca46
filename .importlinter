@@ -28,6 +28,7 @@ forbidden_modules =
     spm_report.web_post_report
     spm_report.web_preview
     spm_report.web_quick_js
+    spm_report.web_alarm_js
     spm_report.web_report
     spm_report.web_routes
     spm_report.web_server
@@ -59,6 +60,7 @@ forbidden_modules =
     spm_report.web_post_report
     spm_report.web_preview
     spm_report.web_quick_js
+    spm_report.web_alarm_js
     spm_report.web_report
     spm_report.web_routes
     spm_report.web_server
@@ -89,6 +91,7 @@ source_modules =
     spm_report.web_post_report
     spm_report.web_preview
     spm_report.web_quick_js
+    spm_report.web_alarm_js
     spm_report.web_report
     spm_report.web_routes
     spm_report.web_server
@@ -118,6 +121,7 @@ source_modules =
     spm_report.web_post_report
     spm_report.web_preview
     spm_report.web_quick_js
+    spm_report.web_alarm_js
     spm_report.web_report
     spm_report.web_routes
     spm_report.web_server

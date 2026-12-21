@@ -123,7 +123,7 @@ class TwoSetupsTest(unittest.TestCase):
             picked.devices,
             picked.items,
             picked.decimals,
-            picked.every,
+            picked.shows_every_reading,
             picked.thresholds,
         )
         rows = table_rows(
@@ -131,7 +131,10 @@ class TwoSetupsTest(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmp:
             opts = ReportOptions(
-                items=items, decimals=decimals, every=every, thresholds=th
+                items=items,
+                decimals=decimals,
+                shows_every_reading=every,
+                thresholds=th,
             )
             word = Document(
                 str(

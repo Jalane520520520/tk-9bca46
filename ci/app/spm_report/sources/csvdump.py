@@ -11,7 +11,7 @@ from spm_report.measurement_catalog import (
     read_record,
     technique_names,
 )
-from spm_report.model import Machine, Reading
+from spm_report.model import Machine, Reading, setup_name
 
 NOTES = ROOT / "notes"
 csv.field_size_limit(10**9)
@@ -98,9 +98,8 @@ class CsvSource:
                 fields, vals = read_record(
                     r["symcache_hex"], r.get("TechName", "")
                 )
-                setup = (
-                    names.get(int(r["AssignmentInt"]))
-                    or f"测量技术 {r['AssignmentInt']}"
+                setup = setup_name(
+                    names.get(int(r["AssignmentInt"])), r["AssignmentInt"]
                 )
                 for key, label, unit in fields:
                     rows.append(
@@ -117,14 +116,7 @@ class CsvSource:
                     got = True
             if not got:
                 rows.append(
-                    Reading(
-                        clean_no(mp["MpNumber"]),
-                        mp["MpName"],
-                        "",
-                        None,
-                        "",
-                        None,
-                    )
+                    Reading.empty(clean_no(mp["MpNumber"]), mp["MpName"])
                 )
         return rows
 

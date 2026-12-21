@@ -20,6 +20,7 @@ from spm_report import (
 from spm_report.host import is_mac, is_windows, start_in_windows
 from spm_report.render_report import ReportOptions
 from spm_report.web_form import (
+    page_counts,
     save_admin_settings,
     selection,
 )
@@ -42,10 +43,11 @@ class NewReport(NamedTuple):
     key: str  # the name its download link carries
 
 
-def make_report(user, f, now):
-    request, problem = selection(f)
-    if request is None:
+def make_report(user, f, now, request=None):
+    sel, problem = selection(f, request)
+    if sel is None:
         return None, problem
+    devices, items, decimals = sel.devices, sel.items, sel.decimals
     pdf = f.get("fmt", [""])[0] == "pdf"
     folder, problem = output.out_folder(
         f.get("outdir", [""])[0], web_state.STATE["settings"].output_dir
@@ -62,21 +64,21 @@ def make_report(user, f, now):
 
         renderer = build_pdf if pdf else render_report.build_report
         renderer(
-            request.devices,
+            devices,
             config.load_report(),
             word,
             now=now,
             options=ReportOptions(
-                items=request.items,
-                decimals=request.decimals,
+                items=items,
+                decimals=decimals,
                 title=(
                     "【演示数据】"
                     if getattr(web_state.STATE["source"], "is_mock", False)
                     else ""
                 )
                 + ui["title"],
-                thresholds=request.thresholds,
-                every=request.every,
+                thresholds=sel.thresholds,
+                shows_every_reading=sel.shows_every_reading,
                 trial=web_state.is_trial(user),
             ),
         )
@@ -86,10 +88,8 @@ def make_report(user, f, now):
             f"无法保存到「{folder}」：同名文件已打开，或文件夹无写入权限",
         )
     key = register_made(out, user[0])
-    pages = sum(n for _, n in request.page_counts())
-    return NewReport(
-        out, len(request.devices), pages, request.decimals, key
-    ), ""
+    pages = sum(n for _, n in page_counts(sel))
+    return NewReport(out, len(devices), pages, decimals, key), ""
 
 
 def register_made(path: Path, owner: str) -> str:

@@ -12,6 +12,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, config, web, web_dbchoice
 from spm_report.config import ReportConfig
+from spm_report.render_word import find_picture
 from spm_report.sources import mock as mock_source
 from spm_report.sources.sql import DbError
 
@@ -69,6 +70,20 @@ class HasMachineTest(unittest.TestCase):
         self.assertFalse(
             web_dbchoice._has_machine(self.src, "../etc/passwd", "BONM")
         )
+
+
+def damaged_jpeg() -> bytes:
+    """A real phone-style JPEG (with a turn flag) cut short, as a broken copy arrives:
+    its header reads fine, its picture does not."""
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    Image.effect_noise((64, 48), 60).convert("RGB").save(out, "JPEG", exif=exif)
+    return out.getvalue()[: len(out.getvalue()) // 2]
 
 
 class UploadHttpTest(unittest.TestCase):
@@ -147,7 +162,7 @@ class UploadHttpTest(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertEqual(json.loads(raw)["ok"], True)
         self.assertEqual(
-            (self.pics / "db-BONM" / "YM-7001.png").read_bytes(), PNG
+            find_picture(self.pics, "YM-7001", "BONM").read_bytes(), PNG
         )
 
     def test_unknown_machine_gets_json_reason(self):
@@ -164,6 +179,21 @@ class UploadHttpTest(unittest.TestCase):
         ):
             st, raw = self._upload("YM-7001", "BONM")
         self.assertIn("无法连接到数据库", json.loads(raw)["text"])
+
+    def test_a_damaged_photo_is_refused_when_it_is_uploaded(self):
+        st, raw = self._upload("YM-7001", "BONM", data=damaged_jpeg())
+        got = json.loads(raw)
+        self.assertEqual(
+            (got["ok"], got["text"]), (False, "该图片已损坏，请重新选择")
+        )
+        self.assertIsNone(find_picture(self.pics, "YM-7001", "BONM"))
+
+    def test_a_damaged_photo_leaves_the_last_good_one(self):
+        self._upload("YM-7001", "BONM")
+        self._upload("YM-7001", "BONM", data=damaged_jpeg())
+        self.assertEqual(
+            find_picture(self.pics, "YM-7001", "BONM").read_bytes(), PNG
+        )
 
     def test_unsafe_machine_name_writes_nothing(self):
         st, raw = self._upload("../evil", "BONM")

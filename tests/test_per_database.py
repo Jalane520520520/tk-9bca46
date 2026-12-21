@@ -142,7 +142,7 @@ class PicturesPerDatabaseTest(unittest.TestCase):
             find_picture(self.folder, "M1", "B"), self.folder / "M1.png"
         )
         self.assertEqual(
-            find_picture(self.folder, "M1"), self.folder / "M1.png"
+            find_picture(self.folder, "M1", ""), self.folder / "M1.png"
         )
 
     def test_a_new_picture_in_one_database_leaves_the_others_and_todays_file_alone(

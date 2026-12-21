@@ -26,17 +26,23 @@ from spm_report import clock
 from spm_report.config import ReportConfig
 from spm_report.faultlog import logger
 from spm_report.model import Machine, Reading
+from spm_report.picture_read import (
+    word_picture,
+)
 from spm_report.render_layout import (
     BOTTOM_MARGIN,
     BOX_H,
     BOX_W,
+    PICTURE_MISSING,
     ROW_SIZE,
     TEXT_LINE,
     TOP_MARGIN,
     WIDTHS,
     info_lines,
     info_text,
+    is_dense,
     paginate_device,
+    picture_unreadable,
     row_heights,
     row_twips,
     title_size,
@@ -47,12 +53,10 @@ from spm_report.render_word import (
     add_field,
     ea,
     find_picture,
-    picture_unreadable,
     row_height,
     setcell,
     small,
     song_normal,
-    word_picture,
 )
 
 ITEMS: List[Tuple[str, str]] = [
@@ -124,11 +128,25 @@ def _cell_border(cell, side, sz="8"):
     borders.append(b)
 
 
+def _value_text(r, decimals, over_limit_at) -> Tuple[str, bool]:
+    """What a row shows in the value column, and whether it is over a limit."""
+    if r is None:
+        return NO_DATA, False
+    if r.value is None:
+        return ABNORMAL, False
+    value = fmt2(r.value, decimals)
+    # Compare the two-decimal value (0.0299 prints 0.03 and alarms at 0.03), also
+    # in 整数 mode: the whole number would miss 4.4 over 4.2 and invent 4.5 over 4.6.
+    if over_limit_at(float(fmt2(r.value, 2))):
+        return value + " " + WARN, True
+    return value, False
+
+
 def table_rows(
     readings: Iterable[Reading],
     items: Sequence[str],
     decimals: int = 2,
-    every: bool = False,
+    shows_every_reading: bool = False,
     thresholds=None,
 ) -> List[List[str]]:
     names: Dict[str, str] = {}
@@ -145,6 +163,7 @@ def table_rows(
                 found.append(r)
     rows = []
     alarms: List[Tuple[str, str, str, str]] = []
+    listed: set = set()  # (point, label) pairs already in the alarm summary
     for point in sorted(by_point):
         first = True
         for label in [
@@ -162,24 +181,19 @@ def table_rows(
                 if len(setups) > 1
                 else [found]
             )
-            for r in [r for g in groups for r in (g if every else g[:1])] or [
-                None
-            ]:
+            for r in [
+                r for g in groups for r in (g if shows_every_reading else g[:1])
+            ] or [None]:
                 shown_label = (
                     f"{label}（{r.setup}）"
                     if r and r.setup and len(setups) > 1
                     else label
                 )
-                if r is None:
-                    value = NO_DATA
-                elif r.value is None:
-                    value = ABNORMAL
-                else:
-                    value = fmt2(r.value, decimals)
-                    # Compare the two-decimal value (0.0299 prints 0.03 and alarms at 0.03), also
-                    # in 整数 mode: the whole number would miss 4.4 over 4.2 and invent 4.5 over 4.6 (P-12).
-                    if over_limit(label, float(fmt2(r.value, 2)), thresholds):
-                        value += " " + WARN
+                value, over = _value_text(
+                    r,
+                    decimals,
+                    lambda v, label=label: over_limit(label, v, thresholds),
+                )
                 rows.append(
                     [
                         point if first else "",
@@ -191,9 +205,8 @@ def table_rows(
                     ]
                 )
                 first = False
-                if value.endswith(WARN) and (point, shown_label) not in [
-                    a[:2] for a in alarms
-                ]:
+                if over and (point, shown_label) not in listed:
+                    listed.add((point, shown_label))
                     alarms.append((point, shown_label, unit, value))
     if alarms:
         rows.append([""] * len(COLS))
@@ -256,7 +269,7 @@ def _device_page(
             logger.exception("picture_unreadable %s", pic.name)
             small(p, picture_unreadable(pic.name), size=10, color=LIGHT)
     else:
-        small(p, "［测点图位置］", size=10, color=LIGHT)
+        small(p, PICTURE_MISSING, size=10, color=LIGHT)
     pad = Cm(max(0.0, (BOX_H - height) / 2))
     p.paragraph_format.space_before = pad
     p.paragraph_format.space_after = pad
@@ -287,7 +300,7 @@ def _readings_table(doc, rows: List[List[str]]) -> None:
         _cell_border(hc, "bottom")
     for row in rows:
         new = tb.add_row()
-        dense = len(rows) > 30
+        dense = is_dense(len(rows))
         row_height(new, row_twips(row, dense), exact=True)
         _cant_split(new)
         for j, v in enumerate(row):
@@ -362,7 +375,7 @@ class ReportOptions:
     items: Sequence[str] = tuple(DEFAULT_ITEMS)
     decimals: int = 2
     thresholds: ThresholdsArg = None
-    every: bool = False
+    shows_every_reading: bool = False
     title: Optional[str] = None
     trial: bool = False
 
@@ -432,7 +445,7 @@ def estimate_report_pages(
         o.items,
         o.decimals,
         o.thresholds,
-        o.every,
+        o.shows_every_reading,
     )
     out = []
     for i, (m, readings) in enumerate(devices):
@@ -483,7 +496,7 @@ def build_report(
         o.items,
         o.decimals,
         o.thresholds,
-        o.every,
+        o.shows_every_reading,
     )
     title, trial = o.title, o.trial
     now = now or clock.now()
