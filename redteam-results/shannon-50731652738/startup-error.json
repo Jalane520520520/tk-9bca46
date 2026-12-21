@@ -1,0 +1,5 @@
+{
+  "phase": "startup",
+  "code": "CONFIG_VALIDATION_FAILED",
+  "message": "Configuration validation failed:\n  - Unknown field at root: \"scope\" is not allowed\n  - Missing required field: \"success_condition\" at /authentication\n  - Value at /description is too long: must have at most 500 character(s)"
+}
