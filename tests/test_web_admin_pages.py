@@ -181,7 +181,7 @@ class AdminPage(Web):
             "<input type=text name=newname value='o&amp;p' title=账号名>"
             "<input type=password name=new placeholder='新密码（留空则不修改）' autocomplete=new-password autofocus>"
             "<a class=del href='/admin?edit=o%26p&del=1'>删除</a>"
-            "<a class=b href=/admin>取消</a><button class=go>保存</button></form></div>",
+            "<a class=b href=/admin>取消</a><button class=go>保存</button></form><ul class=pwr",
             got,
         )
         self.assertIn("<div class=ar><b>admin</b>", got)
@@ -204,7 +204,7 @@ class AdminPage(Web):
         self.assertNotIn("class=del", got)
         self.assertIn(
             "autocomplete=new-password autofocus><a class=b href=/admin>取消</a>"
-            "<button class=go>保存</button></form></div>",
+            "<button class=go>保存</button></form><ul class=pwr",
             got,
         )
 
@@ -255,7 +255,7 @@ class AdminPage(Web):
             "<input type=password name=password placeholder='密码（至少 8 位）' autocomplete=new-password>"
             "<select name=trial title=账号类型><option value=''>正式</option>"
             "<option value=3>试用 3 天</option><option value=7>试用 7 天</option></select>"
-            "<a class=b href=/admin>取消</a><button class=go>添加</button></form></div>",
+            "<a class=b href=/admin>取消</a><button class=go>添加</button></form><ul class=pwr",
             got,
         )
         self.assertNotIn("添加操作员…", got)
