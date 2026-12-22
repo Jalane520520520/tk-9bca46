@@ -181,6 +181,8 @@ jobs:
       - name: Build the ticket
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # scripts/evidence.sh photographs this as "before": where the agent started.
+          EVIDENCE_BASE: ${{ steps.branch.outputs.base }}
         run: npx tsx .sandcastle/agent-workflows/implement/implement.ts
 
       - name: Check the agent committed
