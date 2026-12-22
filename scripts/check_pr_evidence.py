@@ -1,0 +1,50 @@
+"""Fail a pull request whose description has no real evidence (retro 12-22, finding 2).
+
+Jalane flagged weak PR evidence four times on 12-21/22; until now the rule lived only in prompts
+and memory. A description passes when it has either:
+  - a before AND an after picture of the real app: two or more images uploaded to GitHub
+    (https://github.com/user-attachments/...), which also show in the phone app; or
+  - a line starting "No screen:" that says why nothing is visible, plus the real command and its
+    raw output in a fenced block (```).
+
+Usage: python3 scripts/check_pr_evidence.py BODY_FILE   (exit 0 = pass, 1 = fail)
+"""
+
+import re
+import sys
+
+IMAGE = re.compile(
+    r"!\[[^\]]*\]\(https://github\.com/user-attachments/[^)\s]+\)"
+    r"|<img\b[^>]*\bsrc=\"https://github\.com/user-attachments/[^\"]+\"",
+)
+NO_SCREEN = re.compile(r"^\W*no screen:\s*\S", re.IGNORECASE | re.MULTILINE)
+FENCE = re.compile(r"^```[^\n]*\n.*?\n```", re.MULTILINE | re.DOTALL)
+
+
+def problems(body):
+    """What the description lacks; empty when it passes."""
+    if len(IMAGE.findall(body)) >= 2:
+        return []
+    if NO_SCREEN.search(body) and FENCE.search(body):
+        return []
+    found = len(IMAGE.findall(body))
+    return [
+        f"Evidence: {found} picture(s) uploaded to GitHub; a change on screen needs a before AND an after "
+        "(drag them into the description, or use scripts/evidence.sh).",
+        'A change with nothing on screen needs a "No screen: <why>" line plus the real command and its '
+        "output in a ``` block.",
+    ]
+
+
+def main(argv):
+    with open(argv[1], encoding="utf-8") as f:
+        missing = problems(f.read())
+    for line in missing:
+        sys.stdout.write(f"::error::{line}" + "\n")
+    if not missing:
+        sys.stdout.write("Evidence present." + "\n")
+    return 1 if missing else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

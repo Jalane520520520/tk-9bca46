@@ -1,0 +1,37 @@
+name: pr evidence
+
+# Fails a pull request whose description has no real evidence: a before and an
+# after picture of the app, or a "No screen:" line with the real command and its
+# output. The rule is in scripts/check_pr_evidence.py.
+#
+# Its own workflow, not a job in checks.yml: editing the description re-runs
+# this check (about 10 s on Linux), never the five Windows shards.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-evidence-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/check_pr_evidence.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: The description has evidence
+        # The body goes through the environment, never into the script text.
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
+          python3 scripts/check_pr_evidence.py "$RUNNER_TEMP/body.md"
