@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from spm_report import auth, web_state
+from spm_report import auth, login_guard, web_state
 from spm_report.sources import DbError
 from spm_report.web_handler import HandlerBase
 from spm_report.web_login import (
@@ -53,8 +53,11 @@ class PostLoginMixin(HandlerBase):
         password_hash = web_state.password_hash(
             name
         )  # before the check: see Login
-        role = auth.verify(name, pw)
-        if not role:
+        try:
+            role = login_guard.verify(name, pw, self.clock())
+        except login_guard.MustWait as e:
+            return self._send(login_page(str(e)), 429)
+        except login_guard.WrongPassword:
             return self._send(
                 login_page(
                     "账号或密码错误。如浏览器自动填入了旧密码，请清空后重新输入。"

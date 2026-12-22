@@ -7,7 +7,7 @@ import datetime
 import functools
 import os
 
-from spm_report import auth, config, web_state
+from spm_report import auth, config, login_guard, web_state
 from spm_report.config import (
     server_string,
 )
@@ -141,30 +141,42 @@ class PostAdminMixin(HandlerBase):
             db_page(user, msg="已保存。生成报告将使用此数据库连接。")
         )
 
+    def _open_account_changes(self, user, pw: str) -> None:
+        """The Admin's own password opens account changes for a while. Raises
+        MustWait or WrongPassword."""
+        login_guard.verify(user[0], pw, self.clock())
+        web_state.SUDO[self._tok()] = self.clock() + datetime.timedelta(
+            seconds=web_state.SUDO_SECONDS
+        )
+
+    def _password_dialog(self, u, f, user, why: str):
+        """The Admin's password is asked again, with what they were changing kept."""
+        one = functools.partial(_first, f)
+        fields = {
+            k: one(k)
+            for k in ("name", "newname", "new", "password", "trial")
+            if k in f
+        }
+        dialog = AdminDialog(
+            "+" if u.path == "/admin/adduser" else one("name"),
+            u.path == "/admin/delete",
+            (u.path, fields),
+            why,
+            fields,
+        )
+        return self._send(admin_page(user, dialog=dialog), 403)
+
     def _post_admin(self, u, f, user):
         one = functools.partial(_first, f)
         if u.path not in ("/admin/save", "/admin/delete", "/admin/adduser"):
             return self._send(page("页面不存在"), 404)
         if not self._sudo():
-            pw = one("confirm_pw")
-            if pw and auth.verify(user[0], pw):
-                web_state.SUDO[self._tok()] = self.clock() + datetime.timedelta(
-                    seconds=web_state.SUDO_SECONDS
-                )
-            else:
-                fields = {
-                    k: one(k)
-                    for k in ("name", "newname", "new", "password", "trial")
-                    if k in f
-                }
-                dialog = AdminDialog(
-                    "+" if u.path == "/admin/adduser" else one("name"),
-                    u.path == "/admin/delete",
-                    (u.path, fields),
-                    "密码不对" if pw else "",
-                    fields,
-                )
-                return self._send(admin_page(user, dialog=dialog), 403)
+            if not one("confirm_pw"):  # the dialog opens empty
+                return self._password_dialog(u, f, user, "")
+            try:
+                self._open_account_changes(user, one("confirm_pw"))
+            except (login_guard.MustWait, login_guard.WrongPassword) as e:
+                return self._password_dialog(u, f, user, str(e))
         done = functools.partial(self._admin_done, user)
         users = auth.load()["users"]
         if u.path == "/admin/save":
@@ -191,6 +203,8 @@ class PostAdminMixin(HandlerBase):
                 changed.append("密码")
             if newname and newname != name:
                 auth.rename(name, newname)
+                login_guard.forget(name)
+                login_guard.forget(newname)
                 changed.append(f"账号名改成 {newname}")
                 name = newname
             return done(
@@ -203,6 +217,7 @@ class PostAdminMixin(HandlerBase):
             if name not in users or name == user[0]:
                 return done(error="无法删除该账号")
             auth.delete(name)
+            login_guard.forget(name)
             return done(msg=f"已删除 {name}")
         if u.path == "/admin/adduser":
             name, pw = one("name").strip(), one("password")
@@ -212,6 +227,7 @@ class PostAdminMixin(HandlerBase):
                 return done(edit="+", error=BAD_NAME)
             if name in users:
                 return done(edit="+", error="该账号已存在")
+            login_guard.forget(name)  # guesses made before it was an account
             days = one("trial")
             if days.isdigit() and int(days) in web_state.TRIAL_CHOICES:
                 auth.add_trial(name, pw, int(days))

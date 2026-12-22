@@ -7,7 +7,7 @@ import html
 import urllib.parse
 from typing import Any, List, Optional
 
-from spm_report import auth, config, web_state
+from spm_report import auth, config, login_guard, web_state
 from spm_report.render_word import (
     find_picture,
 )
@@ -73,6 +73,30 @@ class AdminDialog:
     values: Optional[dict] = None  # what was typed, shown again
 
 
+def _password_dialog(pending, dialog_error: str) -> str:
+    """The Admin's password asked again, over the account page."""
+    esc = html.escape
+    path, fields = pending
+    who = esc(fields.get("name", ""))
+    what = {
+        "/admin/adduser": f"要添加操作员“{who}”",
+        "/admin/delete": f"要删除“{who}”的账号",
+    }.get(path, f"要改“{who}”的账号")
+    hidden = "".join(
+        f"<input type=hidden name='{esc(k)}' value='{esc(v)}'>"
+        for k, v in fields.items()
+    )
+    derr = f"<p class=err>{esc(dialog_error)}</p>" if dialog_error else ""
+    # Too many wrong passwords: the wait is the one line, as on the login page.
+    waits = dialog_error == login_guard.LOCKED_MESSAGE
+    return (
+        f"<div class=ovl><form class=dlg method=post action='{esc(path)}'><b>身份验证</b>"
+        f"{'' if waits else f'<p>{what}，请输入您的密码。</p>'}{derr}{hidden}"
+        f"<input type=password name=confirm_pw placeholder=你的密码 autocomplete=current-password autofocus>"
+        f"<div class=bt><a class=b href=/admin>取消</a><button class=go>确认</button></div></form></div>"
+    )
+
+
 def admin_page(
     user,
     msg: str = "",
@@ -135,25 +159,7 @@ def admin_page(
         )
     else:
         rows += "<div class='ar new'><span class=act><a class=b href='/admin?edit=%2B'>添加操作员…</a></span></div>"
-    dialog_html = ""
-    if pending:
-        path, fields = pending
-        who = esc(fields.get("name", ""))
-        what = {
-            "/admin/adduser": f"要添加操作员“{who}”",
-            "/admin/delete": f"要删除“{who}”的账号",
-        }.get(path, f"要改“{who}”的账号")
-        hidden = "".join(
-            f"<input type=hidden name='{esc(k)}' value='{esc(v)}'>"
-            for k, v in fields.items()
-        )
-        derr = f"<p class=err>{esc(dialog_error)}</p>" if dialog_error else ""
-        dialog_html = (
-            f"<div class=ovl><form class=dlg method=post action='{esc(path)}'><b>身份验证</b>"
-            f"<p>{what}，请输入您的密码。</p>{derr}{hidden}"
-            f"<input type=password name=confirm_pw placeholder=你的密码 autocomplete=current-password autofocus>"
-            f"<div class=bt><a class=b href=/admin>取消</a><button class=go>确认</button></div></form></div>"
-        )
+    dialog_html = _password_dialog(pending, dialog_error) if pending else ""
     badge = (
         "<div class=badge>身份已验证 · 2 小时内无需重复验证</div>"
         if sudo
