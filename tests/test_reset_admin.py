@@ -73,10 +73,10 @@ class ResetAdmin(unittest.TestCase):
     def test_one_certificate_sent_twice_at_the_same_moment_resets_once(
         self,
     ):  # ticket 82 / issue #45, from the red team's test (verify run 50785950986)
-        raw, real = self.cert(), auth.set_password
+        raw, real = self.cert(), auth.save
         both_checked = threading.Barrier(2, timeout=1)
 
-        def set_password_once_both_have_checked(*a, **k):
+        def save_once_both_have_checked(*a, **k):
             try:  # holds each request at the gap between "unused?" and "used"
                 both_checked.wait()
             except threading.BrokenBarrierError:
@@ -91,9 +91,7 @@ class ResetAdmin(unittest.TestCase):
             except ValueError as e:
                 results.append(("refused", str(e)))
 
-        with mock.patch.object(
-            auth, "set_password", set_password_once_both_have_checked
-        ):
+        with mock.patch.object(auth, "save", save_once_both_have_checked):
             uses = [
                 threading.Thread(target=use, args=(new,))
                 for new in ("First-pass-1", "Second-pass-2")
@@ -105,15 +103,47 @@ class ResetAdmin(unittest.TestCase):
         self.assertEqual(sorted(r[0] for r in results), ["refused", "reset"])
 
     def test_an_expired_certificate_is_refused(self):
-        yesterday = (
-            clock.now().date() - datetime.timedelta(days=1)
-        ).isoformat()
+        yesterday = (clock.today() - datetime.timedelta(days=1)).isoformat()
         with self.assertRaisesRegex(ValueError, "^该重设证书已过期"):
             self.go(self.cert(expires=yesterday))
         self.assertEqual(auth.verify("admin", "Old-123456"), "admin")
 
+    def test_a_stop_while_saving_never_leaves_a_used_certificate_unmarked(self):
+        raw, real, saves = self.cert(), auth.save, []
+
+        def stop_on_second_save(*a, **k):  # the program stops after one write
+            saves.append(1)
+            if len(saves) > 1:
+                raise OSError("the program was stopped")
+            return real(*a, **k)
+
+        with mock.patch.object(auth, "save", stop_on_second_save):
+            try:
+                self.go(raw)
+            except OSError:
+                pass
+        if auth.verify("admin", "New-123456") == "admin":  # the reset happened
+            with self.assertRaisesRegex(ValueError, "已使用"):
+                self.go(raw, "Again-123456")
+
+    def test_a_clock_set_back_does_not_bring_an_expired_certificate_back(self):
+        ended = datetime.date(2026, 11, 21)
+        real_day = datetime.date(
+            2026, 12, 21
+        )  # what the event log and files prove
+        with (
+            mock.patch.object(
+                clock, "today", lambda: datetime.date(2026, 11, 1)
+            ),
+            mock.patch.object(
+                lic.clock_floor, "known_floor", lambda _: real_day
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, "^该重设证书已过期"):
+                self.go(self.cert(expires=ended.isoformat()))
+
     def test_a_certificate_works_until_the_end_of_its_last_day(self):
-        today = clock.now().date().isoformat()
+        today = clock.today().isoformat()
         self.assertEqual(self.go(self.cert(expires=today)), "admin")
 
     def test_same_certificate_cannot_be_used_twice(self):

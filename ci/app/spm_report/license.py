@@ -125,6 +125,13 @@ def _end_date(expires) -> Optional[datetime.date]:
     return datetime.date.fromisoformat(expires)
 
 
+def _latest_known_day(end: datetime.date) -> datetime.date:
+    """Today, or a later day the event log or the files prove: a clock set back does
+    not make an expired certificate good again (the licence's own defence)."""
+    proven = clock_floor.known_floor(_state_limit(end))
+    return max(d for d in (clock.today(), proven) if d)
+
+
 def _state_limit(end: Optional[datetime.date]) -> Optional[datetime.date]:
     if end is None:
         return None
@@ -486,7 +493,7 @@ def check_reset(
     except ValueError:
         raise ValueError("证书无效（已被修改或非供应商签发）") from None
     if (
-        end is not None and clock.now().date() > end
-    ):  # valid through its last day
+        end is not None and _latest_known_day(end) > end
+    ):  # good through its last day
         raise ValueError("该重设证书已过期，请联系供应商重新签发")
     return data
