@@ -61,11 +61,12 @@ def _odbc_value(v: str) -> str:
 
 
 def connection_string(s: Settings, database: str, driver: str) -> str:
-    """What the ODBC driver is given; ; { } and edge spaces in a login are braced."""
+    """What the ODBC driver is given; ; { } and edge spaces in a value are braced, so no
+    name (driver, server, database) nor login can add settings of its own."""
     parts = [
-        f"DRIVER={{{driver}}}",
-        f"SERVER={s.server}",
-        f"DATABASE={database}",
+        "DRIVER={" + driver.replace("}", "}}") + "}",  # always braced
+        f"SERVER={_odbc_value(s.server)}",
+        f"DATABASE={_odbc_value(database)}",
         "ApplicationIntent=ReadOnly",
     ]
     sql_login = [f"UID={_odbc_value(s.user)}", f"PWD={_odbc_value(s.password)}"]
