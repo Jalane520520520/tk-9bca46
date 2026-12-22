@@ -6,6 +6,7 @@ from spm_report import auth, login_guard, password_rule, web_state
 from spm_report.sources import DbError
 from spm_report.web_handler import HandlerBase
 from spm_report.web_login import (
+    certificate_refused_page,
     db_down_page,
     forgot_page,
     login_page,
@@ -41,8 +42,10 @@ class PostLoginMixin(HandlerBase):
             )
         try:
             name = auth.reset_with_certificate(cert, new)
-        except ValueError as e:
-            return self._send(forgot_page(str(e)), 403)
+        except password_rule.WeakPassword as e:  # fixable here: the form again
+            return self._send(forgot_page(str(e)), 400)
+        except ValueError as e:  # the certificate itself: nothing to type here
+            return self._send(certificate_refused_page(str(e)), 403)
         return self._send(
             login_page(ok=f"密码已重设，请使用 {name} 和新密码登录")
         )

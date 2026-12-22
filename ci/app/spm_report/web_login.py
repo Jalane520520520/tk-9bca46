@@ -88,6 +88,23 @@ def forgot_page(error: str = "") -> bytes:
     )
 
 
+def certificate_refused_page(why: str) -> bytes:
+    """The certificate cannot reset (expired, used, not for this PC): nothing is left to
+    type here, so only why, the machine code to send for a new one, and the way back."""
+    from spm_report.pc_identity import M_UNREADABLE, PcCodeUnreadable
+
+    try:
+        code = f"机器码：<b>{html.escape(_machine())}</b>"
+    except PcCodeUnreadable:
+        code = html.escape(M_UNREADABLE)
+    return page(
+        f"""<h1>重设管理员密码</h1><div class=err>{html.escape(why)}</div>
+<div class=tip>{code}</div>
+<a class=forgot href=/>返回登录</a>""",
+        cls="login",
+    )
+
+
 def _machine() -> str:
     from spm_report import license as lic
 
