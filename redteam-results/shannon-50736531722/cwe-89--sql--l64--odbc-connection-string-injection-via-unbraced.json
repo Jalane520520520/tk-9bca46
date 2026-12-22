@@ -1,0 +1,28 @@
+{
+  "attacker_position": "LOCAL",
+  "code_paths": [
+    "spm_report/sources/sql.py:64",
+    "spm_report/sources/sql.py:65",
+    "spm_report/sources/sql.py:60",
+    "spm_report/sources/sql.py:94"
+  ],
+  "cwe": "CWE-89",
+  "description": "`connection_string()` (spm_report/sources/sql.py:60) builds the ODBC connection string by interpolating `s.server` (line 64, `SERVER={s.server}`) and `database` (line 65, `DATABASE={database}`) directly into the semicolon-delimited keyword list. Only the SQL-login `UID`/`PWD` values are defensively braced/escaped via `_odbc_value()` (which wraps values containing `;{}` or edge spaces). The server and database names receive no such treatment, so a value containing a `;` can inject additional ODBC keywords (e.g. forcing `Trusted_Connection=yes`, `TrustServerCertificate=yes`, or other connection attributes) that alter the trust/authentication posture of the connection. The resulting string is handed to `pyodbc.connect()` in `_connect()` (line 94). The server name originates from admin-controlled `settings.ini`/DB-connection settings and database names from enumeration, so exploitation requires administrative control rather than an unauthenticated request path.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/sources/sql.py:64",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T06:00:57.834Z"
+    }
+  ],
+  "id": "cwe-89--sql--l64--odbc-connection-string-injection-via-unbraced",
+  "impact": "An actor able to set the server/database name (administrator-level control of the DB connection settings) can smuggle extra ODBC keywords into the connection string, potentially downgrading TLS verification (`TrustServerCertificate`) or toggling the authentication method. This is a hardening/defense-in-depth gap, not an unauthenticated SQL injection — query text itself remains parameterized and allow-listed.",
+  "mitigation": "Brace and escape `SERVER` and `DATABASE` values the same way credentials are handled, i.e. route them through `_odbc_value()` (or reject names containing `;{}`), so an embedded `;` cannot introduce new ODBC keywords.",
+  "privileges_required": "HIGH",
+  "recordedAt": 1797832857834,
+  "severity": "LOW",
+  "status": "PROVISIONALLY_VALID",
+  "title": "ODBC connection-string injection via unbraced SERVER/DATABASE names",
+  "user_interaction": "NONE"
+}

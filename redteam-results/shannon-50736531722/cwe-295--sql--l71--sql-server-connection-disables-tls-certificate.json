@@ -1,0 +1,27 @@
+{
+  "attacker_position": "INTERNAL_NETWORK",
+  "code_paths": [
+    "spm_report/sources/sql.py:71",
+    "spm_report/sources/sql.py:58",
+    "spm_report/sources/sql.py:96"
+  ],
+  "cwe": "CWE-295",
+  "description": "connection_string() unconditionally appends `TrustServerCertificate=yes` whenever the ODBC Driver 18 is selected (line 71). ODBC Driver 18 defaults to Encrypt=yes, but TrustServerCertificate=yes tells the driver to accept any server certificate without validating the chain or hostname. The resulting string is passed straight into pyodbc.connect() (line 96). For remote/non-local SQL Server connections (s.mode \"远端\" or a comma/host server), this means the encrypted channel offers no authentication of the server, so an attacker on the network path can present a self-signed certificate and transparently man-in-the-middle the connection — capturing the SQL login UID/PWD (included in the connection string for sql auth) and the query traffic.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/sources/sql.py:71",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:54:26.771Z"
+    }
+  ],
+  "id": "cwe-295--sql--l71--sql-server-connection-disables-tls-certificate",
+  "impact": "A network attacker between the application and a remote SQL Server can MITM the \"encrypted\" connection, stealing SQL credentials and intercepting/altering data, because server certificate validation is disabled.",
+  "mitigation": "Do not force TrustServerCertificate=yes for remote connections. Validate the server certificate (TrustServerCertificate=no) against a trusted CA / pinned certificate, and only relax it for explicitly-local instances if at all; make it configurable and default to secure.",
+  "privileges_required": "NONE",
+  "recordedAt": 1797832466771,
+  "severity": "MEDIUM",
+  "status": "PROVISIONALLY_VALID",
+  "title": "SQL Server connection disables TLS certificate validation (TrustServerCertificate=yes)",
+  "user_interaction": "NONE"
+}

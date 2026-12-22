@@ -1,0 +1,29 @@
+{
+  "attacker_position": "LOCAL",
+  "code_paths": [
+    "spm_report/auth.py:84",
+    "spm_report/auth.py:83",
+    "spm_report/auth.py:82",
+    "spm_report/auth.py:68",
+    "spm_report/auth.py:124"
+  ],
+  "cwe": "CWE-287",
+  "description": "load() is the single source of truth for every account record consumed by verify(), check_access(), reset_with_certificate() and the role gates. When the on-disk `users.json` has no `sealed` key (so `_unseal` returns None) and no mirror file exists, load() falls back to `if isinstance(outer.get(\"users\"), dict): return outer` (lines 82-84), returning the *plaintext, unauthenticated* JSON verbatim. secret.protect/unprotect provide no MAC, and this branch skips decryption entirely, so there is no integrity check at all. A local user who can write the program directory can therefore drop a hand-written `users.json` of the form `{\"users\": {\"admin\": {\"role\": \"admin\", \"salt\": \"...\", \"hash\": \"...\", \"iterations\": 200000}}}` with a salt/hash they computed for a password of their choosing. verify() (line 124) will then authenticate that attacker-known password as the `admin` role. The attacker can equally promote an existing operator to `admin` or add new admin accounts. Because the mirror copies in ProgramData/LOCALAPPDATA are also OS-user-writable, the `not any(m.exists() ...)` guard is removable by deleting those mirrors first.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/auth.py:84",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:53:37.013Z"
+    }
+  ],
+  "id": "cwe-287--auth--l84--legacy-unsealed-account-store-fallback-in",
+  "impact": "Complete authentication/authorization bypass: an unprivileged local account (or any process that can write the app's data directory) can forge admin credentials or arbitrary role grants, seizing full control of the web UI (account management, report generation, SQL settings).",
+  "mitigation": "Remove the backward-compatible unsealed path entirely. Require every account store to carry an authenticated (AEAD/HMAC) `sealed` wrapper and reject any file lacking a valid MAC. Never return a raw `outer` dict that was not cryptographically verified.",
+  "privileges_required": "LOW",
+  "recordedAt": 1797832417013,
+  "severity": "HIGH",
+  "status": "PROVISIONALLY_VALID",
+  "title": "Legacy unsealed account-store fallback in load() lets a local attacker inject arbitrary admin hashes / role grants",
+  "user_interaction": "NONE"
+}

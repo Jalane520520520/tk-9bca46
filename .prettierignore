@@ -4,6 +4,7 @@ out/
 .history/
 archives/
 evidence/
+redteam-results/
 .claude/
 *.min.js
 *.min.css

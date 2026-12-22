@@ -1,0 +1,29 @@
+{
+  "attacker_position": "EXTERNAL",
+  "code_paths": [
+    "spm_report/web_handler.py:102",
+    "spm_report/web_handler.py:101",
+    "spm_report/web_dispatch.py:55",
+    "spm_report/web_dispatch.py:52",
+    "spm_report/web_post_admin.py:62"
+  ],
+  "cwe": "CWE-400",
+  "description": "`HandlerBase._form()` reads the entire request body into memory in one shot: `n = int(self.headers.get(\"Content-Length\", 0))` followed by `raw = self.rfile.read(n)` (web_handler.py:101-102). There is no cap on `n`. For multipart requests the buffered `raw` is then handed to `BytesParser(...).parsebytes(...)`, which builds a second in-memory copy. `_do_POST` (web_dispatch.py:52) calls `self._form()` (line 55) as the very first step — BEFORE `post_route`, before `_user()`, and before `_admits()`. Consequently the body is fully read and parsed before any authentication, authorization, or feature-specific size limit runs. The only size guard, the 15 MB picture check at web_post_admin.py:62 (`if len(data) > 15 * 1024 * 1024`), executes long after the full payload has already been buffered. `_guard()` similarly drains an unbounded body (web_handler.py:172) when the app is shutting down. Because the read occurs pre-auth, an attacker does not need a valid session: a `Content-Length`-controlled POST to any path triggers the allocation. The server binds 127.0.0.1 only, but a web page the victim visits can still issue a cross-origin \"simple\" POST (application/x-www-form-urlencoded or multipart/form-data) to http://127.0.0.1:8765/; SameSite=Strict strips the session cookie, so the request is ultimately rejected with 401 — but only after `_form()` has already buffered the whole body in the victim's local process.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/web_handler.py:102",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:59:08.730Z"
+    }
+  ],
+  "id": "cwe-400--web-handler--l102--unbounded-request-body-buffered-before-any",
+  "impact": "A single (or a few concurrent) large POST(s) force the desktop service — a ThreadingHTTPServer, so each request runs on its own thread — to allocate gigabytes, driving the process into swapping or an out-of-memory crash and denying service to the legitimate local user. The attack needs no credentials and can be launched from a malicious web page the user merely visits.",
+  "mitigation": "Enforce a maximum Content-Length before reading (reject with 413 when `n` exceeds a small bound appropriate to the largest legitimate upload), and stream/limit the multipart read instead of buffering the entire body. Move the size check ahead of the parse, and perform authentication/authorization before consuming the body for non-public routes.",
+  "privileges_required": "NONE",
+  "recordedAt": 1797832748730,
+  "severity": "MEDIUM",
+  "status": "PROVISIONALLY_VALID",
+  "title": "Unbounded request body buffered before any size or authentication check (memory-exhaustion DoS)",
+  "user_interaction": "REQUIRED"
+}

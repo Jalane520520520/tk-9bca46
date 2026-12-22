@@ -1,0 +1,31 @@
+{
+  "attacker_position": "LOCAL",
+  "code_paths": [
+    "spm_report/output.py:34",
+    "spm_report/output.py:33",
+    "spm_report/web_report.py:49",
+    "spm_report/web_report.py:54",
+    "spm_report/web_routes.py:81",
+    "spm_report/web_dispatch.py:68",
+    "spm_report/web_post_report.py:171"
+  ],
+  "cwe": "CWE-73",
+  "description": "The non-admin confinement layer `operator_form()` (spm_report/web_routes.py:77-86) rewrites an operator's POST form by dropping admin-only report fields (`title`, `decimals`, `th_all`, `th_for`, `th|*`) and pinning the database, but it does NOT strip the `outdir` or `fname` fields. `_do_POST` applies `operator_form` for non-admins (spm_report/web_dispatch.py:68) and then dispatches to `_post_generate` (an `Access.USER` route — any signed-in account), which calls `make_report()`.\n\nIn `make_report()` the raw `outdir` value is passed to `output.out_folder()` (spm_report/web_report.py:49). `out_folder()` accepts ANY path that is absolute and is an existing directory (spm_report/output.py:33), returning it unmodified (line 34) with no containment check against the admin-configured `settings.output_dir`. `target_path()` then joins the report file name under that attacker-chosen folder (spm_report/web_report.py:54) and the renderer writes the `.docx`/`.pdf` there.\n\nConsequently a low-privileged operator — who is otherwise confined to admin-selected report settings and a pinned database — can redirect report output to any existing writable directory on the host, well outside the intended output directory. `clean_name()` correctly neutralizes traversal inside the *file name* (it strips `\\/:*?\"<>|` and control chars and strips leading/trailing dots, so `../` collapses to a plain token), and `target_path()` avoids clobbering an existing file by appending `_k`, so this is new-file creation rather than overwrite of existing files; but the destination *directory* is fully attacker-controlled.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/output.py:34",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T06:00:42.333Z"
+    }
+  ],
+  "id": "cwe-73--output--l34--operator-controlled-outdir-escapes-the-configured",
+  "impact": "A signed-in operator can cause the server process to create report files (`.docx`/`.pdf`, up to the generated report content) in arbitrary existing directories that the service account can write to — e.g. user profile folders, shared/network-mapped folders, or auto-processed \"drop\" directories — bypassing the administrator's configured output location. This is an access-control gap in the operator confinement model and, if the server is reachable beyond loopback, a remote low-privilege file-placement primitive.",
+  "mitigation": "Treat `outdir` as an admin-only field: strip it (and `fname` where appropriate) in `operator_form()` so operators always use the configured `output_dir`. For admins who legitimately choose a folder, still constrain `out_folder()` to canonicalized subpaths of an allow-listed base (e.g. resolve with `Path.resolve()` and verify it is within `settings.output_dir` or an explicitly whitelisted root) rather than accepting any existing absolute directory.",
+  "privileges_required": "LOW",
+  "recordedAt": 1797832842333,
+  "severity": "MEDIUM",
+  "status": "PROVISIONALLY_VALID",
+  "title": "Operator-controlled `outdir` escapes the configured output directory (report write to arbitrary host path)",
+  "user_interaction": "NONE"
+}

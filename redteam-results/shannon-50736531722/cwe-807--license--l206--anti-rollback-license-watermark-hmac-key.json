@@ -1,0 +1,29 @@
+{
+  "attacker_position": "LOCAL",
+  "code_paths": [
+    "spm_report/license.py:206",
+    "spm_report/license.py:266",
+    "spm_report/license.py:363",
+    "spm_report/license.py:365",
+    "spm_report/license.py:310"
+  ],
+  "cwe": "CWE-807",
+  "description": "The license expiry defence against clock rollback persists the \"latest date seen\" watermark in `license_state.json` and the HKCU registry value `Software\\SPMReport\\state`, both of which are OS-user-writable. The only integrity control is `_mac(machine, last_seen)` (license.py:205-207), whose HMAC key is `sha256('spmstate|' + machine).digest()` where `machine` is `machine_code()`. That same string is NOT a secret: `check()` writes it verbatim into `机器码.txt` via `_write_code_file()` (license.py:309-310, and M_NO+machine) and it is shown to the user in the license popup. A local user therefore knows the full input to the key derivation and can recompute the HMAC key with trivial code.\n\nWith the key recomputed, the attacker forges a `license_state.json` (or sets the HKCU `state` registry value) containing an arbitrary `last_seen` and a valid `mac`. In `_read_state()` the forged record passes `hmac.compare_digest(d[\"mac\"], _mac(machine, d[\"last_seen\"]))` (license.py:266-267) and is accepted as the authoritative watermark. That watermark is consumed in `_judge()` at license.py:363-364 to compute `seen = max(today, last_seen)` and in `check()` at :320-321. Because the attacker can set `last_seen` to any low date (e.g. well before the certificate's `expires`), the watermark no longer rises above the certificate end date.\n\nContrast with the correct pattern in the same file: `_id_mac()`/`_recall_uuid()` (license.py:40-62) key their HMAC on the Windows *MachineGuid*, a value that is never displayed to the user, and additionally validate the UUID shape — so copies from other machines and hand-edits are rejected. The state watermark should use the same non-displayed secret, not the published machine code.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/license.py:206",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:53:29.296Z"
+    }
+  ],
+  "id": "cwe-807--license--l206--anti-rollback-license-watermark-hmac-key",
+  "impact": "A local user can forge the anti-rollback state with an arbitrary last_seen that the application accepts as authentic, nullifying the only persisted barrier against clock rollback. Combined with turning the system clock back (see the paired CWE-367), this defeats expiry enforcement for a time-limited license and lets the product run indefinitely past its paid term.",
+  "mitigation": "Key the state HMAC on a value the user cannot read — e.g. the Windows MachineGuid as `_id_mac` already does, or a per-install random secret stored in a DPAPI-sealed / machine-protected location — rather than on the displayed `machine_code()`. Do not derive an integrity key from any identifier you also print to the user or write to `机器码.txt`.",
+  "privileges_required": "LOW",
+  "recordedAt": 1797832409296,
+  "severity": "HIGH",
+  "status": "PROVISIONALLY_VALID",
+  "title": "Anti-rollback license watermark HMAC key derived from user-visible machine code (forgeable state)",
+  "user_interaction": "NONE"
+}

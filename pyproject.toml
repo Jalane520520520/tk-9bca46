@@ -58,7 +58,7 @@ skip_covered = true
 target-version = "py312"
 indent-width = 4
 line-length = 80
-extend-exclude = ["ci", "out", ".history", "checks", "验收", "notes", "evidence", "archives", "remote"]
+extend-exclude = ["ci", "out", ".history", "checks", "验收", "notes", "evidence", "archives", "remote", "redteam-results"]
 force-exclude = true
 
 [tool.ruff.format]
