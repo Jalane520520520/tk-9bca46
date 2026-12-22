@@ -21,3 +21,5 @@ last_selection.json
 .pyright/
 # the agent launcher (package.json)
 node_modules/
+# scripts/evidence.sh puts its runner here for one run
+tests/evidence_run.py
