@@ -22,4 +22,4 @@ last_selection.json
 # the agent launcher (package.json)
 node_modules/
 # scripts/evidence.sh puts its runner here for one run
-tests/test_zz_evidence.py
+tests/evidence_run.py

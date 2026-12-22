@@ -20,7 +20,8 @@ mkdir -p "$out"
 
 before="$(mktemp -d)/base"
 git worktree add -q --detach "$before" "$base"
-runner=tests/test_zz_evidence.py
+# Not test_*.py: a copy a kill leaves behind is not collected by the suite.
+runner=tests/evidence_run.py
 cleanup() {
     rm -f "$runner" "$before/$runner"
     git worktree remove --force "$before" || true
