@@ -7,7 +7,10 @@ import json
 import socket
 import unittest
 
+from spm_report.web_routes import PICTURE_LIMIT
 from tests.live_app import LiveApp
+from tests.real_export import DATABASE, MACHINE
+from tests.web_support import png
 
 
 class BodyLimit(LiveApp):
@@ -75,6 +78,36 @@ class BodyLimit(LiveApp):
             (status, json.loads(text)["text"]),
             (413, "图片超过 15 MB，请压缩后重试"),
         )
+
+    def test_a_picture_of_the_largest_allowed_size_is_stored(self):
+        """A real PNG padded after its end to exactly 15 MB: with its form the body is over
+        15 MB, and the upload must still take it."""
+        picture = png(2, 2)
+        picture += b"\0" * (PICTURE_LIMIT - len(picture))
+        b = "----spmlimit"
+        body = (
+            (
+                f'--{b}\r\nContent-Disposition: form-data; name="machine"\r\n\r\n{MACHINE}\r\n'
+                f'--{b}\r\nContent-Disposition: form-data; name="db"\r\n\r\n{DATABASE}\r\n'
+                f'--{b}\r\nContent-Disposition: form-data; name="picture"; filename="a.png"\r\n'
+                "Content-Type: image/png\r\n\r\n"
+            ).encode()
+            + picture
+            + f"\r\n--{b}--\r\n".encode()
+        )
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+        c.request(
+            "POST",
+            "/pictures/upload",
+            body,
+            {
+                "Content-Type": f"multipart/form-data; boundary={b}",
+                "Cookie": self.cookie["admin"],
+                "X-Inline": "1",
+            },
+        )
+        reply = json.loads(c.getresponse().read())
+        self.assertTrue(reply["ok"], reply)
 
     def test_an_ordinary_login_still_works(self):
         self.assertEqual(
