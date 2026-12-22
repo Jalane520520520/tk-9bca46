@@ -20,13 +20,15 @@ evidence_dir="${EVIDENCE_DIR:-/tmp/evidence}"
 base="origin/${BASE_REF:-galaxy-base-eb06c48}"
 mkdir -p "$evidence_dir"
 
-before="$(mktemp -d)/base"
+scratch="$(mktemp -d)"
+before="$scratch/base"
 git worktree add -q --detach "$before" "$base"
 # Not test_*.py: a copy a kill leaves behind is not collected by the suite.
 runner=tests/evidence_run.py
 cleanup() {
     rm -f "$runner" "$before/$runner"
     git worktree remove --force "$before" || true
+    rm -rf "$scratch"
 }
 trap cleanup EXIT
 
