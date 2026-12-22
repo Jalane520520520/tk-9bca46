@@ -61,7 +61,7 @@ class BodyLimit(LiveApp):
         status, text = self.send(
             "/quick/save", b"cards=" + b"x" * (2 * 1024 * 1024)
         )
-        self.assertEqual(status, 200)
+        self.assertEqual(status, 413)
         self.assertEqual(
             json.loads(text),
             {"ok": False, "text": "提交的内容太大，请刷新页面后重试。"},
@@ -72,7 +72,8 @@ class BodyLimit(LiveApp):
             "/pictures/upload", b"x" * (17 * 1024 * 1024), inline=True
         )
         self.assertEqual(
-            json.loads(text)["text"], "图片超过 15 MB，请压缩后重试"
+            (status, json.loads(text)["text"]),
+            (413, "图片超过 15 MB，请压缩后重试"),
         )
 
     def test_an_ordinary_login_still_works(self):

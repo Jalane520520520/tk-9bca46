@@ -97,9 +97,9 @@ class HandlerBase(BaseHTTPRequestHandler):
         self.has_reply_started = True
         super().end_headers()
 
-    def _json(self, data):
+    def _json(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.end_headers()
         self.wfile.write(body)

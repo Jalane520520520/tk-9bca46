@@ -38,18 +38,16 @@ class RouteMixin(HandlerBase):
             size = self._body_size()
         except BadLength:
             self.close_connection = True
-            return self._refuse(
-                "提交的内容无法识别，请刷新页面后重试。", 400, route
-            )
+            return self._refuse("提交的内容无法识别，请刷新页面后重试。", 400)
         if size <= route.max_bytes:
             return True
-        self._refuse(route.too_big, 413, route)
+        self._refuse(route.too_big, 413)
         self._drop_body(size)
         return False
 
-    def _refuse(self, why: str, status: int, route: Route) -> bool:
-        if route.json or self.headers.get("X-Inline"):
-            self._json({"ok": False, "text": why})
+    def _refuse(self, why: str, status: int) -> bool:
+        if self._replies_in_json():
+            self._json({"ok": False, "text": why}, status)
         else:
             self._send(page(why), status)
         return False
