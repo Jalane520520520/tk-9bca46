@@ -6,7 +6,7 @@ import sqlite3
 from spm_report import decode, web_preview
 from spm_report.config import Settings
 from spm_report.sources.sql import SqlSource, load_queries
-from tests.records import record
+from tests.records import add_handheld_column, record
 from tests.test_grey_list import settings_blob
 
 OLD, NEW = (
@@ -82,6 +82,7 @@ def source(site=SITE, temperature=(4, OLD), broken=(), old_table=True):
         CREATE TABLE MEASRES (MrMpIntno INT, MrDateTime STAMP, Alt1 REAL);
         INSERT INTO COMPREG VALUES ('   A-0001', '试验台');
     """)
+    add_handheld_column(db)
     if old_table:
         db.execute(
             "CREATE TABLE MR_OLD3 (MpktInt INT, AssInt INT, StartDT STAMP, SymCache BLOB)"

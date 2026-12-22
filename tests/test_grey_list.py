@@ -6,7 +6,7 @@ from spm_report import measurement_catalog as catalog
 from spm_report.config import Settings
 from spm_report.model import Machine, Reading
 from spm_report.sources.sql import SqlSource, load_queries
-from tests.records import record
+from tests.records import add_handheld_column, record
 
 SHOCK = {"RPM": 745, "HDm": 30, "HDc": 20}
 
@@ -157,6 +157,7 @@ class UserDefinedValueTest(unittest.TestCase):
             INSERT INTO COMPREG VALUES ('   A-0001', '不平衡试验台');
             INSERT INTO MEASRES VALUES (11, '2024-07-17', 30.9), (11, '2024-07-16', NULL), (12, '2024-07-17', 5);
         """)
+        add_handheld_column(db)
         for no, comp in ((11, " A-0001"), (12, " B-0003")):
             db.execute(
                 "INSERT INTO MPKT VALUES (?,?,?,?,?)",
@@ -245,6 +246,7 @@ class ListedMachinesOnlyTest(unittest.TestCase):
             INSERT INTO MPKT_TECH VALUES (1, 1, '高清冲击脉冲'), (2, 1, '08v1通道'), (3, 1, '振动速度');
             INSERT INTO measva VALUES (3);
         """)
+        add_handheld_column(db)
         self.assertEqual(
             db.execute(load_queries()["techniques"]).fetchall(),
             [(1, "高清冲击脉冲"), (1, "振动速度")],

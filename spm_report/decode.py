@@ -8,7 +8,8 @@
     测量类别(1) 01 01 名称长度(1) 名称(UTF-16LE) … 测量时间(double) 标记(5) RPM 数值…
 
 版本 07（Condmaster 2022.7.2）时间在名称后 106 字节，版本 08（SITEDB 现场）在 115 字节。
-测量类别 = MPKT_TECH.AssType：4 冲击脉冲，0 振动，7 高清包络。技术序号只是测点里的顺序，不代表类别。
+测量类别 = MPKT_TECH.AssType：4 冲击脉冲，0 振动，7 高清包络，5 LR/HR。技术序号只是测点里的顺序，不代表类别。
+类别 5 Condmaster 不写 MPKT_TECH（只写 ONLINE_MPKT），查出来技术名称是空的。
 """
 
 from __future__ import annotations
@@ -18,9 +19,11 @@ import struct
 from datetime import datetime, timedelta
 from typing import Dict, NamedTuple, Optional, Union
 
-SHOCK, VIBRATION, ENVELOPE = 4, 0, 7
+SHOCK, VIBRATION, ENVELOPE, LR_HR = 4, 0, 7, 5
 AFTER_POINT = {7: b"\x01\x3b", 8: b"\x01\x40"}
 DATE_AFTER_TITLE = {7: 106, 8: 115}
+# 类别 5 只见过版本 08 的记录（时间也在名称后 115 字节）；版本 07 的样子不知道，不读，不猜。
+ONLY_VERSIONS = {LR_HR: {8}}
 RPM_AFTER_DATE = 13  # 8 字节时间 + 5 字节标记
 
 # RPM 前的标记是一张清单：00 + 4 字节（小端），每个置 1 的位表示后面存了一个 float32，
@@ -36,13 +39,22 @@ BITS = {
         "速度峰峰值": 13,
     },
     ENVELOPE: {"RPM": 0, "HDrp": 24},
+    # 两条真实记录（tests/fixtures/lr_hr_samples）和采集单元日志对过：RPM、LR、HR 都一样。
+    # 14、15 位是日志里的 SC_LR、SC_HR，不是 dBm、dBc，不读。
+    LR_HR: {"RPM": 0, "LR": 17, "HR": 18},
 }
 # 现场记录里见过的位。出现没见过的位时，不能保证它也只占 4 字节，整条不读，不猜。
 SEEN = {
-    SHOCK: {0, 8, 12, 13, 16, 19, 20, 24, 25, 27, 31},
+    SHOCK: {0, 8, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 27, 31},
     VIBRATION: {0, *range(2, 14), 25, 30},
     ENVELOPE: {0, 8, 12, 13, 16, 24, 25},
+    LR_HR: {0, 8, 12, 13, 14, 15, 17, 18, 25},
 }
+# 冲击脉冲（类别 4）的 14、15、17、18 位：测点设置里的值名代码减 98，LR(115)=17、HR(116)=18。
+# 类别 5 里 17、18 已证明是 LR、HR，14、15 是 SC_LR、SC_HR（不是 dBm、dBc）；
+# 类别 4 里这四位是什么还没有一条真实读数核对过。
+# 读出来只按位号给我们看，名字不带 LR/HR/dBm/dBc，报告里不出现。
+UNCONFIRMED = {SHOCK: (14, 15, 17, 18)}
 
 
 def offsets(family: int, marker: bytes) -> Dict[str, int]:
@@ -52,11 +64,15 @@ def offsets(family: int, marker: bytes) -> Dict[str, int]:
     stored = [bit for bit in range(32) if mask >> bit & 1]
     if not set(stored) <= SEEN.get(family, set()):
         return {}
-    return {
+    out = {
         name: 4 * stored.index(bit)
         for name, bit in BITS[family].items()
         if bit in stored
     }
+    for bit in UNCONFIRMED.get(family, ()):
+        if bit in stored:
+            out[f"unconfirmed_{bit}"] = 4 * stored.index(bit)
+    return out
 
 
 class Record(NamedTuple):
@@ -77,6 +93,8 @@ def parse_record(data: bytes) -> Optional[Record]:
         assignment = struct.unpack_from("<i", data, p + 2)[0]
         family, length = data[p + 6], data[p + 9]
         if data[p + 7 : p + 9] != b"\x01\x01" or not length & 0x80:
+            return None
+        if data[0] not in ONLY_VERSIONS.get(family, AFTER_POINT):
             return None
         start = p + 10
         end = start + 2 * (length & 0x7F)
@@ -145,3 +163,15 @@ def decode_symcache(
 def looks_valid(values: Dict[str, float]) -> bool:
     rpm = values.get("RPM")
     return rpm is not None and 0 < rpm < 100000
+
+
+def unpack_dbm_dbc(packed) -> Dict[str, int]:
+    """手持仪器（或手输）的冲击脉冲读数：MEASRES.dBm_dBc = dBc * 256 + dBm（smallint）。
+    真实样本只有一条：1804 = dBm 12、dBc 7。空是 NULL，不是 0。
+    负数、低字节 ≥ 128 从没见过，不知道那时 dBm、dBc 怎么存，不读不猜：
+    只读 0..32767、低字节 0..127 的值，别的返回空（这一行当没读到）。"""
+    if not isinstance(packed, int) or not 0 <= packed <= 32767:
+        return {}
+    if packed & 0xFF > 127:
+        return {}
+    return {"dBm": packed & 0xFF, "dBc": packed >> 8}
