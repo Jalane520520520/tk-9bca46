@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 from spm_report import password_rule
 from tests.browser_support import browser_channel
-from tests.live_app import PASSWORD, LiveApp
+from tests.live_app import LiveApp
 
 RULES = len(password_rule.RULES)
 
@@ -30,12 +30,12 @@ class ChecklistPage(LiveApp):
         self.addCleanup(context.close)
         page = context.new_page()
         base = f"http://127.0.0.1:{self.port}"
-        if who:
-            page.goto(base + "/")
-            page.fill("input[name=user]", who)
-            page.fill("input[name=password]", PASSWORD)
-            page.press("input[name=password]", "Enter")
-            page.wait_for_load_state()
+        if (
+            who
+        ):  # logged in already (LiveApp): no main page, so no preview still
+            # writing to the test's folder when it is removed (Windows refused, CI)
+            name, value = self.cookie[who].split("=", 1)
+            context.add_cookies([{"name": name, "value": value, "url": base}])
         page.goto(base + path)
         return page
 

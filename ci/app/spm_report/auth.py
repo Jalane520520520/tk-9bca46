@@ -19,6 +19,7 @@ import json
 import os
 import secrets
 import sys
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -110,14 +111,21 @@ def set_password(
 ) -> None:
     data = load(path)
     user = data["users"].get(name, {"role": role or "operator"})
-    salt = secrets.token_bytes(16)
-    user.update(
-        salt=salt.hex(), hash=_hash(password, salt), iterations=ITERATIONS
-    )
+    user.update(_hashed(password))
     if role:
         user["role"] = role
     data["users"][name] = user
     save(data, path)
+
+
+def _hashed(password: str) -> dict:
+    """What an account keeps of its password: a new salt and the hash."""
+    salt = secrets.token_bytes(16)
+    return {
+        "salt": salt.hex(),
+        "hash": _hash(password, salt),
+        "iterations": ITERATIONS,
+    }
 
 
 def verify(
@@ -252,6 +260,9 @@ def check_access(
     return ""
 
 
+_RESET_LOCK = threading.Lock()  # one reset by certificate at a time
+
+
 def reset_with_certificate(
     raw: bytes,
     password: str,
@@ -263,6 +274,13 @@ def reset_with_certificate(
 
     serial = lic.check_reset(raw, machine, public_key_b64).get("serial")
     password_rule.check(password)
+    # "unused?" and "now used" as one step: the same certificate sent twice at once
+    # resets once
+    with _RESET_LOCK:
+        return _reset_once(serial, password, path)
+
+
+def _reset_once(serial, password: str, path: Optional[Path]) -> str:
     data = load(path)
     if serial in data.get("reset_used", []):
         raise ValueError("该重设证书已使用，请联系供应商重新获取")
@@ -273,10 +291,11 @@ def reset_with_certificate(
         raise ValueError(
             "无法读取管理员账号，请使用安装本软件时的 Windows 用户登录后重试"
         )
-    set_password(name, password, path=path)
-    data = load(path)
+    data["users"][name].update(_hashed(password))
     data.setdefault("reset_used", []).append(serial)
-    save(data, path)
+    save(
+        data, path
+    )  # the new password and "used" in one write: a stop leaves neither
     return name
 
 
