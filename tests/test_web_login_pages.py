@@ -95,7 +95,8 @@ class Pages(unittest.TestCase):
         got = web_login.setup_page().decode("utf-8")
         self.assertIn("<h1>设置管理员密码</h1>", got)
         self.assertIn(
-            "首次使用，请为管理员账号 admin 设置密码（至少 6 位）", got
+            "首次使用，请为管理员账号 admin 设置密码（至少 8 位，含大写字母、小写字母、数字和符号）",
+            got,
         )
         self.assertIn("action=/setup", got)
         self.assertNotIn("class=err", got)

@@ -12,7 +12,7 @@ class TrialAccountTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "users.json"
             self.assertTrue(auth.init_admin(path=p))
-            auth.add_trial("试用", "try-123456", 3, path=p)
+            auth.add_trial("试用", "Try-123456", 3, path=p)
             u = auth.load(p)["users"]["试用"]
             self.assertEqual(auth.trial_left(u), dt.timedelta(days=3))
             t0 = dt.datetime(2026, 10, 15, 9, 0)
@@ -54,7 +54,7 @@ class TrialAccountTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             auth.USERS_PATH = Path(d) / "users.json"
-            auth.set_password("admin", "pw-123456", role="admin")
+            auth.set_password("admin", "Pw-123456", role="admin")
             web.Handler.open_after = False
             httpd = web.serve("csv", port=0, open_browser=False)
             web_state.STATE["settings"].output_dir = Path(d)
@@ -86,7 +86,7 @@ class TrialAccountTest(unittest.TestCase):
                     )
 
                 _, ck, _ = req(
-                    "POST", "/login", {"user": "admin", "password": "pw-123456"}
+                    "POST", "/login", {"user": "admin", "password": "Pw-123456"}
                 )
                 _, _, h = req("GET", "/admin?edit=%2B", cookie=ck)
                 self.assertIn("试用 3 天", h)
@@ -95,9 +95,9 @@ class TrialAccountTest(unittest.TestCase):
                     "/admin/adduser",
                     {
                         "name": "客户试用",
-                        "password": "try-123456",
+                        "password": "Try-123456",
                         "trial": "3",
-                        "confirm_pw": "pw-123456",
+                        "confirm_pw": "Pw-123456",
                     },
                     ck,
                 )
@@ -106,7 +106,7 @@ class TrialAccountTest(unittest.TestCase):
                 _, ckt, home = req(
                     "POST",
                     "/login",
-                    {"user": "客户试用", "password": "try-123456"},
+                    {"user": "客户试用", "password": "Try-123456"},
                 )
                 self.assertIn("name=machine", home)
                 self.assertNotIn("高级选项", home)
@@ -143,7 +143,7 @@ class TrialAccountTest(unittest.TestCase):
                 st, _, h = req(
                     "POST",
                     "/login",
-                    {"user": "客户试用", "password": "try-123456"},
+                    {"user": "客户试用", "password": "Try-123456"},
                 )
                 self.assertEqual(st, 403)
                 self.assertIn("试用期已结束", h)
@@ -225,8 +225,8 @@ class DbConnectionTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             auth.USERS_PATH = Path(d) / "users.json"
-            auth.set_password("admin", "pw-123456", role="admin")
-            auth.set_password("op", "op-123456", role="operator")
+            auth.set_password("admin", "Pw-123456", role="admin")
+            auth.set_password("op", "Op-123456", role="operator")
             ini = Path(d) / "settings.ini"
             ini.write_text("[数据源]\n类型 = mock\n", encoding="utf-8")
             orig_load, orig_save, orig_test = (
@@ -276,7 +276,7 @@ class DbConnectionTest(unittest.TestCase):
                     )
 
                 _, ck, home = req(
-                    "POST", "/login", {"user": "admin", "password": "pw-123456"}
+                    "POST", "/login", {"user": "admin", "password": "Pw-123456"}
                 )
                 self.assertIn("href=/db", home)
                 st, _, h = req("GET", "/db", cookie=ck)
@@ -290,7 +290,7 @@ class DbConnectionTest(unittest.TestCase):
                 ):
                     self.assertIn(word, h)
                 _, ckop, _ = req(
-                    "POST", "/login", {"user": "op", "password": "op-123456"}
+                    "POST", "/login", {"user": "op", "password": "Op-123456"}
                 )
                 self.assertEqual(req("GET", "/db", cookie=ckop)[0], 403)
                 self.assertEqual(

@@ -146,22 +146,22 @@ class ResetCertificate(Isolated):
         self.key = Ed25519PrivateKey.generate()
         self.pub = pub_of(self.key)
         self.p = tmp() / "users.json"
-        auth.set_password("boss", "pw-boss-123", role="admin", path=self.p)
-        auth.set_password("op", "pw-op-1234", role="operator", path=self.p)
+        auth.set_password("boss", "Pw-boss-123", role="admin", path=self.p)
+        auth.set_password("op", "Pw-op-1234", role="operator", path=self.p)
 
     def raw(self, **kw):
         return json.dumps(issue(self.key, reset=True, **kw)).encode()
 
-    def reset(self, raw, password="new-pass-1"):  # noqa: S107
+    def reset(self, raw, password="New-pass-1"):  # noqa: S107
         return auth.reset_with_certificate(raw, password, self.p, A, self.pub)
 
     def test_a_valid_certificate_sets_the_admin_password_and_returns_the_account_name(
         self,
     ):
         self.assertEqual(self.reset(self.raw()), "boss")
-        self.assertEqual(auth.verify("boss", "new-pass-1", self.p), "admin")
-        self.assertIsNone(auth.verify("boss", "pw-boss-123", self.p))
-        self.assertEqual(auth.verify("op", "pw-op-1234", self.p), "operator")
+        self.assertEqual(auth.verify("boss", "New-pass-1", self.p), "admin")
+        self.assertIsNone(auth.verify("boss", "Pw-boss-123", self.p))
+        self.assertEqual(auth.verify("op", "Pw-op-1234", self.p), "operator")
         self.assertEqual(auth.load(self.p)["reset_used"], ["S0001"])
 
     def test_a_certificate_works_once(self):
@@ -170,17 +170,17 @@ class ResetCertificate(Isolated):
         with self.assertRaisesRegex(
             ValueError, "^该重设证书已使用，请联系供应商重新获取$"
         ):
-            self.reset(raw, "another-pw-1")
-        self.assertEqual(auth.verify("boss", "new-pass-1", self.p), "admin")
-        self.reset(self.raw(serial="S0002"), "third-pass-1")
+            self.reset(raw, "Another-pw-1")
+        self.assertEqual(auth.verify("boss", "New-pass-1", self.p), "admin")
+        self.reset(self.raw(serial="S0002"), "Third-pass-1")
         self.assertEqual(auth.load(self.p)["reset_used"], ["S0001", "S0002"])
 
     def test_a_short_password_is_refused_and_the_certificate_stays_unused(self):
-        with self.assertRaisesRegex(ValueError, "^密码至少 6 位$"):
+        with self.assertRaisesRegex(ValueError, "^密码还缺：至少 8 位"):
             self.reset(self.raw(), "12345")
         self.assertNotIn("reset_used", auth.load(self.p))
-        self.assertEqual(auth.verify("boss", "pw-boss-123", self.p), "admin")
-        self.assertEqual(self.reset(self.raw(), "123456"), "boss")
+        self.assertEqual(auth.verify("boss", "Pw-boss-123", self.p), "admin")
+        self.assertEqual(self.reset(self.raw(), "Abc-12345"), "boss")
 
     def test_without_an_admin_account_it_says_so(self):
         auth.delete("boss", self.p)
@@ -198,9 +198,9 @@ class ResetCertificate(Isolated):
     def test_certificate_checks_come_first(self):
         with self.assertRaisesRegex(ValueError, "证书无效"):
             auth.reset_with_certificate(
-                b"junk", "new-pass-1", self.p, A, self.pub
+                b"junk", "New-pass-1", self.p, A, self.pub
             )
-        self.assertEqual(auth.verify("boss", "pw-boss-123", self.p), "admin")
+        self.assertEqual(auth.verify("boss", "Pw-boss-123", self.p), "admin")
 
 
 class CommandLine(unittest.TestCase):
@@ -228,25 +228,25 @@ class CommandLine(unittest.TestCase):
         with (
             mock.patch.object(auth, "set_password") as sp,
             mock.patch.object(
-                auth.getpass, "getpass", return_value="secret-1"
+                auth.getpass, "getpass", return_value="Secret-1"
             ) as gp,
         ):
             self.assertEqual(self.run_main(["passwd", "小王"]), "已改")
-        sp.assert_called_once_with("小王", "secret-1")
+        sp.assert_called_once_with("小王", "Secret-1")
         gp.assert_called_once_with("新密码：")
 
     def test_trial_makes_a_trial_account_of_the_given_days(self):
         with (
             mock.patch.object(auth, "add_trial") as at,
             mock.patch.object(
-                auth.getpass, "getpass", return_value="secret-2"
+                auth.getpass, "getpass", return_value="Secret-2"
             ) as gp,
         ):
             self.assertEqual(
                 self.run_main(["trial", "试用1", "3"]),
                 "已建试用账号 试用1，3 天，从第一次登录开始算",
             )
-        at.assert_called_once_with("试用1", "secret-2", 3)
+        at.assert_called_once_with("试用1", "Secret-2", 3)
         gp.assert_called_once_with("试用账号的密码：")
 
     def test_anything_else_prints_the_help_text(self):

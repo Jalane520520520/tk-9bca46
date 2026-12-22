@@ -31,7 +31,7 @@ class DemoFeaturesTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             auth.USERS_PATH = Path(d) / "users.json"
-            auth.set_password("admin", "pw-123456", role="admin")
+            auth.set_password("admin", "Pw-123456", role="admin")
             web.Handler.open_after = False
             httpd = web.serve("csv", port=0, open_browser=False)
             web_state.STATE["settings"].output_dir = Path(d)
@@ -59,7 +59,7 @@ class DemoFeaturesTest(unittest.TestCase):
 
             try:
                 _, ck, home = req(
-                    "POST", "/login", {"user": "admin", "password": "pw-123456"}
+                    "POST", "/login", {"user": "admin", "password": "Pw-123456"}
                 )
                 self.assertIn(
                     "D-00001　测试<span data-m='D-00001'>无数据</span>", home
@@ -90,13 +90,13 @@ class DemoFeaturesTest(unittest.TestCase):
                 st, _, h = req(
                     "POST",
                     "/admin/save",
-                    {"name": "admin", "new": "new-654321"},
+                    {"name": "admin", "new": "New-654321"},
                     ck,
                 )
                 self.assertEqual(st, 403)
                 self.assertIn("请输入您的密码", h)
-                self.assertEqual(auth.verify("admin", "pw-123456"), "admin")
-                self.assertIn("name='new' value='new-654321'", h)
+                self.assertEqual(auth.verify("admin", "Pw-123456"), "admin")
+                self.assertIn("name='new' value='New-654321'", h)
                 _, _, h = req("GET", "/admin?edit=admin", cookie=ck)
                 self.assertIn("action=/admin/save", h)
                 self.assertNotIn("请输入您的密码", h)
@@ -105,37 +105,37 @@ class DemoFeaturesTest(unittest.TestCase):
                     "/admin/save",
                     {
                         "name": "admin",
-                        "new": "new-654321",
+                        "new": "New-654321",
                         "confirm_pw": "wrong",
                     },
                     ck,
                 )
                 self.assertIn("密码不对", h)
-                self.assertEqual(auth.verify("admin", "pw-123456"), "admin")
+                self.assertEqual(auth.verify("admin", "Pw-123456"), "admin")
                 st, _, h = req(
                     "POST",
                     "/admin/save",
                     {
                         "name": "admin",
-                        "new": "new-654321",
-                        "confirm_pw": "pw-123456",
+                        "new": "New-654321",
+                        "confirm_pw": "Pw-123456",
                     },
                     ck,
                 )
                 self.assertIn("密码已保存", h)
                 self.assertIn("2 小时内无需重复验证", h)
-                self.assertIsNone(auth.verify("admin", "pw-123456"))
-                self.assertEqual(auth.verify("admin", "new-654321"), "admin")
+                self.assertIsNone(auth.verify("admin", "Pw-123456"))
+                self.assertEqual(auth.verify("admin", "New-654321"), "admin")
                 req(
                     "POST",
                     "/admin/adduser",
-                    {"name": "xianchang", "password": "op-123456"},
+                    {"name": "xianchang", "password": "Op-123456"},
                     ck,
                 )
                 _, ck2, home2 = req(
                     "POST",
                     "/login",
-                    {"user": "xianchang", "password": "op-123456"},
+                    {"user": "xianchang", "password": "Op-123456"},
                 )
                 self.assertNotIn("账号管理", home2)
                 st, _, _ = req("GET", "/admin", cookie=ck2)
@@ -245,7 +245,7 @@ class MeetingChangesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             auth.USERS_PATH = Path(d) / "users.json"
             ui_settings.PATH = Path(d) / "ui.json"
-            auth.set_password("admin", "pw-123456", role="admin")
+            auth.set_password("admin", "Pw-123456", role="admin")
             web.Handler.open_after = False
             orig_load = config.load_report
             import dataclasses
@@ -284,7 +284,7 @@ class MeetingChangesTest(unittest.TestCase):
                     "POST",
                     "/login",
                     urllib.parse.urlencode(
-                        {"user": "admin", "password": "pw-123456"}
+                        {"user": "admin", "password": "Pw-123456"}
                     ),
                 )
                 self.assertIn("报告表头", home)

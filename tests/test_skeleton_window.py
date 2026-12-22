@@ -120,8 +120,8 @@ class WindowDesignTest(unittest.TestCase):
             for n in names:
                 setattr(auth, n, path)
             try:
-                auth.set_password("admin", "pw-123456", role="admin")
-                auth.set_password("zhang", "old-111111", role="operator")
+                auth.set_password("admin", "Pw-123456", role="admin")
+                auth.set_password("zhang", "Old-111111", role="operator")
                 httpd = self.web.ThreadingHTTPServer(
                     ("127.0.0.1", 0), self.web.Handler
                 )
@@ -147,49 +147,49 @@ class WindowDesignTest(unittest.TestCase):
                         return e.code, "", e.read().decode("utf-8")
 
                 _, ck, _ = post(
-                    "/login", {"user": "admin", "password": "pw-123456"}
+                    "/login", {"user": "admin", "password": "Pw-123456"}
                 )
                 ck = ck.split(";")[0]
                 st, _, _ = post(
                     "/admin/save",
-                    {"name": "zhang", "newname": "zhang", "new": "new-222222"},
+                    {"name": "zhang", "newname": "zhang", "new": "New-222222"},
                     ck,
                 )
                 self.assertEqual(st, 403)
-                self.assertEqual(auth.verify("zhang", "old-111111"), "operator")
+                self.assertEqual(auth.verify("zhang", "Old-111111"), "operator")
                 st, _, h = post(
                     "/admin/save",
                     {
                         "name": "zhang",
                         "newname": "zhang",
-                        "new": "new-222222",
-                        "confirm_pw": "pw-123456",
+                        "new": "New-222222",
+                        "confirm_pw": "Pw-123456",
                     },
                     ck,
                 )
                 self.assertIn("zhang：密码已保存", h)
-                self.assertEqual(auth.verify("zhang", "new-222222"), "operator")
-                self.assertIsNone(auth.verify("zhang", "old-111111"))
+                self.assertEqual(auth.verify("zhang", "New-222222"), "operator")
+                self.assertIsNone(auth.verify("zhang", "Old-111111"))
                 _, _, h = post(
                     "/admin/save",
                     {"name": "zhang", "newname": "zhang", "new": "123"},
                     ck,
                 )
-                self.assertIn("至少 6 位", h)
+                self.assertIn("密码还缺：至少 8 位", h)
                 _, ck2, _ = post(
-                    "/login", {"user": "zhang", "password": "new-222222"}
+                    "/login", {"user": "zhang", "password": "New-222222"}
                 )
                 ck2 = ck2.split(";")[0]
                 st, _, _ = post(
-                    "/admin/save", {"name": "admin", "new": "hack-999999"}, ck2
+                    "/admin/save", {"name": "admin", "new": "Hack-999999"}, ck2
                 )
                 self.assertEqual(st, 403)
                 st, _, _ = post(
                     "/admin/save",
                     {
                         "name": "admin",
-                        "new": "hack-999999",
-                        "confirm_pw": "new-222222",
+                        "new": "Hack-999999",
+                        "confirm_pw": "New-222222",
                     },
                     ck2,
                 )
@@ -207,9 +207,9 @@ class WindowDesignTest(unittest.TestCase):
                 )
                 self.assertIn("账号名改成 现场一", h)
                 self.assertEqual(
-                    auth.verify("现场一", "new-222222"), "operator"
+                    auth.verify("现场一", "New-222222"), "operator"
                 )
-                self.assertIsNone(auth.verify("zhang", "new-222222"))
+                self.assertIsNone(auth.verify("zhang", "New-222222"))
                 st, _, _ = post(
                     "/admin/adduser",
                     {"name": "x", "password": "123456789"},
@@ -241,8 +241,8 @@ class OperatorOnlyReportsTest(unittest.TestCase):
             auth.USERS_PATH = Path(d) / "users.json"
             old_ui = ui_settings.PATH
             ui_settings.PATH = Path(d) / "ui.json"
-            auth.set_password("admin", "pw-123456", role="admin")
-            auth.set_password("op", "op-123456", role="operator")
+            auth.set_password("admin", "Pw-123456", role="admin")
+            auth.set_password("op", "Op-123456", role="operator")
             web.Handler.open_after = False
             orig_load = config.load_report
             config.load_report = lambda: dataclasses.replace(
@@ -278,10 +278,10 @@ class OperatorOnlyReportsTest(unittest.TestCase):
                     )
 
                 _, ck_a, home_a = req(
-                    "POST", "/login", {"user": "admin", "password": "pw-123456"}
+                    "POST", "/login", {"user": "admin", "password": "Pw-123456"}
                 )
                 _, ck, home = req(
-                    "POST", "/login", {"user": "op", "password": "op-123456"}
+                    "POST", "/login", {"user": "op", "password": "Op-123456"}
                 )
                 for word in (
                     "高级选项",

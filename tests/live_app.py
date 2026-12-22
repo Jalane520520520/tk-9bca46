@@ -26,7 +26,7 @@ from spm_report import auth, config, quick, ui_settings, web, web_state
 from spm_report.config import ReportConfig
 from tests import real_export
 
-PASSWORD = "pw-123456"
+PASSWORD = "Pw-123456"
 
 
 class Reply(NamedTuple):

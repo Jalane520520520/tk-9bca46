@@ -152,7 +152,7 @@ def admin_page(
         rows += (
             f"<div class='ar ed'><form method=post action=/admin/adduser>"
             f"<input type=text name=name placeholder=账号 value='{esc(values.get('name', ''))}'{'' if pending else ' autofocus'}>"
-            f"<input type=password name=password placeholder='密码（至少 6 位）' autocomplete=new-password>"
+            f"<input type=password name=password placeholder='密码（至少 8 位）' autocomplete=new-password>"
             f"<select name=trial title=账号类型><option value=''>正式</option>"
             f"{''.join(f'<option value={d}>试用 {d} 天</option>' for d in web_state.TRIAL_CHOICES)}</select>"
             f"<a class=b href=/admin>取消</a><button class=go>添加</button></form></div>"

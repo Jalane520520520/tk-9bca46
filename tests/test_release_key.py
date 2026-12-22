@@ -154,10 +154,10 @@ class SetupTest(unittest.TestCase):
         self.assertTrue(auth.needs_setup(self.p))
 
     def test_setup_creates_admin(self):
-        self.assertTrue(auth.setup_admin("myboss-123456", path=self.p))
+        self.assertTrue(auth.setup_admin("Myboss-123456", path=self.p))
         self.assertFalse(auth.needs_setup(self.p))
         self.assertEqual(
-            auth.verify("admin", "myboss-123456", path=self.p), "admin"
+            auth.verify("admin", "Myboss-123456", path=self.p), "admin"
         )
 
     def test_setup_rejects_short_password(self):
@@ -166,10 +166,10 @@ class SetupTest(unittest.TestCase):
         self.assertTrue(auth.needs_setup(self.p))
 
     def test_setup_twice_refused(self):
-        auth.setup_admin("myboss-123456", path=self.p)
-        self.assertFalse(auth.setup_admin("other-123456", path=self.p))
+        auth.setup_admin("Myboss-123456", path=self.p)
+        self.assertFalse(auth.setup_admin("Other-123456", path=self.p))
         self.assertEqual(
-            auth.verify("admin", "myboss-123456", path=self.p), "admin"
+            auth.verify("admin", "Myboss-123456", path=self.p), "admin"
         )
 
 
@@ -209,23 +209,23 @@ class SetupWebTest(unittest.TestCase):
             _, h = req("GET", "/")
             self.assertIn("设置管理员密码", h)
             _, h = req("POST", "/setup", {"new": "123", "confirm": "123"})
-            self.assertIn("至少 6 位", h)
+            self.assertIn("密码还缺：至少 8 位", h)
             _, h = req(
                 "POST",
                 "/setup",
-                {"new": "myboss-123456", "confirm": "nope-654321"},
+                {"new": "Myboss-123456", "confirm": "Nope-654321"},
             )
             self.assertIn("两次输入的密码不一致", h)
             _, h = req(
                 "POST",
                 "/setup",
-                {"new": "myboss-123456", "confirm": "myboss-123456"},
+                {"new": "Myboss-123456", "confirm": "Myboss-123456"},
             )
             self.assertNotIn("恢复码", h)
             self.assertIn("设置完成", h)
             _, h = req("GET", "/")
             self.assertNotIn("设置管理员密码", h)
-            self.assertEqual(auth.verify("admin", "myboss-123456"), "admin")
+            self.assertEqual(auth.verify("admin", "Myboss-123456"), "admin")
         finally:
             httpd.shutdown()
 

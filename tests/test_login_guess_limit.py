@@ -111,7 +111,7 @@ class GuessLimit(LiveApp):
         self.assertEqual(self.guess("op2", PASSWORD).status, 200)
 
     def test_the_admin_password_dialog_has_the_same_limit(self):
-        form = {"name": "op", "new": "brand-new-pw"}
+        form = {"name": "op", "new": "Brand-new-pw1"}
         for i in range(login_guard.LIMIT):
             got = self.req(
                 "POST",
@@ -129,7 +129,7 @@ class GuessLimit(LiveApp):
         self.assertNotIn("已保存", got.text)
 
     def test_the_admin_password_dialog_works_again_after_the_wait(self):
-        form = {"name": "op", "new": "brand-new-pw"}
+        form = {"name": "op", "new": "Brand-new-pw1"}
         for i in range(login_guard.LIMIT):
             self.req(
                 "POST",

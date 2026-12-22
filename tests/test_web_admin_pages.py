@@ -252,7 +252,7 @@ class AdminPage(Web):
         self.assertIn(
             "<div class='ar ed'><form method=post action=/admin/adduser>"
             "<input type=text name=name placeholder=账号 value='' autofocus>"
-            "<input type=password name=password placeholder='密码（至少 6 位）' autocomplete=new-password>"
+            "<input type=password name=password placeholder='密码（至少 8 位）' autocomplete=new-password>"
             "<select name=trial title=账号类型><option value=''>正式</option>"
             "<option value=3>试用 3 天</option><option value=7>试用 7 天</option></select>"
             "<a class=b href=/admin>取消</a><button class=go>添加</button></form></div>",

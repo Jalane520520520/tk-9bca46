@@ -7,7 +7,7 @@ import datetime
 import functools
 import os
 
-from spm_report import auth, config, login_guard, web_state
+from spm_report import auth, config, login_guard, password_rule, web_state
 from spm_report.config import (
     server_string,
 )
@@ -189,8 +189,8 @@ class PostAdminMixin(HandlerBase):
                 return done(error="账号不存在")
             if name == user[0]:
                 newname = ""
-            if new and len(new) < 6:
-                return done(edit=name, error="密码长度至少 6 位")
+            if new and password_rule.refusal(new):
+                return done(edit=name, error=password_rule.refusal(new))
             if newname and bad_name(newname):
                 return done(edit=name, error=BAD_NAME)
             if newname and newname != name and newname in users:
@@ -221,8 +221,10 @@ class PostAdminMixin(HandlerBase):
             return done(msg=f"已删除 {name}")
         if u.path == "/admin/adduser":
             name, pw = one("name").strip(), one("password")
-            if not name or len(pw) < 6:
-                return done(edit="+", error="请输入账号，密码长度至少 6 位")
+            if not name:
+                return done(edit="+", error="请输入账号")
+            if password_rule.refusal(pw):
+                return done(edit="+", error=password_rule.refusal(pw))
             if bad_name(name):
                 return done(edit="+", error=BAD_NAME)
             if name in users:

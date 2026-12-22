@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from spm_report import clock, secret, state_files
+from spm_report import clock, password_rule, secret, state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 from spm_report.console import say
@@ -167,8 +167,8 @@ def needs_setup(path: Optional[Path] = None) -> bool:
 def setup_admin(password: str, path: Optional[Path] = None) -> bool:
     if not needs_setup(path):
         return False
-    if len(password) < 6:
-        raise ValueError("密码至少 6 位")
+    if password_rule.refusal(password):
+        raise ValueError(password_rule.refusal(password))
     set_password("admin", password, role="admin", path=path)
     write_atomic(_mark(path), "1")
     return True
@@ -259,8 +259,8 @@ def reset_with_certificate(
     from spm_report import license as lic
 
     serial = lic.check_reset(raw, machine, public_key_b64).get("serial")
-    if len(password) < 6:
-        raise ValueError("密码至少 6 位")
+    if password_rule.refusal(password):
+        raise ValueError(password_rule.refusal(password))
     data = load(path)
     if serial in data.get("reset_used", []):
         raise ValueError("该重设证书已使用，请联系供应商重新获取")
