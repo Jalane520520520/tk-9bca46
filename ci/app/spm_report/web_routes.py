@@ -13,12 +13,19 @@ class Access(Enum):
     ADMIN = "admin"  # Admin only; an Operator gets `denied` with a 403
 
 
+FORM_BYTES = 1024 * 1024  # the largest form, a page's own fields, is a few KB
+PICTURE_BYTES = (
+    16 * 1024 * 1024
+)  # a picture of up to 15 MB and the form around it
+
+
 @dataclass(frozen=True)
 class Route:
     handler: str
     access: Access = Access.USER
     denied: str = ""
     json: bool = False  # the page's script reads the reply as JSON
+    max_bytes: int = FORM_BYTES  # a larger body is refused before it is read
 
 
 NO_PICTURE_RIGHT = "仅管理员可更换测点图。<a href=/>返回</a>"
@@ -53,7 +60,10 @@ POST_ROUTES = {
     "/pickdir": Route("_post_pickdir", json=True),
     "/open": Route("_post_open", json=True),
     "/pictures/upload": Route(
-        "_post_picture_upload", Access.ADMIN, NO_PICTURE_RIGHT
+        "_post_picture_upload",
+        Access.ADMIN,
+        NO_PICTURE_RIGHT,
+        max_bytes=PICTURE_BYTES,
     ),
     "/db/test": Route("_post_db", Access.ADMIN, NO_DB_RIGHT),
     "/db/save": Route("_post_db", Access.ADMIN, NO_DB_RIGHT),
