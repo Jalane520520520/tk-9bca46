@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from spm_report import auth
+from tests.live_app import LiveApp
 
 
 def _rounds_hashed(name, password, path):
@@ -50,6 +51,22 @@ class LoginTiming(unittest.TestCase):
         known = _fastest_of_three("admin", "wrong-pw", self.p)
         unknown = _fastest_of_three("nobody", "wrong-pw", self.p)
         self.assertGreater(unknown, known / 2)
+
+
+class LoginPageTiming(LiveApp):
+    """The red team's check (run 50636669643), through the real login page."""
+
+    def login_seconds(self, name):
+        start = time.perf_counter()
+        for _ in range(4):
+            self.req("POST", "/login", {"user": name, "password": "x"})
+        return time.perf_counter() - start
+
+    def test_an_unknown_name_on_the_login_page_costs_as_much(self):
+        self.login_seconds("admin")
+        unknown = self.login_seconds("nosuchuser")
+        known = self.login_seconds("admin")
+        self.assertLess(known, unknown * 3)
 
 
 if __name__ == "__main__":
