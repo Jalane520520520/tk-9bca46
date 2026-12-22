@@ -12,7 +12,8 @@
 # Needs PYTHON (the app's Python, as for scripts/run-suite.sh) and Google Chrome.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-steps="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+steps="${1:?usage: bash scripts/evidence.sh STEPS.py [NAME]}"
+steps="$(cd "$(dirname "$steps")" && pwd)/$(basename "$steps")"
 name="${2:+$2-}"
 out="${EVIDENCE_DIR:-/tmp/evidence}"
 base="origin/${BASE_REF:-galaxy-base-eb06c48}"
