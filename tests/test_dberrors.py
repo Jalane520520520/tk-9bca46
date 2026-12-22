@@ -248,7 +248,7 @@ class ConnectionQuotingTest(unittest.TestCase):
                 )
 
     def test_a_database_or_server_name_cannot_add_settings(self):
-        # ticket 77 / issue #48: a name with ; sent the SQL login to another server
+        # a database named x;SERVER=evil.example sent the SQL login to that server
         for server, database in (
             ("localhost,1433", "x;SERVER=evil.example"),
             ("localhost,1433", "a}b;UID=sa"),
@@ -269,6 +269,17 @@ class ConnectionQuotingTest(unittest.TestCase):
                     (server, database, "u"),
                 )
                 self.assertNotIn("Trusted_Connection", got)
+
+    def test_a_driver_name_cannot_add_settings(
+        self,
+    ):  # it comes from settings.ini
+        settings = Settings(server="srv", auth="sql", user="u", password="p")
+        got = odbc_fields(
+            connection_string(settings, "BONM", "x};SERVER=evil.example")
+        )
+        self.assertEqual(
+            (got["DRIVER"], got["SERVER"]), ("x};SERVER=evil.example", "srv")
+        )
 
     def test_an_ordinary_login_is_written_as_before(self):
         text = self.text("sa", "Plain-pass_1.2")
