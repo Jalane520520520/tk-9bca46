@@ -95,9 +95,10 @@ class Pages(unittest.TestCase):
         got = web_login.setup_page().decode("utf-8")
         self.assertIn("<h1>设置管理员密码</h1>", got)
         self.assertIn(
-            "首次使用，请为管理员账号 admin 设置密码（至少 8 位，含大写字母、小写字母、数字和符号）",
+            "<div class=tip>首次使用，请为管理员账号 admin 设置密码，之后使用该账号和密码登录。</div>",
             got,
-        )
+        )  # the rules are said once, by the checklist under the boxes
+        self.assertIn("placeholder=管理员密码 autocomplete", got)
         self.assertIn("action=/setup", got)
         self.assertNotIn("class=err", got)
         self.assertIn(

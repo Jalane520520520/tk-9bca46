@@ -127,7 +127,9 @@ class ResetAdmin(unittest.TestCase):
         self.assertIn(
             "选择供应商提供的证书", body
         )  # 自己的中文按钮：浏览器自带按钮随系统语言变英文
-        self.assertIn("placeholder='新密码（至少 8 位）'", body)
+        self.assertIn(
+            "placeholder=新密码 autocomplete", body
+        )  # rules: the checklist
         route = web_routes.GET_ROUTES["/forgot"]
         self.assertEqual(route.handler, "_get_forgot")
         self.assertIs(route.access, web_routes.Access.SIGNED_OUT)
