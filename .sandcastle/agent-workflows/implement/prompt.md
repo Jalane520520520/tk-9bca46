@@ -25,8 +25,14 @@ messages and packaging are for other people: they are not your job.
 - Finish with at least one commit and a clean working tree. The workflow
   pushes and opens the pull request.
 - Leave `.github/` untouched.
-- When the change shows in the UI, save a before and an after screenshot as
-  PNGs in /tmp/evidence/.
+- Every pull request shows a before and an after screenshot of the real app:
+  write a steps file for what a person does to meet your change (see
+  tools/evidence/example_steps.py) and run `bash scripts/evidence.sh STEPS.py`.
+  It photographs the base branch and your tree and saves
+  /tmp/evidence/before.png and after.png, small enough to load fast. A change
+  with no screen of its own (a refusal, a limit, a timing) ends its steps on the
+  page where a person would meet the result. Test output goes under the
+  pictures, never instead of them. Do not commit the steps file.
 
 Write /tmp/pr-body.md in the voice of the `pr` skill: what the ticket asked
 for, what you built, what you deliberately left out. In its Evidence section,

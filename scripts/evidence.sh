@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Before and after screenshots of the real app for a pull request: the same steps on
+# the base branch (before) and on this working tree (after), saved as
+# /tmp/evidence/before.png and /tmp/evidence/after.png, each at most 300 KB.
+#
+#   bash scripts/evidence.sh STEPS.py [NAME]
+#
+# STEPS.py says what a person does (tools/evidence/runner.py has the interface and
+# tools/evidence/example_steps.py an example). NAME, when given, names the pair
+# NAME-before.png / NAME-after.png, for a PR with several. The base is
+# origin/$BASE_REF (the review workflow sets it), else origin/galaxy-base-eb06c48.
+# Needs PYTHON (the app's Python, as for scripts/run-suite.sh) and Google Chrome.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+steps="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+name="${2:+$2-}"
+out="${EVIDENCE_DIR:-/tmp/evidence}"
+base="origin/${BASE_REF:-galaxy-base-eb06c48}"
+mkdir -p "$out"
+
+before="$(mktemp -d)/base"
+git worktree add -q --detach "$before" "$base"
+runner=tests/test_zz_evidence.py
+cleanup() {
+    rm -f "$runner" "$before/$runner"
+    git worktree remove --force "$before" || true
+}
+trap cleanup EXIT
+
+shoot() { # $1 = the tree, $2 = the picture
+    cp tools/evidence/runner.py "$1/$runner"
+    (cd "$1" && EVIDENCE_STEPS="$steps" EVIDENCE_SHOT="$2" \
+        bash scripts/run-suite.sh -q -p no:xdist -p no:cacheprovider "$runner")
+    rm -f "$1/$runner"
+}
+shoot "$before" "$out/${name}before.png"
+shoot "$PWD" "$out/${name}after.png"
+"${PYTHON:-python3}" tools/evidence/shrink.py "$out/${name}before.png" "$out/${name}after.png"

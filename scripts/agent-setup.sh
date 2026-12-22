@@ -22,6 +22,11 @@ npm ci --prefix tools/precommit
 
 sh tools/precommit/install.sh
 
+# A Chinese font: every page of the app is Chinese, and without one Chrome draws empty
+# boxes in the before/after screenshots (scripts/evidence.sh).
+sudo apt-get update -qq
+sudo apt-get install -y -qq fonts-wqy-zenhei
+
 # The steps after this one, the agent's among them, see these.
 {
   echo "PYTHON=$RUNNER_TEMP/app/bin/python"
