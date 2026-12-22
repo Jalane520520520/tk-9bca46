@@ -44,6 +44,14 @@ class PrEvidence(unittest.TestCase):
         )
         self.assertEqual(evidence.problems(text), [])
 
+    def test_one_picture_pasted_twice_fails(self):
+        picture = "![after](https://github.com/user-attachments/assets/1)\n"
+        self.assertTrue(evidence.problems(picture + picture))
+
+    def test_a_no_screen_hint_in_a_hidden_comment_fails(self):
+        text = "<!-- No screen: why -->\n```\n$ pytest\n1 passed\n```\n"
+        self.assertTrue(evidence.problems(text))
+
 
 class TicketPaths(unittest.TestCase):
     def test_the_red_team_test_a_ticket_names_is_in_the_repo(self):

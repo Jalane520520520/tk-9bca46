@@ -19,15 +19,19 @@ IMAGE = re.compile(
 )
 NO_SCREEN = re.compile(r"^\W*no screen:\s*\S", re.IGNORECASE | re.MULTILINE)
 FENCE = re.compile(r"^```[^\n]*\n.*?\n```", re.MULTILINE | re.DOTALL)
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 
 
 def problems(body):
     """What the description lacks; empty when it passes."""
-    if len(IMAGE.findall(body)) >= 2:
+    # A template's hidden hint is not evidence, and one picture pasted twice is not a before and
+    # an after.
+    shown = HTML_COMMENT.sub("", body)
+    found = len(set(IMAGE.findall(shown)))
+    if found >= 2:
         return []
-    if NO_SCREEN.search(body) and FENCE.search(body):
+    if NO_SCREEN.search(shown) and FENCE.search(shown):
         return []
-    found = len(IMAGE.findall(body))
     return [
         f"Evidence: {found} picture(s) uploaded to GitHub; a change on screen needs a before AND an after "
         "(drag them into the description, or use scripts/evidence.sh).",
