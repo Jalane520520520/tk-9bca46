@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The push-time checks, as plain commands: types, import boundaries, the full suite.
+# The full checks, run by hand: types, import boundaries, the full suite. No hook runs
+# them on push; CI runs the same steps on every pull request and every push to main.
 # Needs the tools of requirements-check.txt on PATH, or set TOOLS_BIN to their folder.
-# Runs from any directory (the push hook calls it from the repo root). Prints one line
+# Runs from any directory. Prints one line
 # per step with its seconds; a failing step also prints its log after its line.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1

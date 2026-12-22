@@ -1,4 +1,5 @@
-# CI runs the same checks as the local git hooks, with the same settings (ticket 46).
+# CI runs the checks of the local pre-commit hook and of scripts/check-push.sh, with the same
+# settings (ticket 46), on every pull request and every push to main.
 #   Commit-hook checks: tools/precommit/run.py, unchanged. In CI the PR's changes are made
 #     the "staged files" by `git reset --soft <base>` (tools/precommit/stage_for_ci.sh), so
 #     each check sees exactly what a one-commit version of the PR would stage locally.
@@ -6,8 +7,8 @@
 #     (among them Semgrep with semgrep-rules.yml, the no-in-place-writes rule, ticket 51).
 #   The hook's own tests (tools/precommit/tests), which run-suite.sh leaves to the hook tools'
 #     Python, among them the project-is-the-repo-top case this repo depends on.
-#   Push-hook checks: pyright and import rules on Linux; the full suite (scripts/run-suite.sh,
-#     the push hook's third step) on Windows only, with tkinter required.
+#   The checks of scripts/check-push.sh: pyright and import rules on Linux; the full suite
+#     (scripts/run-suite.sh, its third step) on Windows only, with tkinter required.
 #     The ship_mac tests (tests/test_ship_mac.py: no process left behind by tools/ship_mac.py) run
 #     in the Linux job and on the Mac; they are skipped on Windows, where `ps -o stat=` never shows Z.
 #     The PDF code finds its Chinese font only at Windows or macOS paths (render_pdf.register_font),
@@ -89,7 +90,7 @@ jobs:
       - name: Commit checks on the whole project (scripts/check-commit.sh)
         if: ${{ !cancelled() }}
         run: bash scripts/check-commit.sh
-      - name: Types and import rules (the push hook's first two steps)
+      - name: Types and import rules (check-push.sh's first two steps)
         if: ${{ !cancelled() }}
         run: |
           git reset --soft "$GITHUB_SHA"

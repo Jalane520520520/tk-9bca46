@@ -3,7 +3,8 @@
 Run them with `bash scripts/check-commit.sh` (whole project, a few minutes) and
 `bash scripts/check-push.sh` (types, import rules, the full suite). The pre-commit
 hook (`tools/precommit/install.sh`) runs the commit checks on the staged files only;
-nothing runs on push, since CI runs the full suite on every push. Set `TOOLS_BIN` to the folder that holds the tools of
+nothing runs on push, since CI runs the full suite on every pull request and every
+push to main. Set `TOOLS_BIN` to the folder that holds the tools of
 `requirements-check.txt` (ruff, semgrep, vulture, pyright, import-linter); set
 `PYTHON` to the app's Python (the one with `requirements.txt` installed).
 

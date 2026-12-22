@@ -2,7 +2,7 @@
 # Installs .git/hooks/pre-commit as a small stub that runs the tracked script in
 # this folder, so the hook follows the branch. Refuses to overwrite another hook;
 # running it again is harmless. There is no pre-push hook: CI runs the full suite on
-# every push, on all cores, so a local copy of it only made each push wait.
+# every pull request and every push to main, so a local copy only made each push wait.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 top=$(git -C "$here" rev-parse --show-toplevel)
@@ -14,15 +14,11 @@ if [ "$rel" = "$here" ]; then
     echo "install: $here is not inside $top" >&2
     exit 1
 fi
-refuse=0
-for pair in pre-commit:spm-precommit-stub; do
-    target="$hooks/${pair%%:*}"
-    if [ -e "$target" ] && ! grep -q "^# ${pair##*:}\$" "$target"; then
-        echo "install: $target already exists and is not this stub; merge it by hand." >&2
-        refuse=1
-    fi
-done
-[ "$refuse" -eq 0 ] || exit 1
+target="$hooks/pre-commit"
+if [ -e "$target" ] && ! grep -q "^# spm-precommit-stub\$" "$target"; then
+    echo "install: $target already exists and is not this stub; merge it by hand." >&2
+    exit 1
+fi
 mkdir -p "$hooks"
 target="$hooks/pre-commit"
 cat > "$target" <<STUB
