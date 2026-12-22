@@ -8,3 +8,7 @@ evidence/
 *.min.js
 *.min.css
 package-lock.json
+# Matt Pocock's files, kept exactly as he wrote them
+.agents/
+.sandcastle/
+.github/workflows/agent-*.yml

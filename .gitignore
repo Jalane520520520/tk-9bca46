@@ -19,3 +19,5 @@ last_selection.json
 .coverage
 .pytest_cache/
 .pyright/
+# the agent launcher (package.json)
+node_modules/
