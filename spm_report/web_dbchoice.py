@@ -73,12 +73,17 @@ def machine_db(src, no: str, database: str = "") -> Optional[str]:
         return None
     first = [database] if database else []
     for db in first + [d for d in src.list_databases() if d not in first]:
-        try:
-            if no in {m.no for m in src.list_machines(db)}:
-                return db
-        except DbError:
-            continue
+        if _in_database(src, no, db):
+            return db
     return None
+
+
+def _in_database(src, no: str, database: str) -> bool:
+    """Is the machine in that Database; a Database that cannot be read holds none."""
+    try:
+        return no in {m.no for m in src.list_machines(database)}
+    except DbError:
+        return False
 
 
 def _has_machine(src, no: str, database: str = "") -> bool:
@@ -89,6 +94,15 @@ def picture_of(src, folder, no: str, database: str = ""):
     """设备的测点图：在设备所在的库里找（上传时存在那里）；页面没带库也一样。"""
     found = machine_db(src, no, database)
     return find_picture(folder, no, found) if found is not None else None
+
+
+def operators_picture(src, folder, no: str, database: str):
+    """The machine's picture from the Operators' Database only: a machine that is not
+    in it has no picture for them, wherever else it is (ticket 80). picture_of, the
+    Admin's, searches every Database."""
+    if not _in_database(src, no, database):
+        return None
+    return find_picture(folder, no, database)
 
 
 SHOWABLE = (".png", ".jpg", ".jpeg", ".bmp", ".gif")

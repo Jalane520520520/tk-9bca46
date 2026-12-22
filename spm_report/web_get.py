@@ -9,7 +9,7 @@ from spm_report import config, web_state
 from spm_report.picture_read import PictureUnreadable, picture_for_report
 from spm_report.roles import is_admin
 from spm_report.web_admin import AdminDialog, admin_page, db_page, pictures_page
-from spm_report.web_dbchoice import operator_db, picture_of
+from spm_report.web_dbchoice import operator_db, operators_picture, picture_of
 from spm_report.web_handler import HandlerBase
 from spm_report.web_login import forgot_page, login_page, page
 from spm_report.web_main_page import main_page
@@ -67,17 +67,13 @@ class GetMixin(HandlerBase):
     def _get_picture(self, u, user):
         qs = urllib.parse.parse_qs(u.query)
         no = qs.get("m", [""])[0]
-        db = qs.get("db", [""])[0] if is_admin(user) else operator_db()[0]
-        pic = (
-            picture_of(
-                web_state.STATE["source"],
-                config.load_report().picture_dir,
-                no,
-                db,
-            )
-            if db or is_admin(user)
-            else None
-        )
+        src = web_state.STATE["source"]
+        folder = config.load_report().picture_dir
+        if is_admin(user):
+            pic = picture_of(src, folder, no, qs.get("db", [""])[0])
+        else:
+            pinned = operator_db()[0]
+            pic = operators_picture(src, folder, no, pinned) if pinned else None
         if not pic:
             return self._send(page("没有这张图"), 404)
         try:
