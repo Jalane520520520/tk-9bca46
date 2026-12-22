@@ -1,7 +1,36 @@
 import datetime
 import struct
+from pathlib import Path
 
 from spm_report import decode
+
+LR_HR_SAMPLES = (
+    Path(__file__).parent / "fixtures" / "lr_hr_samples_2026-12-16.txt"
+)
+
+
+def lr_hr_samples():
+    """工厂库同一个测点 12-16 的三条真实记录，依次是：类别 5（15:51:22）、类别 4（16:09:44）、类别 5（16:21:22）。"""
+    return [
+        bytes.fromhex(line)
+        for line in LR_HR_SAMPLES.read_text(encoding="utf8").split()
+    ]
+
+
+def as_version_7(data):
+    """把一条版本 08 的真实记录改成版本 07 的样子：开头 07、测点后 01 3b、时间在名称后 106 字节（少 9 字节）。"""
+    rec = decode.parse_record(data)
+    assert rec is not None and data[0] == 8
+    p = 6 if data[5] & 0x80 else 10
+    end = 2 * (data[p + 9] & 0x7F) + p + 10
+    return (
+        bytes([7])
+        + data[1:p]
+        + decode.AFTER_POINT[7]
+        + data[p + 2 : end]
+        + data[end + 9 :]
+    )
+
 
 MARKER = {
     decode.SHOCK: bytes.fromhex("0001001902"),
@@ -49,3 +78,12 @@ def record(
     for key, value in values.items():
         struct.pack_into("<f", b, rpm_at + at[key], value)
     return bytes(b)
+
+
+def add_handheld_column(db) -> None:
+    """The real MEASRES table has dBm_dBc (handheld dBm/dBc, NULL when none was
+    typed). The older tests' tables were made before the app read it: give them the
+    column, always empty (no handheld reading), which their inserts by position skip."""
+    db.execute(
+        "ALTER TABLE MEASRES ADD COLUMN dBm_dBc INT GENERATED ALWAYS AS (NULL) VIRTUAL"
+    )
