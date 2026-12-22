@@ -135,6 +135,18 @@ class OperatorDbTest(LiveApp):
         self.assertEqual(self.req("GET", picture, who="op").status, 404)
         self.assertEqual(self.req("GET", picture, who="admin").status, 200)
 
+    def test_operator_cannot_see_the_picture_of_a_machine_only_in_another_database(
+        self,
+    ):  # ticket 80 / issue #43: the lookup fell through to every Database
+        from spm_report.render_word import save_picture
+
+        save_picture(self.d / "pics", SECOND, RENAMED, ".png", png(1, 1))
+        self.admin_picks(DATABASE)  # RENAMED is only in SECOND
+        picture = f"/picture?m={RENAMED}"
+        self.assertEqual(self.req("GET", picture, who="op").status, 404)
+        admin = f"/picture?m={RENAMED}&db={SECOND}"
+        self.assertEqual(self.req("GET", admin, who="admin").status, 200)
+
     # --- the choice belongs to the admin and survives a restart ---
 
     def test_an_operator_cannot_change_the_choice(self):

@@ -91,6 +91,16 @@ def picture_of(src, folder, no: str, database: str = ""):
     return find_picture(folder, no, found) if found is not None else None
 
 
+def picture_in(src, folder, no: str, database: str):
+    """The machine's picture from `database` only, for an Operator: a machine that is
+    not in that Database has no picture for them, wherever else it is (ticket 80)."""
+    try:
+        here = no in {m.no for m in src.list_machines(database)}
+    except DbError:
+        return None
+    return find_picture(folder, no, database) if here else None
+
+
 SHOWABLE = (".png", ".jpg", ".jpeg", ".bmp", ".gif")
 
 
