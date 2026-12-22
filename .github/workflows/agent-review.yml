@@ -163,12 +163,9 @@ jobs:
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code
 
-      - name: Migrate and seed the database
-        # The pre-commit hook runs on every commit the agent makes, and the
-        # repo's checks need a database.
-        run: |
-          npm run db:migrate
-          npm run db:seed
+      - name: Install SPM's Python tools
+        # The app's Python, the checking tools and the pre-commit hook.
+        run: bash scripts/agent-setup.sh
 
       - name: Open the branch
         run: |
@@ -176,10 +173,10 @@ jobs:
           git config user.name "agent-factory[bot]"
           git config user.email "agent-factory[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          # `npm ci` ran husky, which points git at .husky/_. If it did not,
-          # the agent's commits would skip the hook without anyone noticing.
-          if [ "$(git config core.hooksPath)" != ".husky/_" ]; then
-            echo "::error::The pre-commit hook is not installed (core.hooksPath is '$(git config core.hooksPath)')."
+          # agent-setup.sh installed the pre-commit hook. If it did not, the
+          # agent's commits would skip the hook without anyone noticing.
+          if ! grep -q "^# spm-precommit-stub$" .git/hooks/pre-commit; then
+            echo "::error::The pre-commit hook is not installed."
             exit 1
           fi
 
