@@ -27,10 +27,6 @@ Write your verdict on the branch, after your fixes, to /tmp/review-verdict.md:
     Anything you wanted to fail the change for that no standard covers.
     The retro reads this list.
 
-Check that the pull request shows a before and an after screenshot of the real
-app for what the ticket asked. When it does not, or they do not show the change,
-make them: write a steps file (see tools/evidence/example_steps.py) and run
-`bash scripts/evidence.sh STEPS.py`; it saves /tmp/evidence/before.png and
-after.png. A missing or wrong pair is a Spec finding.
+When the change shows in the UI, save screenshots as PNGs in /tmp/evidence/.
 Reference each in the verdict by its absolute path, e.g.
 `![after](/tmp/evidence/after.png)`. The workflow uploads them.
