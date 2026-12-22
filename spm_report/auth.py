@@ -39,6 +39,7 @@ def _hash(password: str, salt: bytes, iterations: int = ITERATIONS) -> str:
 
 
 STORE_NAME = "accounts.dat"
+_UNKNOWN_NAME_SALT = secrets.token_bytes(16)
 
 
 def _mirrors(path: Path) -> list:
@@ -133,6 +134,9 @@ def verify(
 ) -> Optional[str]:
     user = load(path)["users"].get(name)
     if not user:
+        # Hash anyway, so an unknown name takes as long as a wrong password
+        # and the login time does not show which names exist.
+        _hash(password, _UNKNOWN_NAME_SALT)
         return None
     got = _hash(
         password,
