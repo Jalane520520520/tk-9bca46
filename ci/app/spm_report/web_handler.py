@@ -6,6 +6,7 @@ import datetime
 import email.policy
 import html
 import json
+import time
 import urllib.parse
 from email.parser import BytesParser
 from http import cookies
@@ -51,7 +52,9 @@ class BadLength(ValueError):
     """A request's Content-Length is not a number of bytes."""
 
 
-DRAIN_BYTES = 20 * 1024 * 1024  # a refused body up to this is read and dropped
+# A refused body is read and dropped for at most this long: the client sends the whole body
+# before it reads the answer, and an unread body closed under it resets the connection.
+DRAIN_SECONDS = 10
 
 
 class HandlerBase(BaseHTTPRequestHandler):
@@ -121,15 +124,14 @@ class HandlerBase(BaseHTTPRequestHandler):
         return size
 
     def _drop_body(self, size: int) -> None:
-        """Read a refused body and keep none of it, so a browser that is still sending
-        gets the answer; one far over any limit is not waited for."""
+        """Read a refused body, after its answer is sent, and keep none of it, so a browser that
+        is still sending gets the answer; one that takes longer than DRAIN_SECONDS is cut off."""
         self.close_connection = True
-        if size > DRAIN_BYTES:
-            return
-        self.connection.settimeout(5)
+        deadline = time.monotonic() + DRAIN_SECONDS
         try:
-            while size > 0:
-                got = self.rfile.read(min(size, 65536))
+            while size > 0 and (left := deadline - time.monotonic()) > 0:
+                self.connection.settimeout(left)
+                got = self.rfile.read(min(size, 64 * 1024))
                 if not got:
                     return
                 size -= len(got)

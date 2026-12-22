@@ -43,8 +43,9 @@ class RouteMixin(HandlerBase):
             )
         if size <= route.max_bytes:
             return True
+        self._refuse(route.too_big, 413, route)
         self._drop_body(size)
-        return self._refuse(route.too_big, 413, route)
+        return False
 
     def _refuse(self, why: str, status: int, route: Route) -> bool:
         if route.json or self.headers.get("X-Inline"):

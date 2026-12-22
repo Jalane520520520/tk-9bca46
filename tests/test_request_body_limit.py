@@ -30,6 +30,15 @@ class BodyLimit(LiveApp):
     def test_a_40_mb_login_form_is_refused_before_it_is_read(self):
         self.assertIn(" 413 ", self.declare("/login", 40 * 1024 * 1024))
 
+    def test_a_40_mb_login_form_sent_in_full_gets_the_refusal(self):
+        """The red team's test (run 50636669643): the client sends all 40 MB, then reads."""
+        reply = self.req(
+            "POST",
+            "/login",
+            body=b"user=x&password=" + b"A" * (40 * 1024 * 1024),
+        )
+        self.assertEqual(reply.status, 413)
+
     def test_a_picture_upload_over_its_limit_is_refused_before_it_is_read(self):
         self.assertIn(
             " 413 ", self.declare("/pictures/upload", 40 * 1024 * 1024)
