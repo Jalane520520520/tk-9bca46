@@ -175,7 +175,7 @@ class WindowDesignTest(unittest.TestCase):
                     {"name": "zhang", "newname": "zhang", "new": "123"},
                     ck,
                 )
-                self.assertIn("密码还缺：至少 8 位", h)
+                self.assertIn("密码不符合要求：至少 8 位", h)
                 _, ck2, _ = post(
                     "/login", {"user": "zhang", "password": "New-222222"}
                 )

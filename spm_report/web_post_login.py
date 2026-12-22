@@ -19,8 +19,10 @@ class PostLoginMixin(HandlerBase):
         if not auth.needs_setup():
             return self._send(login_page(ok="管理员密码已设置，请直接登录"))
         new, confirm = f.get("new", [""])[0], f.get("confirm", [""])[0]
-        if password_rule.refusal(new):
-            return self._send(setup_page(password_rule.refusal(new)), 400)
+        try:
+            password_rule.check(new)
+        except password_rule.WeakPassword as e:
+            return self._send(setup_page(str(e)), 400)
         if new != confirm:
             return self._send(
                 setup_page("两次输入的密码不一致，请重新输入"), 400

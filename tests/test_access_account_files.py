@@ -176,7 +176,7 @@ class ResetCertificate(Isolated):
         self.assertEqual(auth.load(self.p)["reset_used"], ["S0001", "S0002"])
 
     def test_a_short_password_is_refused_and_the_certificate_stays_unused(self):
-        with self.assertRaisesRegex(ValueError, "^密码还缺：至少 8 位"):
+        with self.assertRaisesRegex(ValueError, "^密码不符合要求：至少 8 位"):
             self.reset(self.raw(), "12345")
         self.assertNotIn("reset_used", auth.load(self.p))
         self.assertEqual(auth.verify("boss", "Pw-boss-123", self.p), "admin")

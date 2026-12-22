@@ -144,7 +144,9 @@ class FirstSetup(unittest.TestCase):
     def test_the_password_must_meet_the_classic_rule_and_nothing_is_made_otherwise(
         self,
     ):
-        with self.assertRaisesRegex(ValueError, "^密码还缺：大写字母、符号"):
+        with self.assertRaisesRegex(
+            ValueError, "^密码不符合要求：含大写字母、符号"
+        ):
             auth.setup_admin("abc123456", self.p)
         self.assertEqual(auth.load(self.p), {"users": {}})
         self.assertFalse((self.p.parent / ".installed").exists())
@@ -170,7 +172,7 @@ class FirstSetup(unittest.TestCase):
 
     def test_init_makes_an_admin_with_a_random_password_once(self):
         pw = auth.init_admin(self.p)
-        self.assertRegex(pw, r"^[A-Za-z0-9_-]{8}$")
+        self.assertRegex(pw, r"^[A-Za-z0-9_-]{12}$")
         self.assertEqual(auth.verify("admin", pw, self.p), "admin")
         self.assertEqual((self.p.parent / ".installed").read_text("utf-8"), "1")
         self.assertIsNone(auth.init_admin(self.p))

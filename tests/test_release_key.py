@@ -209,7 +209,7 @@ class SetupWebTest(unittest.TestCase):
             _, h = req("GET", "/")
             self.assertIn("设置管理员密码", h)
             _, h = req("POST", "/setup", {"new": "123", "confirm": "123"})
-            self.assertIn("密码还缺：至少 8 位", h)
+            self.assertIn("密码不符合要求：至少 8 位", h)
             _, h = req(
                 "POST",
                 "/setup",

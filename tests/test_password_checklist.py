@@ -6,10 +6,11 @@ import unittest
 
 from playwright.sync_api import sync_playwright
 
+from spm_report import password_rule
 from tests.browser_support import browser_channel
 from tests.live_app import PASSWORD, LiveApp
 
-RULES = 5
+RULES = len(password_rule.RULES)
 
 
 class ChecklistPage(LiveApp):
@@ -55,13 +56,23 @@ class ChecklistPage(LiveApp):
 
 
 class AdminChecklist(ChecklistPage):
-    def test_adding_an_operator(self):
+    def test_adding_an_operator_unlocks_only_when_all_rules_are_met(self):
         page = self.open("/admin?edit=%2B", who="admin")
         self.check_box(page, "input[name=password]", ".ar.ed button.go")
 
-    def test_changing_a_password(self):
+    def test_changing_a_password_unlocks_only_when_all_rules_are_met(self):
         page = self.open("/admin?edit=op", who="admin")
         self.check_box(page, "input[name=new]", ".ar.ed button.go")
+
+    def test_the_list_counts_like_the_program_does(self):
+        page = self.open("/admin?edit=%2B", who="admin")
+        box, go = "input[name=password]", ".ar.ed button.go"
+        for typed in ("Ab1!😀😀", "Abcdefg1中"):  # 6 long; 中 is no symbol
+            page.fill(box, typed)
+            self.assertEqual(self.met(page), RULES - 1, typed)
+            self.assertTrue(page.locator(go).is_disabled(), typed)
+        page.fill(box, "Abcdefg1！")
+        self.assertEqual(self.met(page), RULES)
 
     def test_leaving_the_new_password_empty_still_saves_a_rename(self):
         page = self.open("/admin?edit=op", who="admin")
@@ -72,13 +83,15 @@ class AdminChecklist(ChecklistPage):
 class FirstUseChecklist(ChecklistPage):
     accounts = ()
 
-    def test_the_first_use_page(self):
+    def test_the_first_use_page_unlocks_only_when_all_rules_are_met(self):
         page = self.open("/")
         self.check_box(page, "input[name=new]", "form button")
 
 
 class ForgottenChecklist(ChecklistPage):
-    def test_the_forgotten_password_page(self):
+    def test_the_forgotten_password_page_unlocks_only_when_all_rules_are_met(
+        self,
+    ):
         page = self.open("/forgot")
         self.check_box(page, "input[name=new]", "form button")
 

@@ -61,7 +61,7 @@ class ResetAdmin(unittest.TestCase):
         self,
     ):  # issue #41: the classic rule
         with self.assertRaisesRegex(
-            ValueError, "密码还缺：大写字母、符号（如 \\? 或 !）"
+            ValueError, "密码不符合要求：含大写字母、符号（如 \\? 或 !）"
         ):
             self.go(self.cert(), new="abc123456")
         self.assertEqual(self.go(self.cert(), new="Factory-2026"), "admin")
