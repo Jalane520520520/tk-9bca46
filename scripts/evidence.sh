@@ -11,9 +11,10 @@
 # origin/$BASE_REF (the review workflow sets it), else origin/galaxy-base-eb06c48.
 # Needs PYTHON (the app's Python, as for scripts/run-suite.sh) and Google Chrome.
 set -euo pipefail
-cd "$(dirname "$0")/.."
 steps="${1:?usage: bash scripts/evidence.sh STEPS.py [NAME]}"
+# Before the cd below, so a STEPS path is from where the caller stands.
 steps="$(cd "$(dirname "$steps")" && pwd)/$(basename "$steps")"
+cd "$(dirname "$0")/.."
 name="${2:+$2-}"
 out="${EVIDENCE_DIR:-/tmp/evidence}"
 base="origin/${BASE_REF:-galaxy-base-eb06c48}"
