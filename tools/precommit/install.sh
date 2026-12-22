@@ -1,7 +1,8 @@
 #!/bin/sh
-# Installs .git/hooks/pre-commit and .git/hooks/pre-push as small stubs that run
-# the tracked scripts in this folder, so the hooks follow the branch. Refuses to
-# overwrite another hook; running it again is harmless.
+# Installs .git/hooks/pre-commit as a small stub that runs the tracked script in
+# this folder, so the hook follows the branch. Refuses to overwrite another hook;
+# running it again is harmless. There is no pre-push hook: CI runs the full suite on
+# every pull request and every push to main, so a local copy only made each push wait.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 top=$(git -C "$here" rev-parse --show-toplevel)
@@ -13,15 +14,11 @@ if [ "$rel" = "$here" ]; then
     echo "install: $here is not inside $top" >&2
     exit 1
 fi
-refuse=0
-for pair in pre-commit:spm-precommit-stub pre-push:spm-prepush-stub; do
-    target="$hooks/${pair%%:*}"
-    if [ -e "$target" ] && ! grep -q "^# ${pair##*:}\$" "$target"; then
-        echo "install: $target already exists and is not this stub; merge it by hand." >&2
-        refuse=1
-    fi
-done
-[ "$refuse" -eq 0 ] || exit 1
+target="$hooks/pre-commit"
+if [ -e "$target" ] && ! grep -q "^# spm-precommit-stub\$" "$target"; then
+    echo "install: $target already exists and is not this stub; merge it by hand." >&2
+    exit 1
+fi
 mkdir -p "$hooks"
 target="$hooks/pre-commit"
 cat > "$target" <<STUB
@@ -38,18 +35,9 @@ exec "\$script" "\$@"
 STUB
 chmod +x "$target"
 echo "installed $target -> $rel/pre-commit"
-target="$hooks/pre-push"
-cat > "$target" <<STUB
-#!/bin/sh
-# spm-prepush-stub
-script="\$(git rev-parse --show-toplevel)/$rel/pre-push"
-if [ ! -x "\$script" ]; then
-    echo "spm pre-push: \$script not found on this branch, skipping checks" >&2
-    exit 0
+# A clone set up before the pre-push hook was removed still has its stub: remove it.
+old="$hooks/pre-push"
+if [ -e "$old" ] && grep -q "^# spm-prepush-stub\$" "$old"; then
+    rm "$old"
+    echo "removed the old $old stub"
 fi
-TOOLS_BIN="\${TOOLS_BIN:-$tools}"
-export TOOLS_BIN
-exec "\$script" "\$@"
-STUB
-chmod +x "$target"
-echo "installed $target -> $rel/pre-push"
