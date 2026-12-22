@@ -18,6 +18,7 @@ from spm_report.web_form import (
 from spm_report.web_login import (
     page,
 )
+from spm_report.web_password_js import checklist
 
 BAD_NAME = "账号名不超过 30 个字符，且不能换行"
 
@@ -71,6 +72,10 @@ class AdminDialog:
     pending: Any = None  # (path, fields) waiting for the Admin's password
     dialog_error: str = ""
     values: Optional[dict] = None  # what was typed, shown again
+
+
+def _selected(values: dict, days: int) -> str:
+    return " selected" if values.get("trial") == str(days) else ""
 
 
 def _password_dialog(pending, dialog_error: str) -> str:
@@ -141,7 +146,8 @@ def admin_page(
             rows += (
                 f"<div class='ar ed'><form method=post action=/admin/save><input type=hidden name=name value='{esc(n)}'>"
                 f"{name_box}<input type=password name=new placeholder='新密码（留空则不修改）' autocomplete=new-password{'' if pending else ' autofocus'}>"
-                f"{drop}<a class=b href=/admin>取消</a><button class=go>保存</button></form></div>"
+                f"{drop}<a class=b href=/admin>取消</a><button class=go>保存</button></form>"
+                f"{checklist('new', can_be_empty=True)}</div>"
             )
         else:
             rows += (
@@ -152,10 +158,11 @@ def admin_page(
         rows += (
             f"<div class='ar ed'><form method=post action=/admin/adduser>"
             f"<input type=text name=name placeholder=账号 value='{esc(values.get('name', ''))}'{'' if pending else ' autofocus'}>"
-            f"<input type=password name=password placeholder='密码（至少 6 位）' autocomplete=new-password>"
+            f"<input type=password name=password placeholder=密码 autocomplete=new-password>"
             f"<select name=trial title=账号类型><option value=''>正式</option>"
-            f"{''.join(f'<option value={d}>试用 {d} 天</option>' for d in web_state.TRIAL_CHOICES)}</select>"
-            f"<a class=b href=/admin>取消</a><button class=go>添加</button></form></div>"
+            f"{''.join(f'<option value={d}{_selected(values, d)}>试用 {d} 天</option>' for d in web_state.TRIAL_CHOICES)}</select>"
+            f"<a class=b href=/admin>取消</a><button class=go>添加</button></form>"
+            f"{checklist('password')}</div>"
         )
     else:
         rows += "<div class='ar new'><span class=act><a class=b href='/admin?edit=%2B'>添加操作员…</a></span></div>"

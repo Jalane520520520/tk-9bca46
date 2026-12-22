@@ -62,12 +62,12 @@ class Passwords(unittest.TestCase):
         data = auth.load(self.p)
         data["users"]["a"]["trial_days"] = 3
         auth.save(data, self.p)
-        auth.set_password("a", "pw-new-123", path=self.p)
-        self.assertEqual(auth.verify("a", "pw-new-123", self.p), "admin")
+        auth.set_password("a", "Pw-new-123", path=self.p)
+        self.assertEqual(auth.verify("a", "Pw-new-123", self.p), "admin")
         self.assertIsNone(auth.verify("a", "pw-aaaaaa", self.p))
         self.assertEqual(auth.load(self.p)["users"]["a"]["trial_days"], 3)
-        auth.set_password("a", "pw-new-123", role="operator", path=self.p)
-        self.assertEqual(auth.verify("a", "pw-new-123", self.p), "operator")
+        auth.set_password("a", "Pw-new-123", role="operator", path=self.p)
+        self.assertEqual(auth.verify("a", "Pw-new-123", self.p), "operator")
 
     def test_a_wrong_password_an_unknown_name_and_an_empty_password_get_no_role(
         self,
@@ -87,20 +87,20 @@ class Passwords(unittest.TestCase):
                     "old": {
                         "role": "operator",
                         "salt": salt.hex(),
-                        "hash": auth._hash("pw-old-1", salt, 1000),
+                        "hash": auth._hash("Pw-old-1", salt, 1000),
                         "iterations": 1000,
                     },
                     "older": {
                         "role": "admin",
                         "salt": salt.hex(),
-                        "hash": auth._hash("pw-old-2", salt),
+                        "hash": auth._hash("Pw-old-2", salt),
                     },
                 }
             },
             self.p,
         )
-        self.assertEqual(auth.verify("old", "pw-old-1", self.p), "operator")
-        self.assertEqual(auth.verify("older", "pw-old-2", self.p), "admin")
+        self.assertEqual(auth.verify("old", "Pw-old-1", self.p), "operator")
+        self.assertEqual(auth.verify("older", "Pw-old-2", self.p), "admin")
 
     def test_renaming_keeps_password_role_and_place_in_the_list(self):
         for n in ("a", "b", "c"):
@@ -135,34 +135,36 @@ class FirstSetup(unittest.TestCase):
         self,
     ):
         self.assertTrue(auth.needs_setup(self.p))
-        self.assertTrue(auth.setup_admin("abcdef", self.p))
-        self.assertEqual(auth.verify("admin", "abcdef", self.p), "admin")
+        self.assertTrue(auth.setup_admin("Abcdef-12", self.p))
+        self.assertEqual(auth.verify("admin", "Abcdef-12", self.p), "admin")
         self.assertEqual((self.p.parent / ".installed").read_text("utf-8"), "1")
         self.assertEqual(auth.INSTALLED_MARK, ".installed")
         self.assertFalse(auth.needs_setup(self.p))
 
-    def test_the_password_must_have_six_characters_and_nothing_is_made_otherwise(
+    def test_the_password_must_meet_the_classic_rule_and_nothing_is_made_otherwise(
         self,
     ):
-        with self.assertRaisesRegex(ValueError, "^密码至少 6 位$"):
-            auth.setup_admin("12345", self.p)
+        with self.assertRaisesRegex(
+            ValueError, "^密码不符合要求：含大写字母、符号"
+        ):
+            auth.setup_admin("abc123456", self.p)
         self.assertEqual(auth.load(self.p), {"users": {}})
         self.assertFalse((self.p.parent / ".installed").exists())
-        self.assertTrue(auth.setup_admin("123456", self.p))
+        self.assertTrue(auth.setup_admin("Abc-12345", self.p))
 
     def test_a_second_setup_changes_nothing(self):
-        auth.setup_admin("abcdef", self.p)
-        self.assertFalse(auth.setup_admin("zzzzzz", self.p))
-        self.assertEqual(auth.verify("admin", "abcdef", self.p), "admin")
-        self.assertIsNone(auth.verify("admin", "zzzzzz", self.p))
+        auth.setup_admin("Abcdef-12", self.p)
+        self.assertFalse(auth.setup_admin("Zzzzzz-12", self.p))
+        self.assertEqual(auth.verify("admin", "Abcdef-12", self.p), "admin")
+        self.assertIsNone(auth.verify("admin", "Zzzzzz-12", self.p))
 
     def test_deleting_the_accounts_file_does_not_make_a_new_setup_possible(
         self,
     ):
-        auth.setup_admin("abcdef", self.p)
+        auth.setup_admin("Abcdef-12", self.p)
         self.p.unlink()
         self.assertFalse(auth.needs_setup(self.p))
-        self.assertFalse(auth.setup_admin("hacker", self.p))
+        self.assertFalse(auth.setup_admin("Hacker-12", self.p))
 
     def test_any_account_means_no_setup_even_without_the_mark(self):
         auth.set_password("a", "pw-aaaaaa", path=self.p)
@@ -170,7 +172,7 @@ class FirstSetup(unittest.TestCase):
 
     def test_init_makes_an_admin_with_a_random_password_once(self):
         pw = auth.init_admin(self.p)
-        self.assertRegex(pw, r"^[A-Za-z0-9_-]{8}$")
+        self.assertRegex(pw, r"^[A-Za-z0-9_-]{12}$")
         self.assertEqual(auth.verify("admin", pw, self.p), "admin")
         self.assertEqual((self.p.parent / ".installed").read_text("utf-8"), "1")
         self.assertIsNone(auth.init_admin(self.p))
@@ -199,7 +201,7 @@ class Trial(unittest.TestCase):
 
     def setUp(self):
         self.p = tmp() / "users.json"
-        auth.add_trial("t", "pw-trial-1", 3, self.p)
+        auth.add_trial("t", "Pw-trial-1", 3, self.p)
 
     def access(self, now, first=False):
         return auth.check_access("t", now, self.p, first)
@@ -211,14 +213,14 @@ class Trial(unittest.TestCase):
         u = self.user()
         self.assertEqual((u["role"], u["trial_days"]), ("operator", 3))
         self.assertNotIn("first_login", u)
-        self.assertEqual(auth.verify("t", "pw-trial-1", self.p), "operator")
+        self.assertEqual(auth.verify("t", "Pw-trial-1", self.p), "operator")
 
     def test_the_days_are_a_whole_number_and_adding_again_starts_over(self):
-        auth.add_trial("t", "pw-trial-1", "5", self.p)
+        auth.add_trial("t", "Pw-trial-1", "5", self.p)
         self.assertEqual(self.user()["trial_days"], 5)
         self.assertEqual(self.access(self.NOW, first=True), "")
         self.assertIn("first_login", self.user())
-        auth.add_trial("t", "pw-trial-1", 2, self.p)
+        auth.add_trial("t", "Pw-trial-1", 2, self.p)
         self.assertNotIn("first_login", self.user())
 
     def test_time_left(self):
@@ -297,7 +299,7 @@ class Trial(unittest.TestCase):
         self.assertEqual(
             self.access(self.NOW - datetime.timedelta(hours=5)), msg
         )
-        auth.set_password("full", "pw-full-12", path=self.p)
+        auth.set_password("full", "Pw-full-12", path=self.p)
         self.assertEqual(
             auth.check_access(
                 "full", self.NOW - datetime.timedelta(hours=5), self.p

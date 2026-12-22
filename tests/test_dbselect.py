@@ -14,7 +14,7 @@ class DbSelectTest(unittest.TestCase):
     def setUp(self):
         d = Path(tempfile.mkdtemp())
         auth.USERS_PATH = d / "users.json"
-        auth.set_password("admin", "pw-123456", role="admin")
+        auth.set_password("admin", "Pw-123456", role="admin")
         web.Handler.open_after = False
         self.httpd = web.serve("mock", port=0, open_browser=False)
         web_state.STATE["settings"].output_dir = d
@@ -22,7 +22,7 @@ class DbSelectTest(unittest.TestCase):
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.shutdown)
         self.ck = self.req(
-            "POST", "/login", {"user": "admin", "password": "pw-123456"}
+            "POST", "/login", {"user": "admin", "password": "Pw-123456"}
         )[1]
 
     def req(self, method, path, form=None, cookie=""):
@@ -102,7 +102,7 @@ class PortFallbackTest(unittest.TestCase):
     def setUp(self):
         d = Path(tempfile.mkdtemp())
         auth.USERS_PATH = d / "users.json"
-        auth.set_password("admin", "pw-123456", role="admin")
+        auth.set_password("admin", "Pw-123456", role="admin")
         web.Handler.open_after = False
 
     def test_busy_port_falls_back(self):
@@ -200,9 +200,9 @@ class GenerateGuardHttpTest(DbSelectTest):
         self.req(
             "POST", "/devices", {"db": "CNTV"}, self.ck
         )  # the admin has chosen the report database
-        auth.set_password("op", "pw-123456", role="operator")
+        auth.set_password("op", "Pw-123456", role="operator")
         ck = self.req(
-            "POST", "/login", {"user": "op", "password": "pw-123456"}
+            "POST", "/login", {"user": "op", "password": "Pw-123456"}
         )[1]
         form = {
             "db": "CNTV",
@@ -229,9 +229,9 @@ class GenerateGuardHttpTest(DbSelectTest):
         self.req(
             "POST", "/devices", {"db": "CNTV"}, self.ck
         )  # the admin has chosen the report database
-        auth.set_password("op", "pw-123456", role="operator")
+        auth.set_password("op", "Pw-123456", role="operator")
         ck = self.req(
-            "POST", "/login", {"user": "op", "password": "pw-123456"}
+            "POST", "/login", {"user": "op", "password": "Pw-123456"}
         )[1]
         form = {
             "db": "旧连接的库",
@@ -345,8 +345,8 @@ class AccountNameTest(DbSelectTest):
     def _add(self, name):
         form = {
             "name": name,
-            "password": "pw-123456",
-            "confirm_pw": "pw-123456",
+            "password": "Pw-123456",
+            "confirm_pw": "Pw-123456",
         }
         return self.req("POST", "/admin/adduser", form, self.ck)[2]
 

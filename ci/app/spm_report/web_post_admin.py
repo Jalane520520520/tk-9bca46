@@ -7,7 +7,7 @@ import datetime
 import functools
 import os
 
-from spm_report import auth, config, login_guard, web_state
+from spm_report import auth, config, login_guard, password_rule, web_state
 from spm_report.config import (
     server_string,
 )
@@ -45,11 +45,12 @@ def _first(f, k):
 
 
 class PostAdminMixin(HandlerBase):
-    def _admin_done(self, user, msg: str = "", error: str = "", edit: str = ""):
+    def _admin_done(
+        self, user, msg: str = "", error: str = "", edit: str = "", values=None
+    ):
+        dialog = AdminDialog(edit=edit, values=values)
         return self._send(
-            admin_page(
-                user, msg, error, sudo=True, dialog=AdminDialog(edit=edit)
-            )
+            admin_page(user, msg, error, sudo=True, dialog=dialog)
         )
 
     def _post_picture_upload(self, u, f, user):
@@ -167,6 +168,19 @@ class PostAdminMixin(HandlerBase):
         return self._send(admin_page(user, dialog=dialog), 403)
 
     def _post_admin(self, u, f, user):
+        try:
+            return self._admin_change(u, f, user)
+        except password_rule.WeakPassword as e:  # the form again, as typed
+            one = functools.partial(_first, f)
+            adding = u.path == "/admin/adduser"
+            return self._admin_done(
+                user,
+                error=str(e),
+                edit="+" if adding else one("name").strip(),
+                values={k: one(k) for k in ("name", "newname", "trial")},
+            )
+
+    def _admin_change(self, u, f, user):
         one = functools.partial(_first, f)
         if u.path not in ("/admin/save", "/admin/delete", "/admin/adduser"):
             return self._send(page("页面不存在"), 404)
@@ -189,8 +203,8 @@ class PostAdminMixin(HandlerBase):
                 return done(error="账号不存在")
             if name == user[0]:
                 newname = ""
-            if new and len(new) < 6:
-                return done(edit=name, error="密码长度至少 6 位")
+            if new:
+                password_rule.check(new)  # WeakPassword: see _post_admin
             if newname and bad_name(newname):
                 return done(edit=name, error=BAD_NAME)
             if newname and newname != name and newname in users:
@@ -221,8 +235,9 @@ class PostAdminMixin(HandlerBase):
             return done(msg=f"已删除 {name}")
         if u.path == "/admin/adduser":
             name, pw = one("name").strip(), one("password")
-            if not name or len(pw) < 6:
-                return done(edit="+", error="请输入账号，密码长度至少 6 位")
+            if not name:
+                return done(edit="+", error="请输入账号")
+            password_rule.check(pw)
             if bad_name(name):
                 return done(edit="+", error=BAD_NAME)
             if name in users:

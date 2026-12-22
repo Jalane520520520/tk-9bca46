@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from spm_report import clock, secret, state_files
+from spm_report import clock, password_rule, secret, state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 from spm_report.console import say
@@ -167,8 +167,7 @@ def needs_setup(path: Optional[Path] = None) -> bool:
 def setup_admin(password: str, path: Optional[Path] = None) -> bool:
     if not needs_setup(path):
         return False
-    if len(password) < 6:
-        raise ValueError("密码至少 6 位")
+    password_rule.check(password)
     set_password("admin", password, role="admin", path=path)
     write_atomic(_mark(path), "1")
     return True
@@ -177,7 +176,11 @@ def setup_admin(password: str, path: Optional[Path] = None) -> bool:
 def init_admin(path: Optional[Path] = None) -> Optional[str]:
     if load(path)["users"] or _mark(path).exists():
         return None
-    password = secrets.token_urlsafe(6)
+    password = secrets.token_urlsafe(9)
+    while password_rule.missing(
+        password
+    ):  # a made password follows the rule too
+        password = secrets.token_urlsafe(9)
     set_password("admin", password, role="admin", path=path)
     write_atomic(_mark(path), "1")
     return password
@@ -259,8 +262,7 @@ def reset_with_certificate(
     from spm_report import license as lic
 
     serial = lic.check_reset(raw, machine, public_key_b64).get("serial")
-    if len(password) < 6:
-        raise ValueError("密码至少 6 位")
+    password_rule.check(password)
     data = load(path)
     if serial in data.get("reset_used", []):
         raise ValueError("该重设证书已使用，请联系供应商重新获取")
@@ -278,6 +280,16 @@ def reset_with_certificate(
     return name
 
 
+def _new_password(prompt: str) -> str:
+    """A new password typed at the command line; stops, saying why, if it is weak."""
+    password = getpass.getpass(prompt)
+    try:
+        password_rule.check(password)
+    except password_rule.WeakPassword as e:
+        raise SystemExit(str(e)) from None
+    return password
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["init"]:
@@ -288,10 +300,10 @@ def main(argv=None):
             else f"已建管理员 admin，初始密码：{pw}（只在这里显示一次）"
         )
     elif argv[:1] == ["passwd"] and len(argv) == 2:
-        set_password(argv[1], getpass.getpass("新密码："))
+        set_password(argv[1], _new_password("新密码："))
         say("已改")
     elif argv[:1] == ["trial"] and len(argv) == 3:
-        add_trial(argv[1], getpass.getpass("试用账号的密码："), int(argv[2]))
+        add_trial(argv[1], _new_password("试用账号的密码："), int(argv[2]))
         say(f"已建试用账号 {argv[1]}，{argv[2]} 天，从第一次登录开始算")
     else:
         say(__doc__ or "")

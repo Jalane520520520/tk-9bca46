@@ -34,7 +34,7 @@ class ResetAdmin(unittest.TestCase):
         ):
             p.start()
             self.addCleanup(p.stop)
-        auth.setup_admin("old-123456")
+        auth.setup_admin("Old-123456")
         self.priv = Ed25519PrivateKey.generate()
         self.pub = base64.b64encode(
             self.priv.public_key().public_bytes(
@@ -47,22 +47,31 @@ class ResetAdmin(unittest.TestCase):
             ml.issue(self.priv, "现场", machine, reset_admin=reset)
         ).encode()
 
-    def go(self, raw, new="new-123456"):
+    def go(self, raw, new="New-123456"):
         return auth.reset_with_certificate(
             raw, new, machine=M, public_key_b64=self.pub
         )
 
     def test_reset_certificate_resets_and_new_password_logs_in(self):
         self.assertEqual(self.go(self.cert()), "admin")
-        self.assertEqual(auth.verify("admin", "new-123456"), "admin")
-        self.assertIsNone(auth.verify("admin", "old-123456"))
+        self.assertEqual(auth.verify("admin", "New-123456"), "admin")
+        self.assertIsNone(auth.verify("admin", "Old-123456"))
+
+    def test_a_weak_new_password_is_refused_and_the_certificate_stays_unused(
+        self,
+    ):  # issue #41: the classic rule
+        with self.assertRaisesRegex(
+            ValueError, "密码不符合要求：含大写字母、符号（如 \\? 或 !）"
+        ):
+            self.go(self.cert(), new="abc123456")
+        self.assertEqual(self.go(self.cert(), new="Factory-2026"), "admin")
 
     def test_same_certificate_cannot_be_used_twice(self):
         raw = self.cert()
         self.go(raw)
         with self.assertRaisesRegex(ValueError, "已使用"):
-            self.go(raw, "third-123456")
-        self.assertEqual(auth.verify("admin", "new-123456"), "admin")
+            self.go(raw, "Third-123456")
+        self.assertEqual(auth.verify("admin", "New-123456"), "admin")
 
     def test_other_computer_refused(self):
         with self.assertRaisesRegex(ValueError, "与本机不匹配"):
@@ -79,7 +88,7 @@ class ResetAdmin(unittest.TestCase):
             self.go(json.dumps(d).encode())
 
     def test_short_password_refused(self):
-        with self.assertRaisesRegex(ValueError, "至少 6 位"):
+        with self.assertRaisesRegex(ValueError, "至少 8 位"):
             self.go(self.cert(), "123")
 
     def test_reset_certificate_is_not_a_licence(self):
@@ -118,7 +127,9 @@ class ResetAdmin(unittest.TestCase):
         self.assertIn(
             "选择供应商提供的证书", body
         )  # 自己的中文按钮：浏览器自带按钮随系统语言变英文
-        self.assertIn("placeholder='新密码（至少 6 位）'", body)
+        self.assertIn(
+            "placeholder=新密码 autocomplete", body
+        )  # rules: the checklist
         route = web_routes.GET_ROUTES["/forgot"]
         self.assertEqual(route.handler, "_get_forgot")
         self.assertIs(route.access, web_routes.Access.SIGNED_OUT)

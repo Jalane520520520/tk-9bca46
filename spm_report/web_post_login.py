@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from spm_report import auth, login_guard, web_state
+from spm_report import auth, login_guard, password_rule, web_state
 from spm_report.sources import DbError
 from spm_report.web_handler import HandlerBase
 from spm_report.web_login import (
@@ -19,8 +19,10 @@ class PostLoginMixin(HandlerBase):
         if not auth.needs_setup():
             return self._send(login_page(ok="管理员密码已设置，请直接登录"))
         new, confirm = f.get("new", [""])[0], f.get("confirm", [""])[0]
-        if len(new) < 6:
-            return self._send(setup_page("密码长度至少 6 位"), 400)
+        try:
+            password_rule.check(new)
+        except password_rule.WeakPassword as e:
+            return self._send(setup_page(str(e)), 400)
         if new != confirm:
             return self._send(
                 setup_page("两次输入的密码不一致，请重新输入"), 400

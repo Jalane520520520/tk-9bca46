@@ -25,7 +25,7 @@ class LoginsEnd(LiveApp):
         got = self.req("GET", "/", who=who)
         return got.status == 200 and "name=password" not in got.text
 
-    def reset(self, name, new="brand-new-pw"):
+    def reset(self, name, new="Brand-new-pw1"):
         got = self.req(
             "POST",
             "/admin/save",

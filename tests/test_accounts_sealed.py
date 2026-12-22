@@ -23,8 +23,8 @@ class Sealed(unittest.TestCase):
         ):
             p.start()
             self.addCleanup(p.stop)
-        auth.setup_admin("admin-pw-1")
-        auth.set_password("op", "op-pw-123", role="operator")
+        auth.setup_admin("Admin-pw-1")
+        auth.set_password("op", "Op-pw-123", role="operator")
 
     def test_file_has_no_readable_role(self):
         text = (self.app / "users.json").read_text("utf-8")
@@ -35,18 +35,18 @@ class Sealed(unittest.TestCase):
         shutil.rmtree(self.app)
         self.app.mkdir()
         self.assertFalse(auth.needs_setup())
-        self.assertEqual(auth.verify("admin", "admin-pw-1"), "admin")
-        self.assertFalse(auth.setup_admin("hacker-pw-1"))
+        self.assertEqual(auth.verify("admin", "Admin-pw-1"), "admin")
+        self.assertFalse(auth.setup_admin("Hacker-pw-1"))
 
     def test_notepad_plaintext_is_ignored(self):
         plain = json.loads(json.dumps(auth.load()))
         plain["users"]["op"]["role"] = "admin"
         (self.app / "users.json").write_text(json.dumps(plain), "utf-8")
-        self.assertEqual(auth.verify("op", "op-pw-123"), "operator")
+        self.assertEqual(auth.verify("op", "Op-pw-123"), "operator")
 
     def test_garbage_file_falls_back(self):
         (self.app / "users.json").write_text("xx", "utf-8")
-        self.assertEqual(auth.verify("admin", "admin-pw-1"), "admin")
+        self.assertEqual(auth.verify("admin", "Admin-pw-1"), "admin")
 
     def test_old_plaintext_migrates_once(self):
         for copy in auth._mirrors(auth.USERS_PATH):
