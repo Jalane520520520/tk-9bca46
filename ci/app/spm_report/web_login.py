@@ -14,6 +14,7 @@ from spm_report.web_css import (
 from spm_report.web_logo import (
     LOGO_B64,
 )
+from spm_report.web_password_js import checklist
 
 
 def damaged_bar() -> str:
@@ -81,7 +82,7 @@ def forgot_page(error: str = "") -> bytes:
 <form method=post action=/forgot enctype=multipart/form-data><div class=lbox>
 <label class=f style='cursor:pointer'><input type=file name=cert accept=.lic hidden onchange="this.nextElementSibling.textContent=this.files[0]?this.files[0].name:'选择供应商提供的证书'"><span style='display:block;padding:10px 13px;color:#fff'>选择供应商提供的证书</span></label>
 <div class=f><input type=password name=new placeholder='新密码（至少 8 位）' autocomplete=new-password></div>
-<div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=重设>→</button></div></div>{err}</form>
+<div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=重设>→</button></div></div>{checklist("new")}{err}</form>
 <a class=forgot href=/>返回登录</a>""",
         cls="login",
     )
@@ -101,7 +102,7 @@ def setup_page(error: str = "") -> bytes:
 <div class=tip>首次使用，请为管理员账号 admin 设置密码（至少 8 位，含大写字母、小写字母、数字和符号），之后使用该账号和密码登录。</div>
 <form method=post action=/setup><div class=lbox>
 <div class=f><input type=password name=new placeholder='管理员密码（至少 8 位）' autocomplete=new-password autofocus></div>
-<div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=保存>→</button></div></div>{err}</form>""",
+<div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=保存>→</button></div></div>{checklist("new")}{err}</form>""",
         cls="login",
     )
 
