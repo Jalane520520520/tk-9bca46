@@ -38,6 +38,7 @@ from spm_report.web_handler import HandlerBase
 from spm_report.web_login import (
     page,
 )
+from spm_report.web_routes import PICTURE_LIMIT, PICTURE_TOO_BIG
 
 
 def _first(f, k):
@@ -71,8 +72,8 @@ class PostAdminMixin(HandlerBase):
         except Exception:  # an uploaded file can be broken any way
             logger.exception("picture_upload_unreadable")
             return self._pic_reply(user, error="该文件不是有效的图片")
-        if len(data) > 15 * 1024 * 1024:
-            return self._pic_reply(user, error="图片超过 15 MB，请压缩后重试")
+        if len(data) > PICTURE_LIMIT:
+            return self._pic_reply(user, error=PICTURE_TOO_BIG)
         try:
             check_picture(data)
         except PictureUnreadable:

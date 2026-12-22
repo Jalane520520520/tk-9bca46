@@ -7,11 +7,12 @@ import urllib.parse
 from spm_report import auth
 from spm_report.roles import is_admin
 from spm_report.web_dbchoice import operator_db
-from spm_report.web_handler import HandlerBase
+from spm_report.web_handler import BadLength, HandlerBase
 from spm_report.web_login import login_page, page, setup_page
 from spm_report.web_routes import (
     GET_ROUTES,
     MAIN_PAGE,
+    UNREADABLE,
     Access,
     Route,
     operator_form,
@@ -30,6 +31,27 @@ class RouteMixin(HandlerBase):
         if route.access is Access.SIGNED_OUT:
             return True
         return self._admits(route, user)
+
+    def _admits_body(self, route: Route) -> bool:
+        """A body over the route's size, or with no number for its length, is refused
+        before it is kept, login or not; the connection is then closed."""
+        try:
+            size = self._body_size()
+        except BadLength:
+            self.close_connection = True
+            return self._refuse(UNREADABLE, 400)
+        if size <= route.max_bytes:
+            return True
+        self._refuse(route.too_big, 413)
+        self._drop_body(size)
+        return False
+
+    def _refuse(self, why: str, status: int) -> bool:
+        if self._replies_in_json():
+            self._json({"ok": False, "text": why}, status)
+        else:
+            self._send(page(why), status)
+        return False
 
     def _admits(self, route: Route, user, login=("", 200)) -> bool:
         """`login` is the (note, status) of the login page shown to nobody."""
@@ -51,13 +73,13 @@ class RouteMixin(HandlerBase):
 
     def _do_POST(self):
         u = urllib.parse.urlparse(self.path)
+        route = post_route(u.path)
+        if not self._admits_body(route):
+            return None
         try:
             f = self._form()
         except UnicodeDecodeError:
-            return self._send(
-                page("提交的内容无法识别，请刷新页面后重试。"), 400
-            )
-        route = post_route(u.path)
+            return self._send(page(UNREADABLE), 400)
         if route.access is Access.ALWAYS:
             return getattr(self, route.handler)(u, f, None)
         user = self._user()

@@ -13,12 +13,21 @@ class Access(Enum):
     ADMIN = "admin"  # Admin only; an Operator gets `denied` with a 403
 
 
+FORM_BYTES = 1024 * 1024  # the largest form, a page's own fields, is a few KB
+PICTURE_LIMIT = 15 * 1024 * 1024  # the largest picture an Admin may upload
+PICTURE_TOO_BIG = f"图片超过 {PICTURE_LIMIT // (1024 * 1024)} MB，请压缩后重试"
+UNREADABLE = "提交的内容无法识别，请刷新页面后重试。"
+TOO_BIG = "提交的内容太大，请刷新页面后重试。"
+
+
 @dataclass(frozen=True)
 class Route:
     handler: str
     access: Access = Access.USER
     denied: str = ""
     json: bool = False  # the page's script reads the reply as JSON
+    max_bytes: int = FORM_BYTES  # a larger body is refused before it is read
+    too_big: str = TOO_BIG  # what the refusal says
 
 
 NO_PICTURE_RIGHT = "仅管理员可更换测点图。<a href=/>返回</a>"
@@ -53,7 +62,11 @@ POST_ROUTES = {
     "/pickdir": Route("_post_pickdir", json=True),
     "/open": Route("_post_open", json=True),
     "/pictures/upload": Route(
-        "_post_picture_upload", Access.ADMIN, NO_PICTURE_RIGHT
+        "_post_picture_upload",
+        Access.ADMIN,
+        NO_PICTURE_RIGHT,
+        max_bytes=PICTURE_LIMIT + FORM_BYTES,  # the picture and its form
+        too_big=PICTURE_TOO_BIG,
     ),
     "/db/test": Route("_post_db", Access.ADMIN, NO_DB_RIGHT),
     "/db/save": Route("_post_db", Access.ADMIN, NO_DB_RIGHT),
