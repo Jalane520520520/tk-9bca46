@@ -15,6 +15,8 @@ class Access(Enum):
 
 FORM_BYTES = 1024 * 1024  # the largest form, a page's own fields, is a few KB
 PICTURE_LIMIT = 15 * 1024 * 1024  # the largest picture an Admin may upload
+PICTURE_TOO_BIG = f"图片超过 {PICTURE_LIMIT // (1024 * 1024)} MB，请压缩后重试"
+UNREADABLE = "提交的内容无法识别，请刷新页面后重试。"
 TOO_BIG = "提交的内容太大，请刷新页面后重试。"
 
 
@@ -64,7 +66,7 @@ POST_ROUTES = {
         Access.ADMIN,
         NO_PICTURE_RIGHT,
         max_bytes=PICTURE_LIMIT + FORM_BYTES,  # the picture and its form
-        too_big="图片超过 15 MB，请压缩后重试",
+        too_big=PICTURE_TOO_BIG,
     ),
     "/db/test": Route("_post_db", Access.ADMIN, NO_DB_RIGHT),
     "/db/save": Route("_post_db", Access.ADMIN, NO_DB_RIGHT),

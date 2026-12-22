@@ -12,6 +12,7 @@ from spm_report.web_login import login_page, page, setup_page
 from spm_report.web_routes import (
     GET_ROUTES,
     MAIN_PAGE,
+    UNREADABLE,
     Access,
     Route,
     operator_form,
@@ -38,7 +39,7 @@ class RouteMixin(HandlerBase):
             size = self._body_size()
         except BadLength:
             self.close_connection = True
-            return self._refuse("提交的内容无法识别，请刷新页面后重试。", 400)
+            return self._refuse(UNREADABLE, 400)
         if size <= route.max_bytes:
             return True
         self._refuse(route.too_big, 413)
@@ -78,9 +79,7 @@ class RouteMixin(HandlerBase):
         try:
             f = self._form()
         except UnicodeDecodeError:
-            return self._send(
-                page("提交的内容无法识别，请刷新页面后重试。"), 400
-            )
+            return self._send(page(UNREADABLE), 400)
         if route.access is Access.ALWAYS:
             return getattr(self, route.handler)(u, f, None)
         user = self._user()
