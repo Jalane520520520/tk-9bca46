@@ -99,7 +99,6 @@ def setup_page(error: str = "") -> bytes:
     return page(
         f"""<div class=ic><img src='data:image/png;base64,{LOGO_B64}' alt=''></div>
 <h1>设置管理员密码</h1>
-<div class=tip>首次使用，请为管理员账号 admin 设置密码，之后使用该账号和密码登录。</div>
 <form method=post action=/setup><div class=lbox>
 <div class=f><input type=password name=new placeholder=管理员密码 autocomplete=new-password autofocus></div>
 <div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=保存>→</button></div></div>{checklist("new")}{err}</form>""",
