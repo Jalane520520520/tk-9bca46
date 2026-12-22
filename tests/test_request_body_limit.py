@@ -2,6 +2,8 @@
 logged in too: a 40 MB login form used to be read into memory in full (ticket 78,
 issue #83). A picture upload keeps its own, larger limit."""
 
+import http.client
+import json
 import socket
 import unittest
 
@@ -35,6 +37,34 @@ class BodyLimit(LiveApp):
 
     def test_a_length_that_is_not_a_number_is_refused(self):
         self.assertIn(" 400 ", self.declare("/login", "lots"))
+
+    def send(self, path, body, inline=False):
+        """The whole body, as a browser sends it; the reply's status and text."""
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+        if inline:
+            headers["X-Inline"] = "1"
+        c.request("POST", path, body, headers)
+        r = c.getresponse()
+        return r.status, r.read().decode("utf-8")
+
+    def test_a_page_that_reads_json_gets_json_back(self):
+        status, text = self.send(
+            "/quick/save", b"cards=" + b"x" * (2 * 1024 * 1024)
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            json.loads(text),
+            {"ok": False, "text": "提交的内容太大，请刷新页面后重试。"},
+        )
+
+    def test_an_inline_picture_over_the_limit_says_so(self):
+        status, text = self.send(
+            "/pictures/upload", b"x" * (17 * 1024 * 1024), inline=True
+        )
+        self.assertEqual(
+            json.loads(text)["text"], "图片超过 15 MB，请压缩后重试"
+        )
 
     def test_an_ordinary_login_still_works(self):
         self.assertEqual(

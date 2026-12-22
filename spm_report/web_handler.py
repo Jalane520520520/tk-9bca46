@@ -47,6 +47,13 @@ def _back_to_get(path: str, body: bytes) -> bytes:
 FAULT_MESSAGE = "程序发生错误，本次操作未完成。请重试；如问题仍然存在，请将本机的 desktop.log 文件发送给供应商。"
 
 
+class BadLength(ValueError):
+    """A request's Content-Length is not a number of bytes."""
+
+
+DRAIN_BYTES = 20 * 1024 * 1024  # a refused body up to this is read and dropped
+
+
 class HandlerBase(BaseHTTPRequestHandler):
     activity: Any
     open_after: bool
@@ -103,9 +110,34 @@ class HandlerBase(BaseHTTPRequestHandler):
             )
         return self._send(pictures_page(user, msg=msg, error=error))
 
+    def _body_size(self) -> int:
+        """The body's declared length; BadLength when it is not a number."""
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            raise BadLength from None
+        if size < 0:
+            raise BadLength
+        return size
+
+    def _drop_body(self, size: int) -> None:
+        """Read a refused body and keep none of it, so a browser that is still sending
+        gets the answer; one far over any limit is not waited for."""
+        self.close_connection = True
+        if size > DRAIN_BYTES:
+            return
+        self.connection.settimeout(5)
+        try:
+            while size > 0:
+                got = self.rfile.read(min(size, 65536))
+                if not got:
+                    return
+                size -= len(got)
+        except OSError:
+            return
+
     def _form(self):
-        n = int(self.headers.get("Content-Length", 0))
-        raw = self.rfile.read(n)
+        raw = self.rfile.read(self._body_size())
         ctype = self.headers.get("Content-Type", "")
         if ctype.startswith("multipart/form-data"):
             msg = BytesParser(policy=email.policy.default).parsebytes(
@@ -183,8 +215,7 @@ class HandlerBase(BaseHTTPRequestHandler):
         activity = self.activity
         self.has_reply_started = False
         if activity is not None and not activity.enter():
-            if self.command == "POST":
-                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            self.close_connection = True  # a body is not read while closing
             return self._send(page("程序正在关闭，请稍候再打开。"), 503)
         try:
             return fn()
