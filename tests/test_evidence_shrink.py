@@ -39,6 +39,16 @@ class Shrink(unittest.TestCase):
         shrink.shrink(path)
         self.assertEqual(path.read_bytes(), kept)
 
+    def test_a_screenshot_that_cannot_fit_raises_instead_of_staying_too_big(
+        self,
+    ):
+        path = self.d / "after.png"
+        Image.frombytes("RGB", (300, 2000), os.urandom(300 * 2000 * 3)).save(
+            path
+        )
+        with self.assertRaises(shrink.TooBig):
+            shrink.shrink(path)
+
 
 if __name__ == "__main__":
     unittest.main()
