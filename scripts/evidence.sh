@@ -16,9 +16,9 @@ steps="${1:?usage: bash scripts/evidence.sh STEPS.py [NAME]}"
 steps="$(cd "$(dirname "$steps")" && pwd)/$(basename "$steps")"
 cd "$(dirname "$0")/.."
 name="${2:+$2-}"
-out="${EVIDENCE_DIR:-/tmp/evidence}"
+evidence_dir="${EVIDENCE_DIR:-/tmp/evidence}"
 base="origin/${BASE_REF:-galaxy-base-eb06c48}"
-mkdir -p "$out"
+mkdir -p "$evidence_dir"
 
 before="$(mktemp -d)/base"
 git worktree add -q --detach "$before" "$base"
@@ -36,6 +36,6 @@ shoot() { # $1 = the tree, $2 = the picture
         bash scripts/run-suite.sh -q -p no:xdist -p no:cacheprovider "$runner")
     rm -f "$1/$runner"
 }
-shoot "$before" "$out/${name}before.png"
-shoot "$PWD" "$out/${name}after.png"
-"${PYTHON:-python3}" tools/evidence/shrink.py "$out/${name}before.png" "$out/${name}after.png"
+shoot "$before" "$evidence_dir/${name}before.png"
+shoot "$PWD" "$evidence_dir/${name}after.png"
+"${PYTHON:-python3}" tools/evidence/shrink.py "$evidence_dir/${name}before.png" "$evidence_dir/${name}after.png"

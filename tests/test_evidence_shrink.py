@@ -19,12 +19,12 @@ spec.loader.exec_module(shrink)
 
 class Shrink(unittest.TestCase):
     def setUp(self):
-        d = tempfile.TemporaryDirectory()
-        self.addCleanup(d.cleanup)
-        self.d = Path(d.name)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
 
     def test_a_large_screenshot_ends_at_most_300_kb_and_still_a_png(self):
-        path = self.d / "after.png"
+        path = self.folder / "after.png"
         Image.frombytes("RGB", (1180, 720), os.urandom(1180 * 720 * 3)).save(
             path
         )
@@ -33,7 +33,7 @@ class Shrink(unittest.TestCase):
         self.assertEqual(Image.open(path).format, "PNG")
 
     def test_a_small_screenshot_is_left_as_it_is(self):
-        path = self.d / "before.png"
+        path = self.folder / "before.png"
         Image.new("RGB", (1180, 720), (160, 30, 40)).save(path)
         kept = path.read_bytes()
         shrink.shrink(path)
@@ -42,7 +42,7 @@ class Shrink(unittest.TestCase):
     def test_a_screenshot_that_cannot_fit_raises_instead_of_staying_too_big(
         self,
     ):
-        path = self.d / "after.png"
+        path = self.folder / "after.png"
         Image.frombytes("RGB", (300, 2000), os.urandom(300 * 2000 * 3)).save(
             path
         )

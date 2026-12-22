@@ -37,8 +37,8 @@ STEPS = _steps()
 
 class Evidence(getattr(STEPS, "App", LiveApp)):
     def test_evidence(self):
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch(channel=browser_channel())
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel=browser_channel())
             context = browser.new_context(
                 viewport={"width": 1180, "height": 720}, locale="zh-CN"
             )
