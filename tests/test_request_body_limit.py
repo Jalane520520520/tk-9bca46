@@ -109,7 +109,7 @@ class BodyLimit(LiveApp):
         reply = json.loads(c.getresponse().read())
         self.assertTrue(reply["ok"], reply)
 
-    def test_an_ordinary_login_still_works(self):
+    def test_a_small_login_form_reaches_the_password_check(self):
         self.assertEqual(
             self.req("POST", "/login", {"user": "op", "password": "x"}).status,
             401,
