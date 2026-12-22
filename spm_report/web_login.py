@@ -98,8 +98,8 @@ def certificate_refused_page(why: str) -> bytes:
     except PcCodeUnreadable:
         code = html.escape(M_UNREADABLE)
     return page(
-        f"""<h1>重设管理员密码</h1><div class=err>{html.escape(why)}</div>
-<div class=tip>{code}</div>
+        f"""<h1>重设管理员密码</h1><div class=tip>{code}</div>
+<div class=err>{html.escape(why)}</div>
 <a class=forgot href=/>返回登录</a>""",
         cls="login",
     )
