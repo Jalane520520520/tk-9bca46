@@ -1,5 +1,7 @@
 [importlinter]
-root_package = spm_report
+root_packages =
+    spm_report
+    tests
 include_external_packages = True
 
 [importlinter:contract:render-is-pure]
@@ -136,3 +138,17 @@ forbidden_modules =
     spm_report.sources.csvdump
     spm_report.sources.mock
 allow_indirect_imports = true
+
+# Deep modules: spm_report/modules/README.md. Both rules cover every module, so a
+# new module needs no change here.
+[importlinter:contract:modules-by-entry-point]
+name = Import a module only through its entry points, never its _lib
+type = private_modules
+packages_with_private_modules =
+    spm_report.modules
+
+[importlinter:contract:modules-no-cycles]
+name = Modules do not import each other in a circle
+type = acyclic_siblings
+ancestors =
+    spm_report.modules

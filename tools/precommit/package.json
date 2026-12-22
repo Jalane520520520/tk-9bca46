@@ -85,6 +85,7 @@
       ],
       "check:imports": [
         "spm_report/*.py",
+        "tests/*.py",
         ".importlinter"
       ],
       "check:types": [
