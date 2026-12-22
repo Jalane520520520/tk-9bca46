@@ -3,7 +3,7 @@
 The review rules for this repo: judgement calls only. Formatting, lint, types,
 import contracts, file and function size, in-place writes, dead code, the page
 rules, package contents, the requirements trace and the full suite are already
-enforced by the hooks (`tools/precommit/`, `scripts/check-push.sh`) and CI
+enforced by the pre-commit hook (`tools/precommit/`) and CI
 (`.github/workflows/checks.yml`); leave those to the tools.
 
 Apply every rule below to each hunk of the diff.

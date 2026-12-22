@@ -97,6 +97,29 @@ class SafetyTests(HookCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("theirs", hook.read_text())
 
+    def test_install_sets_up_no_pre_push_hook_and_removes_an_old_one(self):
+        old = self.repo.top / ".git/hooks/pre-push"
+        old.write_text("#!/bin/sh\n# spm-prepush-stub\nexit 1\n")
+        r = subprocess.run(
+            ["sh", str(self.repo.proj / "tools/precommit/install.sh")],
+            cwd=self.repo.top,
+            env=self.repo.env,
+            capture_output=True,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(old.exists())
+
+    def test_install_leaves_a_foreign_pre_push_hook_alone(self):
+        theirs = self.repo.top / ".git/hooks/pre-push"
+        theirs.write_text("#!/bin/sh\necho theirs\n")
+        subprocess.run(
+            ["sh", str(self.repo.proj / "tools/precommit/install.sh")],
+            cwd=self.repo.top,
+            env=self.repo.env,
+            capture_output=True,
+        )
+        self.assertIn("theirs", theirs.read_text())
+
     def test_hook_skips_quietly_when_the_script_is_missing(self):
         shutil.rmtree(self.repo.proj / "tools/precommit", ignore_errors=True)
         self.repo.write("big.py", exact(LIMIT_BYTES * 2))

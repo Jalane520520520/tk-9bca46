@@ -119,7 +119,6 @@ class Repo:
         target.mkdir(parents=True)
         for name in (
             "pre-commit",
-            "pre-push",
             "install.sh",
             "staged.py",
             "check_size.py",
