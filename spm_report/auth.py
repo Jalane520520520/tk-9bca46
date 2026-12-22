@@ -19,6 +19,7 @@ import json
 import os
 import secrets
 import sys
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -263,6 +264,16 @@ def reset_with_certificate(
 
     serial = lic.check_reset(raw, machine, public_key_b64).get("serial")
     password_rule.check(password)
+    with (
+        _RESET_LOCK
+    ):  # "unused?" and "now used" as one step: two at once reset once
+        return _reset_once(serial, password, path)
+
+
+_RESET_LOCK = threading.Lock()
+
+
+def _reset_once(serial, password: str, path: Optional[Path]) -> str:
     data = load(path)
     if serial in data.get("reset_used", []):
         raise ValueError("该重设证书已使用，请联系供应商重新获取")

@@ -1,8 +1,10 @@
+import datetime
 import json
 import os
 import shutil
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -16,7 +18,7 @@ import make_license as ml  # noqa: E402
 from cryptography.hazmat.primitives import serialization as s  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 
-from spm_report import auth  # noqa: E402
+from spm_report import auth, clock  # noqa: E402
 from spm_report import license as lic  # noqa: E402
 
 M = "AAAA-BBBB-CCCC-DDDD"
@@ -42,9 +44,11 @@ class ResetAdmin(unittest.TestCase):
             )
         ).decode()
 
-    def cert(self, machine=M, reset=True):
+    def cert(self, machine=M, reset=True, expires=None):
         return json.dumps(
-            ml.issue(self.priv, "现场", machine, reset_admin=reset)
+            ml.issue(
+                self.priv, "现场", machine, expires=expires, reset_admin=reset
+            )
         ).encode()
 
     def go(self, raw, new="New-123456"):
@@ -65,6 +69,52 @@ class ResetAdmin(unittest.TestCase):
         ):
             self.go(self.cert(), new="abc123456")
         self.assertEqual(self.go(self.cert(), new="Factory-2026"), "admin")
+
+    def test_one_certificate_sent_twice_at_the_same_moment_resets_once(
+        self,
+    ):  # ticket 82 / issue #45, from the red team's test (verify run 50785950986)
+        raw, real = self.cert(), auth.set_password
+        both_checked = threading.Barrier(2, timeout=1)
+
+        def set_password_once_both_have_checked(*a, **k):
+            try:  # holds each request at the gap between "unused?" and "used"
+                both_checked.wait()
+            except threading.BrokenBarrierError:
+                pass
+            return real(*a, **k)
+
+        results = []
+
+        def use(new):
+            try:
+                results.append(("reset", self.go(raw, new)))
+            except ValueError as e:
+                results.append(("refused", str(e)))
+
+        with mock.patch.object(
+            auth, "set_password", set_password_once_both_have_checked
+        ):
+            uses = [
+                threading.Thread(target=use, args=(new,))
+                for new in ("First-pass-1", "Second-pass-2")
+            ]
+            for t in uses:
+                t.start()
+            for t in uses:
+                t.join()
+        self.assertEqual(sorted(r[0] for r in results), ["refused", "reset"])
+
+    def test_an_expired_certificate_is_refused(self):
+        yesterday = (
+            clock.now().date() - datetime.timedelta(days=1)
+        ).isoformat()
+        with self.assertRaisesRegex(ValueError, "^该重设证书已过期"):
+            self.go(self.cert(expires=yesterday))
+        self.assertEqual(auth.verify("admin", "Old-123456"), "admin")
+
+    def test_a_certificate_works_until_the_end_of_its_last_day(self):
+        today = clock.now().date().isoformat()
+        self.assertEqual(self.go(self.cert(expires=today)), "admin")
 
     def test_same_certificate_cannot_be_used_twice(self):
         raw = self.cert()

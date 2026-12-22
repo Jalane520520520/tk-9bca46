@@ -481,4 +481,12 @@ def check_reset(
         raise ValueError("该证书与本机不匹配，请将机器码发送给供应商重新签发")
     if not data.get("reset_admin"):
         raise ValueError("该文件不是重设证书，请联系供应商重新签发")
+    try:
+        end = _end_date(data.get("expires"))
+    except ValueError:
+        raise ValueError("证书无效（已被修改或非供应商签发）") from None
+    if (
+        end is not None and clock.now().date() > end
+    ):  # valid through its last day
+        raise ValueError("该重设证书已过期，请联系供应商重新签发")
     return data
