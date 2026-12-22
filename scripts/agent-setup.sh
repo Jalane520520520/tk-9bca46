@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # SPM's Python tools for the agent workflows (.github/workflows/agent-*.yml), on a
-# GitHub Linux machine. The same two environments, from the same pinned files, as the
-# linux job in checks.yml: the app's (PYTHON) and the checking tools' (TOOLS_BIN).
-# Then the pre-commit hook, so the agent's commits are checked like ours.
+# GitHub Linux machine. Two environments from the pinned files checks.yml uses: the
+# app's (PYTHON), with the test pins of the windows job (pytest-timeout, pytest-xdist
+# and playwright too), because the agent runs the full suite, which the linux job does
+# not; and the checking tools' (TOOLS_BIN). Python comes from .python-version through
+# uv, not setup-python. Then the pre-commit hook, so the agent's commits are checked
+# like ours.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version="$(cat .python-version)"
