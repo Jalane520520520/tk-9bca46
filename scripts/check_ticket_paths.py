@@ -1,12 +1,13 @@
-"""Stop an agent run whose ticket names a file that is not in the repo (retro 12-22, finding 4).
+"""Stop an agent run whose ticket names a red-team file that is not in the repo (retro 12-22, finding 4).
 
 Tickets 78 and 79 named red-team tests that lived only on a side branch. The implementer said
 "That file is not in this repo" and wrote a weaker test of its own, which hid a real failure.
 This runs before the agent starts and fails the run, so the label comes off and the ticket says why.
 
-A `backticked` word counts as a repo path when it has a "/" and no spaces, does not start with
-/ ~ . or a URL scheme, and either its first folder exists at the top of the repo or it ends in a
-file extension. Each such path must exist in git at REV (default HEAD); a trailing "/" means a folder.
+Only `backticked` paths under redteam-results/ are checked: those are files the agent must copy,
+never write. Other paths in a ticket may be files the ticket asks the agent to create, so their
+absence says nothing. A trailing ":120" or "::TestName" is a place inside the file and is dropped.
+Each path must exist in git at REV (default HEAD); a trailing "/" means a folder.
 
 Usage: python3 scripts/check_ticket_paths.py TICKET_MD [REV]   (exit 0 = all found, 1 = missing)
 """
@@ -14,40 +15,39 @@ Usage: python3 scripts/check_ticket_paths.py TICKET_MD [REV]   (exit 0 = all fou
 import re
 import subprocess
 import sys
+from pathlib import Path
 
-TICKED = re.compile(r"`([^`\s]+)`")
-EXTENSION = re.compile(r"\.[A-Za-z0-9]{1,6}$")
-
-
-def git(*args):
-    return subprocess.run(
-        ["git", *args], capture_output=True, text=True, check=False
-    )
+BACKTICKED = re.compile(r"`([^`\s]+)`")
+RED_TEAM_FOLDER = "redteam-results/"
+REPO = Path(__file__).resolve().parents[1]
 
 
-def candidate_paths(text, top_level):
-    """The backticked words that are meant as paths inside the repo, in order, once each."""
+def candidate_paths(text):
+    """The red-team paths the ticket names, in order, once each."""
     seen = []
-    for word in TICKED.findall(text):
-        path = word.rstrip(".,:;")
-        if (
-            "/" not in path
-            or path.startswith(("/", "~", ".", "http:", "https:"))
-            or "://" in path
-        ):
-            continue
-        if path.split("/", 1)[0] in top_level or EXTENSION.search(path):
-            if path not in seen:
-                seen.append(path)
+    for word in BACKTICKED.findall(text):
+        path = word.split(":", 1)[0].rstrip(".,;")
+        if path.startswith(RED_TEAM_FOLDER) and path not in seen:
+            seen.append(path)
     return seen
 
 
 def missing_paths(text, rev="HEAD"):
-    top = set(git("ls-tree", "--name-only", rev).stdout.split())
     return [
-        p
-        for p in candidate_paths(text, top)
-        if git("cat-file", "-e", f"{rev}:{p.rstrip('/')}").returncode
+        path
+        for path in candidate_paths(text)
+        if subprocess.run(
+            [
+                "git",
+                "-C",
+                str(REPO),
+                "cat-file",
+                "-e",
+                f"{rev}:{path.rstrip('/')}",
+            ],
+            capture_output=True,
+            check=False,
+        ).returncode
     ]
 
 
@@ -66,7 +66,9 @@ def main(argv):
             + "\n"
         )
         return 1
-    sys.stdout.write("Every path the ticket names is in the repo." + "\n")
+    sys.stdout.write(
+        "Every red-team path the ticket names is in the repo." + "\n"
+    )
     return 0
 
 

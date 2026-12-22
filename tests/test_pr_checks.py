@@ -49,9 +49,7 @@ class TicketPaths(unittest.TestCase):
     def test_the_red_team_test_a_ticket_names_is_in_the_repo(self):
         text = body("issue82.md")
         named = "redteam-results/claude-50636669643/tests/test_db_password_recoverable.py"
-        self.assertIn(
-            named, ticket_paths.candidate_paths(text, {"redteam-results"})
-        )
+        self.assertIn(named, ticket_paths.candidate_paths(text))
         self.assertEqual(ticket_paths.missing_paths(text), [])
 
     def test_a_path_that_is_not_in_the_repo_is_reported(self):
@@ -65,8 +63,18 @@ class TicketPaths(unittest.TestCase):
             ],
         )
 
-    def test_labels_urls_and_machine_paths_are_not_repo_paths(self):
-        text = "`agent:implement` `/tmp/evidence/after.png` `https://github.com/a/b` `~/x/y.py` `LR/HR`"
+    def test_only_red_team_paths_are_checked(self):
+        text = (
+            "`agent:implement` `/tmp/evidence/after.png` `https://github.com/a/b`"
+            " `scripts/new_tool.py` `spm_report/web.py:120` `LR/HR`"
+        )
+        self.assertEqual(ticket_paths.candidate_paths(text), [])
+
+    def test_a_place_inside_the_file_is_dropped(self):
+        text = (
+            "`redteam-results/a/test_x.py::TestY` `redteam-results/a/b.md:12`"
+        )
         self.assertEqual(
-            ticket_paths.candidate_paths(text, {"tests", "scripts"}), []
+            ticket_paths.candidate_paths(text),
+            ["redteam-results/a/test_x.py", "redteam-results/a/b.md"],
         )
