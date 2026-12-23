@@ -30,7 +30,7 @@ unanswered="$(
   bot_ids="$(gh api --paginate "repos/$repo/pulls/$pr/reviews" | jq -sc --arg bot "$bot_review" '
     add // [] | map(select(.body | startswith($bot)) | .id)')"
   inline="$(gh api --paginate "repos/$repo/pulls/$pr/comments" | jq -sc --argjson bot "$bot_ids" '
-    add // [] | map(select([.pull_request_review_id] | inside($bot) | not) | .where = "\(.path):\(.line) ")')"
+    add // [] | map(select([.pull_request_review_id] | inside($bot) | not) | .where = "\(.path):\(.line // .original_line) ")')"
   jq -rn --argjson talk "$talk" --argjson inline "$inline" --arg last "$last" --arg reply "$reply" '
     ($talk + $inline)[] | select(.user.type != "Bot") | select(.created_at > $last)
     | select(.body | test($reply) | not)
