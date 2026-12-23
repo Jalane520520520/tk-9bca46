@@ -60,7 +60,7 @@ else
   when="${verdict%%$'\t'*}"; what="${verdict#*$'\t'}"
   echo "$when $what"
   if [[ "$when" < "$last" ]]; then echo "older than the last commit: put agent:review on again"; status=1; fi
-  if [[ "${what^^}" == *"CHANGES REQUESTED"* ]]; then echo "the review asks for changes"; status=1; fi
+  if grep -qi "changes requested" <<<"$what"; then echo "the review asks for changes"; status=1; fi
 fi
 
 echo "== 3. CI"

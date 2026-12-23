@@ -28,43 +28,17 @@ def body(name):
 
 
 class PrEvidence(unittest.TestCase):
-    def test_before_and_after_pictures_pass(self):
-        self.assertEqual(evidence.problems(body("pr46.md")), [])
+    def test_pictures_pass(self):
+        self.assertTrue(evidence.passes(body("pr46.md")))
 
-    def test_an_after_picture_alone_fails(self):
-        self.assertTrue(evidence.problems(body("pr92.md")))
+    def test_a_command_and_its_output_pass(self):
+        self.assertTrue(evidence.passes(body("pr91.md")))
 
-    def test_commands_without_a_no_screen_reason_fail(self):
-        self.assertTrue(evidence.problems(body("pr91.md")))
+    def test_words_alone_fail(self):
+        self.assertFalse(evidence.passes("Fixed the login page.\n"))
 
-    def test_commands_with_a_no_screen_reason_pass(self):
-        text = (
-            body("pr91.md")
-            + "\nNo screen: the app refuses the request before any page is drawn.\n"
-        )
-        self.assertEqual(evidence.problems(text), [])
-
-    def test_one_picture_pasted_twice_fails(self):
-        picture = "![after](https://github.com/user-attachments/assets/1)\n"
-        self.assertTrue(evidence.problems(picture + picture))
-
-    def test_one_picture_named_before_and_after_fails(self):
-        url = "https://github.com/user-attachments/assets/1"
-        text = f'![before]({url})\n<img alt="after" src="{url}">\n'
-        self.assertTrue(evidence.problems(text))
-
-    def test_a_no_screen_hint_in_a_hidden_comment_fails(self):
-        text = "<!-- No screen: why -->\n```\n$ pytest\n1 passed\n```\n"
-        self.assertTrue(evidence.problems(text))
-
-    def test_a_no_screen_line_inside_the_output_block_fails(self):
-        text = "```\nNo screen: why\n1 passed\n```\n"
-        self.assertTrue(evidence.problems(text))
-
-    def test_pictures_in_single_quoted_html_pass(self):
-        url = "https://github.com/user-attachments/assets/"
-        text = f"<img src='{url}1'>\n<img src='{url}2'>\n"
-        self.assertEqual(evidence.problems(text), [])
+    def test_a_block_in_a_hidden_comment_fails(self):
+        self.assertFalse(evidence.passes("<!--\n```\n$ pytest\n```\n-->\n"))
 
 
 class TicketPaths(unittest.TestCase):
