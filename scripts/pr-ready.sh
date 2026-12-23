@@ -6,8 +6,8 @@
 #      A reply starts with what was done, from the list in $reply, and the commit, e.g. "Fixed in
 #      7e6e5e2. ...". "Introduced in 7e6e5e2" is not a reply. Older comments count as answered by
 #      the push.
-#   2. The agent:review verdict: the review agent's comment ("## Standards:") must be newer than
-#      the last commit, with no CHANGES REQUESTED.
+#   2. The agent:review verdict: the review agent's comment, which starts "## Standards:" (a person
+#      quoting one is still a person), must be newer than the last commit, with no CHANGES REQUESTED.
 #   3. CI: there are checks, and every one passed or was skipped.
 # The review agent, Jalane and the session agents all post as one GitHub login (FACTORY_PAT), so
 # the script tells them apart by what the comment says, not by who posted it.
@@ -29,7 +29,7 @@ unanswered="$(
   # Each read checked by hand: set -e is ignored in a $( ) that sits left of ||, and jq turns a
   # failed read's empty output into [], which would print "none".
   talk="$(gh api --paginate "repos/$repo/issues/$pr/comments" | jq -sc '
-    add // [] | map(select(.body | test("## Standards:|factory:status") | not))')" || exit 1
+    add // [] | map(select(.body | startswith("## Standards:") or contains("factory:status") | not))')" || exit 1
   reviews="$(gh api --paginate "repos/$repo/pulls/$pr/reviews" | jq -sc 'add // []')" || exit 1
   bot_ids="$(jq -c --arg bot "$bot_review" 'map(select((.body // "") | startswith($bot)) | .id)' \
     <<<"$reviews")" || exit 1
@@ -51,7 +51,7 @@ if [ -n "$unanswered" ]; then printf '%s\n' "$unanswered"; status=1; else echo "
 echo "== 2. agent:review verdict"
 # --paginate runs a --jq filter once per page, so "last" would be per page: slurp the pages instead.
 verdict="$(gh api --paginate "repos/$repo/issues/$pr/comments" | jq -rs '
-  [.[][] | select(.body | test("## Standards:"))] | last
+  [.[][] | select(.body | startswith("## Standards:"))] | last
   | if . == null then "" else "\(.created_at)\t\([.body | scan("## (?:Standards|Spec): [A-Za-z ]+")] | join(" · "))" end')" \
   || { echo "could not read the review verdict"; exit 2; }
 if [ -z "$verdict" ]; then

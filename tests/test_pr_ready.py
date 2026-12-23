@@ -104,3 +104,10 @@ class PrReady(unittest.TestCase):
         result = self.run_script()
         self.assertEqual(result.returncode, 1)
         self.assertIn("the review asks for changes", result.stdout)
+
+    def test_a_comment_quoting_the_verdict_is_unanswered(self):
+        quote = "About the ## Standards: PASS above: the totals are wrong"
+        self.comments({"body": quote, "created_at": LATER, "user": PERSON})
+        result = self.run_script()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("the totals are wrong", result.stdout)
