@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# A stand-in for the gh CLI, for tests/test_pr_ready.py. It answers from the JSON files in
+# $FAKE_GH_DIR, one per call scripts/pr-ready.sh makes; a missing file is a failed call.
+dir="${FAKE_GH_DIR:?}"
+answer() { [ -f "$dir/$1" ] && cat "$dir/$1"; }
+case "$1 $2" in
+  "repo view") echo "owner/repo" ;;
+  "pr view") answer last_commit.txt ;;
+  "pr checks") answer checks.txt ;;
+  "api --paginate")
+    case "$3" in
+      */issues/*/comments) answer issue_comments.json ;;
+      */pulls/*/reviews) answer reviews.json ;;
+      */pulls/*/comments) answer inline_comments.json ;;
+      *) exit 1 ;;
+    esac ;;
+  *) exit 1 ;;
+esac
