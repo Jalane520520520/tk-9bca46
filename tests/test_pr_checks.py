@@ -1,6 +1,7 @@
-"""The two checks that guard the agent factory (retro 12-22): a PR description must carry real
-evidence (scripts/check_pr_evidence.py), and a ticket may only name files that are in the repo
-(scripts/check_ticket_paths.py). Fixtures are real descriptions, copied unedited."""
+"""The two checks that guard the agent factory (retro 12-22): a PR description must show a
+picture or a command and its output (scripts/check_pr_evidence.py), and a ticket may only name
+red-team files that are in the repo (scripts/check_ticket_paths.py). Fixtures are real
+descriptions, copied unedited."""
 
 import importlib.util
 import unittest
@@ -30,6 +31,9 @@ def body(name):
 class PrEvidence(unittest.TestCase):
     def test_pictures_pass(self):
         self.assertTrue(evidence.passes(body("pr46.md")))
+
+    def test_one_picture_is_enough(self):
+        self.assertTrue(evidence.passes(body("pr92.md")))
 
     def test_a_command_and_its_output_pass(self):
         self.assertTrue(evidence.passes(body("pr91.md")))
