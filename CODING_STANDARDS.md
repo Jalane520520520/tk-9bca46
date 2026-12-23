@@ -52,7 +52,8 @@ each type it takes. A state you did not see is a finding: name it.
    included, although Client wording leaves its text alone. One left behind is
    a finding.
 7. Everything is readable in full: nothing is cut off, a short message stays on
-   one line, a label is three or four words.
+   one line, a label is three or four words. The Client's own words (Client
+   wording) stay as he set them, however long.
 
 ## Reading and naming
 
