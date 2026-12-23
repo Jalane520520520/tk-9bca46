@@ -30,16 +30,23 @@ page as it opens, each alarm, each refusal), reach it the way a person does and
 take its picture (`bash scripts/evidence.sh STEPS.py NAME`), then judge everything
 on the picture. A state you did not see is a finding: name it.
 
-1. Say each fact once on a screen. A tip, placeholder or dialog line never
-   repeats a heading, a checklist or a message on the same screen.
-2. When the user cannot fix a refusal on this page, show only the reason and
-   what to do next. The form, its boxes and its instructions are gone.
-3. An alarm shows when the mistake happens, not later at print time.
-4. An alarm is a red box plus one red line under its group. Nothing else on the
-   page moves.
-5. The same situation looks and reads the same on every page.
-6. A short message stays on one line. A label is short.
-7. Edit in place: no pop-up for a value the field itself can take.
+1. Never show two things that contradict each other. When something cannot be
+   done now (a locked account, an expired certificate), everything that still
+   asks for it is gone: the instruction, the boxes, the button. The reason and
+   the next step stay.
+2. Say each fact once on a screen. A tip, placeholder or dialog line never
+   repeats a heading, a checklist or a message. A hint nobody needs is removed.
+3. Nothing breaks the layout. A message, an alarm or a pop-up never pushes rows
+   down, sits between them or covers a field. A value is edited in its own box.
+4. Warn the moment the mistake is made, at the box where it was made. A warning
+   after printing is too late: the wasted Report costs the Client money.
+5. The same situation looks and reads the same on every page. Every alarm is a
+   red box plus one red line under its group.
+6. A change of colour, wording or format is made everywhere it shows: every
+   page, dialog and window, the certificate tool included. One left behind is a
+   finding.
+7. Everything is readable in full: nothing is cut off, a short message stays on
+   one line, a label is three or four words.
 
 ## Reading and naming
 
