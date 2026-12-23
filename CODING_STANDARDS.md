@@ -38,8 +38,9 @@ each type it takes. A state you did not see is a finding: name it.
    the next step stay.
 2. Say each fact once on a screen. A tip, placeholder or dialog line never
    repeats a heading, a checklist or a message. A hint nobody needs is removed.
-3. Nothing breaks the layout. A message, an alarm or a pop-up never pushes rows
-   down, sits between them or covers a field. A value is edited in its own box.
+3. Nothing breaks the layout. A message, an alarm or a pop-up never pushes the
+   rows of a group apart, sits between them or covers a field: an alarm's line
+   goes under the whole group (5). A value is edited in its own box.
 4. Warn the moment the mistake is made, at the box where it was made. A wrong
    value or a damaged file is refused when it is typed or added. The preview, the
    printed Report or a pop-up after printing is too late: a wasted Report costs
