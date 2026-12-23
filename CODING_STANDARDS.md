@@ -43,8 +43,9 @@ on the picture. A state you did not see is a finding: name it.
 5. The same situation looks and reads the same on every page. Every alarm is a
    red box plus one red line under its group.
 6. A change of colour, wording or format is made everywhere it shows: every
-   page, dialog and window, the certificate tool included. One left behind is a
-   finding.
+   page, dialog and window, the certificate tool (`tools/license_tool.py`)
+   included, although Client wording leaves its text alone. One left behind is
+   a finding.
 7. Everything is readable in full: nothing is cut off, a short message stays on
    one line, a label is three or four words.
 
