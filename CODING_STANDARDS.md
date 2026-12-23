@@ -41,7 +41,7 @@ on the picture. A state you did not see is a finding: name it.
 4. Warn the moment the mistake is made, at the box where it was made. A warning
    after printing is too late: the wasted Report costs the Client money.
 5. The same situation looks and reads the same on every page. Every alarm is a
-   red box plus one red line under its group.
+   red box plus one red line of text under its group.
 6. A change of colour, wording or format is made everywhere it shows: every
    page, dialog and window, the certificate tool (`tools/license_tool.py`)
    included, although Client wording leaves its text alone. One left behind is
