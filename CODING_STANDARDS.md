@@ -6,7 +6,8 @@ rules, package contents, the requirements trace and the full suite are already
 enforced by the pre-commit hook (`tools/precommit/`) and CI
 (`.github/workflows/checks.yml`); leave those to the tools.
 
-Apply every rule below to each hunk of the diff.
+Apply every rule below to each hunk of the diff, except Screens, which judges
+the whole screen.
 
 ## Client wording
 
