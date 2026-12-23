@@ -1,0 +1,29 @@
+{
+  "attacker_position": "LOCAL",
+  "code_paths": [
+    "spm_report/web_dbchoice.py:89",
+    "spm_report/web_dbchoice.py:73",
+    "spm_report/web_dbchoice.py:76",
+    "spm_report/web_get.py:65",
+    "spm_report/web_get.py:64"
+  ],
+  "cwe": "CWE-863",
+  "description": "The application confines non-admin \"operator\" accounts to a single database: `operator_form` (web_routes.py) rewrites every operator POST with `kept[\"db\"] = [db]` where `db` comes from `operator_db()`, and `_get_picture` (web_get.py:65) similarly forces `db = operator_db().name` for non-admins, deliberately ignoring any `db` query parameter an operator supplies. The confinement is the product's authorization model: an operator is supposed to see and act on exactly one admin-selected database.\n\nHowever, picture retrieval does not honour this pinned database. `_get_picture` passes the operator-attacker-controlled machine number (`m`, web_get.py:64) and the pinned `db` to `picture_of` (web_dbchoice.py:88-89), which calls `machine_db` (web_dbchoice.py:67). `machine_db` checks the pinned database *first*, but then falls through and iterates over **every** database returned by `src.list_databases()`:\n\n    for db in first + [d for d in src.list_databases() if d not in first]:\n        if no in {m.no for m in src.list_machines(db)}:\n            return db\n\nSo if the requested machine number does not exist in the operator's assigned database but exists in another database, `machine_db` returns that other database, and `picture_of` returns `find_picture(folder, no, other_db)` — the measurement-point photo stored under the other database's picture folder (`db-<name>`). The image bytes are then streamed back to the operator (web_get.py:78-80). The pinned-`db` confinement enforced everywhere else (device lists, readings, report generation all go through the pinned `db`) is silently voided for this one path because `machine_db` was written to \"find the machine in whichever database holds it.\"\n\nAn authenticated operator can therefore enumerate machine numbers (short, often sequential identifiers such as P-1, P-22) and, for any machine that exists in any other configured database, retrieve both the fact of its existence (image 200 vs. 404) and its measurement-point photograph — data belonging to facilities/databases the operator was explicitly restricted away from.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/web_dbchoice.py:89",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T06:07:30.479Z"
+    }
+  ],
+  "id": "cwe-863--web-dbchoice--l89--operator-database-confinement-bypass-picture-leaks",
+  "impact": "A low-privilege operator confined to one database can read measurement-point images from, and confirm the existence of equipment in, all other databases configured on the server, defeating the operator/database confinement control. For a monitoring product deployed across multiple sites/customers in one SQL Server, this is cross-tenant information disclosure. A secondary effect is that each such request causes the server to open connections to and query every database in turn, which can be abused for resource exhaustion.",
+  "mitigation": "Honour the caller's database confinement in picture lookups. In `picture_of`/`machine_db`, when a specific `database` is supplied by a confined (non-admin) caller, restrict the search to exactly that database instead of falling back to iterating `src.list_databases()`. Alternatively, have `_get_picture` verify the machine exists in the operator's assigned database before serving, and only allow the cross-database fallback for admins.",
+  "privileges_required": "LOW",
+  "recordedAt": 1797833250479,
+  "severity": "MEDIUM",
+  "status": "PROVISIONALLY_VALID",
+  "title": "Operator database-confinement bypass: /picture leaks measurement-point images from databases the operator is not assigned to",
+  "user_interaction": "NONE"
+}

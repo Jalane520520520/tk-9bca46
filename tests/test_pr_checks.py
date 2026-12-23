@@ -1,0 +1,80 @@
+"""The two checks that guard the agent factory (retro 12-22): a PR description must show a
+picture or a command and its output (scripts/check_pr_evidence.py), and a ticket may only name
+red-team files that are in the repo (scripts/check_ticket_paths.py). Fixtures are real
+descriptions, copied unedited."""
+
+import importlib.util
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BODIES = ROOT / "tests" / "fixtures" / "pr_bodies_2026-12-22"
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(
+        name, ROOT / "scripts" / f"{name}.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+evidence = load("check_pr_evidence")
+ticket_paths = load("check_ticket_paths")
+
+
+def body(name):
+    return (BODIES / name).read_text(encoding="utf-8")
+
+
+class PrEvidence(unittest.TestCase):
+    def test_pictures_pass(self):
+        self.assertTrue(evidence.passes(body("pr46.md")))
+
+    def test_one_picture_is_enough(self):
+        self.assertTrue(evidence.passes(body("pr92.md")))
+
+    def test_a_command_and_its_output_pass(self):
+        self.assertTrue(evidence.passes(body("pr91.md")))
+
+    def test_words_alone_fail(self):
+        self.assertFalse(evidence.passes("Fixed the login page.\n"))
+
+    def test_a_block_in_a_hidden_comment_fails(self):
+        self.assertFalse(evidence.passes("<!--\n```\n$ pytest\n```\n-->\n"))
+
+
+class TicketPaths(unittest.TestCase):
+    def test_the_red_team_test_a_ticket_names_is_in_the_repo(self):
+        text = body("issue82.md")
+        named = "redteam-results/claude-50636669643/tests/test_db_password_recoverable.py"
+        self.assertIn(named, ticket_paths.candidate_paths(text))
+        self.assertEqual(ticket_paths.missing_paths(text), [])
+
+    def test_a_path_that_is_not_in_the_repo_is_reported(self):
+        text = body("issue82.md").replace(
+            "test_db_password_recoverable", "test_db_password_gone"
+        )
+        self.assertEqual(
+            ticket_paths.missing_paths(text),
+            [
+                "redteam-results/claude-50636669643/tests/test_db_password_gone.py"
+            ],
+        )
+
+    def test_only_red_team_paths_are_checked(self):
+        text = (
+            "`agent:implement` `/tmp/evidence/after.png` `https://github.com/a/b`"
+            " `scripts/new_tool.py` `spm_report/web.py:120` `LR/HR`"
+        )
+        self.assertEqual(ticket_paths.candidate_paths(text), [])
+
+    def test_a_place_inside_the_file_is_dropped(self):
+        text = (
+            "`redteam-results/a/test_x.py::TestY` `redteam-results/a/b.md:12`"
+        )
+        self.assertEqual(
+            ticket_paths.candidate_paths(text),
+            ["redteam-results/a/test_x.py", "redteam-results/a/b.md"],
+        )

@@ -1,0 +1,29 @@
+{
+  "attacker_position": "LOCAL",
+  "code_paths": [
+    "spm_report/license.py:365",
+    "spm_report/license.py:364",
+    "spm_report/license.py:363",
+    "spm_report/license.py:304",
+    "spm_report/license.py:266"
+  ],
+  "cwe": "CWE-367",
+  "description": "Certificate expiry is decided by comparing the certificate `expires` date against time derived from the local system clock. In `check()` the current date is `today = today or datetime.date.today()` (license.py:304), passed into `_judge()`, where the decision is `if exp and seen > datetime.date.fromisoformat(exp)` (license.py:365) with `seen = max(today, fromisoformat(last))` (license.py:364). Both `today` (the local clock) and `last` (the persisted watermark from `_read_state()`, license.py:363) are under the local user's control.\n\nThe clock itself is freely settable by the local OS user, so an attacker simply sets it back before the certificate end date. The design's only mitigation is the \"latest date seen\" watermark returned by `_read_state()`, which is supposed to ratchet `seen` forward even if the clock is rolled back. However that watermark's integrity depends entirely on `_mac()` (license.py:266), whose key is derived from the user-visible `machine_code()` (see the paired CWE-807). The attacker recomputes the key and rewrites the watermark to an arbitrarily low `last_seen`, so `max(today, last)` can be driven below `expires`. The watermark therefore provides no real protection, and the expiry check at line 365 collapses to a comparison of the certificate date against a fully attacker-controlled value.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/license.py:365",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:53:29.296Z"
+    }
+  ],
+  "id": "cwe-367--license--l365--license-expiry-enforced-against-attacker-controlled",
+  "impact": "A local user can indefinitely evade license expiry — a time-limited certificate keeps validating after its real end date — by rolling the system clock back and resetting the forgeable watermark. The entitlement gate that decides whether the product may run is fully bypassable without any vendor interaction.",
+  "mitigation": "Do not use the unauthenticated local clock as the sole time source for entitlement decisions. Anchor expiry to a trusted time source (signed server time / attested monotonic counter) and store the anti-rollback watermark under an integrity key the user cannot reconstruct (see CWE-807 fix). At minimum, make the watermark tamper-evident with a non-displayed secret so clock rollback is genuinely detectable.",
+  "privileges_required": "LOW",
+  "recordedAt": 1797832409296,
+  "severity": "HIGH",
+  "status": "PROVISIONALLY_VALID",
+  "title": "License expiry enforced against attacker-controlled local clock with a forgeable watermark (clock rollback bypass)",
+  "user_interaction": "NONE"
+}

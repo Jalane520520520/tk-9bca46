@@ -1,0 +1,27 @@
+{
+  "attacker_position": "LOCAL",
+  "code_paths": [
+    "spm_report/web_post_login.py:53",
+    "spm_report/web_post_login.py:49",
+    "spm_report/web_dispatch.py:61"
+  ],
+  "cwe": "CWE-307",
+  "description": "`_post_login` (web_post_login.py) calls `auth.verify(name, pw)` (line 53) on every POST to `/login` with no attempt counter, no delay, no account lockout, and no IP/client throttling. The route is `Access.ALWAYS`, so each attempt is a single unauthenticated POST handled directly in `_do_POST` (web_dispatch.py:61). Combined with the enforced minimum password length of only 6 characters (auth.setup_admin / `_post_admin` adduser), an attacker with access to the loopback service — e.g. a lower-privileged `operator` account holder on the same machine, or any local process — can mount a high-rate online guessing attack against the `admin` account. The PBKDF2 work factor slows each attempt somewhat, but nothing bounds the number of attempts.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/web_post_login.py:53",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:59:08.731Z"
+    }
+  ],
+  "id": "cwe-307--web-post-login--l53--no-rate-limiting-or-lockout-on",
+  "impact": "An on-host attacker can brute-force/dictionary-guess weak admin or operator passwords, escalating to full account/administrative control of the reporting service (account management, database connection settings, report generation).",
+  "mitigation": "Introduce per-account and per-source failed-attempt tracking with exponential backoff and temporary lockout, and raise the minimum password policy. Log and alert on repeated failures.",
+  "privileges_required": "LOW",
+  "recordedAt": 1797832748731,
+  "severity": "LOW",
+  "status": "PROVISIONALLY_VALID",
+  "title": "No rate limiting or lockout on /login enables unthrottled password guessing",
+  "user_interaction": "NONE"
+}

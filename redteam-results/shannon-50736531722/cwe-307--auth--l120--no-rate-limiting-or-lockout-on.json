@@ -1,0 +1,27 @@
+{
+  "attacker_position": "LOCAL",
+  "code_paths": [
+    "spm_report/auth.py:120",
+    "spm_report/auth.py:124",
+    "spm_report/auth.py:169"
+  ],
+  "cwe": "CWE-307",
+  "description": "verify() (line 120) performs a password check and returns the role or None with no counter, delay, lockout, or backoff of any kind, and nothing in the account store records failed attempts. The password policy is only a 6-character minimum (enforced in setup_admin line 169, reset_with_certificate, and the admin POST handlers). The `/login` route is `Access.ALWAYS` (pre-auth) per the KB, and the handler does not restrict the client source address (\"localhost only\" is an unenforced deployment assumption). An attacker can therefore mount unlimited online guessing against the admin/operator password. With only a 6-char minimum and no throttling, a short or weak password is practically brute-forceable; if the service is ever bound to a routable interface the entire auth surface is network-exposed.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/auth.py:120",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:53:57.125Z"
+    }
+  ],
+  "id": "cwe-307--auth--l120--no-rate-limiting-or-lockout-on",
+  "impact": "Unthrottled online credential guessing against admin/operator accounts; a weak but policy-compliant 6-character password can be recovered, yielding full application access.",
+  "mitigation": "Add per-account and per-source failed-attempt throttling/lockout with exponential backoff on the login path, raise the minimum password length and add complexity/blacklist checks, and explicitly bind/enforce localhost-only (or authenticated network) access in code.",
+  "privileges_required": "NONE",
+  "recordedAt": 1797832437125,
+  "severity": "MEDIUM",
+  "status": "PROVISIONALLY_VALID",
+  "title": "No rate limiting or lockout on verify()/login combined with 6-char minimum enables brute force",
+  "user_interaction": "NONE"
+}

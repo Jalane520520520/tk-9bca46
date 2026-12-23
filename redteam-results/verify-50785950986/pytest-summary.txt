@@ -1,0 +1,35 @@
+E   AssertionError: operator in CNTV got 200 with 71 bytes of BONM's picture
+/home/runner/work/deal_0929_SPM/deal_0929_SPM/redteam-results/verify-50785950986/tests/test_authz_picture_cross_db.py:17: AssertionError: operator in CNTV got 200 with 71 bytes of BONM's picture
+E   AssertionError: attacker computed a valid MAC for an arbitrary date with public data only
+/home/runner/work/deal_0929_SPM/deal_0929_SPM/redteam-results/verify-50785950986/tests/test_license_antirollback_key.py:19: AssertionError: attacker computed a valid MAC for an arbitrary date with public data only
+E   AssertionError: foreign-origin login accepted: 200 cookie='s=cUQvuHQxKxp4M7mekKulcA'
+/home/runner/work/deal_0929_SPM/deal_0929_SPM/redteam-results/verify-50785950986/tests/test_login_no_csrf.py:6: AssertionError: foreign-origin login accepted: 200 cookie='s=cUQvuHQxKxp4M7mekKulcA'
+E   AssertionError: operator wrote [PosixPath('/tmp/pytest-of-runner/pytest-9/test_operator_outdir_stays_ins0/elsewhere/planted.docx')] outside the configured folder (status 200)
+/home/runner/work/deal_0929_SPM/deal_0929_SPM/redteam-results/verify-50785950986/tests/test_outdir_escape.py:16: AssertionError: operator wrote [PosixPath('/tmp/pytest-of-runner/pytest-9/test_operator_outdir_stays_ins0/elsewhere/planted.docx')] outside the con
+E   AssertionError: out_folder returned /tmp/pytest-of-runner/pytest-9/test_out_folder_accepts_any_ab0/other
+/home/runner/work/deal_0929_SPM/deal_0929_SPM/redteam-results/verify-50785950986/tests/test_outdir_escape.py:25: AssertionError: out_folder returned /tmp/pytest-of-runner/pytest-9/test_out_folder_accepts_any_ab0/other
+E   AssertionError: all state removed: first-time setup is open again, new admin can be set
+/home/runner/work/deal_0929_SPM/deal_0929_SPM/redteam-results/verify-50785950986/tests/test_rebootstrap_bypass.py:30: AssertionError: all state removed: first-time setup is open again, new admin can be set
+E   AssertionError: certificate R1 used twice: [('ok', 'admin'), ('ok', 'admin')]
+/home/runner/work/deal_0929_SPM/deal_0929_SPM/redteam-results/verify-50785950986/tests/test_reset_cert_race.py:52: AssertionError: certificate R1 used twice: [('ok', 'admin'), ('ok', 'admin')]
+E   AssertionError: forged sealed blob accepted: attacker password works
+/home/runner/work/deal_0929_SPM/deal_0929_SPM/redteam-results/verify-50785950986/tests/test_secret_weak_seal.py:23: AssertionError: forged sealed blob accepted: attacker password works
+/home/runner/work/deal_0929_SPM/deal_0929_SPM/redteam-results/verify-50785950986/tests/test_secret_weak_seal.py:32: Failed: DID NOT RAISE Exception
+E   AssertionError: DRIVER={ODBC Driver 18 for SQL Server};SERVER=10.0.0.5;DATABASE=db;ApplicationIntent=ReadOnly;UID=u;PWD=p;TrustServerCertificate=yes
+/home/runner/work/deal_0929_SPM/deal_0929_SPM/redteam-results/verify-50785950986/tests/test_sql_tls_off.py:12: AssertionError: DRIVER={ODBC Driver 18 for SQL Server};SERVER=10.0.0.5;DATABASE=db;ApplicationIntent=ReadOnly;UID=u;PWD=p;TrustServerCertificate=yes
+E   AssertionError: DRIVER={ODBC Driver 17 for SQL Server};SERVER=10.0.0.5;DATABASE=db;ApplicationIntent=ReadOnly;UID=u;PWD=p
+/home/runner/work/deal_0929_SPM/deal_0929_SPM/redteam-results/verify-50785950986/tests/test_sql_tls_off.py:17: AssertionError: DRIVER={ODBC Driver 17 for SQL Server};SERVER=10.0.0.5;DATABASE=db;ApplicationIntent=ReadOnly;UID=u;PWD=p
+PASSED test_main_page_encoding.py::test_names_with_markup_are_encoded_in_the_main_page
+PASSED test_rebootstrap_bypass.py::test_deleting_only_users_json_does_not_reopen_setup
+FAILED test_authz_picture_cross_db.py::test_operator_confined_to_db_A_reads_picture_of_machine_only_in_db_B - AssertionError: operator in CNTV got 200 with 71 bytes of BONM's picture
+FAILED test_license_antirollback_key.py::test_watermark_mac_cannot_be_computed_from_public_values - AssertionError: attacker computed a valid MAC for an arbitrary date with public data only
+FAILED test_login_no_csrf.py::test_login_post_from_foreign_origin_without_token_is_rejected - AssertionError: foreign-origin login accepted: 200 cookie='s=cUQvuHQxKxp4M7mekKulcA'
+FAILED test_outdir_escape.py::test_operator_outdir_stays_inside_configured_output_folder - AssertionError: operator wrote [PosixPath('/tmp/pytest-of-runner/pytest-9/test_operator_outdir_stays_ins0/elsewhere/planted.docx')] outside the configured folder (status
+FAILED test_outdir_escape.py::test_out_folder_accepts_any_absolute_directory - AssertionError: out_folder returned /tmp/pytest-of-runner/pytest-9/test_out_folder_accepts_any_ab0/other
+FAILED test_rebootstrap_bypass.py::test_deleting_users_json_mark_and_mirrors_reopens_setup - AssertionError: all state removed: first-time setup is open again, new admin can be set
+FAILED test_reset_cert_race.py::test_one_reset_certificate_cannot_be_used_twice_even_concurrently - AssertionError: certificate R1 used twice: [('ok', 'admin'), ('ok', 'admin')]
+FAILED test_secret_weak_seal.py::test_sealed_accounts_can_be_forged_and_still_unseal - AssertionError: forged sealed blob accepted: attacker password works
+FAILED test_secret_weak_seal.py::test_bit_flip_without_key_is_not_silently_accepted - Failed: DID NOT RAISE Exception
+FAILED test_sql_tls_off.py::test_odbc18_connection_string_validates_the_server_certificate - AssertionError: DRIVER={ODBC Driver 18 for SQL Server};SERVER=10.0.0.5;DATABASE=db;ApplicationIntent=ReadOnly;UID=u;PWD=p;TrustServerCertificate=yes
+FAILED test_sql_tls_off.py::test_odbc17_connection_string_forces_encryption - AssertionError: DRIVER={ODBC Driver 17 for SQL Server};SERVER=10.0.0.5;DATABASE=db;ApplicationIntent=ReadOnly;UID=u;PWD=p
+11 failed, 2 passed in 3.64s

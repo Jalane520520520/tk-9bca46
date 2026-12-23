@@ -178,6 +178,12 @@ jobs:
           ' /tmp/ticket.json > /tmp/ticket.md
           cat /tmp/ticket.md
 
+      - name: Check the red-team files the ticket names are here
+        # A ticket that names a file the agent cannot see gets a weaker
+        # stand-in test (PR 91). Stop here instead: the failure steps below
+        # mark the ticket blocked, and the run's log names the missing paths.
+        run: python3 scripts/check_ticket_paths.py /tmp/ticket.md
+
       - name: Build the ticket
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

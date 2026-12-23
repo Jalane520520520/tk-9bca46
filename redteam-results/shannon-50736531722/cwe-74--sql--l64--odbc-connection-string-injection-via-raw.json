@@ -1,0 +1,29 @@
+{
+  "attacker_position": "INTERNAL_NETWORK",
+  "code_paths": [
+    "spm_report/sources/sql.py:64",
+    "spm_report/sources/sql.py:63",
+    "spm_report/sources/sql.py:71",
+    "spm_report/sources/sql.py:96",
+    "spm_report/sources/sql.py:195"
+  ],
+  "cwe": "CWE-74",
+  "description": "connection_string() applies _odbc_value() bracing (which neutralises `;`, `{`, `}` and edge spaces) only to the UID= and PWD= fields. SERVER=s.server (line 63) and DATABASE=database (line 64) are interpolated raw into the `;`-delimited connection string that is then joined and passed to pyodbc.connect (line 96). If either value contains a semicolon, everything after it is parsed by the ODBC driver as additional connection keywords. s.server comes from the admin-controlled settings.ini, but the database value flows from list_databases() (sql.py:195): when settings.databases is not explicitly configured, list_databases() runs the `databases` template against master and returns the raw `name` values enumerated from sys.databases. SQL Server database names (sysname) permit semicolons and `=`, so a database whose name contains e.g. `master;TrustServerCertificate=yes;Trusted_Connection=yes` would, once selected (it passes the `db in list_databases()` allow-list because it genuinely came from that list), inject extra ODBC keywords — e.g. forcing Windows integrated auth, toggling encryption/certificate trust, or redirecting via additional driver options. Anyone able to create/rename a database on the target SQL instance (a privilege distinct from, and often weaker than, application admin) can thus influence the connection string the report host builds.",
+  "history": [
+    {
+      "action": "created",
+      "details": "Discovered at spm_report/sources/sql.py:64",
+      "stage": "researcher",
+      "timestamp": "2026-12-21T05:56:18.421Z"
+    }
+  ],
+  "id": "cwe-74--sql--l64--odbc-connection-string-injection-via-raw",
+  "impact": "An actor with the ability to name a database on the SQL Server (or an admin editing settings.ini) can inject arbitrary ODBC keywords into the connection string, e.g. switching the connection to Trusted_Connection=yes to replay the report host's Windows identity, or re-enabling/altering certificate-trust and encryption settings. This can lead to credential/identity misuse and weakened transport security for the DB connection.",
+  "mitigation": "Brace SERVER= and DATABASE= with the same _odbc_value() quoting already used for UID/PWD, so semicolons and braces in the values cannot start new keywords. Additionally validate enumerated/ configured database and server names against a conservative character set before use.",
+  "privileges_required": "HIGH",
+  "recordedAt": 1797832578421,
+  "severity": "LOW",
+  "status": "PROVISIONALLY_VALID",
+  "title": "ODBC connection-string injection via raw SERVER=/DATABASE= interpolation",
+  "user_interaction": "NONE"
+}

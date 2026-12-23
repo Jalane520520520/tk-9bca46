@@ -76,3 +76,6 @@ professional.
    its fixture beside it. Build and fix test-first with Matt's `tdd` skill.
 2. Test our code, not the framework.
 3. A commit does one thing and says why.
+4. A red-team test a ticket names (`redteam-results/`) is copied into `tests/`
+   as written and made to pass. Any change to it is stated in the PR; a gentler
+   test in its place is a finding.
