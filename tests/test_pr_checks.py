@@ -48,6 +48,11 @@ class PrEvidence(unittest.TestCase):
         picture = "![after](https://github.com/user-attachments/assets/1)\n"
         self.assertTrue(evidence.problems(picture + picture))
 
+    def test_one_picture_named_before_and_after_fails(self):
+        url = "https://github.com/user-attachments/assets/1"
+        text = f'![before]({url})\n<img alt="after" src="{url}">\n'
+        self.assertTrue(evidence.problems(text))
+
     def test_a_no_screen_hint_in_a_hidden_comment_fails(self):
         text = "<!-- No screen: why -->\n```\n$ pytest\n1 passed\n```\n"
         self.assertTrue(evidence.problems(text))

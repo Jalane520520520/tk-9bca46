@@ -13,9 +13,11 @@ Usage: python3 scripts/check_pr_evidence.py BODY_FILE   (exit 0 = pass, 1 = fail
 import re
 import sys
 
+UPLOAD = r"https://github\.com/user-attachments/"
+# Group 1 or 2 is the picture's address, so a picture is counted once whatever its alt text.
 IMAGE = re.compile(
-    r"!\[[^\]]*\]\(https://github\.com/user-attachments/[^)\s]+\)"
-    r"|<img\b[^>]*\bsrc=\"https://github\.com/user-attachments/[^\"]+\"",
+    rf"!\[[^\]]*\]\(({UPLOAD}[^)\s]+)\)"
+    rf"|<img\b[^>]*\bsrc=\"({UPLOAD}[^\"]+)\"",
 )
 NO_SCREEN = re.compile(r"^\W*no screen:\s*\S", re.IGNORECASE | re.MULTILINE)
 FENCE = re.compile(r"^```[^\n]*\n.*?\n```", re.MULTILINE | re.DOTALL)
@@ -24,10 +26,10 @@ HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 
 def problems(body):
     """What the description lacks; empty when it passes."""
-    # A template's hidden hint is not evidence, and one picture pasted twice is not a before and
-    # an after.
+    # A template's hidden hint is not evidence, and one picture pasted twice, even as "before"
+    # and "after", is not a before and an after.
     shown = HTML_COMMENT.sub("", body)
-    found = len(set(IMAGE.findall(shown)))
+    found = len({markdown or html for markdown, html in IMAGE.findall(shown)})
     if found >= 2:
         return []
     if NO_SCREEN.search(shown) and FENCE.search(shown):
