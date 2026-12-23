@@ -21,6 +21,25 @@ professional.
 - Text only we read is out of scope: `selfcheck` (sent to us),
   `tools/license_tool.py` (ours), `ci/app` (a copy made at packaging).
 
+## Screens
+
+Judge the screen, not the diff: what is wrong is often old and untouched beside
+the new message. For each state the change adds or whose message it changes (the
+page as it opens, each alarm, each refusal), reach it the way a person does and
+take its picture (`bash scripts/evidence.sh STEPS.py NAME`), then judge everything
+on the picture. A state you did not see is a finding: name it.
+
+1. Say each fact once on a screen. A tip, placeholder or dialog line never
+   repeats a heading, a checklist or a message on the same screen.
+2. When the user cannot fix a refusal on this page, show only the reason and
+   what to do next. The form, its boxes and its instructions are gone.
+3. An alarm shows when the mistake happens, not later at print time.
+4. An alarm is a red box plus one red line under its group. Nothing else on the
+   page moves.
+5. The same situation looks and reads the same on every page.
+6. A short message stays on one line. A label is short.
+7. Edit in place: no pop-up for a value the field itself can take.
+
 ## Reading and naming
 
 1. A failure raises a typed exception; it never returns an error value.
