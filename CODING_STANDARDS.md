@@ -28,7 +28,9 @@ Judge the screen, not the diff: what is wrong is often old and untouched beside
 the new message. For each state the change adds or whose message it changes (the
 page as it opens, each alarm, each refusal), reach it the way a person does and
 take its picture (`bash scripts/evidence.sh STEPS.py NAME`), then judge everything
-on the picture. A state you did not see is a finding: name it.
+on the picture. An old problem on that screen counts like a new one. Give every box
+the change reads a wrong value, and every file picker a file cut in half, one of
+each type it takes. A state you did not see is a finding: name it.
 
 1. Never show two things that contradict each other. When something cannot be
    done now (a locked account, an expired certificate), everything that still
@@ -38,8 +40,10 @@ on the picture. A state you did not see is a finding: name it.
    repeats a heading, a checklist or a message. A hint nobody needs is removed.
 3. Nothing breaks the layout. A message, an alarm or a pop-up never pushes rows
    down, sits between them or covers a field. A value is edited in its own box.
-4. Warn the moment the mistake is made, at the box where it was made. A warning
-   after printing is too late: the wasted Report costs the Client money.
+4. Warn the moment the mistake is made, at the box where it was made. A wrong
+   value or a damaged file is refused when it is typed or added. The preview, the
+   printed Report or a pop-up after printing is too late: a wasted Report costs
+   the Client money.
 5. The same situation looks and reads the same on every page. Every alarm is a
    red box plus one red line of text under its group.
 6. A change of colour, wording or format is made everywhere it shows: every
