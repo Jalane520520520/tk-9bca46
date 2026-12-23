@@ -17,7 +17,7 @@ UPLOAD = r"https://github\.com/user-attachments/"
 # Group 1 or 2 is the picture's address, so a picture is counted once whatever its alt text.
 IMAGE = re.compile(
     rf"!\[[^\]]*\]\(({UPLOAD}[^)\s]+)\)"
-    rf"|<img\b[^>]*\bsrc=\"({UPLOAD}[^\"]+)\"",
+    rf"|<img\b[^>]*\bsrc=[\"']({UPLOAD}[^\"']+)[\"']",
 )
 NO_SCREEN = re.compile(r"^\W*no screen:\s*\S", re.IGNORECASE | re.MULTILINE)
 FENCE = re.compile(r"^```[^\n]*\n.*?\n```", re.MULTILINE | re.DOTALL)
@@ -32,7 +32,8 @@ def problems(body):
     found = len({markdown or html for markdown, html in IMAGE.findall(shown)})
     if found >= 2:
         return []
-    if NO_SCREEN.search(shown) and FENCE.search(shown):
+    # The reason is prose: a "No screen:" line inside the output block is not a reason.
+    if NO_SCREEN.search(FENCE.sub("", shown)) and FENCE.search(shown):
         return []
     return [
         f"Evidence: {found} picture(s) uploaded to GitHub; a change on screen needs a before AND an after "

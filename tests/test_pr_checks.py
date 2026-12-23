@@ -57,6 +57,15 @@ class PrEvidence(unittest.TestCase):
         text = "<!-- No screen: why -->\n```\n$ pytest\n1 passed\n```\n"
         self.assertTrue(evidence.problems(text))
 
+    def test_a_no_screen_line_inside_the_output_block_fails(self):
+        text = "```\nNo screen: why\n1 passed\n```\n"
+        self.assertTrue(evidence.problems(text))
+
+    def test_pictures_in_single_quoted_html_pass(self):
+        url = "https://github.com/user-attachments/assets/"
+        text = f"<img src='{url}1'>\n<img src='{url}2'>\n"
+        self.assertEqual(evidence.problems(text), [])
+
 
 class TicketPaths(unittest.TestCase):
     def test_the_red_team_test_a_ticket_names_is_in_the_repo(self):
