@@ -11,7 +11,7 @@ export const explorePlanSchema = z
           tag: z
             .enum(["easy-call", "needs-a-human", "blocked"])
             .describe(
-              "The call. A duplicate takes the tag of the issue it duplicates."
+              "The call. The apply job reads it only on a survivor: a duplicate is closed whatever its tag, so give it the tag of the issue it duplicates."
             ),
           duplicate_of: z
             .number()
