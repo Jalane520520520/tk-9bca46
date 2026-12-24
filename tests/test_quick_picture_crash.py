@@ -27,6 +27,7 @@ from PIL import Image
 
 from spm_report.render_word import find_picture
 from spm_report.sources.sql import SqlSource, load_queries
+from spm_report.web_handler import FAULT_MESSAGE
 from tests import sql_support
 from tests.live_app import LiveApp, pdf_text
 from tests.real_export import DATABASE, MACHINE
@@ -381,11 +382,11 @@ class SiteCrashReplay(LiveApp):
             ("POST", "/preview", form),
         ] * 3
         start = threading.Barrier(len(clicks))
-        statuses = [None] * len(clicks)
+        replies = [None] * len(clicks)
 
         def click(i, method, path, data):
             start.wait()
-            statuses[i] = self.req(method, path, data, "admin").status
+            replies[i] = self.req(method, path, data, "admin")
 
         threads = [
             threading.Thread(target=click, args=(i, *c))
@@ -395,8 +396,11 @@ class SiteCrashReplay(LiveApp):
             t.start()
         for t in threads:
             t.join(60)
-        self.assertGreater(
-            len(self.driver.log), len(clicks)
-        )  # the requests did query
+        # without queries reaching the driver, no crash could have been seen
+        self.assertGreater(len(self.driver.log), len(clicks))
         self.assertEqual(self.driver.crashes, [])
-        self.assertEqual(statuses, [200] * len(clicks))
+        # the app's error page also comes back as 200: answered means neither
+        self.assertEqual(
+            [(r.status, FAULT_MESSAGE in r.text) for r in replies],
+            [(200, False)] * len(clicks),
+        )
