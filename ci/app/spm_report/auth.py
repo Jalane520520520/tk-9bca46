@@ -67,14 +67,6 @@ def _open(file: Path) -> Optional[dict]:
     return _unseal(outer, file.parent)
 
 
-def _old_plain(outer: dict) -> Optional[dict]:
-    """The accounts in a file from before sealing, when shaped as the app wrote them."""
-    try:
-        return accounts_file.check_roles(outer)
-    except accounts_file.NotAccounts:
-        return None
-
-
 def load(path: Optional[Path] = None) -> dict:
     path = path or USERS_PATH
     mirrors = _mirrors(path)
@@ -90,9 +82,10 @@ def load(path: Optional[Path] = None) -> dict:
     if data is not None:
         return data
     if outer is not None and not any(m.exists() for m in mirrors):
-        old = _old_plain(outer)  # the old, unsealed file
-        if old is not None:
-            return old
+        try:
+            return accounts_file.check_roles(outer)  # the old, unsealed file
+        except accounts_file.NotAccounts:
+            pass  # not shaped as the app wrote it
     return {"users": {}}
 
 
