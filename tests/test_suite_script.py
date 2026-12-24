@@ -120,7 +120,12 @@ class FullSuite(unittest.TestCase):
             if "==" in line and not line.startswith("#")
         }
         imported = set()
-        for path in (ROOT / "tests").rglob("*.py"):
+        # Tests import tools/ too (tools/check_measurement_truth.py reads openpyxl).
+        sources = [
+            *(ROOT / "tests").rglob("*.py"),
+            *(ROOT / "tools").glob("*.py"),
+        ]
+        for path in sources:
             for node in ast.walk(ast.parse(path.read_text("utf-8"))):
                 if isinstance(node, ast.Import):
                     imported |= {a.name.split(".")[0] for a in node.names}
