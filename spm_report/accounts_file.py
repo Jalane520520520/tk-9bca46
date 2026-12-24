@@ -70,7 +70,7 @@ def _key_for_writing(folder: Path) -> bytes:
     return key
 
 
-def _check(key: bytes, sealed: str) -> str:
+def _hmac_of(key: bytes, sealed: str) -> str:
     return hmac.new(key, sealed.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
@@ -85,7 +85,7 @@ def unseal(outer, folder: Path) -> dict:
     if key is not None or given is not None:
         if key is None or not isinstance(given, str):
             raise NotAccounts("no check")
-        if not hmac.compare_digest(given, _check(key, sealed)):
+        if not hmac.compare_digest(given, _hmac_of(key, sealed)):
             raise NotAccounts("check does not match")
     try:
         data = json.loads(secret.unprotect(sealed, folder))
@@ -99,4 +99,6 @@ def sealed_text(data: dict, folder: Path) -> str:
     check_roles(data)
     key = _key_for_writing(folder)
     sealed = secret.protect(json.dumps(data, ensure_ascii=False), folder)
-    return json.dumps({SEALED_FIELD: sealed, CHECK_FIELD: _check(key, sealed)})
+    return json.dumps(
+        {SEALED_FIELD: sealed, CHECK_FIELD: _hmac_of(key, sealed)}
+    )
