@@ -1,5 +1,9 @@
 import { z } from "zod/v4";
 
+// The verdict's two sections, in the order they appear.
+export const AXES = ["standards", "spec"] as const;
+export type Axis = (typeof AXES)[number];
+
 // The findings the review left unfixed. The workflow posts each one as an
 // inline comment on the pull request, on its file and line, and lists it by
 // title in the verdict.
@@ -9,7 +13,7 @@ export const reviewSchema = z
       .array(
         z.strictObject({
           axis: z
-            .enum(["standards", "spec"])
+            .enum(AXES)
             .describe("The verdict section the finding belongs to."),
           title: z
             .string()
