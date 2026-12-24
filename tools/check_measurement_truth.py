@@ -66,11 +66,10 @@ def export_files():
     }
 
 
-def matched_truth(files=None):
+def matched_truth(files):
     """(workbook rows, [(workbook row, export row)]) for the Readings in both.
 
-    files is {file name: text} of the export's Readings files; by default notes/."""
-    files = files or export_files()
+    files is {file name: text} of the export's Readings files."""
     rows = workbook_rows((ROOT / "notes/1008数据.xls").read_bytes())
     headings = next(rows)
     truth = [
@@ -106,7 +105,7 @@ def matched_truth(files=None):
 
 
 def main():
-    truth, matches = matched_truth()
+    truth, matches = matched_truth(export_files())
     fields = [
         ("RPM1", 179),
         ("位移, Rms (RMS)", 183),
