@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import web_dbchoice
+from spm_report import config, web_dbchoice
 from spm_report.render_word import find_picture
 from spm_report.sources.sql import DbError
 from tests.live_app import LiveApp
@@ -93,7 +93,7 @@ class Uploads(LiveApp):
 
     def setUp(self):
         super().setUp()
-        self.pics = self.d / "pics"
+        self.pics = config.load_report().picture_dir
 
     def _upload(self, machine, db, data=PNG):
         b = "----spmtest"
