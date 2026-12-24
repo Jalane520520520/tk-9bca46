@@ -27,6 +27,7 @@ from spm_report import clock, password_rule, secret, state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 from spm_report.console import say
+from spm_report.roles import OPERATOR
 
 USERS_PATH = ROOT / "users.json"
 ITERATIONS = 200_000
@@ -111,7 +112,7 @@ def set_password(
     path: Optional[Path] = None,
 ) -> None:
     data = load(path)
-    user = data["users"].get(name, {"role": role or "operator"})
+    user = data["users"].get(name, {"role": role or OPERATOR})
     user.update(_hashed(password))
     if role:
         user["role"] = role
@@ -204,7 +205,7 @@ CLOCK_SLACK = datetime.timedelta(minutes=10)
 def add_trial(
     name: str, password: str, days: int, path: Optional[Path] = None
 ) -> None:
-    set_password(name, password, role="operator", path=path)
+    set_password(name, password, role=OPERATOR, path=path)
     data = load(path)
     data["users"][name]["trial_days"] = int(days)
     data["users"][name].pop("first_login", None)

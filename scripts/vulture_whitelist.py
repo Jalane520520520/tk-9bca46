@@ -73,10 +73,6 @@ _._post_open
 # is removed only on the owner's say.
 _.to_pdf  # output.py
 
-# One of the two account roles (roles.py); the code writes the same word as
-# the literal "operator" in auth.py and web_post_admin.py, and tests use it.
-_.OPERATOR
-
 # Seams the tests call so they can check one step on its own.
 _.raw_machine_id  # pc_identity.py: tests/test_access_licence_state.py
 _.forget_machine_code  # pc_identity.py: tests/test_pc_code_stable.py
