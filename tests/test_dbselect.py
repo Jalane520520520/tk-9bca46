@@ -252,7 +252,7 @@ class GenerateGuardHttpTest(TwoDatabases):
     def test_operator_generate_still_works(self):
         self.req("POST", "/devices", {"db": SECOND}, "admin")
         got = self.req("POST", "/generate", self._form(SECOND), "op").text
-        self.assertIn(f"已生成 {len(self.machines(SECOND))} 台", got)
+        self.assertIn("已生成 4 台", got)
         self.assertEqual(len(self._docx()), 1)
 
     def test_page_keeps_chosen_db_after_rerender(self):
@@ -263,7 +263,7 @@ class GenerateGuardHttpTest(TwoDatabases):
     def test_operator_uses_current_db_not_stale_page(self):
         self.req("POST", "/devices", {"db": SECOND}, "admin")
         got = self.req("POST", "/generate", self._form("旧连接的库"), "op").text
-        self.assertIn(f"已生成 {len(self.machines(SECOND))} 台", got)
+        self.assertIn("已生成 4 台", got)
 
     def test_option_value_keeps_exact_db_name(self):
         # No recorded Database name has two spaces in a row; this one name is made up,

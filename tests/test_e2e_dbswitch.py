@@ -23,7 +23,11 @@ except ImportError:
 
 
 FIRST_PAGE_MS = 30000
-PAGES_KNOWN = "/共 \\d+ 页/.test(document.getElementById('pages').textContent)"
+# The page of DATABASE: 4 Report pages for its 3 Machines with Readings (D-00001 has none).
+PAGES_OF_DATABASE = (
+    "document.getElementById('pages').textContent.includes('共 4 页')"
+)
+MADE_IN_DATABASE = "已生成 3 台"
 
 
 def second_without_machines(folder) -> Databases:
@@ -59,16 +63,9 @@ class DbSwitchE2E(LiveApp):
         # A worker's first page in a fresh browser can take over 8 s while the other
         # parts run (17 s seen in CI); the steps of each test keep the 8 s limit.
         self.p.wait_for_selector("#gobtn", timeout=FIRST_PAGE_MS)
-        self.p.wait_for_function(PAGES_KNOWN, timeout=FIRST_PAGE_MS)
+        self.p.wait_for_function(PAGES_OF_DATABASE, timeout=FIRST_PAGE_MS)
         self.p.evaluate(
             "document.querySelectorAll('details').forEach(d => d.open = true)"
-        )
-
-    def with_readings(self):
-        """How many Machines of DATABASE a Report is made for: those that have Readings."""
-        return sum(
-            web_dbchoice.has_data(self.src, DATABASE, m)
-            for m in self.src.list_machines(DATABASE)
         )
 
     def _docx(self):
@@ -114,7 +111,7 @@ class DbSwitchE2E(LiveApp):
         self.p.unroute("**/devices")
         self.p.select_option("#dbsel", DATABASE)
         self.p.wait_for_function("!document.getElementById('gobtn').disabled")
-        self.p.wait_for_function(PAGES_KNOWN)
+        self.p.wait_for_function(PAGES_OF_DATABASE)
 
     def test_confirm_button_retries_same_db_after_failure(self):
         self._fail_refresh()
@@ -168,12 +165,10 @@ class DbSwitchE2E(LiveApp):
             "document.querySelectorAll('input[name=machine]').length === 0"
         )
         self.p.select_option("#dbsel", DATABASE)
-        self.p.wait_for_function(PAGES_KNOWN)
+        self.p.wait_for_function(PAGES_OF_DATABASE)
         self.p.click("#gobtn")
         self.p.wait_for_selector(".done")
-        self.assertIn(
-            f"已生成 {self.with_readings()} 台", self.p.inner_text(".done")
-        )
+        self.assertIn(MADE_IN_DATABASE, self.p.inner_text(".done"))
         self.assertEqual(len(self._docx()), 1)
 
 
