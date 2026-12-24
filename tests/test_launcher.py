@@ -9,24 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import webbrowser
 
-from spm_report import auth, web, web_server
-
-
-class WriteLauncherTest(unittest.TestCase):
-    def test_writes_url_shortcut(self):
-        d = Path(tempfile.mkdtemp())
-        out = web_server.write_launcher("http://127.0.0.1:59904/", [d])
-        f = d / "打开报告.url"
-        self.assertIn(f, out)
-        text = f.read_text(encoding="utf-8")
-        self.assertIn("[InternetShortcut]", text)
-        self.assertIn("URL=http://127.0.0.1:59904/", text)
-
-    def test_bad_dir_does_not_raise_and_good_dir_still_written(self):
-        good = Path(tempfile.mkdtemp())
-        bad = Path("/no/such/dir/at/all")
-        out = web_server.write_launcher("http://127.0.0.1:8765/", [bad, good])
-        self.assertEqual(out, [good / "打开报告.url"])
+from spm_report import auth, web
 
 
 class LauncherDirsTest(unittest.TestCase):

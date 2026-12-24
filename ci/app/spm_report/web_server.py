@@ -8,7 +8,6 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 from spm_report.host import is_windows
 
@@ -48,19 +47,6 @@ def launcher_dirs():
     if up:
         return [Path(up) / "Desktop"]
     return [ROOT]
-
-
-def write_launcher(url, dirs=None):
-    written = []
-    content = "[InternetShortcut]\nURL=%s\n" % url
-    for d in dirs if dirs is not None else launcher_dirs():
-        try:
-            f = Path(d) / LAUNCHER_NAME
-            write_atomic(f, content)
-            written.append(f)
-        except OSError:  # a folder that cannot be written: skip it
-            continue
-    return written
 
 
 def safe_console():

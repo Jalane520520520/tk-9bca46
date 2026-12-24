@@ -113,3 +113,8 @@ pythonPlatform = "Windows"
 typeCheckingMode = "standard"
 reportMissingImports = "none"
 reportMissingModuleSource = "none"
+
+# Vulture at its default, min confidence 0 (ticket 58). What it cannot see used
+# is in scripts/vulture_whitelist.py, one name per line with its reason.
+[tool.vulture]
+paths = ["spm_report", "scripts/vulture_whitelist.py"]

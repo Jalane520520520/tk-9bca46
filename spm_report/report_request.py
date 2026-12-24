@@ -10,7 +10,6 @@ from typing import Optional, Tuple
 from spm_report.dates import parse_clock, parse_day
 
 PERIOD_RANGE, PERIOD_LATEST = "range", "latest"
-PERIODS = (PERIOD_LATEST, PERIOD_RANGE)
 
 
 @dataclasses.dataclass(frozen=True)

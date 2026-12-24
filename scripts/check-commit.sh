@@ -29,7 +29,7 @@ run "${B}semgrep" --config semgrep-rules.yml --disable-nosem --metrics=off --dis
 # In CI, HEAD is the PR's base here (tools/precommit/stage_for_ci.sh), so this judges the
 # whole PR. The script holds the scanned paths and the Semgrep flags for the hook too.
 run "$PY" tools/precommit/check_mechanical.py
-run "${B}vulture" spm_report --min-confidence 80
+run "${B}vulture"  # paths and settings: pyproject.toml [tool.vulture]
 run "$PY" -m pytest -q tests/test_style_lint.py
 run "$PY" -m pytest -q tests/test_package_contents.py
 # Same rule as the course repo: the token check looks only at STAGED files, so an old big file

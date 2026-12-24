@@ -430,31 +430,6 @@ class Running(unittest.TestCase):
         )
         self.assertEqual(ask("win32", {}, PureWindowsPath), [web.ROOT])
 
-    def test_write_launcher_makes_an_internet_shortcut_in_every_folder(self):
-        a, b = self.tmp / "a", self.tmp / "b"
-        a.mkdir()
-        b.mkdir()
-        got = web_server.write_launcher("http://127.0.0.1:8765/", [a, b])
-        self.assertEqual(got, [a / "打开报告.url", b / "打开报告.url"])
-        self.assertEqual(
-            (a / "打开报告.url").read_text("utf-8"),
-            "[InternetShortcut]\nURL=http://127.0.0.1:8765/\n",
-        )
-
-    def test_a_folder_that_cannot_be_written_is_skipped_quietly(self):
-        a = self.tmp / "a"
-        a.mkdir()
-        got = web_server.write_launcher("http://x/", [self.tmp / "没有", a])
-        self.assertEqual(got, [a / "打开报告.url"])
-        self.assertEqual(web_server.write_launcher("http://x/", []), [])
-
-    def test_without_folders_it_uses_the_launcher_folders(self):
-        with mock.patch.dict(os.environ, {"SPM_LAUNCHER_DIR": str(self.tmp)}):
-            self.assertEqual(
-                web_server.write_launcher("http://x/"),
-                [self.tmp / "打开报告.url"],
-            )
-
 
 class Console(unittest.TestCase):
     def test_a_console_that_cannot_print_chinese_is_switched_to_utf8(self):

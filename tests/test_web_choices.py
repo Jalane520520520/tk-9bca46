@@ -253,12 +253,6 @@ class TechniqueNames(unittest.TestCase):
 
         self.assertEqual(web_dbchoice.technique_names(S(), ""), {})
 
-    def test_fallback_names(self):
-        self.assertEqual(
-            web_dbchoice.FALLBACK_TECH,
-            {1: "HDm/HDc", 2: "振动速度", 4: "高清包络值"},
-        )
-
 
 class Echoes(unittest.TestCase):
     def test_what_is_a_repeat(self):
