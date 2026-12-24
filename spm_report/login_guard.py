@@ -2,6 +2,8 @@
 
 After LIMIT wrong passwords in a row the account waits WAIT; during the wait no
 password is checked, so the right one is refused too and a guesser learns nothing.
+A count belongs to the password it was counted against: once the account has a new
+password (set by the Admin or with a reset certificate) the old count and wait are void.
 The count is kept in a file beside the accounts file, so restarting the program does
 not start it again."""
 
@@ -45,6 +47,9 @@ class _Count:
     fails: int = 0  # wrong passwords in a row since the last right one or wait
     at: str = ""  # ISO time of the last wrong one: the newest are kept
     until: Optional[datetime.datetime] = None  # the wait ends then
+    # The account's salt when counted: every new password gets a new salt (auth), so a
+    # different salt means the count was made against a password the account no longer has.
+    salt: str = ""
 
 
 def _path() -> Path:
@@ -61,6 +66,7 @@ def _read() -> Dict[str, _Count]:
                 int(raw.get("fails", 0)),
                 str(raw.get("at", "")),
                 datetime.datetime.fromisoformat(until) if until else None,
+                str(raw.get("salt", "")),
             )
         except (AttributeError, TypeError, ValueError):
             continue
@@ -82,6 +88,7 @@ def _write(counts: Dict[str, _Count]) -> None:
                     "fails": c.fails,
                     "at": c.at,
                     "until": c.until.isoformat() if c.until else "",
+                    "salt": c.salt,
                 }
                 for name, c in counts.items()
             },
@@ -95,7 +102,11 @@ def verify(name: str, password: str, now: datetime.datetime) -> str:
     waits, else WrongPassword, counting it; the LIMIT-th in a row starts the wait."""
     with _LOCK:
         counts = _read()
+        salt = auth.load()["users"].get(name, {}).get("salt", "")
         count = counts.get(name, _Count())
+        # counted against a password the account no longer has
+        if count.salt != salt:
+            count = _Count()
         if count.until and now < count.until:
             raise MustWait(LOCKED_MESSAGE)
         role = auth.verify(name, password)
@@ -105,9 +116,9 @@ def verify(name: str, password: str, now: datetime.datetime) -> str:
             return role
         fails = count.fails + 1
         counts[name] = (
-            _Count(0, now.isoformat(), now + WAIT)
+            _Count(0, now.isoformat(), now + WAIT, salt)
             if fails >= LIMIT
-            else _Count(fails, now.isoformat())
+            else _Count(fails, now.isoformat(), salt=salt)
         )
         _write(counts)
         raise WrongPassword(WRONG_MESSAGE)
