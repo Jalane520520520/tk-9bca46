@@ -71,9 +71,7 @@ def _open(file: Path) -> Optional[dict]:
 def load(path: Optional[Path] = None) -> dict:
     path = path or USERS_PATH
     mirrors = _mirrors(path)
-    outer = state_files.read_json(
-        path, None, dict
-    )  # damaged: set aside (ticket 50)
+    outer = state_files.read_json(path, None, dict)  # damaged: set aside
     data = _unseal(outer, path.parent) if outer is not None else None
     if data is None:
         for m in mirrors:

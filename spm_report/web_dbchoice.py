@@ -67,7 +67,7 @@ def choose_operators_db(user, db):
 
 def machine_db(src, no: str, database: str = "") -> Optional[str]:
     """设备在哪个库：先问页面上的库，没有再问其余各库；读不了的库跳过。找不到是 None。"""
-    # A real machine number may hold / : and the like (P-1/2, P-22): picture files are
+    # A real machine number may hold / : and the like: picture files are
     # named by render_word._safe, so only "is it a machine in the database" decides.
     if not no:
         return None

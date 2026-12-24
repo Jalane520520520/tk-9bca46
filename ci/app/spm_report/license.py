@@ -370,7 +370,7 @@ def _build_popup(root, why: str) -> dict:
     sentence0, code0 = _popup_lines(why)
     msg = tk.StringVar(root, value=sentence0)
     codev = tk.StringVar(root, value=code0)
-    # pady 元组只能给 pack()：给 Label 会 TclError，10-30 版因此整个窗口没出来
+    # pady 元组只能给 pack()：给 Label 会 TclError，整个窗口就出不来
     tk.Label(
         root,
         textvariable=msg,

@@ -68,7 +68,7 @@ class PostLoginMixin(HandlerBase):
                     "账号或密码错误。如浏览器自动填入了旧密码，请清空后重新输入。"
                 ),
                 401,
-            )  # 浏览器会自动填已存的旧密码，网页关不掉（MDN），只能提示（真机 11-02）
+            )  # 浏览器会自动填已存的旧密码，网页关不掉（MDN），只能提示
         why = auth.check_access(name, first=True)
         if why:
             return self._send(login_page(why), 403)
