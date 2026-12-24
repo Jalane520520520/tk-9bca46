@@ -204,7 +204,7 @@ class HandlerBase(BaseHTTPRequestHandler):
                 page(
                     f"<div class='wrap acc'><h2>{messages.FAULT_HEADING}</h2>"
                     f"<div class=err>{html.escape(text)}</div>"
-                    f"<p><a href=/>{messages.BACK}</a></p></div>"
+                    f"<p>{messages.BACK_LINK}</p></div>"
                 ),
                 500,
             )
