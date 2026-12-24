@@ -88,6 +88,7 @@ class OutputChecks(LiveApp):
                 self.report_form(printer="办公室打印机"),
                 "op",
             )
+        self.assertEqual(got.status, 200)
         self.assertEqual(printed, [(b"%PDF-", "办公室打印机")])
         reply = json.loads(got.text)
         self.assertTrue(reply["ok"])
@@ -102,16 +103,16 @@ class OutputChecks(LiveApp):
             ),
         ):
             got = self.req("POST", "/print", self.report_form(), "op")
+        self.assertEqual(got.status, 200)
         reply = json.loads(got.text)
         self.assertFalse(reply["ok"])
         self.assertIn("没打印：打印未完成，请检查打印机", reply["text"])
-        self.assertTrue(
-            self.req(
-                "GET",
-                "/download?f=" + urllib.parse.quote(reply["file"]),
-                who="op",
-            ).body
+        kept = self.req(
+            "GET",
+            "/download?f=" + urllib.parse.quote(reply["file"]),
+            who="op",
         )
+        self.assertTrue(kept.body.startswith(b"%PDF-"))
 
     def test_every_pdf_page_reads_the_data_source_line(self):
         page = self.generate(fmt="pdf", machine=ALL_MACHINES)
