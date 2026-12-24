@@ -33,6 +33,11 @@ class HandoverKeyTest(unittest.TestCase):
         self.key("交客户_v1.11")
         self.assertEqual(check_handover_key.handover_keys(self.out), [])
 
+    def test_versions_compare_as_numbers_not_text(self):
+        self.key("交客户_v1.2")
+        path, _ = self.key("交客户_v1.14")
+        self.assertEqual(check_handover_key.handover_keys(self.out), [path])
+
     def test_no_handover_folder_fails(self):
         self.assertEqual(check_handover_key.main([str(self.out)]), 1)
 
