@@ -1,17 +1,15 @@
-import http.client
 import json
 import sys
-import tempfile
-import threading
 import unittest
-import urllib.parse
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, web, web_dbchoice, web_state
+from spm_report import web_dbchoice
 from spm_report.sources import sql as sqlmod
 from spm_report.sources import sql_errors
+from tests.live_app import LiveApp
+from tests.real_export import SECOND, Databases
 
 
 def _err(no_table=False, no_access=False, text="x"):
@@ -76,41 +74,11 @@ class SourceToleranceTest(unittest.TestCase):
             self._Src(_err()).measurement_catalog("CNNC")
 
 
-class PageTest(unittest.TestCase):
-    def setUp(self):
-        d = Path(tempfile.mkdtemp())
-        auth.USERS_PATH = d / "users.json"
-        auth.set_password("admin", "pw-123456", role="admin")
-        web.Handler.open_after = False
-        self.httpd = web.serve("mock", port=0, open_browser=False)
-        web_state.STATE["settings"].output_dir = d
-        self.port = self.httpd.server_address[1]
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.addCleanup(self.httpd.shutdown)
-        self.ck = self.req(
-            "POST", "/login", {"user": "admin", "password": "pw-123456"}
-        )[1]
+class PageTest(LiveApp):
+    """On the Client's real Databases (tests/real_export.py)."""
 
-    def req(self, method, path, form=None, cookie=""):
-        c = http.client.HTTPConnection("127.0.0.1", self.port)
-        body = urllib.parse.urlencode(form or {}, doseq=True)
-        c.request(
-            method,
-            path,
-            body if form is not None else None,
-            {
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Cookie": cookie,
-            },
-        )
-        r = c.getresponse()
-        out = (
-            r.status,
-            (r.getheader("Set-Cookie") or "").split(";")[0],
-            r.read().decode("utf-8"),
-        )
-        c.close()
-        return out
+    def make_source(self, folder):
+        return Databases(folder)
 
     def test_failed_refresh_carries_the_reason(self):
         with mock.patch.object(
@@ -118,15 +86,15 @@ class PageTest(unittest.TestCase):
             "db_section",
             side_effect=_err(text="连不上主机 10.0.0.5,1433"),
         ):
-            st, _, body = self.req("POST", "/devices", {"db": "BONM"}, self.ck)
-        self.assertEqual(st, 200)
+            got = self.req("POST", "/devices", {"db": SECOND}, "admin")
+        self.assertEqual(got.status, 200)
         self.assertIn(
             "无法读取设备列表：连不上主机 10.0.0.5,1433",
-            json.loads(body)["text"],
+            json.loads(got.text)["text"],
         )
 
     def test_decimals_control_is_labelled_correctly(self):
-        home = self.req("GET", "/", None, self.ck)[2]
+        home = self.req("GET", "/", who="admin").text
         self.assertIn("<label>小数位数</label>", home)
         self.assertNotIn("<label>测量值</label>", home)
 

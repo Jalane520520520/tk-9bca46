@@ -1,15 +1,19 @@
+"""Switching the Database in the browser, on the Client's real Databases (tests/real_export.py).
+
+The server lists BONM, the recorded export, and SITEDB with its Machines taken out: no recording
+holds a Database without Machines, so this one is made from the real one (the case is listed in
+ticket 37)."""
+
 import sys
-import tempfile
-import threading
 import time
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, ui_settings, web, web_dbchoice, web_state
-from spm_report.sources import mock as mock_source
+from spm_report import web_dbchoice
 from tests.browser_support import browser_channel
+from tests.live_app import PASSWORD, LiveApp
+from tests.real_export import DATABASE, SECOND, Databases
 from tests.test_page_script import NO_CHROME
 
 try:
@@ -19,27 +23,25 @@ except ImportError:
 
 
 FIRST_PAGE_MS = 30000
+PAGES_KNOWN = "/共 \\d+ 页/.test(document.getElementById('pages').textContent)"
+
+
+def second_without_machines(folder) -> Databases:
+    databases = Databases(folder)
+    listed = databases.list_machines
+    databases.list_machines = lambda db: [] if db == SECOND else listed(db)
+    return databases
 
 
 @unittest.skipIf(sync_playwright is None, "没有 Playwright")
-class DbSwitchE2E(unittest.TestCase):
+class DbSwitchE2E(LiveApp):
+    def make_source(self, folder):
+        return second_without_machines(folder)
+
     def setUp(self):
-        self.d = Path(tempfile.mkdtemp())
-        p = mock.patch.dict(mock_source._MACHINES, {"BONM": []})
-        p.start()
-        self.addCleanup(p.stop)
-        auth.USERS_PATH = self.d / "users.json"
-        auth.set_password("admin", "pw-123456", role="admin")
-        web.Handler.open_after = False
+        super().setUp()
         self.real_section = web_dbchoice.db_section
         self.addCleanup(setattr, web_dbchoice, "db_section", self.real_section)
-        real_save = ui_settings.save
-        ui_settings.save = lambda *_a, **_k: None
-        self.addCleanup(setattr, ui_settings, "save", real_save)
-        self.httpd = web.serve("mock", port=0, open_browser=False)
-        web_state.STATE["settings"].output_dir = self.d
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.addCleanup(self.httpd.shutdown)
         self.pw = sync_playwright().start()
         self.addCleanup(self.pw.stop)
         try:
@@ -51,23 +53,27 @@ class DbSwitchE2E(unittest.TestCase):
         self.addCleanup(self.browser.close)
         self.p = self.browser.new_page()
         self.p.set_default_timeout(8000)
-        self.p.goto(f"http://127.0.0.1:{self.httpd.server_address[1]}/")
+        self.p.goto(f"http://127.0.0.1:{self.port}/")
         self.p.fill("input[name=user]", "admin")
-        self.p.fill("input[name=password]", "pw-123456")
+        self.p.fill("input[name=password]", PASSWORD)
         self.p.keyboard.press("Enter")
         # A worker's first page in a fresh browser can take over 8 s while the other
         # parts run (17 s seen in CI); the steps of each test keep the 8 s limit.
         self.p.wait_for_selector("#gobtn", timeout=FIRST_PAGE_MS)
-        self.p.wait_for_function(
-            "document.getElementById('pages').textContent.includes('共 2 页')",
-            timeout=FIRST_PAGE_MS,
-        )
+        self.p.wait_for_function(PAGES_KNOWN, timeout=FIRST_PAGE_MS)
         self.p.evaluate(
             "document.querySelectorAll('details').forEach(d => d.open = true)"
         )
 
+    def with_readings(self):
+        """How many Machines of DATABASE a Report is made for: those that have Readings."""
+        return sum(
+            web_dbchoice.has_data(self.src, DATABASE, m)
+            for m in self.src.list_machines(DATABASE)
+        )
+
     def _docx(self):
-        return list(self.d.glob("*.docx"))
+        return list((self.d / "out").glob("*.docx"))
 
     def _disabled(self):
         return self.p.eval_on_selector("#gobtn", "b => b.disabled")
@@ -78,7 +84,7 @@ class DbSwitchE2E(unittest.TestCase):
             return self.real_section(src, db, form, role)
 
         web_dbchoice.db_section = slow
-        self.p.select_option("#dbsel", "BONM")
+        self.p.select_option("#dbsel", SECOND)
         self.p.wait_for_timeout(800)
         self.assertTrue(self._disabled())
         self.p.evaluate("document.getElementById('gobtn').click()")
@@ -89,7 +95,7 @@ class DbSwitchE2E(unittest.TestCase):
 
     def _fail_refresh(self):
         self.p.route("**/devices", lambda r: r.abort())
-        self.p.select_option("#dbsel", "BONM")
+        self.p.select_option("#dbsel", SECOND)
         self.p.wait_for_function(
             "document.getElementById('pages').textContent.includes('无法读取设备列表')"
         )
@@ -107,11 +113,9 @@ class DbSwitchE2E(unittest.TestCase):
     def test_retry_after_failure_recovers(self):
         self._fail_refresh()
         self.p.unroute("**/devices")
-        self.p.select_option("#dbsel", "CNTV")
+        self.p.select_option("#dbsel", DATABASE)
         self.p.wait_for_function("!document.getElementById('gobtn').disabled")
-        self.p.wait_for_function(
-            "document.getElementById('pages').textContent.includes('共 2 页')"
-        )
+        self.p.wait_for_function(PAGES_KNOWN)
 
     def test_confirm_button_retries_same_db_after_failure(self):
         self._fail_refresh()
@@ -131,32 +135,46 @@ class DbSwitchE2E(unittest.TestCase):
         self.assertEqual(self.p.get_attribute("#gobtn", "autocomplete"), "off")
 
     def test_header_follows_selected_db(self):
-        self.p.select_option("#dbsel", "BONM")
+        self.p.select_option("#dbsel", SECOND)
         self.p.wait_for_function(
             "document.querySelectorAll('input[name=machine]').length === 0"
         )
-        self.assertEqual(self.p.inner_text("#dbname"), "BONM")
+        self.assertEqual(self.p.inner_text("#dbname"), SECOND)
 
     def test_empty_db_explains_itself_and_cannot_generate(self):
-        self.p.select_option("#dbsel", "BONM")
+        self.p.select_option("#dbsel", SECOND)
         self.p.wait_for_function(
             "document.getElementById('pages').textContent.includes('没有设备')"
         )
         self.assertTrue(self._disabled())
         self.assertIn("没有设备", self.p.inner_text("#preview"))
 
-    def test_switch_back_still_generates(self):
-        self.p.select_option("#dbsel", "BONM")
+    def test_switching_back_lists_the_machines_of_that_database(self):
+        self.p.select_option("#dbsel", SECOND)
         self.p.wait_for_function(
             "document.querySelectorAll('input[name=machine]').length === 0"
         )
-        self.p.select_option("#dbsel", "CNTV")
-        self.p.wait_for_function(
-            "document.getElementById('pages').textContent.includes('共 2 页')"
+        self.p.select_option("#dbsel", DATABASE)
+        self.p.wait_for_selector("input[name=machine][value='D-00001']")
+        listed = self.p.eval_on_selector_all(
+            "input[name=machine]", "boxes => boxes.map(b => b.value)"
         )
+        self.assertEqual(
+            listed, [m.no for m in self.src.list_machines(DATABASE)]
+        )
+
+    def test_switch_back_still_generates(self):
+        self.p.select_option("#dbsel", SECOND)
+        self.p.wait_for_function(
+            "document.querySelectorAll('input[name=machine]').length === 0"
+        )
+        self.p.select_option("#dbsel", DATABASE)
+        self.p.wait_for_function(PAGES_KNOWN)
         self.p.click("#gobtn")
         self.p.wait_for_selector(".done")
-        self.assertIn("已生成 2 台", self.p.inner_text(".done"))
+        self.assertIn(
+            f"已生成 {self.with_readings()} 台", self.p.inner_text(".done")
+        )
         self.assertEqual(len(self._docx()), 1)
 
 

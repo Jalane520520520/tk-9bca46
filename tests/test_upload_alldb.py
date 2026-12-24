@@ -1,20 +1,27 @@
+"""Uploading a Machine's picture while another Database of the server cannot be read.
+
+Data: the Client's real Databases (tests/real_export.py): BONM, the recorded export, and SITEDB,
+the same rows with D-00001 called D-00002. SITEDB is made unreadable the way a lost connection
+shows: list_machines raises the app's DbError.
+"""
+
 import http.client
 import json
 import struct
 import sys
 import tempfile
-import threading
 import unittest
 import zlib
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spm_report import auth, config, web, web_dbchoice
-from spm_report.config import ReportConfig
+from spm_report import web_dbchoice
 from spm_report.render_word import find_picture
-from spm_report.sources import mock as mock_source
 from spm_report.sources.sql import DbError
+from tests.live_app import LiveApp
+from tests.real_export import DATABASE, MACHINE, RENAMED, SECOND, Databases
+from tests.web_support import png
 
 
 def _chunk(kind, data):
@@ -34,41 +41,40 @@ PNG = (
 )
 
 
+def second_unreadable(folder) -> Databases:
+    """Both real Databases, with SECOND failing the way a lost connection does."""
+    databases = Databases(folder)
+    readable = databases.list_machines
+
+    def list_machines(database):
+        if database == SECOND:
+            raise DbError("中途连不上主机，请检查网络后重试")
+        return readable(database)
+
+    databases.list_machines = list_machines
+    return databases
+
+
 class HasMachineTest(unittest.TestCase):
     def setUp(self):
-        good = {"BONM": [mock_source.Machine("YM-7001", "YM-7001", "1#引风机")]}
-        broken = {"SVM022", "onlytest"}
-        patches = [
-            mock.patch.object(
-                mock_source.MockSource,
-                "list_databases",
-                lambda self: ["BONM", "SVM022", "onlytest"],
-            ),
-            mock.patch.object(
-                mock_source.MockSource,
-                "list_machines",
-                lambda self, db: (
-                    (_ for _ in ()).throw(DbError("中途连不上主机"))
-                    if db in broken
-                    else good.get(db, [])
-                ),
-            ),
-        ]
-        for p in patches:
-            p.start()
-            self.addCleanup(p.stop)
-        self.src = mock_source.MockSource()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.src = second_unreadable(Path(tmp.name))
 
     def test_broken_database_does_not_hide_a_known_machine(self):
-        self.assertTrue(web_dbchoice._has_machine(self.src, "YM-7001", "BONM"))
-        self.assertTrue(web_dbchoice._has_machine(self.src, "YM-7001"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, MACHINE, DATABASE))
+        self.assertTrue(web_dbchoice._has_machine(self.src, MACHINE))
+
+    def test_a_machine_only_in_the_broken_database_is_not_found(self):
+        self.assertFalse(web_dbchoice._has_machine(self.src, RENAMED, DATABASE))
+        self.assertFalse(web_dbchoice._has_machine(self.src, RENAMED))
 
     def test_unknown_machine_is_false_not_an_error(self):
-        self.assertFalse(web_dbchoice._has_machine(self.src, "NOPE", "BONM"))
+        self.assertFalse(web_dbchoice._has_machine(self.src, "NOPE", DATABASE))
 
     def test_unsafe_name_is_refused(self):
         self.assertFalse(
-            web_dbchoice._has_machine(self.src, "../etc/passwd", "BONM")
+            web_dbchoice._has_machine(self.src, "../etc/passwd", DATABASE)
         )
 
 
@@ -86,48 +92,15 @@ def damaged_jpeg() -> bytes:
     return out.getvalue()[: len(out.getvalue()) // 2]
 
 
-class UploadHttpTest(unittest.TestCase):
+class Uploads(LiveApp):
+    """The app over both real Databases; `_upload` sends a picture as the Admin's page does."""
+
+    def make_source(self, folder):
+        return Databases(folder)
+
     def setUp(self):
-        self.d = Path(tempfile.mkdtemp())
-        auth.USERS_PATH = self.d / "users.json"
-        auth.set_password("admin", "pw-123456", role="admin")
-        web.Handler.open_after = False
-        self.pics = self.d / "pictures"
-        real_load = config.load_report
-        config.load_report = lambda: ReportConfig(picture_dir=self.pics)
-        self.addCleanup(setattr, config, "load_report", real_load)
-        for name, fn in (
-            ("list_databases", lambda self: ["BONM", "CNTV", "SVM022"]),
-            ("list_machines", self._machines),
-        ):
-            p = mock.patch.object(mock_source.MockSource, name, fn)
-            p.start()
-            self.addCleanup(p.stop)
-        self.httpd = web.serve("mock", port=0, open_browser=False)
-        self.port = self.httpd.server_address[1]
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.addCleanup(self.httpd.shutdown)
-        self.ck = self._login()
-
-    @staticmethod
-    def _machines(self, db):
-        if db == "SVM022":
-            raise DbError("中途连不上主机，请检查网络后重试")
-        return mock_source._MACHINES.get(db, [])
-
-    def _login(self):
-        c = http.client.HTTPConnection("127.0.0.1", self.port)
-        c.request(
-            "POST",
-            "/login",
-            b"user=admin&password=pw-123456",
-            {"Content-Type": "application/x-www-form-urlencoded"},
-        )
-        r = c.getresponse()
-        ck = (r.getheader("Set-Cookie") or "").split(";")[0]
-        r.read()
-        c.close()
-        return ck
+        super().setUp()
+        self.pics = self.d / "pics"
 
     def _upload(self, machine, db, data=PNG):
         b = "----spmtest"
@@ -149,7 +122,7 @@ class UploadHttpTest(unittest.TestCase):
             {
                 "Content-Type": f"multipart/form-data; boundary={b}",
                 "X-Inline": "1",
-                "Cookie": self.ck,
+                "Cookie": self.cookie["admin"],
             },
         )
         r = c.getresponse()
@@ -157,46 +130,82 @@ class UploadHttpTest(unittest.TestCase):
         c.close()
         return out
 
+
+class UploadPerDatabaseTest(Uploads):
+    def test_a_picture_is_kept_in_the_database_it_was_uploaded_in(self):
+        st, raw = self._upload(MACHINE, SECOND)
+        self.assertEqual(json.loads(raw)["ok"], True)
+        self.assertEqual(
+            find_picture(self.pics, MACHINE, SECOND).read_bytes(), PNG
+        )
+        self.assertIsNone(find_picture(self.pics, MACHINE, DATABASE))
+
+    def test_a_machine_of_the_other_database_keeps_its_picture_there(self):
+        self._upload(RENAMED, DATABASE)
+        self.assertEqual(
+            find_picture(self.pics, RENAMED, SECOND).read_bytes(), PNG
+        )
+        self.assertIsNone(find_picture(self.pics, RENAMED, DATABASE))
+
+    def test_the_same_machine_has_its_own_picture_in_each_database(self):
+        wider = png(2, 1)
+        self._upload(MACHINE, DATABASE)
+        self._upload(MACHINE, SECOND, data=wider)
+        self.assertEqual(
+            find_picture(self.pics, MACHINE, DATABASE).read_bytes(), PNG
+        )
+        self.assertEqual(
+            find_picture(self.pics, MACHINE, SECOND).read_bytes(), wider
+        )
+
+
+class UploadHttpTest(Uploads):
+    def make_source(self, folder):
+        return second_unreadable(folder)
+
     def test_upload_works_while_another_database_is_unreachable(self):
-        st, raw = self._upload("YM-7001", "BONM")
+        st, raw = self._upload(MACHINE, DATABASE)
         self.assertEqual(st, 200)
         self.assertEqual(json.loads(raw)["ok"], True)
         self.assertEqual(
-            find_picture(self.pics, "YM-7001", "BONM").read_bytes(), PNG
+            find_picture(self.pics, MACHINE, DATABASE).read_bytes(), PNG
         )
 
     def test_unknown_machine_gets_json_reason(self):
-        st, raw = self._upload("NOPE", "BONM")
+        st, raw = self._upload("NOPE", DATABASE)
         self.assertEqual(json.loads(raw)["text"], "未找到该设备")
+
+    def test_a_machine_of_the_unreachable_database_gets_json_reason(self):
+        st, raw = self._upload(RENAMED, SECOND)
+        self.assertEqual(json.loads(raw)["ok"], False)
+        self.assertIsNone(find_picture(self.pics, RENAMED, SECOND))
 
     def test_database_down_gets_json_reason_not_a_page(self):
         with mock.patch.object(
-            mock_source.MockSource,
+            self.src,
             "list_databases",
-            lambda self: (_ for _ in ()).throw(
-                DbError("连不上主机 10.0.0.5,1433")
-            ),
+            side_effect=DbError("连不上主机 10.0.0.5,1433"),
         ):
-            st, raw = self._upload("YM-7001", "BONM")
+            st, raw = self._upload(MACHINE, DATABASE)
         self.assertIn("无法连接到数据库", json.loads(raw)["text"])
 
     def test_a_damaged_photo_is_refused_when_it_is_uploaded(self):
-        st, raw = self._upload("YM-7001", "BONM", data=damaged_jpeg())
+        st, raw = self._upload(MACHINE, DATABASE, data=damaged_jpeg())
         got = json.loads(raw)
         self.assertEqual(
             (got["ok"], got["text"]), (False, "该图片已损坏，请重新选择")
         )
-        self.assertIsNone(find_picture(self.pics, "YM-7001", "BONM"))
+        self.assertIsNone(find_picture(self.pics, MACHINE, DATABASE))
 
     def test_a_damaged_photo_leaves_the_last_good_one(self):
-        self._upload("YM-7001", "BONM")
-        self._upload("YM-7001", "BONM", data=damaged_jpeg())
+        self._upload(MACHINE, DATABASE)
+        self._upload(MACHINE, DATABASE, data=damaged_jpeg())
         self.assertEqual(
-            find_picture(self.pics, "YM-7001", "BONM").read_bytes(), PNG
+            find_picture(self.pics, MACHINE, DATABASE).read_bytes(), PNG
         )
 
     def test_unsafe_machine_name_writes_nothing(self):
-        st, raw = self._upload("../evil", "BONM")
+        st, raw = self._upload("../evil", DATABASE)
         self.assertEqual(json.loads(raw)["ok"], False)
         self.assertFalse((self.d / "evil.png").exists())
 

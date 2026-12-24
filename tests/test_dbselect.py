@@ -1,4 +1,11 @@
+"""Choosing a Database, on the Client's real Databases (tests/real_export.py: BONM, the recorded
+export, and SITEDB, the same rows with D-00001 called D-00002 and one Reading changed).
+
+The demo tests at the end read the app's own demo data (`serve("mock")`): that is the feature
+they are about."""
+
 import http.client
+import json
 import sys
 import tempfile
 import threading
@@ -8,9 +15,295 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, web, web_form, web_state
+from spm_report.config import Settings
+from tests.live_app import LiveApp
+from tests.real_export import (
+    CHANGED,
+    DATABASE,
+    MACHINE,
+    RENAMED,
+    SECOND,
+    Databases,
+)
 
 
-class DbSelectTest(unittest.TestCase):
+class TwoDatabases(LiveApp):
+    def make_source(self, folder):
+        return Databases(folder)
+
+    def machines(self, db):
+        return [m.no for m in self.src.list_machines(db)]
+
+
+class DbSelectTest(TwoDatabases):
+    def test_refresh_keeps_chosen_db(self):
+        web_state.STATE.pop("last_db", None)
+        self.req("POST", "/devices", {"db": SECOND}, "admin")
+        home = self.req("GET", "/", who="admin").text
+        self.assertIn(f"<option value='{SECOND}' selected>", home)
+
+    def test_devices_endpoint_returns_devices_of_chosen_db(self):
+        second = self.req("POST", "/devices", {"db": SECOND}, "admin")
+        self.assertEqual(second.status, 200)
+        self.assertIn(RENAMED, second.text)
+        self.assertNotIn("D-00001", second.text)
+        first = self.req("POST", "/devices", {"db": DATABASE}, "admin")
+        self.assertEqual(first.status, 200)
+        self.assertNotIn(RENAMED, first.text)
+        self.assertIn("D-00001", first.text)
+
+    def test_database_change_does_not_reuse_previous_database_selections(self):
+        form = {
+            "db": DATABASE,
+            "selection_db": SECOND,
+            "machine": [RENAMED],
+            "item": ["HDm"],
+        }
+        got = self.req("POST", "/devices", form, "admin")
+        self.assertEqual(got.status, 200)
+        result = json.loads(got.text)
+        self.assertIn("name=machine value='YM-7001' checked", result["devices"])
+        self.assertIn("value='速度 RMS' checked", result["items"])
+
+    def test_same_database_refresh_preserves_selections(self):
+        form = {
+            "db": DATABASE,
+            "selection_db": DATABASE,
+            "machine": ["YM-7001"],
+            "item": ["HDm"],
+        }
+        result = json.loads(self.req("POST", "/devices", form, "admin").text)
+        self.assertIn("value='HDm' checked", result["items"])
+        self.assertNotIn("value='速度 RMS' checked", result["items"])
+        self.assertNotIn("value='YM-7001A' checked", result["devices"])
+
+    def test_main_page_has_confirm_button_and_devbox(self):
+        home = self.req("GET", "/", who="admin").text
+        self.assertIn("id=devbox", home)
+        self.assertIn("选定", home)
+
+    def test_real_databases_show_no_demo_banner(self):
+        self.assertNotIn("id=demobar", self.req("GET", "/", who="admin").text)
+
+
+class ChosenDatabaseTest(TwoDatabases):
+    def test_a_database_the_server_does_not_list_has_no_devices(self):
+        got = json.loads(
+            self.req("POST", "/devices", {"db": "NOPE"}, "admin").text
+        )
+        self.assertEqual(
+            got["devices"], "<div class=cap>当前数据库中没有设备</div>"
+        )
+
+    def test_the_header_names_the_database_on_the_page(self):
+        self.assertIn(
+            f"id=dbname>{DATABASE}", self.req("GET", "/", who="admin").text
+        )
+        self.req("POST", "/devices", {"db": SECOND}, "admin")
+        self.assertIn(
+            f"id=dbname>{SECOND}", self.req("GET", "/", who="admin").text
+        )
+
+    def test_a_machine_without_readings_is_listed_but_cannot_be_ticked(self):
+        got = json.loads(
+            self.req("POST", "/devices", {"db": SECOND}, "admin").text
+        )
+        self.assertIn(
+            f"name=machine value='{RENAMED}' disabled", got["devices"]
+        )
+        self.assertIn("name=machine value='YM-7001A' checked", got["devices"])
+
+    def test_the_estimate_counts_the_machines_of_the_chosen_database(self):
+        form = {
+            "db": [SECOND],
+            "machine": ["YM-7001A", RENAMED],
+            "item": ["速度 RMS"],
+            "period": ["latest"],
+        }
+        self.assertEqual(
+            web_form.estimate_text(form)["text"],
+            f"预计 2 页（YM-7001A 1 页，{RENAMED} 1 页）",
+        )
+
+    def test_a_machine_of_the_chosen_database_makes_a_report(self):
+        form = {
+            "db": SECOND,
+            "machine": [RENAMED],
+            "item": "速度 RMS",
+            "period": "latest",
+        }
+        got = self.req("POST", "/generate", form, "admin").text
+        self.assertIn("已生成 1 台设备的报告", got)
+
+    def test_a_machine_of_the_other_database_is_named_and_nothing_is_written(
+        self,
+    ):
+        form = {
+            "db": DATABASE,
+            "machine": [RENAMED],
+            "item": "速度 RMS",
+            "period": "latest",
+        }
+        got = self.req("POST", "/generate", form, "admin").text
+        self.assertIn(f"设备 {RENAMED} 不在「{DATABASE}」里，请刷新页面", got)
+        out = web_state.STATE["settings"].output_dir
+        self.assertEqual(list(out.glob("*.docx")), [])
+
+    def test_the_preview_reads_the_value_of_the_chosen_database(self):
+        def preview(db):
+            form = {
+                "db": db,
+                "machine": [MACHINE],
+                "item": "速度 RMS",
+                "period": "latest",
+            }
+            return self.req("POST", "/preview", form, "admin").text
+
+        self.assertIn(f"{CHANGED:.2f}", preview(SECOND))
+        self.assertNotIn(f"{CHANGED:.2f}", preview(DATABASE))
+
+    def test_a_server_with_one_database_offers_only_that_one(self):
+        self.src.names = [SECOND]
+        home = self.req("GET", "/", who="admin").text
+        self.assertIn(f"<option value='{SECOND}'", home)
+        self.assertNotIn(f"<option value='{DATABASE}'", home)
+
+
+class SelectionDbGuardTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        old = dict(web_state.STATE)
+        self.addCleanup(
+            lambda: (web_state.STATE.clear(), web_state.STATE.update(old))
+        )
+        self.src = web_state.STATE["source"] = Databases(Path(tmp.name))
+        web_state.STATE["settings"] = Settings()
+
+    def _machines_of(self, db):
+        return [m.no for m in self.src.list_machines(db)]
+
+    def _problem(self, db, machines):
+        sel, prob = web_form.selection(
+            {
+                "db": [db],
+                "machine": machines,
+                "item": ["HDm"],
+                "period": ["latest"],
+            }
+        )
+        self.assertIsNone(sel)
+        return prob
+
+    def test_empty_db_rejected(self):
+        self.assertIn("数据库", self._problem("", self._machines_of(DATABASE)))
+
+    def test_unknown_db_rejected(self):
+        self.assertIn(
+            "不存在的库",
+            self._problem("不存在的库", self._machines_of(DATABASE)),
+        )
+
+    def test_machines_of_the_other_database_are_rejected(self):
+        problem = self._problem(DATABASE, self._machines_of(SECOND))
+        self.assertIn(RENAMED, problem)
+        self.assertIn("请刷新页面", problem)
+
+    def test_partly_stale_machines_rejected(self):
+        self.assertIn(
+            RENAMED,
+            self._problem(
+                DATABASE, self._machines_of(DATABASE)[:1] + [RENAMED]
+            ),
+        )
+
+    def test_valid_db_is_respected(self):
+        chosen = self._machines_of(SECOND)
+        f = {
+            "db": [SECOND],
+            "machine": chosen,
+            "item": ["HDm"],
+            "period": ["latest"],
+        }
+        sel, prob = web_form.selection(f)
+        self.assertIsNotNone(sel, prob)
+        self.assertEqual(len(sel.devices), len(chosen))
+        self.assertEqual({m.db for m, _ in sel.devices}, {SECOND})
+
+
+class GenerateGuardHttpTest(TwoDatabases):
+    def _docx(self):
+        return list(web_state.STATE["settings"].output_dir.glob("*.docx"))
+
+    def _form(self, db):
+        return {
+            "db": db,
+            "machine": self.machines(SECOND),
+            "item": "HDm",
+            "period": "latest",
+        }
+
+    def test_generate_writes_no_file_when_stale(self):
+        got = self.req("POST", "/generate", self._form(DATABASE), "admin")
+        self.assertEqual(got.status, 200)
+        self.assertNotIn("已生成", got.text)
+        self.assertEqual(self._docx(), [])
+
+    def test_operator_generate_still_works(self):
+        self.req("POST", "/devices", {"db": SECOND}, "admin")
+        got = self.req("POST", "/generate", self._form(SECOND), "op").text
+        self.assertIn(f"已生成 {len(self.machines(SECOND))} 台", got)
+        self.assertEqual(len(self._docx()), 1)
+
+    def test_page_keeps_chosen_db_after_rerender(self):
+        got = self.req("POST", "/generate", self._form(DATABASE), "admin").text
+        self.assertIn(f"<option value='{DATABASE}' selected>", got)
+        self.assertNotIn(f"<option value='{SECOND}' selected>", got)
+
+    def test_operator_uses_current_db_not_stale_page(self):
+        self.req("POST", "/devices", {"db": SECOND}, "admin")
+        got = self.req("POST", "/generate", self._form("旧连接的库"), "op").text
+        self.assertIn(f"已生成 {len(self.machines(SECOND))} 台", got)
+
+    def test_option_value_keeps_exact_db_name(self):
+        # No recorded Database name has two spaces in a row; this one name is made up,
+        # because the page must keep a name exactly as the server lists it.
+        self.src.names = [DATABASE, "SPM  2"]
+        got = self.req("GET", "/", who="admin").text
+        self.assertIn("<option value='SPM  2'", got)
+
+    def test_garbage_date_rejected(self):
+        for kw in ({"date_from": "abc"}, {"date_to": "2026-13-45"}):
+            form = dict(self._form(SECOND), period="range", **kw)
+            got = self.req("POST", "/generate", form, "admin").text
+            self.assertNotIn("已生成", got)
+            self.assertIn("日期", got)
+        self.assertEqual(self._docx(), [])
+
+
+class AccountNameTest(LiveApp):
+    def _add(self, name):
+        form = {
+            "name": name,
+            "password": "Pw-123456",
+            "confirm_pw": "Pw-123456",
+        }
+        return self.req("POST", "/admin/adduser", form, "admin").text
+
+    def test_long_or_multiline_name_rejected(self):
+        for name in ("长" * 200, "a\nb"):
+            self.assertIn("账号名", self._add(name))
+            self.assertNotIn(
+                name, auth.load_users() if hasattr(auth, "load_users") else {}
+            )
+
+    def test_normal_name_ok(self):
+        self.assertIn("已添加操作员 小王", self._add("小王"))
+
+
+class DemoServer(unittest.TestCase):
+    """The app on its own demo data, as `serve("mock")` starts it."""
+
     def setUp(self):
         d = Path(tempfile.mkdtemp())
         auth.USERS_PATH = d / "users.json"
@@ -44,58 +337,29 @@ class DbSelectTest(unittest.TestCase):
             r.read().decode("utf-8"),
         )
 
-    def test_refresh_keeps_chosen_db(self):
-        web_state.STATE.pop("last_db", None)
-        self.req("POST", "/devices", {"db": "BONM"}, self.ck)
-        home = self.req("GET", "/", None, self.ck)[2]
-        self.assertIn("<option value='BONM' selected>", home)
 
-    def test_devices_endpoint_returns_devices_of_chosen_db(self):
-        st, _, cntv = self.req("POST", "/devices", {"db": "CNTV"}, self.ck)
-        self.assertEqual(st, 200)
-        self.assertIn("A-0002", cntv)
-        st, _, bonm = self.req("POST", "/devices", {"db": "BONM"}, self.ck)
-        self.assertEqual(st, 200)
-        self.assertNotIn("A-0002", bonm)
-        self.assertIn("YM-7001", bonm)
+class DemoLabelTest(DemoServer):
+    def test_demo_page_has_banner(self):
+        self.assertIn("id=demobar", self.req("GET", "/", cookie=self.ck)[2])
 
-    def test_database_change_does_not_reuse_previous_database_selections(self):
-        import json
+    def test_demo_report_is_marked(self):
+        from docx import Document
 
         form = {
-            "db": "BONM",
-            "selection_db": "CNTV",
+            "db": "CNTV",
             "machine": ["A-0002"],
-            "item": ["HDm"],
+            "item": "HDm",
+            "period": "latest",
         }
-        st, _, body = self.req("POST", "/devices", form, self.ck)
-        self.assertEqual(st, 200)
-        result = json.loads(body)
-        self.assertIn("name=machine value='YM-7001' checked", result["devices"])
-        self.assertIn("value='速度 RMS' checked", result["items"])
+        self.req("POST", "/generate", form, self.ck)
+        f = list(web_state.STATE["settings"].output_dir.glob("*.docx"))[0]
+        self.assertIn(
+            "【演示数据】",
+            "\n".join(p.text for p in Document(str(f)).paragraphs),
+        )
 
-    def test_same_database_refresh_preserves_selections(self):
-        import json
-
-        form = {
-            "db": "BONM",
-            "selection_db": "BONM",
-            "machine": ["YM-7001"],
-            "item": ["HDm"],
-        }
-        _, _, body = self.req("POST", "/devices", form, self.ck)
-        result = json.loads(body)
-        self.assertIn("value='HDm' checked", result["items"])
-        self.assertNotIn("value='速度 RMS' checked", result["items"])
-
-    def test_main_page_has_confirm_button_and_devbox(self):
-        _, _, home = self.req("GET", "/", cookie=self.ck)
-        self.assertIn("id=devbox", home)
-        self.assertIn("选定", home)
-
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_demo_banner_links_to_connection_page(self):
+        self.assertIn("<a href=/db", self.req("GET", "/", cookie=self.ck)[2])
 
 
 class PortFallbackTest(unittest.TestCase):
@@ -122,135 +386,6 @@ class PortFallbackTest(unittest.TestCase):
         self.assertGreater(httpd.server_address[1], 0)
 
 
-class SelectionDbGuardTest(unittest.TestCase):
-    def setUp(self):
-        from spm_report.config import Settings
-        from spm_report.sources.mock import MockSource
-
-        web_state.STATE["source"] = MockSource()
-        web_state.STATE["settings"] = Settings()
-
-    def _chosen(self):
-        src = web_state.STATE["source"]
-        dbs = src.list_databases()
-        return [m.no for m in src.list_machines(dbs[0])]
-
-    def _problem(self, db, machines):
-        sel, prob = web_form.selection(
-            {
-                "db": [db],
-                "machine": machines,
-                "item": ["HDm"],
-                "period": ["latest"],
-            }
-        )
-        self.assertIsNone(sel)
-        return prob
-
-    def test_empty_db_rejected(self):
-        self.assertIn("数据库", self._problem("", self._chosen()))
-
-    def test_unknown_db_rejected(self):
-        self.assertIn("不存在的库", self._problem("不存在的库", self._chosen()))
-
-    def test_stale_machines_rejected(self):
-        self.assertIn("请刷新页面", self._problem("BONM", self._chosen()))
-
-    def test_partly_stale_machines_rejected(self):
-        self.assertIn(
-            "别库设备", self._problem("CNTV", self._chosen()[:1] + ["别库设备"])
-        )
-
-    def test_valid_db_is_respected(self):
-        src = web_state.STATE["source"]
-        cntv = src.list_databases()[0]
-        chosen = [m.no for m in src.list_machines(cntv)]
-        f = {
-            "db": [cntv],
-            "machine": chosen,
-            "item": ["HDm"],
-            "period": ["latest"],
-        }
-        sel, prob = web_form.selection(f)
-        self.assertIsNotNone(sel, prob)
-        self.assertEqual(len(sel.devices), len(chosen))
-
-
-class GenerateGuardHttpTest(DbSelectTest):
-    def _docx(self):
-        return list(web_state.STATE["settings"].output_dir.glob("*.docx"))
-
-    def _machines(self):
-        src = web_state.STATE["source"]
-        return [m.no for m in src.list_machines("CNTV")]
-
-    def test_generate_writes_no_file_when_stale(self):
-        form = {
-            "db": "BONM",
-            "machine": self._machines(),
-            "item": "HDm",
-            "period": "latest",
-        }
-        st, _, body = self.req("POST", "/generate", form, self.ck)
-        self.assertEqual(st, 200)
-        self.assertNotIn("已生成", body)
-        self.assertEqual(self._docx(), [])
-
-    def test_operator_generate_still_works(self):
-        self.req(
-            "POST", "/devices", {"db": "CNTV"}, self.ck
-        )  # the admin has chosen the report database
-        auth.set_password("op", "Pw-123456", role="operator")
-        ck = self.req(
-            "POST", "/login", {"user": "op", "password": "Pw-123456"}
-        )[1]
-        form = {
-            "db": "CNTV",
-            "machine": self._machines(),
-            "item": "HDm",
-            "period": "latest",
-        }
-        _, _, body = self.req("POST", "/generate", form, ck)
-        self.assertIn("已生成 2 台", body)
-        self.assertEqual(len(self._docx()), 1)
-
-    def test_page_keeps_chosen_db_after_rerender(self):
-        form = {
-            "db": "BONM",
-            "machine": self._machines(),
-            "item": "HDm",
-            "period": "latest",
-        }
-        _, _, body = self.req("POST", "/generate", form, self.ck)
-        self.assertIn("<option value='BONM' selected>", body)
-        self.assertNotIn("<option value='CNTV' selected>", body)
-
-    def test_operator_uses_current_db_not_stale_page(self):
-        self.req(
-            "POST", "/devices", {"db": "CNTV"}, self.ck
-        )  # the admin has chosen the report database
-        auth.set_password("op", "Pw-123456", role="operator")
-        ck = self.req(
-            "POST", "/login", {"user": "op", "password": "Pw-123456"}
-        )[1]
-        form = {
-            "db": "旧连接的库",
-            "machine": self._machines(),
-            "item": "HDm",
-            "period": "latest",
-        }
-        _, _, body = self.req("POST", "/generate", form, ck)
-        self.assertIn("已生成 2 台", body)
-
-    def test_option_value_keeps_exact_db_name(self):
-        src = web_state.STATE["source"]
-        real = src.list_databases
-        src.list_databases = lambda: ["SPM  2"]
-        self.addCleanup(setattr, src, "list_databases", real)
-        _, _, body = self.req("GET", "/", cookie=self.ck)
-        self.assertIn("<option value='SPM  2'", body)
-
-
 class DemoDataTest(unittest.TestCase):
     def test_every_demo_point_shows_all_default_values(self):
         from spm_report.render_report import DEFAULT_ITEMS, table_rows
@@ -262,47 +397,6 @@ class DemoDataTest(unittest.TestCase):
                 rows = table_rows(src.readings(db, m), DEFAULT_ITEMS)
                 self.assertTrue(rows, m.no)
                 self.assertFalse([r for r in rows if "..." in r], m.no)
-
-
-class DemoLabelAndDateTest(DbSelectTest):
-    def _gen(self, **kw):
-        form = {
-            "db": "CNTV",
-            "machine": ["A-0002"],
-            "item": "HDm",
-            "period": "range",
-            **kw,
-        }
-        return self.req("POST", "/generate", form, self.ck)[2]
-
-    def test_demo_page_has_banner(self):
-        self.assertIn("id=demobar", self.req("GET", "/", cookie=self.ck)[2])
-
-    def test_real_source_has_no_banner(self):
-        web_state.STATE["source"].is_mock = False
-        self.addCleanup(delattr, web_state.STATE["source"], "is_mock")
-        self.assertNotIn("id=demobar", self.req("GET", "/", cookie=self.ck)[2])
-
-    def test_demo_report_is_marked(self):
-        from docx import Document
-
-        self._gen(period="latest")
-        f = list(web_state.STATE["settings"].output_dir.glob("*.docx"))[0]
-        self.assertIn(
-            "【演示数据】",
-            "\n".join(p.text for p in Document(str(f)).paragraphs),
-        )
-
-    def test_garbage_date_rejected(self):
-        for kw in ({"date_from": "abc"}, {"date_to": "2026-13-45"}):
-            self.assertNotIn("已生成", self._gen(**kw))
-            self.assertIn("日期", self._gen(**kw))
-        self.assertFalse(
-            list(web_state.STATE["settings"].output_dir.glob("*.docx"))
-        )
-
-    def test_demo_banner_links_to_connection_page(self):
-        self.assertIn("<a href=/db", self.req("GET", "/", cookie=self.ck)[2])
 
 
 class ImportThenOpenTest(unittest.TestCase):
@@ -339,26 +433,6 @@ class ImportThenOpenTest(unittest.TestCase):
         ):
             with self.assertRaises(web.NoLicense):
                 web.main([])
-
-
-class AccountNameTest(DbSelectTest):
-    def _add(self, name):
-        form = {
-            "name": name,
-            "password": "Pw-123456",
-            "confirm_pw": "Pw-123456",
-        }
-        return self.req("POST", "/admin/adduser", form, self.ck)[2]
-
-    def test_long_or_multiline_name_rejected(self):
-        for name in ("长" * 200, "a\nb"):
-            self.assertIn("账号名", self._add(name))
-            self.assertNotIn(
-                name, auth.load_users() if hasattr(auth, "load_users") else {}
-            )
-
-    def test_normal_name_ok(self):
-        self.assertIn("已添加操作员 小王", self._add("小王"))
 
 
 class PostRefresh(unittest.TestCase):
