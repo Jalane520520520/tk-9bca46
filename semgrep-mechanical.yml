@@ -97,13 +97,22 @@ rules:
       include:
         - /tests/
     patterns:
+      # Only the app's own modules: Python's own privates (os._exit) are not ours to open up.
       - pattern-either:
-          - pattern-inside: |
-              import $M
-              ...
-          - pattern-inside: |
-              from $P import $M
-              ...
+          - patterns:
+              - pattern-inside: |
+                  from $P import $M
+                  ...
+              - metavariable-regex:
+                  metavariable: $P
+                  regex: "^(spm_report|tools)(\\.|$)"
+          - patterns:
+              - pattern-inside: |
+                  import $P.$M
+                  ...
+              - metavariable-regex:
+                  metavariable: $P
+                  regex: "^(spm_report|tools)$"
       - pattern: $M.$F
       - metavariable-regex:
           metavariable: $F

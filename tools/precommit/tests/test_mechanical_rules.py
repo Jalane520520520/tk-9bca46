@@ -200,6 +200,12 @@ class PrivateNames(unittest.TestCase):
         )
         self.assertEqual(rule_ids(source, "tests/test_web_preview.py"), set())
 
+    def test_a_standard_library_private_name_is_clean(self):
+        source = "import os\n\n\ndef test_x():\n    os._exit(0)\n"
+        self.assertEqual(
+            rule_ids(source, "tests/test_web_login_pages.py"), set()
+        )
+
     def test_public_names_and_an_objects_own_attributes_are_clean(self):
         source = (
             "import unittest\n\n"
