@@ -23,3 +23,5 @@ last_selection.json
 node_modules/
 # scripts/evidence.sh puts its runner here for one run
 tests/evidence_run.py
+# written by the app on each PC (license.py CODE_NAME); a test run makes one here
+机器码.txt

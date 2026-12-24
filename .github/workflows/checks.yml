@@ -171,3 +171,9 @@ jobs:
         #   worker at a time (one word each, so the line stays options-only).
         #   --durations=0: every test's time is in the log.
         run: bash scripts/run-suite.sh -vv --timeout=300 --timeout-method=thread --durations=0 -pshard --shard="$SHARD" -nauto --dist=loadscope
+      - name: The suite left every tracked file as it was
+        # A test that writes into the checkout (the app folder is the repo root
+        # when it runs from source) would otherwise end up in someone's commit.
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: git diff --exit-code --stat
