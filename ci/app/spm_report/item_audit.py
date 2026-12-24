@@ -34,6 +34,7 @@ from spm_report.measurement_catalog import (
     read_record,
     record_bytes,
 )
+from spm_report.model import setup_name
 
 
 class Verdict(NamedTuple):
@@ -51,7 +52,7 @@ class Verdict(NamedTuple):
         return self.status == READABLE
 
 
-Key = Tuple[str, int]
+PointTechnique = Tuple[str, int]  # (测点号, 技术序号)
 
 
 def audit_items(
@@ -60,15 +61,15 @@ def audit_items(
     """techniques: {point, assignment, tech_name}; records: {point, assignment,
     measured_at, symcache}. Records of a technique MPKT_TECH does not list are
     audited too, under the name the report uses, 「测量技术 序号」."""
-    names: Dict[Key, str] = {}
+    names: Dict[PointTechnique, str] = {}
     for row in techniques:
         key = (str(row["point"]), int(row["assignment"]))
-        names.setdefault(key, str(row.get("tech_name") or "").strip())
-    found: Dict[Key, List[dict]] = {}
+        names.setdefault(key, setup_name(row.get("tech_name"), key[1]))
+    found: Dict[PointTechnique, List[dict]] = {}
     for row in records:
         key = (str(row["point"]), int(row["assignment"]))
         found.setdefault(key, []).append(row)
-        names.setdefault(key, f"测量技术 {key[1]}")
+        names.setdefault(key, setup_name(None, key[1]))
     out: List[Verdict] = []
     for key in sorted(names, key=lambda k: (_point_order(k[0]), k[1])):
         rows = sorted(
@@ -93,12 +94,20 @@ class _Technique(NamedTuple):
     values: List[Dict[str, float]]  # what each row reads, decoded once
 
 
-def _audit_technique(key: Key, title: str, rows: List[dict]) -> List[Verdict]:
+def _audit_technique(
+    key: PointTechnique, title: str, rows: List[dict]
+) -> List[Verdict]:
     blobs = [record_bytes(r.get("symcache")) for r in rows]
     newest_rec = next(filter(None, map(parse_record, blobs)), None)
     kind = kind_of(title, newest_rec.family if newest_rec else None)
+    point, assignment = key
     technique = _Technique(
-        *key, title, kind, rows, [read_record(b, title)[1] for b in blobs]
+        point,
+        assignment,
+        title,
+        kind,
+        rows,
+        [read_record(b, title)[1] for b in blobs],
     )
     fields = VERIFIED[kind] if kind is not None else []
     items = [label for _, label, _ in fields]
@@ -114,7 +123,11 @@ def _audit_technique(key: Key, title: str, rows: List[dict]) -> List[Verdict]:
 
 
 def _audit_item(technique: _Technique, label: str, value_key) -> Verdict:
-    point, assignment, title = technique[:3]
+    point, assignment, title = (
+        technique.point,
+        technique.assignment,
+        technique.title,
+    )
 
     def verdict(status, reading=None, when=None, reason=""):
         return Verdict(

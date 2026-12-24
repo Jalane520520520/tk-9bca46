@@ -145,6 +145,12 @@ class EveryItemIsListed(unittest.TestCase):
         self.assertTrue(all(v.is_readable for v in verdicts))
         self.assertEqual(verdicts[0].technique, "测量技术 5")
 
+    def test_technique_without_a_name_is_listed_under_its_number(self):
+        verdicts = audit_items(
+            [{"point": "3", "assignment": 4, "tech_name": "  "}], []
+        )
+        self.assertEqual([v.item for v in verdicts], ["测量技术 4"])
+
 
 class OlderRecords(unittest.TestCase):
     def test_item_missing_from_newest_record_reads_from_an_older_one(self):
