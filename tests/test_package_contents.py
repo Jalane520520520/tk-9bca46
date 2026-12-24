@@ -154,7 +154,9 @@ def test_a_build_copying_notes_sql_or_a_key_is_caught():
 
 def iss_entries(text, section):
     """[{param: value}] for each line of an Inno Setup section."""
-    m = re.search(rf"^\[{section}\]\s*$(.*?)(?=^\[)", text, re.M | re.S)
+    m = re.search(
+        rf"^\[{section}\]\s*$(.*?)(?=^\[)", text, re.MULTILINE | re.DOTALL
+    )
     entries = []
     for line in (m.group(1) if m else "").splitlines():
         if line.strip() and not line.lstrip().startswith((";", "#")):

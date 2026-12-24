@@ -7,7 +7,7 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import IO, Any, Union
+from typing import IO, Any
 
 # Windows keeps a file busy for a moment while a virus scanner or an open Word looks at it, and
 # os.replace then raises PermissionError. Try again, waiting REPLACE_WAIT, 2 x REPLACE_WAIT ...
@@ -24,13 +24,13 @@ def _temp_path(path: Path) -> Path:
     )
 
 
-def _write_to_disk(f: IO[Any], data: Union[str, bytes]) -> None:
+def _write_to_disk(f: IO[Any], data: str | bytes) -> None:
     f.write(data)
     f.flush()
     os.fsync(f.fileno())
 
 
-def _write_temp(tmp: Path, data: Union[str, bytes], encoding: str) -> None:
+def _write_temp(tmp: Path, data: str | bytes, encoding: str) -> None:
     if isinstance(data, bytes):
         with open(tmp, "wb") as f:
             _write_to_disk(f, data)
@@ -51,7 +51,7 @@ def _replace_with_retry(tmp: Path, path: Path) -> None:
 
 
 def write_atomic(
-    path: Union[str, Path], data: Union[str, bytes], encoding: str = "utf-8"
+    path: str | Path, data: str | bytes, encoding: str = "utf-8"
 ) -> None:
     path = Path(path)
     tmp = _temp_path(path)

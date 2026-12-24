@@ -5,6 +5,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -181,7 +182,7 @@ class LimitsPerDatabase(PageScript):
 
 
 class QuickReport(PageScript):
-    ALL = ["6.10", "5.20", "4.80"]
+    ALL: ClassVar[list] = ["6.10", "5.20", "4.80"]
 
     def click_card(self, **card):
         quick.save(
@@ -441,12 +442,16 @@ class PeriodLabel(PageScript):
         for name in ("date_from", "date_to"):
             with self.subTest(name):
                 self.previewed(
-                    lambda: self.p.fill(f"[name={name}]", f"{NOW:%Y/%m/%d}")
+                    lambda name=name: self.p.fill(
+                        f"[name={name}]", f"{NOW:%Y/%m/%d}"
+                    )
                 )
                 self.assertEqual(
                     self.seen(), (self.EVERY, ["6.10", "5.20", "4.80"])
                 )
-                self.previewed(lambda: self.p.fill(f"[name={name}]", ""))
+                self.previewed(
+                    lambda name=name: self.p.fill(f"[name={name}]", "")
+                )
                 self.assertEqual(self.seen(), (self.NEWEST, ["4.80"]))
 
 

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
-from typing import List, Optional, Sequence, Tuple
+from collections.abc import Sequence
 
 from spm_report.model import Machine
 
@@ -25,10 +25,10 @@ def line_tw(size: float) -> int:
 
 OPEN = "（([【「《“‘"
 CLOSE = "）)]】」》”’，。、：；！？"
-TOKENS = re.compile(r"[!-,.-~]*-|[!-~]+|.", re.S)
+TOKENS = re.compile(r"[!-,.-~]*-|[!-~]+|.", re.DOTALL)
 
 
-def wrap_text(text: str, width_cm: float, size: float) -> List[str]:
+def wrap_text(text: str, width_cm: float, size: float) -> list[str]:
     em = size * 2.54 / 72
     avail = width_cm - CELL_PAD
 
@@ -80,7 +80,7 @@ def title_size(title: str) -> float:
     return float(TITLE_MIN_PT)
 
 
-def title_lines(title: str) -> Tuple[float, List[str]]:
+def title_lines(title: str) -> tuple[float, list[str]]:
     size = title_size(title)
     return size, wrap_text((title or "").strip(), TITLE_FIT_W + CELL_PAD, size)
 
@@ -92,7 +92,7 @@ def info_text(machine: Machine) -> str:
     return f"设备编号：{machine.no}　　设备名称：{machine.name}"
 
 
-def info_lines(text: str) -> Tuple[float, List[str]]:
+def info_lines(text: str) -> tuple[float, list[str]]:
     size = INFO_PT
     while (
         size > INFO_MIN_PT
@@ -156,8 +156,8 @@ def paginate_device(
     n_limit_lines: int,
     last: bool = False,
     box: bool = True,
-    heights: Optional[Sequence[float]] = None,
-) -> Tuple[List[int], bool]:
+    heights: Sequence[float] | None = None,
+) -> tuple[list[int], bool]:
     dense = is_dense(n_rows)
     pitch, y_first, y_next, tail = GEOM[dense]
     bottom = PAGE_BOTTOM - SAFETY
@@ -196,7 +196,7 @@ def line_step_cm(size: float) -> float:
     return line_tw(size) / TWIPS_PER_CM
 
 
-def row_heights(rows: Sequence[Sequence[str]]) -> List[float]:
+def row_heights(rows: Sequence[Sequence[str]]) -> list[float]:
     dense = is_dense(len(rows))
     return [row_twips(r, dense) / TWIPS_PER_CM for r in rows]
 
@@ -214,7 +214,7 @@ class RowSlot:
 
 def cell_text(
     value: str, col: int, slot: RowSlot
-) -> Tuple[float, List[Tuple[float, str]]]:
+) -> tuple[float, list[tuple[float, str]]]:
     """Font size and (top, line) pairs of one table cell: the one place the PDF
     and the preview get the rows' text from."""
     size = ROW_SIZE[slot.dense] - (1 if col == 1 else 0)
@@ -254,13 +254,13 @@ class PageOne:
     top): the PDF and the preview both draw from this."""
 
     title_size: float
-    title_lines: List[str]
-    title_tops: List[float]
+    title_lines: list[str]
+    title_tops: list[float]
     info_size: float
-    info_lines: List[str]
-    info_tops: List[float]
+    info_lines: list[str]
+    info_tops: list[float]
     box_h: float
-    limit_offsets: List[float]  # from the frame's top
+    limit_offsets: list[float]  # from the frame's top
     first_row: (
         float  # the middle line of the first row's slot is first_row - pitch/2
     )

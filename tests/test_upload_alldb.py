@@ -42,7 +42,7 @@ class HasMachineTest(unittest.TestCase):
             mock.patch.object(
                 mock_source.MockSource,
                 "list_databases",
-                lambda self: ["BONM", "SVM022", "onlytest"],
+                side_effect=lambda: ["BONM", "SVM022", "onlytest"],
             ),
             mock.patch.object(
                 mock_source.MockSource,
@@ -110,7 +110,7 @@ class UploadHttpTest(unittest.TestCase):
         self.ck = self._login()
 
     @staticmethod
-    def _machines(self, db):
+    def _machines(_source, db):
         if db == "SVM022":
             raise DbError("中途连不上主机，请检查网络后重试")
         return mock_source._MACHINES.get(db, [])
@@ -166,22 +166,22 @@ class UploadHttpTest(unittest.TestCase):
         )
 
     def test_unknown_machine_gets_json_reason(self):
-        st, raw = self._upload("NOPE", "BONM")
+        _st, raw = self._upload("NOPE", "BONM")
         self.assertEqual(json.loads(raw)["text"], "未找到该设备")
 
     def test_database_down_gets_json_reason_not_a_page(self):
         with mock.patch.object(
             mock_source.MockSource,
             "list_databases",
-            lambda self: (_ for _ in ()).throw(
+            side_effect=lambda: (_ for _ in ()).throw(
                 DbError("连不上主机 10.0.0.5,1433")
             ),
         ):
-            st, raw = self._upload("YM-7001", "BONM")
+            _st, raw = self._upload("YM-7001", "BONM")
         self.assertIn("无法连接到数据库", json.loads(raw)["text"])
 
     def test_a_damaged_photo_is_refused_when_it_is_uploaded(self):
-        st, raw = self._upload("YM-7001", "BONM", data=damaged_jpeg())
+        _st, raw = self._upload("YM-7001", "BONM", data=damaged_jpeg())
         got = json.loads(raw)
         self.assertEqual(
             (got["ok"], got["text"]), (False, "该图片已损坏，请重新选择")
@@ -196,7 +196,7 @@ class UploadHttpTest(unittest.TestCase):
         )
 
     def test_unsafe_machine_name_writes_nothing(self):
-        st, raw = self._upload("../evil", "BONM")
+        _st, raw = self._upload("../evil", "BONM")
         self.assertEqual(json.loads(raw)["ok"], False)
         self.assertFalse((self.d / "evil.png").exists())
 

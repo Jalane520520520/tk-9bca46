@@ -116,9 +116,7 @@ class MachineCode(unittest.TestCase):
         self.assertEqual(seen, ["/etc/machine-id", "/var/lib/dbus/machine-id"])
         with (
             mock.patch.object(sys, "platform", "linux"),
-            mock.patch.object(
-                Path, "read_text", lambda self, *a, **k: "first\n"
-            ),
+            mock.patch.object(Path, "read_text", return_value="first\n"),
         ):
             self.assertEqual(identity.raw_machine_id(), "first")
 
@@ -245,8 +243,7 @@ class Signing(unittest.TestCase):
         }
         self.assertEqual(
             lic.payload_bytes(data).decode("utf-8"),
-            '{"customer":"某某公司","expires":"2027-01-01","issued":"2026-01-01","machine":"%s","serial":"S1"}'
-            % A,
+            f'{{"customer":"某某公司","expires":"2027-01-01","issued":"2026-01-01","machine":"{A}","serial":"S1"}}',
         )
 
     def test_missing_fields_are_written_as_null_and_the_reset_flag_only_when_true(

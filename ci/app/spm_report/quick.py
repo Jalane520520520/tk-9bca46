@@ -4,7 +4,6 @@ import dataclasses
 import datetime
 import json
 from pathlib import Path
-from typing import Dict, List, Optional
 
 from spm_report import clock, state_files
 from spm_report.atomic import write_atomic
@@ -49,7 +48,7 @@ def _s(v, n=60) -> str:
     return "".join(c for c in str(v or "") if ord(c) >= 32)[:n]
 
 
-def clean_card(c) -> Optional[dict]:
+def clean_card(c) -> dict | None:
     if not isinstance(c, dict):
         return None
     m = [_s(x) for x in (c.get("m") or []) if _s(x)][:500]
@@ -81,7 +80,7 @@ def clean_card(c) -> Optional[dict]:
     return out
 
 
-def load(path: Optional[Path] = None) -> List[dict]:
+def load(path: Path | None = None) -> list[dict]:
     data = _read(path or PATH, [])
     return (
         [c for c in (clean_card(x) for x in data) if c]
@@ -90,14 +89,14 @@ def load(path: Optional[Path] = None) -> List[dict]:
     )
 
 
-def save(cards, path: Optional[Path] = None) -> List[dict]:
+def save(cards, path: Path | None = None) -> list[dict]:
     good = [c for c in (clean_card(x) for x in (cards or [])) if c][:MAX_CARDS]
     _write(path or PATH, good)
     return good
 
 
 def card_request(
-    card: dict, today: Optional[datetime.date] = None
+    card: dict, today: datetime.date | None = None
 ) -> ReportRequest:
     """What printing the card asks for. A period of two days keeps its length and
     ends today (a standing report wants the newest stretch); a blank or one-sided
@@ -128,7 +127,7 @@ def card_request(
 
 
 def remember(
-    user: str, form: Dict[str, list], path: Optional[Path] = None
+    user: str, form: dict[str, list], path: Path | None = None
 ) -> None:
     path = path or LAST_PATH
     data = _read(path, {})
@@ -148,7 +147,7 @@ def remember(
         pass
 
 
-def last(user: str, path: Optional[Path] = None) -> Dict[str, list]:
+def last(user: str, path: Path | None = None) -> dict[str, list]:
     data = _read(path or LAST_PATH, {})
     got = data.get(user) if isinstance(data, dict) else None
     return (

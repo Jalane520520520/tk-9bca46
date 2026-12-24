@@ -6,7 +6,6 @@ import os
 import secrets
 import sys
 from pathlib import Path
-from typing import Optional
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -21,7 +20,7 @@ class KeyMissing(FileNotFoundError):
     pass
 
 
-def default_key_path(exe_dir: Optional[Path] = None) -> Path:
+def default_key_path(exe_dir: Path | None = None) -> Path:
     if os.environ.get("SPM_LICENSE_KEY"):
         return Path(os.environ["SPM_LICENSE_KEY"])
     if exe_dir is None and getattr(sys, "frozen", False):
@@ -62,7 +61,7 @@ def new_key(path: Path) -> str:
     return pub_b64(priv)
 
 
-def load_key(path: Optional[Path] = None) -> Ed25519PrivateKey:
+def load_key(path: Path | None = None) -> Ed25519PrivateKey:
     p = Path(path or default_key_path())
     if not p.exists():
         raise KeyMissing(KEY_MISSING)
@@ -78,9 +77,9 @@ def issue(  # noqa: PLR0913
     priv: Ed25519PrivateKey,
     customer: str,
     machine: str,
-    expires: Optional[str] = None,
-    issued: Optional[datetime.date] = None,
-    serial: Optional[str] = None,
+    expires: str | None = None,
+    issued: datetime.date | None = None,
+    serial: str | None = None,
     reset_admin: bool = False,
 ) -> dict:
     data = {

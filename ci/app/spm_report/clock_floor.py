@@ -14,8 +14,9 @@ import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, NamedTuple, Optional
+from typing import NamedTuple
 
 from spm_report import faultlog
 from spm_report.config import ROOT
@@ -40,7 +41,7 @@ class ClockLog(NamedTuple):
     ]  # System event 104: somebody cleared the log (when)
 
 
-def _time(text: Optional[str]) -> Optional[datetime.datetime]:
+def _time(text: str | None) -> datetime.datetime | None:
     found = EVENT_TIME.match((text or "").strip())
     return datetime.datetime.fromisoformat(found.group()) if found else None
 
@@ -108,6 +109,7 @@ def _wevtutil(event_id: int, count: int) -> str:
         text=True,
         timeout=20,
         creationflags=0x08000000,
+        check=False,
     ).stdout
 
 
@@ -121,7 +123,7 @@ def read_clock_log() -> ClockLog:
         return ClockLog([], [])
 
 
-def floor_from_log(log: ClockLog) -> Optional[datetime.date]:
+def floor_from_log(log: ClockLog) -> datetime.date | None:
     """The latest date the log proves the clock had reached: where a jump back of more than a day started, or
     when the log was cleared (a cleared log hides older jumps, so the moment of clearing is all it still says)."""
     dates = [
@@ -163,12 +165,12 @@ def _stamps_in(folder: Path) -> list[float]:
     return stamps
 
 
-def newest_file_date(folders: Iterable[Path]) -> Optional[datetime.date]:
+def newest_file_date(folders: Iterable[Path]) -> datetime.date | None:
     stamps = [stamp for folder in folders for stamp in _stamps_in(folder)]
     return datetime.date.fromtimestamp(max(stamps)) if stamps else None
 
 
-def known_floor(limit: Optional[datetime.date]) -> Optional[datetime.date]:
+def known_floor(limit: datetime.date | None) -> datetime.date | None:
     """The latest date the event log or the files prove. A date past `limit` is not believed: it is a clock that
     was once wrong the other way, and believing it would lock an honest PC out for good."""
     dates = [

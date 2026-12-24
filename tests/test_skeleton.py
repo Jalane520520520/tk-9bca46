@@ -110,9 +110,7 @@ class ConfigTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "report.ini"
             p.write_bytes(
-                "﻿[报告]\n标题 = 测试标题\n[测量技术]\nHDm = 冲击 | HDn\n".encode(
-                    "utf-8"
-                )
+                "﻿[报告]\n标题 = 测试标题\n[测量技术]\nHDm = 冲击 | HDn\n".encode()
             )
             cfg = load_report(p)
             self.assertEqual(cfg.title, "测试标题")
@@ -178,7 +176,7 @@ class RealDataTest(unittest.TestCase):
         from spm_report.sources.csvdump import CsvSource
 
         s = CsvSource()
-        m = [x for x in s.list_machines("BONM") if x.no == "PG-7006"][0]
+        m = next(x for x in s.list_machines("BONM") if x.no == "PG-7006")
         rows = table_rows(s.readings("BONM", m), ("HDm", "HDc", "速度 RMS"))
         self.assertEqual(len(rows), 12)
         self.assertEqual(
@@ -310,7 +308,7 @@ class ThreeTechniquesTest(unittest.TestCase):
         from spm_report.web_form import in_period
 
         s = CsvSource()
-        m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
+        m = next(x for x in s.list_machines("BONM") if x.no == "YM-7001")
         rd = s.readings("BONM", m)
         rows = table_rows(
             in_period(rd, Period(dt.date(2000, 1, 1), dt.date(2000, 12, 31))),
@@ -342,7 +340,7 @@ class ThreeTechniquesTest(unittest.TestCase):
         from spm_report.web_form import in_period
 
         s = CsvSource()
-        m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
+        m = next(x for x in s.list_machines("BONM") if x.no == "YM-7001")
         rd = in_period(
             s.readings("BONM", m),
             Period(dt.date(2000, 1, 3), dt.date(2000, 1, 3)),

@@ -31,6 +31,8 @@ run "${B}semgrep" --config semgrep-rules.yml --disable-nosem --metrics=off --dis
 run "$PY" tools/precommit/check_mechanical.py
 run "${B}vulture" spm_report --min-confidence 80
 run "$PY" -m pytest -q tests/test_style_lint.py
+# Ruff keeps its default rule set (ticket 56); the pinned Ruff is here, unlike the Windows job.
+run "$PY" -m pytest -q tests/test_ruff_default_rules.py
 run "$PY" -m pytest -q tests/test_package_contents.py
 # Same rule as the course repo: the token check looks only at STAGED files, so an old big file
 # is split on the day someone touches it. What is still over the limit:

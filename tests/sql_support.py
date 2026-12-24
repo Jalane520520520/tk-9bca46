@@ -63,14 +63,14 @@ class FakePyodbc:
 
 
 def remote_settings(**kw):
-    base = dict(
-        server="10.0.0.5,1433",
-        auth="sql",
-        user="test-user",
-        password="test-password",
-        driver="Test Driver",
-        mode="远端",
-    )
+    base = {
+        "server": "10.0.0.5,1433",
+        "auth": "sql",
+        "user": "test-user",
+        "password": "test-password",
+        "driver": "Test Driver",
+        "mode": "远端",
+    }
     base.update(kw)
     return Settings(**base)
 

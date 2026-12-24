@@ -1,12 +1,12 @@
-"""The parts of the computer a test must not share with the next test or with the person's own app.
+r"""The parts of the computer a test must not share with the next test or with the person's own app.
 
 On Windows the app keeps state outside its folder: a copy of the accounts and of the licence's
 last-seen date under ProgramData and LOCALAPPDATA, and a third copy of the date in the registry
-(HKCU\\Software\\SPMReport). A test that saved a password or checked a licence left those copies on the
+(HKCU\Software\SPMReport). A test that saved a password or checked a licence left those copies on the
 machine: the next test (or the next run) found accounts and a date it never made, and on a person's own
 computer the test overwrote the real ones. Every test therefore gets its own folders and its own registry
 key, the way a freshly installed machine has them. The person's own folders are not a test's either: the
-web server deleted the real Desktop 打开报告.url and made Documents\\振动测量报告 when a test started it, so
+web server deleted the real Desktop 打开报告.url and made Documents\振动测量报告 when a test started it, so
 the home folder, Documents and the Desktop shortcut folder are the test's own as well.
 """
 
@@ -34,7 +34,7 @@ class _Key:
 
 
 def registry_of_one_test() -> types.SimpleNamespace:
-    """A winreg whose HKCU\\Software\\SPMReport is kept in memory; every other key is the machine's, read only."""
+    r"""A winreg whose HKCU\Software\SPMReport is kept in memory; every other key is the machine's, read only."""
     machine = sys.modules.get("winreg")
     mine: dict = {}  # value name -> (value, type); absent until the app creates the key
     state = {"made": False}
@@ -105,7 +105,7 @@ def use_own_state(monkeypatch, folder: Path) -> None:
     monkeypatch.setattr(
         clock_floor, "read_clock_log", lambda: clock_floor.ClockLog([], [])
     )
-    monkeypatch.setattr(clock_floor, "watched_folders", lambda: [])
+    monkeypatch.setattr(clock_floor, "watched_folders", list)
     home = (
         folder / "home"
     )  # Path.home(): Documents, the report folder, the Desktop

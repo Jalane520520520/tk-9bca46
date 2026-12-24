@@ -6,9 +6,9 @@ import platform
 import socket
 import subprocess
 import sys
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable, List, Optional, Sequence, Tuple
 
 from spm_report import clock, desktop
 from spm_report.atomic import write_atomic
@@ -21,7 +21,7 @@ CREATE_NO_WINDOW = 0x08000000
 ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME = 2, 4
 
 OK, BAD, UNKNOWN = "通过", "有问题", "没查到"
-Result = Tuple[str, str]
+Result = tuple[str, str]
 
 
 @dataclass
@@ -44,6 +44,7 @@ def _ps_json(command: str):
         capture_output=True,
         timeout=30,
         creationflags=flags,
+        check=False,
     )
     text = out.stdout.decode("utf-8", "replace").strip()
     if out.returncode != 0 and not text:
@@ -60,7 +61,7 @@ def _as_list(data) -> list:
     return data if isinstance(data, list) else [data]
 
 
-def _opener(ext: str) -> Tuple[str, str]:
+def _opener(ext: str) -> tuple[str, str]:
     import ctypes
     from ctypes import wintypes
 
@@ -189,6 +190,7 @@ def check_local_sql() -> Result:
         capture_output=True,
         timeout=15,
         creationflags=0x08000000 if is_windows() else 0,
+        check=False,
     )
     text = out.stdout.decode("mbcs" if is_windows() else "utf-8", "replace")
     browser = (
@@ -232,7 +234,7 @@ def check_computer() -> Result:
 LOCAL = {".", "(local)", "localhost", "127.0.0.1"}
 
 
-def parse_server(server: str) -> Tuple[str, str, Optional[int]]:
+def parse_server(server: str) -> tuple[str, str, int | None]:
     port = None
     if "," in server:
         server, p = server.rsplit(",", 1)
@@ -245,7 +247,7 @@ def parse_server(server: str) -> Tuple[str, str, Optional[int]]:
     return host, instance, port
 
 
-def parse_browser(raw: bytes, instance: str) -> Optional[int]:
+def parse_browser(raw: bytes, instance: str) -> int | None:
     for chunk in raw[3:].decode("ascii", "replace").split(";;"):
         items = chunk.split(";")
         fields = dict(zip(items[0::2], items[1::2]))
@@ -257,7 +259,7 @@ def parse_browser(raw: bytes, instance: str) -> Optional[int]:
     return None
 
 
-def browser_port(host: str, instance: str) -> Optional[int]:
+def browser_port(host: str, instance: str) -> int | None:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(3)
         try:
@@ -305,7 +307,7 @@ def check_target(paths: Sequence[Path]) -> Result:
     )
 
 
-def settings_paths() -> List[Path]:
+def settings_paths() -> list[Path]:
     installed = (
         Path(os.environ.get("LOCALAPPDATA", ""))
         / "Programs"
@@ -315,7 +317,7 @@ def settings_paths() -> List[Path]:
     return [ROOT / "settings.ini", installed]
 
 
-def all_checks() -> List[Tuple[str, Callable[[], Result]]]:
+def all_checks() -> list[tuple[str, Callable[[], Result]]]:
     return [
         ("Windows 版本", check_windows),
         ("WebView2 运行时", check_webview2),
@@ -333,8 +335,8 @@ def all_checks() -> List[Tuple[str, Callable[[], Result]]]:
 
 
 def run_checks(
-    checks: Iterable[Tuple[str, Callable[[], Result]]],
-) -> List[Item]:
+    checks: Iterable[tuple[str, Callable[[], Result]]],
+) -> list[Item]:
     items = []
     for name, fn in checks:
         try:
@@ -346,7 +348,7 @@ def run_checks(
     return items
 
 
-def render(items: List[Item], host: str, when: str) -> str:
+def render(items: list[Item], host: str, when: str) -> str:
     bad = sum(i.state == BAD for i in items)
     unknown = sum(i.state == UNKNOWN for i in items)
     lines = [
@@ -382,7 +384,7 @@ def desktop_dir() -> Path:
     return home if home.is_dir() else ROOT
 
 
-def main(out_dir: Optional[Path] = None, open_file: bool = True) -> Path:
+def main(out_dir: Path | None = None, open_file: bool = True) -> Path:
     host = socket.gethostname()
     now = clock.now()
     items = run_checks(all_checks())

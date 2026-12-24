@@ -2,18 +2,9 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
+from collections.abc import Callable, Iterable, Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
-from typing import (
-    Callable,
-    Dict,
-    Iterable,
-    List,
-    Optional,
-    Sequence,
-    Tuple,
-    Union,
-)
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -59,7 +50,7 @@ from spm_report.render_word import (
     song_normal,
 )
 
-ITEMS: List[Tuple[str, str]] = [
+ITEMS: list[tuple[str, str]] = [
     ("HDm", "HDn"),
     ("HDc", "HDn"),
     ("位移 Rms", "µm"),
@@ -69,7 +60,7 @@ ITEMS: List[Tuple[str, str]] = [
     ("速度峰峰值", "mm/sec"),
     ("HDrp", "dB"),
 ]
-TECH_ITEMS: Dict[int, List[str]] = {
+TECH_ITEMS: dict[int, list[str]] = {
     1: ["HDm", "HDc"],
     2: ["位移 Rms", "速度 RMS", "加速度 Rms", "速度峰值", "速度峰峰值"],
     4: ["HDrp"],
@@ -84,13 +75,13 @@ ALARM_TITLE, ALARM_WORD = "报警统计", "故障"
 WARN_COLOR = RGBColor(0xF5, 0xA6, 0x00)
 
 
-def over_limit(label: str, value: Optional[float], thresholds) -> bool:
+def over_limit(label: str, value: float | None, thresholds) -> bool:
     th = (thresholds or {}).get(label) or {}
     limits = [th[k] for k in ("预警", "停机") if th.get(k) is not None]
     return value is not None and bool(limits) and value >= min(limits)
 
 
-def fmt2(v: Optional[float], decimals: int = 2) -> str:
+def fmt2(v: float | None, decimals: int = 2) -> str:
     if v is None:
         return "—"
     q = Decimal(1).scaleb(-decimals)
@@ -128,7 +119,7 @@ def _cell_border(cell, side, sz="8"):
     borders.append(b)
 
 
-def _value_text(r, decimals, over_limit_at) -> Tuple[str, bool]:
+def _value_text(r, decimals, over_limit_at) -> tuple[str, bool]:
     """What a row shows in the value column, and whether it is over a limit."""
     if r is None:
         return NO_DATA, False
@@ -148,9 +139,9 @@ def table_rows(
     decimals: int = 2,
     shows_every_reading: bool = False,
     thresholds=None,
-) -> List[List[str]]:
-    names: Dict[str, str] = {}
-    by_point: Dict[str, Dict[str, List[Reading]]] = {}
+) -> list[list[str]]:
+    names: dict[str, str] = {}
+    by_point: dict[str, dict[str, list[Reading]]] = {}
     units = dict(ITEMS)
     for r in readings:
         names.setdefault(r.point_no, r.point_name)
@@ -162,7 +153,7 @@ def table_rows(
             if r.technique:
                 found.append(r)
     rows = []
-    alarms: List[Tuple[str, str, str, str]] = []
+    alarms: list[tuple[str, str, str, str]] = []
     listed: set = set()  # (point, label) pairs already in the alarm summary
     for point in sorted(by_point):
         first = True
@@ -225,7 +216,7 @@ def _cant_split(row):
 
 def _device_page(
     doc,
-    device: Tuple[Machine, List[List[str]]],
+    device: tuple[Machine, list[list[str]]],
     cfg: ReportConfig,
     now,
     first: bool,
@@ -284,7 +275,7 @@ def _device_page(
     _readings_table(doc, rows)
 
 
-def _readings_table(doc, rows: List[List[str]]) -> None:
+def _readings_table(doc, rows: list[list[str]]) -> None:
     """The table of readings under the picture box."""
     tb = doc.add_table(rows=1, cols=len(COLS))
     _no_borders(tb)
@@ -364,8 +355,8 @@ UNITS = dict(ITEMS)
 
 
 # One set of limits for every device, or a callable giving each device its own.
-Thresholds = Dict[str, Dict[str, float]]  # measurement → level → limit
-ThresholdsArg = Union[Thresholds, Callable[[str], Thresholds], None]
+Thresholds = dict[str, dict[str, float]]  # measurement → level → limit
+ThresholdsArg = Thresholds | Callable[[str], Thresholds] | None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -376,17 +367,17 @@ class ReportOptions:
     decimals: int = 2
     thresholds: ThresholdsArg = None
     shows_every_reading: bool = False
-    title: Optional[str] = None
+    title: str | None = None
     trial: bool = False
 
 
-def th_of(thresholds: ThresholdsArg, no: str) -> Optional[Thresholds]:
+def th_of(thresholds: ThresholdsArg, no: str) -> Thresholds | None:
     return thresholds(no) if callable(thresholds) else thresholds
 
 
 def limit_lines(
-    thresholds: Dict[str, Dict[str, float]], decimals: Optional[int] = None
-) -> List[str]:
+    thresholds: dict[str, dict[str, float]], decimals: int | None = None
+) -> list[str]:
     lines = []
     for label, _ in ITEMS:
         th = thresholds.get(label) or {}
@@ -427,7 +418,7 @@ def estimate_device_pages(
     n_limit_lines: int,
     last: bool = False,
     box: bool = True,
-    heights: Optional[Sequence[float]] = None,
+    heights: Sequence[float] | None = None,
 ) -> int:
     counts, tail_alone = paginate_device(
         n_rows, n_limit_lines, last, box, heights
@@ -436,10 +427,10 @@ def estimate_device_pages(
 
 
 def estimate_report_pages(
-    devices: List[Tuple[Machine, List[Reading]]],
+    devices: list[tuple[Machine, list[Reading]]],
     cfg: ReportConfig,
-    options: Optional[ReportOptions] = None,
-) -> List[Tuple[str, int]]:
+    options: ReportOptions | None = None,
+) -> list[tuple[str, int]]:
     o = options or ReportOptions()
     items, decimals, thresholds, every = (
         o.items,
@@ -467,7 +458,7 @@ def estimate_report_pages(
     return out
 
 
-def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
+def new_document(now: datetime.datetime | None = None, trial: bool = False):
     doc = Document()
     n = song_normal(doc)
     n.paragraph_format.space_after = Pt(0)
@@ -485,11 +476,11 @@ def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
 
 
 def build_report(
-    devices: List[Tuple[Machine, List[Reading]]],
+    devices: list[tuple[Machine, list[Reading]]],
     cfg: ReportConfig,
     out_path: Path,
-    options: Optional[ReportOptions] = None,
-    now: Optional[datetime.datetime] = None,
+    options: ReportOptions | None = None,
+    now: datetime.datetime | None = None,
 ) -> Path:
     o = options or ReportOptions()
     items, decimals, thresholds, every = (

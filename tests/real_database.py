@@ -24,8 +24,8 @@ import re
 import subprocess
 import sys
 import zlib
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
 
 from spm_report.sources.sql_queries import check_read_only
 
@@ -35,7 +35,7 @@ MACHINE = "SPM-server"
 FIXTURES = Path(__file__).parent / "fixtures"
 SITEDB = FIXTURES / "sitedb_samples_2026-12-14"
 FORCE = "SPM_TEST_DATABASE"
-Key = Tuple[str, str]
+Key = tuple[str, str]
 
 PS = r"""$ProgressPreference="SilentlyContinue"
 $q=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__Q__'))|ConvertFrom-Json
@@ -65,7 +65,7 @@ class Unreachable(RuntimeError):
     """The factory server did not answer over the channel."""
 
 
-SAID: List[str] = []
+SAID: list[str] = []
 
 
 def say(line: str) -> None:
@@ -101,7 +101,7 @@ class FactoryDatabase:
     def __init__(self) -> None:
         self.shown = False
 
-    def query(self, database: str, sql: str, params=()) -> List[dict]:
+    def query(self, database: str, sql: str, params=()) -> list[dict]:
         """Run one SELECT on the factory server; rows as {column: value}."""
         check_read_only(sql)
         pieces = sql.split("?")
@@ -120,7 +120,7 @@ class FactoryDatabase:
         lines = self._call(PS.replace("__Q__", q))
         return self._rows(lines)
 
-    def _call(self, ps: str) -> List[List[str]]:
+    def _call(self, ps: str) -> list[list[str]]:
         cmd = [sys.executable, "-W", "ignore", str(CHANNEL), "run", MACHINE]
         try:
             p = subprocess.run(
@@ -146,7 +146,7 @@ class FactoryDatabase:
             ) from None
         return [ln.split("\t") for ln in text.splitlines() if ln]
 
-    def _rows(self, lines: List[List[str]]) -> List[dict]:
+    def _rows(self, lines: list[list[str]]) -> list[dict]:
         errors = [ln[1] for ln in lines if ln[0] == "E"]
         if errors:
             raise RuntimeError("factory Database: " + errors[0])
@@ -163,7 +163,7 @@ class FactoryDatabase:
             dict(zip(head, map(_cell, ln[1:]))) for ln in lines if ln[0] == "R"
         ]
 
-    def records(self, database: str, keys: Iterable[Key]) -> Dict[Key, str]:
+    def records(self, database: str, keys: Iterable[Key]) -> dict[Key, str]:
         """SymCache hex of the records at (point id, 'YYYY-MM-DD hh:mm:ss')."""
         keys = list(keys)
         points = sorted({int(p) for p, _ in keys})
@@ -190,7 +190,7 @@ class FactoryDatabase:
 class LocalCopy:
     name = "local copy (tests/fixtures, recorded from the factory Database)"
 
-    def records(self, database: str, keys: Iterable[Key]) -> Dict[Key, str]:
+    def records(self, database: str, keys: Iterable[Key]) -> dict[Key, str]:
         if database != "SITEDB":
             raise LookupError(f"no local copy of {database}")
         text = "".join(p.read_text() for p in sorted(SITEDB.glob("part_*.tsv")))
@@ -205,13 +205,13 @@ class ChosenDatabase:
     """The factory Database, or the local copy when it cannot be reached."""
 
     def __init__(self) -> None:
-        self.source: Optional[object] = None
+        self.source: object | None = None
 
     def _use(self, source, why: str = "") -> None:
         self.source = source
         say(f"Database for this run: {source.name}{why}")
 
-    def records(self, database: str, keys: Iterable[Key]) -> Dict[Key, str]:
+    def records(self, database: str, keys: Iterable[Key]) -> dict[Key, str]:
         keys = list(keys)
         if self.source is None and os.environ.get(FORCE) == "local":
             self._use(LocalCopy(), f" ({FORCE}=local)")

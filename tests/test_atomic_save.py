@@ -41,13 +41,17 @@ class SettingsIni(unittest.TestCase):
         self.old = self.path.read_bytes()
 
     def test_a_write_that_fails_keeps_the_old_file(self):
-        with mock.patch.object(
-            configparser.ConfigParser, "write", side_effect=Boom("disk full")
+        with (
+            mock.patch.object(
+                configparser.ConfigParser,
+                "write",
+                side_effect=Boom("disk full"),
+            ),
+            self.assertRaises(Boom),
         ):
-            with self.assertRaises(Boom):
-                config.save_db_settings(
-                    dict(self.values, 主机="10.9.9.9"), self.path
-                )
+            config.save_db_settings(
+                dict(self.values, 主机="10.9.9.9"), self.path
+            )
         self.assertEqual(self.path.read_bytes(), self.old)
         s = config.load_settings(self.path)
         self.assertEqual(
@@ -68,11 +72,10 @@ class SettingsIni(unittest.TestCase):
                 )[1]
             return f
 
-        with mock.patch("builtins.open", cut):
-            with self.assertRaises(Boom):
-                config.save_db_settings(
-                    dict(self.values, 主机="10.9.9.9"), self.path
-                )
+        with mock.patch("builtins.open", cut), self.assertRaises(Boom):
+            config.save_db_settings(
+                dict(self.values, 主机="10.9.9.9"), self.path
+            )
         self.assertEqual(self.path.read_bytes(), self.old)
         self.assertEqual(tmp_files(self.dir), [])
 
@@ -82,11 +85,11 @@ class SettingsIni(unittest.TestCase):
         with (
             mock.patch("os.replace", side_effect=Boom("locked")),
             mock.patch("time.sleep"),
+            self.assertRaises(OSError),
         ):
-            with self.assertRaises(OSError):
-                config.save_db_settings(
-                    dict(self.values, 主机="10.9.9.9"), self.path
-                )
+            config.save_db_settings(
+                dict(self.values, 主机="10.9.9.9"), self.path
+            )
         self.assertEqual(self.path.read_bytes(), self.old)
         self.assertEqual(tmp_files(self.dir), [])
 
@@ -129,7 +132,9 @@ class UsersJson(unittest.TestCase):
         self.dir = Path(tempfile.mkdtemp())
         self.path = self.dir / "users.json"
         self.mirror = self.dir / "mirror" / "users.json"
-        p = mock.patch.object(auth, "_mirrors", lambda path: [self.mirror])
+        p = mock.patch.object(
+            auth, "_mirrors", side_effect=lambda path: [self.mirror]
+        )
         p.start()
         self.addCleanup(p.stop)
         auth.save(
@@ -154,9 +159,9 @@ class UsersJson(unittest.TestCase):
         with (
             mock.patch("os.replace", side_effect=Boom("locked")),
             mock.patch("time.sleep"),
+            self.assertRaises(OSError),
         ):
-            with self.assertRaises(OSError):
-                auth.save({"users": {}}, self.path)
+            auth.save({"users": {}}, self.path)
         self.assertEqual(
             (self.path.read_bytes(), self.mirror.read_bytes()),
             (self.old, self.old_mirror),
@@ -195,9 +200,9 @@ class UiSettings(unittest.TestCase):
         with (
             mock.patch("os.replace", side_effect=Boom("locked")),
             mock.patch("time.sleep"),
+            self.assertRaises(OSError),
         ):
-            with self.assertRaises(OSError):
-                ui_settings.save({"title": "新", "thresholds": {}}, path)
+            ui_settings.save({"title": "新", "thresholds": {}}, path)
         self.assertEqual(path.read_bytes(), old)
         self.assertEqual(tmp_files(path.parent), [])
 
@@ -235,9 +240,9 @@ class SmallStateFiles(unittest.TestCase):
         with (
             mock.patch("os.replace", side_effect=Boom("locked")),
             mock.patch("time.sleep"),
+            self.assertRaises(OSError),
         ):
-            with self.assertRaises(OSError):
-                secret._dev_key(folder)
+            secret._dev_key(folder)
         self.assertEqual([p for p in folder.iterdir()], [])
         self.assertEqual(len(secret._dev_key(folder)), 32)
 

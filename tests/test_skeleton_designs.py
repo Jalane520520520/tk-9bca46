@@ -64,7 +64,7 @@ class Oct10EveningTest(unittest.TestCase):
         if not shutil.which("sips"):
             self.skipTest("换图片格式要用 macOS 的 sips")
         s = CsvSource()
-        m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
+        m = next(x for x in s.list_machines("BONM") if x.no == "YM-7001")
         done = 0
         with tempfile.TemporaryDirectory() as d:
             for shape, (w, h) in {
@@ -142,7 +142,7 @@ class Oct11DesignsTest(unittest.TestCase):
 
         self._web()
         s = web_state.STATE["source"]
-        m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
+        m = next(x for x in s.list_machines("BONM") if x.no == "YM-7001")
 
         def times(rd):
             return sorted({r.measured_at for r in rd if r.measured_at})

@@ -1,4 +1,3 @@
-import socket
 import tempfile
 import unittest
 from pathlib import Path
@@ -134,7 +133,7 @@ class Server(unittest.TestCase):
             with mock.patch.object(
                 sc.socket,
                 "create_connection",
-                side_effect=socket.timeout("timed out"),
+                side_effect=TimeoutError("timed out"),
             ):
                 state, value = sc.check_target([ini])
         self.assertEqual(state, sc.BAD)

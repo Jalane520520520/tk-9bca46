@@ -101,18 +101,20 @@ class RefusesWhatItCannotDo(unittest.TestCase):
             mock.patch.object(bom, "WINE", tmp),
             mock.patch.object(bom, "PREFIX", tmp),
             mock.patch.object(bom, "ISCC", tmp / "ISCC.exe"),
+            self.assertRaisesRegex(bom.Stop, bom.PY_VER),
         ):
-            with self.assertRaisesRegex(bom.Stop, bom.PY_VER):
-                bom.build(no_runtimes=True)
+            bom.build(no_runtimes=True)
 
     def test_full_release_refused(self):
         with self.assertRaises(bom.Stop):
             bom.build(no_runtimes=False)
 
     def test_missing_tools_say_run_setup(self):
-        with mock.patch.object(bom, "WINE", Path("/nonexistent/wine")):
-            with self.assertRaisesRegex(bom.Stop, "--setup"):
-                bom.build(no_runtimes=True)
+        with (
+            mock.patch.object(bom, "WINE", Path("/nonexistent/wine")),
+            self.assertRaisesRegex(bom.Stop, "--setup"),
+        ):
+            bom.build(no_runtimes=True)
 
 
 if __name__ == "__main__":

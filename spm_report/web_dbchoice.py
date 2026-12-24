@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html
 import urllib.parse
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 from spm_report import config, ui_settings, web_state
 from spm_report.render_report import (
@@ -65,7 +65,7 @@ def choose_operators_db(user, db):
         ui_settings.save_operators_db_choice(db)
 
 
-def machine_db(src, no: str, database: str = "") -> Optional[str]:
+def machine_db(src, no: str, database: str = "") -> str | None:
     """设备在哪个库：先问页面上的库，没有再问其余各库；读不了的库跳过。找不到是 None。"""
     # A real machine number may hold / : and the like (P-1/2, P-22): picture files are
     # named by render_word._safe, so only "is it a machine in the database" decides.

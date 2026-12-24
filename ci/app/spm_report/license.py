@@ -8,7 +8,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import NamedTuple, Optional, Tuple
+from typing import NamedTuple
 
 from spm_report import clock, clock_floor
 from spm_report.atomic import write_atomic
@@ -57,9 +57,7 @@ def payload_bytes(data: dict) -> bytes:
     ).encode("utf-8")
 
 
-def _verify(
-    sig_b64: str, payload: bytes, public_key_b64: Optional[str]
-) -> bool:
+def _verify(sig_b64: str, payload: bytes, public_key_b64: str | None) -> bool:
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import (
         Ed25519PublicKey,
@@ -82,7 +80,7 @@ def _state_paths(folder: Path, name: str = STATE_NAME) -> list[Path]:
     return paths
 
 
-def _reg_read() -> Optional[str]:
+def _reg_read() -> str | None:
     if sys.platform != "win32":
         return None
     try:
@@ -111,7 +109,7 @@ def _reg_write(text: str) -> None:
         )
 
 
-def _end_date(expires) -> Optional[datetime.date]:
+def _end_date(expires) -> datetime.date | None:
     """The certificate's end date; None when it has none (permanent). ValueError if it is not YYYY-MM-DD."""
     if not expires:
         return None
@@ -132,7 +130,7 @@ def _latest_known_day(end: datetime.date) -> datetime.date:
     return max(d for d in (clock.today(), proven) if d)
 
 
-def _state_limit(end: Optional[datetime.date]) -> Optional[datetime.date]:
+def _state_limit(end: datetime.date | None) -> datetime.date | None:
     if end is None:
         return None
     try:
@@ -165,8 +163,8 @@ def _saved_dates(
 
 
 def read_last_seen(
-    folder: Path, machine: str, limit: Optional[datetime.date]
-) -> Optional[datetime.date]:
+    folder: Path, machine: str, limit: datetime.date | None
+) -> datetime.date | None:
     """The latest date any saved copy holds. A copy that is not sealed for this PC, or holds a date past
     `limit` (a wrong clock, see MAX_PAST_END), does not count. `limit=None` means no end date to bound by.
     Copies of the old kind count until they are moved (move_old_last_seen)."""
@@ -204,20 +202,20 @@ def _write_code_file(folder: Path, text: str) -> None:
 class Verdict(NamedTuple):
     ok: bool
     why: str
-    data: Optional[
-        dict
-    ]  # the certificate; None when refused before its dates were looked at
-    save_as: Optional[
-        datetime.date
-    ]  # the latest date to save for this start; None = do not save
+    data: (
+        dict | None
+    )  # the certificate; None when refused before its dates were looked at
+    save_as: (
+        datetime.date | None
+    )  # the latest date to save for this start; None = do not save
 
 
 def check(
-    folder: Optional[Path] = None,
-    today: Optional[datetime.date] = None,
-    public_key_b64: Optional[str] = None,
-    machine: Optional[str] = None,
-) -> Tuple[bool, str]:
+    folder: Path | None = None,
+    today: datetime.date | None = None,
+    public_key_b64: str | None = None,
+    machine: str | None = None,
+) -> tuple[bool, str]:
     folder = Path(folder or ROOT)
     today = today or clock.today()
     try:
@@ -247,7 +245,7 @@ def _judge(
     folder: Path,
     machine: str,
     today: datetime.date,
-    public_key_b64: Optional[str],
+    public_key_b64: str | None,
 ) -> Verdict:
     try:
         data = json.loads(raw.decode("utf-8-sig"))
@@ -297,10 +295,10 @@ M_IMPORTED = "证书已导入，请重新启动软件"
 
 def import_license(
     src: Path,
-    folder: Optional[Path] = None,
-    public_key_b64: Optional[str] = None,
-    machine: Optional[str] = None,
-) -> Tuple[bool, str]:
+    folder: Path | None = None,
+    public_key_b64: str | None = None,
+    machine: str | None = None,
+) -> tuple[bool, str]:
     folder = Path(folder or ROOT)
     try:
         machine = machine or machine_code()
@@ -347,7 +345,7 @@ def import_license(
     return True, M_IMPORTED
 
 
-def _popup_lines(text: str) -> Tuple[str, str]:
+def _popup_lines(text: str) -> tuple[str, str]:
     m = re.findall(r"[0-9A-F]{4}(?:-[0-9A-F]{4}){2,3}", text)
     if not m:
         return text, ""
@@ -431,7 +429,7 @@ def _build_popup(root, why: str) -> dict:
     }
 
 
-def notify(why: str, folder: Optional[Path] = None) -> bool:
+def notify(why: str, folder: Path | None = None) -> bool:
     if os.environ.get("SPM_NO_GUI") == "1":
         return False
     try:
@@ -451,7 +449,7 @@ def notify(why: str, folder: Optional[Path] = None) -> bool:
         return _console_notice(why, folder, e)
 
 
-def _console_notice(why: str, folder: Optional[Path], error: Exception) -> bool:
+def _console_notice(why: str, folder: Path | None, error: Exception) -> bool:
     """The popup could not open: leave the reason in a file and say it on the console."""
     text = f"无法打开安装证书窗口：{type(error).__name__}: {error}\n{why}\n"
     with contextlib.suppress(OSError):
@@ -466,8 +464,8 @@ def _console_notice(why: str, folder: Optional[Path], error: Exception) -> bool:
 
 def check_reset(
     raw: bytes,
-    machine: Optional[str] = None,
-    public_key_b64: Optional[str] = None,
+    machine: str | None = None,
+    public_key_b64: str | None = None,
 ) -> dict:
     try:
         data = json.loads(raw.decode("utf-8-sig"))

@@ -231,7 +231,7 @@ class InPeriod(unittest.TestCase):
         self.assertEqual(out, [placeholder])
 
     def test_time_zone_is_ignored_when_comparing(self):
-        at = datetime.datetime(2026, 11, 20, 9, 0, tzinfo=datetime.timezone.utc)
+        at = datetime.datetime(2026, 11, 20, 9, 0, tzinfo=datetime.UTC)
         out = web_form.in_period(
             [vel(1.0, at)],
             Period(datetime.date(2026, 11, 20), datetime.date(2026, 11, 20)),

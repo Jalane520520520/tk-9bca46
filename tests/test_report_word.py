@@ -186,7 +186,7 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
         doc, _ = self.build(
             self.one(), ReportConfig(title=long, picture_dir=self.dir / "pics")
         )
-        run = [p for p in doc.paragraphs if p.text == long][0].runs[0]
+        run = next(p for p in doc.paragraphs if p.text == long).runs[0]
         self.assertEqual(run.font.size.pt, render_layout.title_size(long))
         self.assertLess(run.font.size.pt, 18)
         doc, _ = self.build(self.one(), title="")
@@ -200,7 +200,7 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
         self,
     ):
         doc, _ = self.build(self.one(), items=["HDm", "HDc"])
-        table = [t for t in doc.tables if len(t.columns) == 6][0]
+        table = next(t for t in doc.tables if len(t.columns) == 6)
         self.assertEqual(
             table_texts(table),
             [
@@ -234,7 +234,7 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
 
     def test_rows_have_an_exact_height_and_are_never_split_across_pages(self):
         doc, _ = self.build(self.one(), items=["HDm"])
-        row = [t for t in doc.tables if len(t.columns) == 6][0].rows[1]
+        row = next(t for t in doc.tables if len(t.columns) == 6).rows[1]
         xml = row._tr.xml
         self.assertIn('<w:trHeight w:val="270" w:hRule="exact"/>', xml)
         self.assertIn("<w:cantSplit/>", xml)
@@ -244,7 +244,7 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
             (Machine("1", "YM-7001", "x"), [rd("A", "HDm", 1, name="名" * 25)])
         ]
         doc, _ = self.build(devices, items=["HDm"])
-        row = [t for t in doc.tables if len(t.columns) == 6][0].rows[1]
+        row = next(t for t in doc.tables if len(t.columns) == 6).rows[1]
         self.assertIn('w:val="478" w:hRule="exact"', row._tr.xml)
 
     def test_a_table_of_more_than_thirty_rows_gets_tighter_and_smaller(self):
@@ -252,14 +252,14 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
         doc, _ = self.build(
             [(Machine("1", "YM-7001", "x"), many)], items=["HDm"]
         )
-        row = [t for t in doc.tables if len(t.columns) == 6][0].rows[1]
+        row = next(t for t in doc.tables if len(t.columns) == 6).rows[1]
         self.assertIn('w:val="225" w:hRule="exact"', row._tr.xml)
         self.assertEqual(runs(row.cells[0].paragraphs[0])[0].font.size.pt, 8.5)
         self.assertEqual(runs(row.cells[1].paragraphs[0])[0].font.size.pt, 7.5)
         few, _ = self.build(
             [(Machine("1", "YM-7001", "x"), many[:3])], items=["HDm"]
         )
-        row = [t for t in few.tables if len(t.columns) == 6][0].rows[1]
+        row = next(t for t in few.tables if len(t.columns) == 6).rows[1]
         self.assertEqual(
             (
                 runs(row.cells[0].paragraphs[0])[0].font.size.pt,
@@ -273,7 +273,7 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
         doc, _ = self.build(
             [(Machine("1", "YM-7001", "x"), thirty)], items=["HDm"]
         )
-        row = [t for t in doc.tables if len(t.columns) == 6][0].rows[1]
+        row = next(t for t in doc.tables if len(t.columns) == 6).rows[1]
         self.assertIn('w:val="270" w:hRule="exact"', row._tr.xml)
         self.assertEqual(runs(row.cells[0].paragraphs[0])[0].font.size.pt, 9)
 
@@ -281,7 +281,7 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
         doc, _ = self.build(
             self.one(), items=["HDm"], thresholds={"HDm": {"预警": 5}}
         )
-        table = [t for t in doc.tables if len(t.columns) == 6][0]
+        table = next(t for t in doc.tables if len(t.columns) == 6)
         cell = table.rows[1].cells[4]
         self.assertEqual(cell.text, "30.00 " + rr.WARN)
         value, triangle = runs(cell.paragraphs[0])
@@ -295,7 +295,7 @@ class WordDocument(WordPictureBox, WordSignOff, unittest.TestCase):
 
     def test_a_device_without_results_says_so_in_one_merged_row(self):
         doc, _ = self.build([(Machine("1", "YM-7001", "x"), [])])
-        table = [t for t in doc.tables if len(t.columns) == 6][0]
+        table = next(t for t in doc.tables if len(t.columns) == 6)
         self.assertEqual(len(table.rows), 2)
         self.assertEqual(
             {c.text for c in table.rows[1].cells}, {"（这台设备没有测量结果）"}

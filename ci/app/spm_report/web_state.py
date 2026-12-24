@@ -6,7 +6,7 @@ import dataclasses
 import datetime
 import secrets
 import threading
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 from spm_report import auth
 
@@ -19,14 +19,14 @@ class Login:
     started: datetime.datetime
 
 
-LOGINS: Dict[str, Login] = {}  # by the token in the browser's cookie
+LOGINS: dict[str, Login] = {}  # by the token in the browser's cookie
 _LOCK = threading.Lock()  # a login is changed by one request at a time
 SUDO = {}
 SUDO_SECONDS = 2 * 3600
 KEEP_LOGIN_SECONDS = 30 * 24 * 3600
 TRIAL_CHOICES = (3, 7)
 PREVIEW_MAX_PAGES = 30
-STATE: Dict[str, Any] = {"source": None, "settings": None}
+STATE: dict[str, Any] = {"source": None, "settings": None}
 
 FAULT = "程序出错了，这次操作没有完成。请重试；仍然出错，请将本机 desktop.log 交给供应商检查。"
 
@@ -60,8 +60,8 @@ def start_session(login: Login) -> str:
 
 
 def session(
-    token: str, now: datetime.datetime, accounts: Dict[str, dict]
-) -> Optional[Tuple[str, str]]:
+    token: str, now: datetime.datetime, accounts: dict[str, dict]
+) -> tuple[str, str] | None:
     """The (name, role) a token logs in as, `accounts` being the accounts file's
     users. None, and the login ends, when the account was deleted or renamed, its
     password or role changed by any way (the web page, a certificate, the command

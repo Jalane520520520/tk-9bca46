@@ -5,7 +5,7 @@ import datetime
 import hashlib
 import urllib.parse
 from pathlib import Path
-from typing import List, Optional, cast
+from typing import cast
 
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
@@ -53,10 +53,10 @@ class CellStyle:
     size: float = 9
     align: str = "center"  # "left" or "center"
     font: str = "宋体"
-    color: Optional[RGBColor] = None
+    color: RGBColor | None = None
 
 
-def setcell(cell, text, style: Optional[CellStyle] = None):
+def setcell(cell, text, style: CellStyle | None = None):
     style = style or CellStyle()
     cell.text = ""
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
@@ -140,9 +140,7 @@ def grid(table, widths_cm):
             cell.width = Cm(w)
 
 
-def small(
-    p, text, size: float = 8, color: Optional[RGBColor] = GREY, font="宋体"
-):
+def small(p, text, size: float = 8, color: RGBColor | None = GREY, font="宋体"):
     r = p.add_run(text)
     r.font.size = Pt(size)
     r.font.color.rgb = color
@@ -165,7 +163,7 @@ def picture_folder(folder: Path, db: str) -> Path:
     return folder / f"db-{_safe(db)}"
 
 
-def find_picture(folder: Path, machine_no: str, db: str) -> Optional[Path]:
+def find_picture(folder: Path, machine_no: str, db: str) -> Path | None:
     # 先找本库自己的图；没有就用原来放在图片文件夹里的那张（旧版也读它），所以各库一开始都有今天的图
     plain = (
         not any(ch in machine_no for ch in '/\\:*?"<>|')
@@ -226,10 +224,10 @@ DEFAULT_NOTE = "注：表中为每个测点每种测量技术的最新一次测�
 
 def build(
     machine: Machine,
-    rows: List[Reading],
+    rows: list[Reading],
     cfg: ReportConfig,
     out_path: Path,
-    now: Optional[datetime.datetime] = None,
+    now: datetime.datetime | None = None,
 ) -> Path:
     now = now or clock.now()
     doc = Document()
@@ -407,9 +405,7 @@ def build(
     return out_path
 
 
-def default_name(
-    machine: Machine, now: Optional[datetime.datetime] = None
-) -> str:
+def default_name(machine: Machine, now: datetime.datetime | None = None) -> str:
     now = now or clock.now()
     safe = "".join(ch if ch not in '\\/:*?"<>|' else "_" for ch in machine.no)
     return f"报告_{safe}_{now.strftime('%Y%m%d-%H%M')}.docx"

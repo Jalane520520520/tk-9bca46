@@ -5,7 +5,6 @@ import io
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 from spm_report.atomic import write_atomic
 from spm_report.host import is_windows
@@ -24,7 +23,7 @@ class CaseKeptParser(configparser.ConfigParser):
         return optionstr
 
 
-def _read(path: Path) -> Optional[configparser.ConfigParser]:
+def _read(path: Path) -> configparser.ConfigParser | None:
     """None when the file is missing, or damaged and set aside as <name>.bad (ticket 50)."""
     from spm_report import state_files
 
@@ -41,7 +40,7 @@ def _read(path: Path) -> Optional[configparser.ConfigParser]:
     return cp
 
 
-def _lines(text: str) -> List[str]:
+def _lines(text: str) -> list[str]:
     return [ln.strip() for ln in text.splitlines() if ln.strip()]
 
 
@@ -78,7 +77,7 @@ class Settings:
     user: str = ""
     password: str = ""
     driver: str = "auto"
-    databases: List[str] = field(default_factory=list)
+    databases: list[str] = field(default_factory=list)
     mode: str = ""
     host: str = ""
     port: str = ""
@@ -88,18 +87,18 @@ class Settings:
 @dataclass
 class ReportConfig:
     title: str = "旋转机械振动测试报告"
-    header_logo: Optional[Path] = None
-    footer_lines: List[str] = field(default_factory=list)
-    limits: List[str] = field(default_factory=list)
+    header_logo: Path | None = None
+    footer_lines: list[str] = field(default_factory=list)
+    limits: list[str] = field(default_factory=list)
     picture_dir: Path = ROOT / "pictures"
-    ending: List[str] = field(
+    ending: list[str] = field(
         default_factory=lambda: ["目的", "测量", "工况", "校核", "评价"]
     )
-    signatures: List[str] = field(default_factory=list)
+    signatures: list[str] = field(default_factory=list)
     page2: bool = True
-    page2_labels: List[str] = field(default_factory=list)
+    page2_labels: list[str] = field(default_factory=list)
     note: str = ""
-    techniques: Dict[str, Tuple[str, str]] = field(default_factory=dict)
+    techniques: dict[str, tuple[str, str]] = field(default_factory=dict)
 
 
 def server_string(mode: str, host: str, port: str = "") -> str:
@@ -112,9 +111,7 @@ def server_string(mode: str, host: str, port: str = "") -> str:
     return host
 
 
-def save_db_settings(
-    values: Dict[str, str], path: Optional[Path] = None
-) -> None:
+def save_db_settings(values: dict[str, str], path: Path | None = None) -> None:
     from spm_report.secret import protect
 
     path = path or ROOT / "settings.ini"
@@ -143,7 +140,7 @@ def save_db_settings(
     write_atomic(path, buf.getvalue())
 
 
-def load_settings(path: Optional[Path] = None) -> Settings:
+def load_settings(path: Path | None = None) -> Settings:
     path = path or ROOT / "settings.ini"
     s = Settings()
     cp = _read(path)
@@ -182,7 +179,7 @@ def load_settings(path: Optional[Path] = None) -> Settings:
     return s
 
 
-def load_report(path: Optional[Path] = None) -> ReportConfig:
+def load_report(path: Path | None = None) -> ReportConfig:
     path = path or ROOT / "report.ini"
     r = ReportConfig()
     cp = _read(path)

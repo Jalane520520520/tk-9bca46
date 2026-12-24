@@ -25,10 +25,30 @@ class LimitReading(PageScript):
                 self.assertIn("请输入数字", self.message())
 
     def test_the_page_and_the_server_read_the_same_text_the_same_way(self):
-        texts = (
-            "4.6 ,5 4,6 4，6 ４.６ 4。6 +5 .5 5. -2.5 1,000 1,00 0x1F 1e3 "
-            "1e+3 4.5.1 abc 5mm ٣ - . +"
-        ).split(" ")
+        texts = [
+            "4.6",
+            ",5",
+            "4,6",
+            "4，6",
+            "４.６",
+            "4。6",
+            "+5",
+            ".5",
+            "5.",
+            "-2.5",
+            "1,000",
+            "1,00",
+            "0x1F",
+            "1e3",
+            "1e+3",
+            "4.5.1",
+            "abc",
+            "5mm",
+            "٣",
+            "-",
+            ".",
+            "+",
+        ]
         for text in texts:
             with self.subTest(text):
                 self.type_limit("9")
@@ -48,11 +68,27 @@ class DayReading(PageScript):
     """The page reads a typed day the way the server does (standards H14)."""
 
     def test_the_page_and_the_server_read_the_same_text_the_same_way(self):
-        for text in (
-            "2026/11/28 2026-11-28 2026.11.28 20261128 2026/1/5 2026-01-05 "
-            "2026/13/01 2026/02/30 2028/02/29 2027/02/29 2026/11 11/28/2026 "
-            "abc 2026//28 202611281 2026112 2026/11/28/1 2026/1a/28 26/1/5"
-        ).split(" "):
+        for text in [
+            "2026/11/28",
+            "2026-11-28",
+            "2026.11.28",
+            "20261128",
+            "2026/1/5",
+            "2026-01-05",
+            "2026/13/01",
+            "2026/02/30",
+            "2028/02/29",
+            "2027/02/29",
+            "2026/11",
+            "11/28/2026",
+            "abc",
+            "2026//28",
+            "202611281",
+            "2026112",
+            "2026/11/28/1",
+            "2026/1a/28",
+            "26/1/5",
+        ]:
             with self.subTest(text):
                 seen = self.p.evaluate(
                     "t => { var d = window.spmDay(t); return d ? d.toISOString().slice(0, 10) : null }",

@@ -361,7 +361,7 @@ def design_c(m, rows, pics):
 
 def main(pics):
     src = CsvSource()
-    m = [x for x in src.list_machines("BONM") if x.no == "YM-7001"][0]
+    m = next(x for x in src.list_machines("BONM") if x.no == "YM-7001")
     rows = table_rows(src.readings("BONM", m), DEFAULT_ITEMS)
     out = Path("out/design")
     out.mkdir(parents=True, exist_ok=True)

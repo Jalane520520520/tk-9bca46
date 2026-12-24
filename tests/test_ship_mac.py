@@ -96,6 +96,7 @@ class Mac:
                     ["ps", "-o", "stat=", "-p", str(child.pid)],
                     capture_output=True,
                     text=True,
+                    check=False,
                 ).stdout
             ):
                 time.sleep(0.01)

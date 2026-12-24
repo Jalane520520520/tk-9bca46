@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Dict, List, Tuple
 
 from spm_report.config import ReportConfig
 from spm_report.model import Reading
 
 
-def latest_only(readings: List[Reading]) -> List[Reading]:
-    best: Dict[Tuple[str, str], Reading] = {}
-    order: List[Tuple[str, str]] = []
+def latest_only(readings: list[Reading]) -> list[Reading]:
+    best: dict[tuple[str, str], Reading] = {}
+    order: list[tuple[str, str]] = []
     for r in readings:
         key = (r.point_no, r.technique)
         if key not in best:
@@ -22,7 +21,7 @@ def latest_only(readings: List[Reading]) -> List[Reading]:
     return [best[k] for k in order]
 
 
-def table_rows(readings: List[Reading], cfg: ReportConfig) -> List[Reading]:
+def table_rows(readings: list[Reading], cfg: ReportConfig) -> list[Reading]:
     rows = latest_only(readings)
     if not cfg.techniques:
         return sorted(rows, key=lambda r: r.point_no)

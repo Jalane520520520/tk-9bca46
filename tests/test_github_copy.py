@@ -11,7 +11,7 @@ from pathlib import Path
 
 DEAL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(DEAL / "scripts"))
-import check_github_copy  # noqa: E402
+import check_github_copy
 
 
 def _clone_of(tmp_path):

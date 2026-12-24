@@ -3,7 +3,6 @@ from __future__ import annotations
 import io
 import os
 from pathlib import Path
-from typing import Optional
 
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
@@ -51,7 +50,7 @@ def title_fitted(line, font, size):
 
 
 def build_pdf(
-    devices, cfg, out_path, options: Optional[rr.ReportOptions] = None, now=None
+    devices, cfg, out_path, options: rr.ReportOptions | None = None, now=None
 ):
     o = options or rr.ReportOptions()
     items, decimals, thresholds, every = (

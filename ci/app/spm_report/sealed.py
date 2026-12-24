@@ -10,8 +10,9 @@ import contextlib
 import hashlib
 import hmac
 import json
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, NamedTuple
+from typing import NamedTuple
 
 from spm_report.atomic import write_atomic
 

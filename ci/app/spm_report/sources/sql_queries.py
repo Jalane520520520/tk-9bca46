@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Dict, List, Optional
 
 from spm_report.config import ROOT
 
@@ -22,7 +21,7 @@ class ReadOnlyViolation(ValueError):
 
 
 def _strip_comments(sql: str) -> str:
-    sql = re.sub(r"/\*.*?\*/", " ", sql, flags=re.S)
+    sql = re.sub(r"/\*.*?\*/", " ", sql, flags=re.DOTALL)
     sql = re.sub(r"--[^\n]*", " ", sql)
     sql = re.sub(r"'(?:[^']|'')*'", "''", sql)
     return sql.strip()
@@ -42,10 +41,10 @@ def check_read_only(sql: str) -> str:
     return sql
 
 
-def parse_queries(text: str) -> Dict[str, str]:
-    out: Dict[str, str] = {}
-    name: Optional[str] = None
-    buf: List[str] = []
+def parse_queries(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    name: str | None = None
+    buf: list[str] = []
     for line in text.splitlines():
         m = re.match(r"^\s*--\s*name:\s*(\w+)\s*$", line)
         if m:
@@ -59,6 +58,6 @@ def parse_queries(text: str) -> Dict[str, str]:
     return out
 
 
-def load_queries(path: Path = QUERIES_PATH) -> Dict[str, str]:
+def load_queries(path: Path = QUERIES_PATH) -> dict[str, str]:
     with open(path, encoding="utf-8-sig") as f:
         return parse_queries(f.read())

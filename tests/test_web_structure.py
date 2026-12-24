@@ -54,8 +54,10 @@ class LiveHandler(Web):
         self.user = ("admin", "admin")
         outer = self
         for p in (
-            mock.patch.object(web.Handler, "_user", lambda self: outer.user),
-            mock.patch.object(auth, "needs_setup", lambda: False),
+            mock.patch.object(
+                web.Handler, "_user", side_effect=lambda: outer.user
+            ),
+            mock.patch.object(auth, "needs_setup", return_value=False),
             mock.patch.object(web.Handler, "open_after", False),
         ):
             p.start()
@@ -154,7 +156,7 @@ class TheHandlerIsGivenTheTime(LiveHandler):
         )
 
     def test_the_verified_state_of_an_admin_runs_from_the_handlers_time(self):
-        with mock.patch.object(auth, "verify", lambda name, pw: "admin"):
+        with mock.patch.object(auth, "verify", return_value="admin"):
             self.ask("POST", "/admin/save", {"name": "x", "confirm_pw": "p"})
         (until,) = web_state.SUDO.values()
         self.assertEqual(
@@ -203,7 +205,7 @@ class OneJsonHelper(LiveHandler):
 
     def test_the_preview_reply_is_json(self):
         save_admin_limits()
-        status, headers, body = self.ask(
+        _status, headers, body = self.ask(
             "POST",
             "/preview",
             {
@@ -245,10 +247,12 @@ class OneWayToAskThePlatform(unittest.TestCase):
             ("darwin", False, True),
             ("linux", False, False),
         ):
-            with self.subTest(platform=platform):
-                with mock.patch.object(sys, "platform", platform):
-                    self.assertEqual(host.is_windows(), windows)
-                    self.assertEqual(host.is_mac(), mac)
+            with (
+                self.subTest(platform=platform),
+                mock.patch.object(sys, "platform", platform),
+            ):
+                self.assertEqual(host.is_windows(), windows)
+                self.assertEqual(host.is_mac(), mac)
 
 
 class TheConsole(unittest.TestCase):
@@ -281,6 +285,7 @@ class StartedAsAProgram(unittest.TestCase):
             capture_output=True,
             text=True,
             cwd=Path(__file__).resolve().parents[1],
+            check=False,
         )
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("--no-browser", got.stdout)

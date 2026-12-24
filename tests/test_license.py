@@ -135,7 +135,7 @@ class LicenseTest(unittest.TestCase):
     def test_import_crash_mid_write_keeps_old(self):
         self.put(issue(self.key, "旧", A))
         with mock.patch.object(lic.os, "replace", side_effect=OSError("断电")):
-            ok, msg = lic.import_license(
+            ok, _msg = lic.import_license(
                 self._src(issue(self.key, "新", A)), self.dir, self.pub, A
             )
         self.assertFalse(ok)

@@ -163,7 +163,7 @@ class UserDefinedValueTest(unittest.TestCase):
                 "INSERT INTO MPKT VALUES (?,?,?,?,?)",
                 (
                     no,
-                    "P%d" % no,
+                    f"P{no}",
                     comp,
                     "输出轴",
                     settings_blob("轴承温度", "摄氏度"),

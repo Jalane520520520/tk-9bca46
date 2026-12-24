@@ -2,6 +2,7 @@ import datetime
 import sys
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -22,12 +23,17 @@ from tests.web_support import F, Web, png, save_admin_limits
 
 class AdminPage(Web):
     ME = ("admin", "admin")
-    USERS = {"admin": {"role": "admin"}, "o&p": {"role": "operator"}}
+    USERS: ClassVar[dict] = {
+        "admin": {"role": "admin"},
+        "o&p": {"role": "operator"},
+    }
 
     def page(self, users=None, left=None, **kw):
         users = self.USERS if users is None else users
         with (
-            mock.patch.object(auth, "load", lambda: {"users": users}),
+            mock.patch.object(
+                auth, "load", side_effect=lambda: {"users": users}
+            ),
             mock.patch.object(
                 auth,
                 "trial_left",

@@ -12,7 +12,6 @@ import datetime
 import json
 import threading
 from pathlib import Path
-from typing import Dict, Optional
 
 from spm_report import auth, state_files
 from spm_report.atomic import write_atomic
@@ -44,14 +43,14 @@ class WrongPassword(Exception):
 class _Count:
     fails: int = 0  # wrong passwords in a row since the last right one or wait
     at: str = ""  # ISO time of the last wrong one: the newest are kept
-    until: Optional[datetime.datetime] = None  # the wait ends then
+    until: datetime.datetime | None = None  # the wait ends then
 
 
 def _path() -> Path:
     return auth.USERS_PATH.with_name("login_guard.json")
 
 
-def _read() -> Dict[str, _Count]:
+def _read() -> dict[str, _Count]:
     """The counts in the file; an entry that cannot be read is left out."""
     counts = {}
     for name, raw in state_files.read_json(_path(), {}, dict).items():
@@ -67,7 +66,7 @@ def _read() -> Dict[str, _Count]:
     return counts
 
 
-def _write(counts: Dict[str, _Count]) -> None:
+def _write(counts: dict[str, _Count]) -> None:
     accounts = auth.load()["users"]
     unknown = sorted(
         (n for n in counts if n not in accounts), key=lambda n: counts[n].at

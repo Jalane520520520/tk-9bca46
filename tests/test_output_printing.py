@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 from unittest.mock import MagicMock, patch
 
 from spm_report import output
@@ -34,7 +35,7 @@ class Printers(unittest.TestCase):
         data = (
             '[{"Name":"HP 办公室","Default":false},{"Name":"Canon","Default":true},{"Name":"","Default":false},'
             '{"Default":false},{"Name":"PDF","Default":false}]'
-        ).encode("utf-8")
+        ).encode()
         run = self.listing(data)
         with (
             patch.object(output, "IS_WIN", True),
@@ -68,9 +69,7 @@ class Printers(unittest.TestCase):
             patch.object(
                 output.subprocess,
                 "run",
-                self.listing(
-                    '[{"Name":"东芝","Default":true}]'.encode("utf-8")
-                ),
+                self.listing('[{"Name":"东芝","Default":true}]'.encode()),
             ),
         ):
             self.assertEqual(output.printers(), ["东芝"])
@@ -204,7 +203,7 @@ class ComPrint(unittest.TestCase):
 
 class FakeThread:
     alive = False
-    instances = []
+    instances: ClassVar[list] = []
 
     def __init__(self, target=None, daemon=None):
         self.target, self.daemon, self.joined = target, daemon, None

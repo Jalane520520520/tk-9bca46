@@ -19,12 +19,12 @@ def jobs():
     """Job name -> its text, read from the two-space-indented keys under `jobs:`."""
     text = WORKFLOW.read_text(encoding="utf-8")
     body = text.split("\njobs:\n", 1)[1]
-    parts = re.split(r"^  ([a-z][\w-]*):\n", body, flags=re.M)
+    parts = re.split(r"^  ([a-z][\w-]*):\n", body, flags=re.MULTILINE)
     return dict(zip(parts[1::2], parts[2::2], strict=True))
 
 
 def runner(job):
-    return re.search(r"^\s+runs-on:\s*(\S+)", job, flags=re.M).group(1)
+    return re.search(r"^\s+runs-on:\s*(\S+)", job, flags=re.MULTILINE).group(1)
 
 
 class BrowserChecksOnWindows(unittest.TestCase):

@@ -2,13 +2,14 @@
 
 import threading
 import unittest
+from typing import ClassVar
 
 from spm_report.config import Settings
 from spm_report.sources.sql import SqlSource
 
 
 class SlowConnection:
-    description = [("name",)]
+    description: ClassVar[list] = [("name",)]
 
     def __init__(self):
         self.reading, self.go_on = threading.Event(), threading.Event()

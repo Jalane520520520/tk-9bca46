@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 import html
 import urllib.parse
-from typing import Any, List, Optional
+from typing import Any
 
 from spm_report import auth, config, login_guard, web_state
 from spm_report.render_word import (
@@ -71,7 +71,7 @@ class AdminDialog:
     ask: bool = False  # ask before deleting it
     pending: Any = None  # (path, fields) waiting for the Admin's password
     dialog_error: str = ""
-    values: Optional[dict] = None  # what was typed, shown again
+    values: dict | None = None  # what was typed, shown again
 
 
 def _selected(values: dict, days: int) -> str:
@@ -107,7 +107,7 @@ def admin_page(
     msg: str = "",
     error: str = "",
     sudo: bool = False,
-    dialog: Optional[AdminDialog] = None,
+    dialog: AdminDialog | None = None,
 ) -> bytes:
     d = dialog or AdminDialog()
     edit, ask, pending, dialog_error = d.edit, d.ask, d.pending, d.dialog_error
@@ -204,7 +204,7 @@ def db_page(
     values=None,
     msg: str = "",
     error: str = "",
-    found: Optional[List[str]] = None,
+    found: list[str] | None = None,
 ) -> bytes:
     tested = found is not None  # found = what a passing connection test found
     s = web_state.STATE["settings"]

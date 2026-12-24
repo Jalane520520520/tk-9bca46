@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Dict, List
 
 from spm_report.model import Machine, Reading
 
@@ -24,7 +23,7 @@ def _hist(no, name, tech, unit, history):
 _T = datetime(2026, 9, 22, 8, 42, 8)
 _OLD = datetime(2026, 6, 9, 16, 54, 4)
 
-_READINGS: Dict[str, List[Reading]] = {
+_READINGS: dict[str, list[Reading]] = {
     "m3": (
         _hist(
             "YM-7001-01",
@@ -143,7 +142,7 @@ for _rows in _READINGS.values():
     )
     _have |= {(r.point_no, r.technique) for r in _rows}
     for _i, (_no, _name) in enumerate(
-        dict((r.point_no, r.point_name) for r in _rows).items()
+        {r.point_no: r.point_name for r in _rows}.items()
     ):
         for _tech, _unit, _v in _FILL:
             if (_no, _tech) not in _have:
@@ -187,13 +186,13 @@ class MockSource:
             if any(label in present for _, label, _ in fields)
         ]
 
-    def list_databases(self) -> List[str]:
+    def list_databases(self) -> list[str]:
         return list(_MACHINES)
 
-    def list_machines(self, database: str) -> List[Machine]:
+    def list_machines(self, database: str) -> list[Machine]:
         return list(_MACHINES.get(database, []))
 
-    def readings(self, database: str, machine: Machine) -> List[Reading]:
+    def readings(self, database: str, machine: Machine) -> list[Reading]:
         return list(_READINGS.get(machine.id, []))
 
     def close(self) -> None:

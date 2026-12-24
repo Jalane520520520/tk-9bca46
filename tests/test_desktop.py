@@ -387,7 +387,7 @@ class DesktopServerTest(unittest.TestCase):
         thread.start()
         try:
             with urllib.request.urlopen(
-                "http://127.0.0.1:%d/ping" % server.server_address[1]
+                f"http://127.0.0.1:{server.server_address[1]}/ping"
             ) as r:
                 self.assertEqual(r.read(), web_server.PING)
             self.assertTrue(gate.wait_idle(1))

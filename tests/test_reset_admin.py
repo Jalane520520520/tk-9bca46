@@ -11,15 +11,15 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
-import base64  # noqa: E402
+import base64
 
-import license_tool  # noqa: E402
-import make_license as ml  # noqa: E402
-from cryptography.hazmat.primitives import serialization as s  # noqa: E402
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
+import license_tool
+import make_license as ml
+from cryptography.hazmat.primitives import serialization as s
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from spm_report import auth, clock  # noqa: E402
-from spm_report import license as lic  # noqa: E402
+from spm_report import auth, clock
+from spm_report import license as lic
 
 M = "AAAA-BBBB-CCCC-DDDD"
 
@@ -133,14 +133,14 @@ class ResetAdmin(unittest.TestCase):
         )  # what the event log and files prove
         with (
             mock.patch.object(
-                clock, "today", lambda: datetime.date(2026, 11, 1)
+                clock, "today", side_effect=lambda: datetime.date(2026, 11, 1)
             ),
             mock.patch.object(
-                lic.clock_floor, "known_floor", lambda _: real_day
+                lic.clock_floor, "known_floor", side_effect=lambda _: real_day
             ),
+            self.assertRaisesRegex(ValueError, "^该重设证书已过期"),
         ):
-            with self.assertRaisesRegex(ValueError, "^该重设证书已过期"):
-                self.go(self.cert(expires=ended.isoformat()))
+            self.go(self.cert(expires=ended.isoformat()))
 
     def test_a_certificate_works_until_the_end_of_its_last_day(self):
         today = clock.today().isoformat()

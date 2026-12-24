@@ -93,20 +93,21 @@ class RunningQueries(unittest.TestCase):
     def test_a_query_that_is_not_in_the_file_is_an_empty_query_not_a_crash(
         self,
     ):
-        with use(FakePyodbc()):
-            with self.assertRaises(ReadOnlyViolation) as cm:
-                SqlSource(remote_settings(), {})._run("BONM", "missing")
+        with (
+            use(FakePyodbc()),
+            self.assertRaises(ReadOnlyViolation) as cm,
+        ):
+            SqlSource(remote_settings(), {})._run("BONM", "missing")
         self.assertEqual(str(cm.exception), "查询是空的")
 
     def test_a_write_in_queries_sql_is_refused_before_it_reaches_the_database(
         self,
     ):
         fake = FakePyodbc()
-        with use(fake):
-            with self.assertRaises(ReadOnlyViolation):
-                SqlSource(remote_settings(), {"q": "DELETE FROM t"})._run(
-                    "BONM", "q"
-                )
+        with use(fake), self.assertRaises(ReadOnlyViolation):
+            SqlSource(remote_settings(), {"q": "DELETE FROM t"})._run(
+                "BONM", "q"
+            )
         self.assertEqual((fake.log, fake.connects), ([], []))
 
     def broken(self, error, server="10.0.0.5,1433"):

@@ -5,6 +5,7 @@ import datetime
 import struct
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 from spm_report import decode
 from tests.records import as_version_7, lr_hr_samples
@@ -273,7 +274,7 @@ class LrHrRecords(unittest.TestCase):
     (12-16). LR and HR are marker bits 17 and 18; the unit's own log gives the same
     numbers. Bits 14 and 15 are the log's SC_LR and SC_HR, never dBm or dBc."""
 
-    LOGGED = [
+    LOGGED: ClassVar[list] = [
         (datetime.datetime(2026, 12, 16, 15, 51, 22), -14.6, -18.4),
         (datetime.datetime(2026, 12, 16, 16, 21, 22), -10.0, -16.6),
     ]

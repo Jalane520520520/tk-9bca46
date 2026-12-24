@@ -287,7 +287,7 @@ class DemoLabelAndDateTest(DbSelectTest):
         from docx import Document
 
         self._gen(period="latest")
-        f = list(web_state.STATE["settings"].output_dir.glob("*.docx"))[0]
+        f = next(iter(web_state.STATE["settings"].output_dir.glob("*.docx")))
         self.assertIn(
             "【演示数据】",
             "\n".join(p.text for p in Document(str(f)).paragraphs),
@@ -336,9 +336,9 @@ class ImportThenOpenTest(unittest.TestCase):
                 web, "serve", side_effect=web.NoLicense("没证书")
             ),
             mock.patch.object(lic, "notify", return_value=False),
+            self.assertRaises(web.NoLicense),
         ):
-            with self.assertRaises(web.NoLicense):
-                web.main([])
+            web.main([])
 
 
 class AccountNameTest(DbSelectTest):

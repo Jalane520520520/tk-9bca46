@@ -4,12 +4,13 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
-from spm_report import web  # noqa: E402
+from spm_report import web
 
 WIN = ROOT / "tools" / "windows"
 CLEAN = WIN / "spm_clean.ps1"
@@ -25,13 +26,13 @@ def clean_text():
 class CoversEveryPlaceTheAppStoresData(unittest.TestCase):
     def test_account_copies(self):
         src = (ROOT / "spm_report" / "auth.py").read_text("utf-8")
-        names = re.search(r"for k in \((.+?)\)\s*\]", src, re.S).group(1)
+        names = re.search(r"for k in \((.+?)\)\s*\]", src, re.DOTALL).group(1)
         envs = [
             n for n in re.findall(r'"(\w+)"', names) if n != "SPM_STATE_DIR"
         ]
         self.assertTrue(envs)
         for env in envs:
-            self.assertIn("$env:%s\\SPMReport" % env, clean_text())
+            self.assertIn(f"$env:{env}\\SPMReport", clean_text())
 
     def test_licence_date_state(self):
         src = (ROOT / "spm_report" / "license.py").read_text("utf-8")
@@ -44,7 +45,7 @@ class CoversEveryPlaceTheAppStoresData(unittest.TestCase):
 
     def test_install_folder_and_uninstaller_match_the_installer(self):
         app_id = re.search(r"AppId=\{\{(.+?)\}", ISS).group(1)
-        self.assertIn("{%s}_is1" % app_id, clean_text())
+        self.assertIn(f"{{{app_id}}}_is1", clean_text())
         self.assertIn("DefaultDirName={localappdata}\\Programs\\SPMReport", ISS)
         self.assertIn("$env:LOCALAPPDATA\\Programs\\SPMReport", clean_text())
 
@@ -132,7 +133,7 @@ class NeverInTheClientPackage(unittest.TestCase):
 
 
 class BuildCleansUpAfterItself(unittest.TestCase):
-    GOOD = {
+    GOOD: ClassVar[dict] = {
         "run_id": "RID",
         "ok": True,
         "no_license_msg": "证书",

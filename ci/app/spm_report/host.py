@@ -20,9 +20,7 @@ def is_mac() -> bool:
     return sys.platform == "darwin"
 
 
-def start_in_windows(
-    path: "str | os.PathLike[str]", verb: str = "open"
-) -> None:
+def start_in_windows(path: str | os.PathLike[str], verb: str = "open") -> None:
     """Hand a file the app wrote (a Report, a check result) or its output folder to Windows,
     which opens it, or with verb "print" prints it, in the program set for its kind. Windows
     has no other way to do this, so it is the one place the app starts a program by a path;

@@ -44,7 +44,7 @@ class WordPictureBox:
         pics.mkdir()
         (pics / "YM-7001.png").write_bytes(b"not a picture")
         doc, _ = self.build(self.one())
-        box = [t for t in doc.tables if len(t.columns) == 1][0]
+        box = next(t for t in doc.tables if len(t.columns) == 1)
         self.assertEqual(
             box.rows[0].cells[0].paragraphs[0].text,
             "［测点图 YM-7001.png 无法读取，请重新上传］",
@@ -63,7 +63,7 @@ class WordPictureBox:
         self,
     ):
         doc, _ = self.build(self.one())
-        box = [t for t in doc.tables if len(t.columns) == 1][0]
+        box = next(t for t in doc.tables if len(t.columns) == 1)
         self.assertEqual(len(box.rows), 1)
         self.assertEqual(box.style.name, "Table Grid")
         note = runs(box.rows[0].cells[0].paragraphs[0])[0]
@@ -106,7 +106,7 @@ class WordPictureBox:
         doc, _ = self.build(self.one())
         shape = doc.inline_shapes[0]
         self.assertEqual(
-            (shape.width, shape.height), (int(8 * 360000), int(5 * 360000))
+            (shape.width, shape.height), ((8 * 360000), (5 * 360000))
         )
 
     def test_a_picture_is_placed_in_the_box_no_bigger_than_8_by_5_centimetres(
@@ -213,9 +213,9 @@ class WordSignOff:
             [(Machine("1", "YM-7001", "x"), rows[:3])], items=["HDm"]
         )
         self.assertIsNone(
-            [p for p in few.paragraphs if p.text in rr.END_LINES][
-                0
-            ]._p.pPr.find(qn("w:pageBreakBefore"))
+            next(
+                p for p in few.paragraphs if p.text in rr.END_LINES
+            )._p.pPr.find(qn("w:pageBreakBefore"))
         )
 
     def test_the_room_the_limit_text_takes_counts_when_deciding_about_that_page(
@@ -241,9 +241,9 @@ class WordSignOff:
             rr.END_LINES,
         )
         self.assertIsNone(
-            [p for p in doc.paragraphs if p.text in rr.END_LINES][
-                0
-            ]._p.pPr.find(qn("w:pageBreakBefore"))
+            next(
+                p for p in doc.paragraphs if p.text in rr.END_LINES
+            )._p.pPr.find(qn("w:pageBreakBefore"))
         )
 
     def test_limits_of_one_device_do_not_leak_to_the_next(self):
@@ -272,7 +272,7 @@ class WordSignOff:
             limits=["速度 RMS（mm/sec）：停机 7.2"],
         )
         doc, _ = self.build(self.one(), cfg)
-        box = [t for t in doc.tables if len(t.columns) == 1][0]
+        box = next(t for t in doc.tables if len(t.columns) == 1)
         self.assertEqual(
             [p.text for p in box.rows[0].cells[0].paragraphs][1:],
             ["速度 RMS（mm/sec）：停机 7.2"],
@@ -288,12 +288,12 @@ class WordSignOff:
             decimals=0,
             thresholds={"HDm": {"预警": 7.6}},
         )
-        box = [t for t in doc.tables if len(t.columns) == 1][0]
+        box = next(t for t in doc.tables if len(t.columns) == 1)
         self.assertEqual(
             box.rows[0].cells[0].paragraphs[1].text,
             "HDm（HDn）：预警 7.60",  # Jalane 12-18, was 11-26
         )
-        table = [t for t in doc.tables if len(t.columns) == 6][0]
+        table = next(t for t in doc.tables if len(t.columns) == 6)
         self.assertEqual(table.rows[1].cells[4].text, "30 " + rr.WARN)
 
     def test_every_measurement_is_listed_when_asked(self):
@@ -303,7 +303,7 @@ class WordSignOff:
             items=["HDm"],
             shows_every_reading=True,
         )
-        table = [t for t in doc.tables if len(t.columns) == 6][0]
+        table = next(t for t in doc.tables if len(t.columns) == 6)
         self.assertEqual(
             [r[4] for r in table_texts(table)[1:]], ["2.00", "1.00"]
         )

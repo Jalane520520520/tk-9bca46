@@ -137,18 +137,24 @@ class ReleaseAssetsTest(unittest.TestCase):
             self.r.create()
 
     def test_duplicate_asset_refused(self):
-        with patch.object(
-            self.r, "metadata", return_value={"assets": [{"name": "app.zip"}]}
+        with (
+            patch.object(
+                self.r,
+                "metadata",
+                return_value={"assets": [{"name": "app.zip"}]},
+            ),
+            self.assertRaisesRegex(RuntimeError, "overwrite"),
         ):
-            with self.assertRaisesRegex(RuntimeError, "overwrite"):
-                self.r.put("app", self.root)
+            self.r.put("app", self.root)
 
     def test_release_cannot_contain_key(self):
         p = self.root / "key.pem"
         p.write_text("never upload")
-        with patch.object(self.r, "metadata", return_value={"assets": []}):
-            with self.assertRaisesRegex(ValueError, "Private key"):
-                self.r.put("release-tool", p)
+        with (
+            patch.object(self.r, "metadata", return_value={"assets": []}),
+            self.assertRaisesRegex(ValueError, "Private key"),
+        ):
+            self.r.put("release-tool", p)
 
     def test_only_vendor_accepts_test_key(self):
         with self.assertRaises(ValueError):

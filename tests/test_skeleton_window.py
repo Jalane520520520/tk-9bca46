@@ -295,7 +295,7 @@ class OperatorOnlyReportsTest(unittest.TestCase):
                 self.assertIn("name=db value='BONM'", home)
                 self.assertIn("name=machine", home)
                 title0 = ui_settings.load()["title"]
-                st, _, h = req(
+                _st, _, h = req(
                     "POST",
                     "/generate",
                     {

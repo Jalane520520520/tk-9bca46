@@ -13,7 +13,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 from spm_report.config import ROOT
 from spm_report.sealed import (
@@ -63,7 +63,7 @@ def _saved_uuid_paths(name: str = SAVED_UUID_NAME) -> list[Path]:
     return paths
 
 
-def _valid_uuid(text: str, slot: Slot, guid: str) -> Optional[str]:
+def _valid_uuid(text: str, slot: Slot, guid: str) -> str | None:
     try:
         hardware_uuid = unseal(text, slot, guid)
     except NotSealed:
@@ -75,7 +75,7 @@ def _valid_uuid(text: str, slot: Slot, guid: str) -> Optional[str]:
     return None
 
 
-def recall_hardware_uuid(guid: str) -> Optional[str]:
+def recall_hardware_uuid(guid: str) -> str | None:
     """The hardware UUID read earlier on this PC. Counts only if it is sealed with this PC's MachineGuid,
     so a copy from another PC or a hand-edited file is ignored. The files of the old kind count too until
     they are moved (move_old_saved_uuid)."""
@@ -144,6 +144,7 @@ def _windows_hardware_uuid() -> str:
             text=True,
             timeout=20,
             creationflags=0x08000000,
+            check=False,
         ).stdout.strip()
         if re.fullmatch(UUID_SHAPE, out) and set(
             out.replace("-", "").lower()
@@ -174,6 +175,7 @@ def _mac_os_identity() -> Identity:
             capture_output=True,
             text=True,
             timeout=10,
+            check=False,
         ).stdout
         found = re.search(r'"IOPlatformUUID" = "([0-9A-Fa-f-]{36})"', out)
         if found:
@@ -204,7 +206,7 @@ def raw_machine_id() -> str:
     return read_identity().raw
 
 
-_CODE: Optional[str] = None
+_CODE: str | None = None
 _UNREADABLE = False  # remembered too: asking again would wait for PowerShell's 20 seconds again
 
 

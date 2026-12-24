@@ -49,8 +49,8 @@ def test_the_account_copies_outside_the_app_folder_are_the_tests_own(
 def test_the_users_home_documents_and_desktop_launcher_folders_are_the_tests_own(
     run, monkeypatch
 ):
-    """On Windows a test that started the web server deleted the person's own Desktop 打开报告.url and made
-    Documents\\振动测量报告 on the real computer. The folders the app derives from the user are the test's own."""
+    r"""On Windows a test that started the web server deleted the person's own Desktop 打开报告.url and made
+    Documents\振动测量报告 on the real computer. The folders the app derives from the user are the test's own."""
     from spm_report import config, web
 
     monkeypatch.setattr(
@@ -70,7 +70,7 @@ def test_the_users_home_documents_and_desktop_launcher_folders_are_the_tests_own
 def test_the_own_home_has_the_app_data_folders_windows_looks_for_under_it(
     run,
 ):
-    """Windows expands the user's AppData from USERPROFILE: a home without AppData\\Local made the shell lose
+    r"""Windows expands the user's AppData from USERPROFILE: a home without AppData\Local made the shell lose
     LocalAppData, and Edge (started by a browser test) refused remote debugging: PR 24 run 50458474507."""
     home = Path(os.environ["USERPROFILE"])
     assert (home / "AppData" / "Local").is_dir()

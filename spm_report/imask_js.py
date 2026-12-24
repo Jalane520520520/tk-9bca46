@@ -5,11 +5,6 @@
 
 from spm_report import imask_js_1, imask_js_2, imask_js_3, imask_js_4
 
-IMASK_JS = "".join(
-    (
-        imask_js_1.PART,
-        imask_js_2.PART,
-        imask_js_3.PART,
-        imask_js_4.PART,
-    )
+IMASK_JS = (
+    f"{imask_js_1.PART}{imask_js_2.PART}{imask_js_3.PART}{imask_js_4.PART}"
 )

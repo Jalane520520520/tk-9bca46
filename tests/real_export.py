@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import dataclasses
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Optional
 from unittest import mock
 
 from spm_report.measurement_catalog import build_catalog
@@ -32,7 +32,7 @@ MACHINE = "YM-7001A"  # two days of Readings: 2026-08-11 and 08-12
 DAY_1, DAY_2 = "2026-08-11", "2026-08-12"
 
 
-def export_files(edit: Optional[Callable[[str, str], str]] = None) -> dict:
+def export_files(edit: Callable[[str, str], str] | None = None) -> dict:
     """{file name: text} of the export, parts joined, after edit(name, text)."""
     files: dict = {}
     for part in sorted(FOLDER.glob("*.csv")):

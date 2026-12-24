@@ -5,7 +5,7 @@ from pathlib import Path
 
 DEAL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(DEAL / "ci" / "app" / "tools"))
-import make_license as ml  # noqa: E402
+import make_license as ml
 
 
 class HandoverKeyTest(unittest.TestCase):

@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import struct
 from datetime import datetime, timedelta
-from typing import Dict, NamedTuple, Optional, Union
+from typing import NamedTuple
 
 SHOCK, VIBRATION, ENVELOPE, LR_HR = 4, 0, 7, 5
 AFTER_POINT = {7: b"\x01\x3b", 8: b"\x01\x40"}
@@ -57,7 +57,7 @@ SEEN = {
 UNCONFIRMED = {SHOCK: (14, 15, 17, 18)}
 
 
-def offsets(family: int, marker: bytes) -> Dict[str, int]:
+def offsets(family: int, marker: bytes) -> dict[str, int]:
     if len(marker) != 5 or marker[0] != 0:
         return {}
     mask = int.from_bytes(marker[1:], "little")
@@ -84,7 +84,7 @@ class Record(NamedTuple):
     rpm_at: int
 
 
-def parse_record(data: bytes) -> Optional[Record]:
+def parse_record(data: bytes) -> Record | None:
     try:
         after_title = DATE_AFTER_TITLE[data[0]]
         p = 6 if data[5] & 0x80 else 10
@@ -140,8 +140,8 @@ def _as_typed(v: float) -> float:
 
 
 def decode_symcache(
-    data: Union[bytes, str], assignment: Optional[int] = None
-) -> Dict[str, float]:
+    data: bytes | str, assignment: int | None = None
+) -> dict[str, float]:
     if isinstance(data, str):
         try:
             data = bytes.fromhex(data)
@@ -160,12 +160,12 @@ def decode_symcache(
     return out
 
 
-def looks_valid(values: Dict[str, float]) -> bool:
+def looks_valid(values: dict[str, float]) -> bool:
     rpm = values.get("RPM")
     return rpm is not None and 0 < rpm < 100000
 
 
-def unpack_dbm_dbc(packed) -> Dict[str, int]:
+def unpack_dbm_dbc(packed) -> dict[str, int]:
     """手持仪器（或手输）的冲击脉冲读数：MEASRES.dBm_dBc = dBc * 256 + dBm（smallint）。
     真实样本只有一条：1804 = dBm 12、dBc 7。空是 NULL，不是 0。
     负数、低字节 ≥ 128 从没见过，不知道那时 dBm、dBc 怎么存，不读不猜：

@@ -201,7 +201,7 @@ class WarnTriangleTest(unittest.TestCase):
         self.assertFalse(rr.over_limit("HDm", 99, {}))
         self.assertFalse(rr.over_limit("HDm", None, {"HDm": {"预警": 1}}))
         s = CsvSource()
-        m = [x for x in s.list_machines("BONM") if x.no == "PG-7006"][0]
+        m = next(x for x in s.list_machines("BONM") if x.no == "PG-7006")
         rd = s.readings("BONM", m)
         th = {"速度 RMS": {"预警": 0.03}}
         plain = rr.table_rows(rd, ["HDm", "速度 RMS"])

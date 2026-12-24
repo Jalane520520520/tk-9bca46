@@ -161,12 +161,12 @@ class MachineCodeStableTest(unittest.TestCase):
             self.assertEqual(pc.code(ps), healthy, ps)
 
     def test_certificate_works_after_powershell_fails_again_and_again(self):
-        pc, healthy = self.licensed_pc()
+        pc, _healthy = self.licensed_pc()
         for ps in ("timeout", UUID_A, "missing", "timeout"):
             self.assertTrue(pc.check(ps, self.key, self.pub)[0], ps)
 
     def test_other_pc_is_still_refused_while_powershell_is_down(self):
-        pc_a, code_a = self.licensed_pc()
+        pc_a, _code_a = self.licensed_pc()
         pc_b = Pc(GUID_B)
         pc_b.code(UUID_B)  # B was healthy once too
         (pc_b.folder / lic.LICENSE_NAME).write_bytes(
@@ -220,7 +220,7 @@ class MachineCodeStableTest(unittest.TestCase):
 
     def test_live_hardware_id_always_wins_over_the_saved_one(self):
         # same MachineGuid (a cloned disk) but another motherboard answering: refused, the saved value is not used
-        pc, code = self.licensed_pc()
+        pc, _code = self.licensed_pc()
         ok, why = pc.check(UUID_B, self.key, self.pub)
         self.assertFalse(ok)
         self.assertIn(lic.M_OTHER, why)
@@ -247,7 +247,7 @@ class MachineCodeStableTest(unittest.TestCase):
     ):
         # THE TRADE (owner decides): a disk image / VM copy keeps MachineGuid and the saved UUID. On other hardware
         # with PowerShell answering it is refused (test above); with PowerShell down it is accepted, like the original PC.
-        pc_a, code_a = self.licensed_pc()
+        pc_a, _code_a = self.licensed_pc()
         clone = Pc(
             pc_a.guid,
             folder=tempfile.mkdtemp(),

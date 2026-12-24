@@ -19,7 +19,7 @@ class DbError(RuntimeError):
     no_access = False
 
     @classmethod
-    def from_driver(cls, e: Exception, text: str) -> "DbError":
+    def from_driver(cls, e: Exception, text: str) -> DbError:
         """An error that says `text`, marked with what the driver's error `e` tells about the Database."""
         err = cls(text)
         err.no_table, err.no_access = not_spm(e)

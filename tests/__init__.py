@@ -20,6 +20,6 @@ def _fresh_serve(real):
     return serve
 
 
-from spm_report import web as _web  # noqa: E402
+from spm_report import web as _web
 
 _web.serve = _fresh_serve(_web.serve)

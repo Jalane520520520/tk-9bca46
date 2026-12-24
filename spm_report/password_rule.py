@@ -9,7 +9,7 @@ password set before the rule still logs in; logging in does not check it."""
 from __future__ import annotations
 
 import re
-from typing import List, NamedTuple
+from typing import NamedTuple
 
 MIN_LENGTH = 8
 
@@ -46,9 +46,11 @@ class WeakPassword(ValueError):
     """A new password misses a rule; the message names what it misses."""
 
 
-def missing(password: str) -> List[str]:
+def missing(password: str) -> list[str]:
     """The refusal words of every rule the password does not meet yet."""
-    return [r.short for r in RULES if not re.search(r.pattern, password, re.S)]
+    return [
+        r.short for r in RULES if not re.search(r.pattern, password, re.DOTALL)
+    ]
 
 
 def check(password: str) -> None:

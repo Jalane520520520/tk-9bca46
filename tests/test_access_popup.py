@@ -192,23 +192,23 @@ class PopupWindow(unittest.TestCase):
     def test_copy_puts_the_code_on_the_clipboard_or_the_whole_text_when_there_is_no_code(
         self,
     ):
-        fake, root, ui = self.build(lic.M_NO + A)
+        fake, root, _ui = self.build(lic.M_NO + A)
         fake.buttons()["复制"].kw["command"]()
         self.assertEqual(root.clip, [A])
         self.assertEqual(root.log[-1], "update")
-        fake, root, ui = self.build("无法读取该文件")
+        fake, root, _ui = self.build("无法读取该文件")
         fake.buttons()["复制"].kw["command"]()
         self.assertEqual(root.clip, ["无法读取该文件"])
 
     def test_close_closes_the_window(self):
-        fake, root, ui = self.build("x")
+        fake, root, _ui = self.build("x")
         fake.buttons()["关闭"].kw["command"]()
         self.assertEqual(root.log[-1], "destroy")
 
     def test_a_good_import_closes_the_window_and_tells_the_caller_to_carry_on(
         self,
     ):
-        fake, root, ui = self.build("x")
+        _fake, root, ui = self.build("x")
         with mock.patch.object(
             lic, "import_license", return_value=(True, lic.M_IMPORTED)
         ) as imp:
@@ -220,7 +220,7 @@ class PopupWindow(unittest.TestCase):
     def test_a_refused_import_shows_the_reason_with_the_code_apart_and_keeps_the_window(
         self,
     ):
-        fake, root, ui = self.build("x")
+        _fake, root, ui = self.build("x")
         with mock.patch.object(
             lic,
             "import_license",
@@ -237,7 +237,7 @@ class PopupWindow(unittest.TestCase):
     def test_the_import_button_asks_for_a_lic_file_and_a_cancel_changes_nothing(
         self,
     ):
-        fake, root, ui = self.build("x")
+        fake, root, _ui = self.build("x")
         seen = {}
         fake.module.filedialog.askopenfilename = lambda **kw: (
             seen.update(kw),
@@ -265,13 +265,13 @@ class PopupWindow(unittest.TestCase):
         folder = tmp()
         (folder / "spm.ico").write_bytes(b"ico")
         with mock.patch.object(config, "ROOT", folder):
-            fake, root, ui = self.build("x")
+            _fake, root, ui = self.build("x")
         self.assertIn(("icon", str(folder / "spm.ico")), root.log)
         with mock.patch.object(config, "ROOT", folder):
-            fake, root, ui = self.build("x", icon_fail=True)
+            _fake, root, ui = self.build("x", icon_fail=True)
         self.assertEqual(ui["buttons"], ["复制", "导入证书", "关闭"])
         with mock.patch.object(config, "ROOT", tmp()):
-            fake, root, ui = self.build("x")
+            _fake, root, ui = self.build("x")
         self.assertFalse(
             [e for e in root.log if isinstance(e, tuple) and e[0] == "icon"]
         )

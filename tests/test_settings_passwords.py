@@ -110,9 +110,7 @@ class WindowsPassword(unittest.TestCase):
                 CryptProtectData=crypt("protect"),
                 CryptUnprotectData=crypt("unprotect"),
             ),
-            kernel32=types.SimpleNamespace(
-                LocalFree=lambda p: outer.freed.append(p)
-            ),
+            kernel32=types.SimpleNamespace(LocalFree=outer.freed.append),
         )
 
     def patches(self):
@@ -147,7 +145,7 @@ class WindowsPassword(unittest.TestCase):
             self.calls.clear()
             self.freed.clear()
             self.assertEqual(secret.unprotect(blob, tmp()), PW)
-        name, data, desc, ent, res, prompt, flags = self.calls[0]
+        name, _data, desc, ent, res, prompt, flags = self.calls[0]
         self.assertEqual(
             (name, desc, ent, res, prompt, flags),
             ("unprotect", None, None, None, None, 1),

@@ -52,7 +52,7 @@ def launcher_dirs():
 
 def write_launcher(url, dirs=None):
     written = []
-    content = "[InternetShortcut]\nURL=%s\n" % url
+    content = f"[InternetShortcut]\nURL={url}\n"
     for d in dirs if dirs is not None else launcher_dirs():
         try:
             f = Path(d) / LAUNCHER_NAME

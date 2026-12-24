@@ -1,6 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -86,7 +87,7 @@ class FriendlyTest(unittest.TestCase):
 
 class _BadConn:
     def cursor(self):
-        raise Exception("08S01 Communication link failure")
+        raise RuntimeError("08S01 Communication link failure")
 
     def close(self):
         pass
@@ -173,7 +174,7 @@ class SharedConnectionTest(unittest.TestCase):
                 conn = self
 
                 class C:
-                    description = [("name",)]
+                    description: ClassVar[list] = [("name",)]
 
                     def execute(self, sql, params=()):
                         if conn.busy:

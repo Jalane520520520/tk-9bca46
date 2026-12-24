@@ -36,7 +36,7 @@ VERIFIED = {
     5: [("LR", "LR", ""), ("HR", "HR", "")],
 }
 VALUE_NAMES = re.compile(
-    r"(?<![A-Za-z])(HDm|HDc|HDrp|LR|HR|dBm|dBc)(?![A-Za-z])", re.I
+    r"(?<![A-Za-z])(HDm|HDc|HDrp|LR|HR|dBm|dBc)(?![A-Za-z])", re.IGNORECASE
 )
 CANONICAL = {
     s.lower(): s for s in ("HDm", "HDc", "HDrp", "LR", "HR", "dBm", "dBc")

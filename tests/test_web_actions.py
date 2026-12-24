@@ -31,7 +31,9 @@ from tests.web_support import D, F, Web, make_report, save_admin_limits
 class Trial(unittest.TestCase):
     def test_a_trial_account_is_one_with_time_left(self):
         with (
-            mock.patch.object(auth, "load", lambda: {"users": {"t": {"x": 1}}}),
+            mock.patch.object(
+                auth, "load", side_effect=lambda: {"users": {"t": {"x": 1}}}
+            ),
             mock.patch.object(
                 auth,
                 "trial_left",
@@ -43,8 +45,10 @@ class Trial(unittest.TestCase):
             self.assertTrue(web_state.is_trial(("t", "operator")))
             self.assertFalse(web_state.is_trial(("other", "operator")))
         with (
-            mock.patch.object(auth, "load", lambda: {"users": {"t": {}}}),
-            mock.patch.object(auth, "trial_left", lambda u: None),
+            mock.patch.object(
+                auth, "load", side_effect=lambda: {"users": {"t": {}}}
+            ),
+            mock.patch.object(auth, "trial_left", return_value=None),
         ):
             self.assertFalse(web_state.is_trial(("t", "admin")))
 
@@ -138,7 +142,7 @@ class MakeReport(Web):
                 date_from="2026/11/01",
             ),
         )
-        devices, out, kw = self.calls[0]
+        devices, _out, kw = self.calls[0]
         self.assertEqual([m.no for m, _ in devices], ["M-1"])
         self.assertEqual(kw["items"], ["速度 RMS"])
         self.assertEqual(

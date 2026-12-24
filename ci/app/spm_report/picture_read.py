@@ -7,7 +7,6 @@ import dataclasses
 import io
 import struct
 from pathlib import Path
-from typing import Optional
 
 
 class PictureUnreadable(Exception):
@@ -20,7 +19,7 @@ class Picture:
     media_type: str
 
 
-def upright_picture(path: Path) -> Optional[bytes]:
+def upright_picture(path: Path) -> bytes | None:
     """The photo turned upright as PNG/JPEG bytes; None only when it is already
     upright (nothing to do). A file that cannot be read is PictureUnreadable."""
     from PIL import Image, ImageOps

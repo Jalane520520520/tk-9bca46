@@ -107,7 +107,9 @@ class UpgradedPcKeepsWhatItSaved(unittest.TestCase):
         ):
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "license_state.json").write_text(text, "utf-8")
-        ok, why = self.pc.check(UUID_A, self.key, self.pub, today=D(2026, 5, 1))
+        ok, _why = self.pc.check(
+            UUID_A, self.key, self.pub, today=D(2026, 5, 1)
+        )
         self.assertFalse(ok)
         for folder in (
             self.pc.folder,

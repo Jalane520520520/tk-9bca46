@@ -23,15 +23,15 @@ def load_builder():
 class BuildOnlyTest(unittest.TestCase):
     def test_build_only_never_installs_publishes_or_deletes(self):
         builder = load_builder()
-        report = dict(
-            run_id="abc123",
-            release=True,
-            build_only=True,
-            installer=True,
-            spmreport_exe=True,
-            tool_exe=True,
-            ok=True,
-        )
+        report = {
+            "run_id": "abc123",
+            "release": True,
+            "build_only": True,
+            "installer": True,
+            "spmreport_exe": True,
+            "tool_exe": True,
+            "ok": True,
+        }
         with (
             tempfile.TemporaryDirectory() as d,
             mock.patch.object(builder, "SRC", Path(d) / "source.zip"),
@@ -57,14 +57,14 @@ class BuildOnlyTest(unittest.TestCase):
 
     def test_build_only_rejects_legacy_result(self):
         builder = load_builder()
-        report = dict(
-            run_id="abc123",
-            release=True,
-            installer=True,
-            spmreport_exe=True,
-            tool_exe=True,
-            ok=True,
-        )
+        report = {
+            "run_id": "abc123",
+            "release": True,
+            "installer": True,
+            "spmreport_exe": True,
+            "tool_exe": True,
+            "ok": True,
+        }
         with (
             tempfile.TemporaryDirectory() as d,
             mock.patch.object(builder, "SRC", Path(d) / "source.zip"),
@@ -80,17 +80,17 @@ class BuildOnlyTest(unittest.TestCase):
 
     def test_legacy_release_still_requires_install_upgrade_before_publish(self):
         builder = load_builder()
-        report = dict(
-            run_id="abc123",
-            release=True,
-            installer=True,
-            install_ok=True,
-            upgrade_keeps_users=True,
-            spmreport_exe=True,
-            tool_exe=True,
-            no_license_msg="未找到安装证书",
-            ok=True,
-        )
+        report = {
+            "run_id": "abc123",
+            "release": True,
+            "installer": True,
+            "install_ok": True,
+            "upgrade_keeps_users": True,
+            "spmreport_exe": True,
+            "tool_exe": True,
+            "no_license_msg": "未找到安装证书",
+            "ok": True,
+        }
         with (
             mock.patch.object(builder, "pack", return_value=(600, "abc123")),
             mock.patch.object(builder, "remote") as remote,
@@ -148,15 +148,15 @@ class BuildOnlyTest(unittest.TestCase):
 
     def test_build_only_requires_boolean_success(self):
         builder = load_builder()
-        report = dict(
-            run_id="abc123",
-            release=True,
-            installer=True,
-            build_only=True,
-            spmreport_exe=True,
-            tool_exe=True,
-            ok="false",
-        )
+        report = {
+            "run_id": "abc123",
+            "release": True,
+            "installer": True,
+            "build_only": True,
+            "spmreport_exe": True,
+            "tool_exe": True,
+            "ok": "false",
+        }
         with (
             mock.patch.object(builder, "pack", return_value=(600, "abc123")),
             mock.patch.object(builder, "remote") as remote,

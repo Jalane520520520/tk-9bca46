@@ -9,7 +9,6 @@ import subprocess
 import threading
 import time
 from pathlib import Path
-from typing import List, Optional, Tuple
 
 from spm_report.host import is_windows
 
@@ -21,11 +20,11 @@ FOLDER_PICKER = None
 
 def clean_name(text: str) -> str:
     text = BAD_CHARS.sub("", (text or "").strip())
-    text = re.sub(r"\.(docx?|pdf)$", "", text, flags=re.I).strip(" .")
+    text = re.sub(r"\.(docx?|pdf)$", "", text, flags=re.IGNORECASE).strip(" .")
     return text[:80]
 
 
-def out_folder(text: str, default: Path) -> Tuple[Optional[Path], str]:
+def out_folder(text: str, default: Path) -> tuple[Path | None, str]:
     text = (text or "").strip()
     if not text:
         return default, ""
@@ -65,7 +64,7 @@ exit 1
 """
 
 
-def to_pdf(docx: Path, pdf: Path, timeout: int = 180) -> Tuple[bool, str]:
+def to_pdf(docx: Path, pdf: Path, timeout: int = 180) -> tuple[bool, str]:
     if not IS_WIN:
         return False, "本机无法生成 PDF（需安装 Word 或 WPS）"
     enc = base64.b64encode(_PDF_PS.encode("utf-16-le")).decode()
@@ -83,6 +82,7 @@ def to_pdf(docx: Path, pdf: Path, timeout: int = 180) -> Tuple[bool, str]:
             capture_output=True,
             timeout=timeout,
             creationflags=NO_WINDOW,
+            check=False,
         )
     except subprocess.TimeoutExpired:
         return False, "PDF 转换超时：请关闭 Word / WPS 中的弹出窗口后重试"
@@ -99,13 +99,13 @@ _PRINTERS: dict = {
 }  # None: never asked (0.0 looked fresh just after boot, S-52)
 
 
-def printers(max_age: float = 60) -> List[str]:
+def printers(max_age: float = 60) -> list[str]:
     if not IS_WIN:
         return []
     at = _PRINTERS["at"]
     if at is not None and time.monotonic() - at < max_age:
         return list(_PRINTERS["list"])
-    names: List[str] = []
+    names: list[str] = []
     try:
         r = subprocess.run(
             [
@@ -113,12 +113,15 @@ def printers(max_age: float = 60) -> List[str]:
                 "-NoProfile",
                 "-NonInteractive",
                 "-Command",
-                "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Printer | "
-                "Select-Object Name,Default | ConvertTo-Json -Compress",
+                (
+                    "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Printer | "
+                    "Select-Object Name,Default | ConvertTo-Json -Compress"
+                ),
             ],
             capture_output=True,
             timeout=20,
             creationflags=NO_WINDOW,
+            check=False,
         )
         got = json.loads(r.stdout.decode("utf-8", "replace") or "[]")
         got = [got] if isinstance(got, dict) else got
@@ -159,7 +162,7 @@ exit 1
 """
 
 
-def _com_print(path: str, printer: str, timeout: int = 180) -> Tuple[bool, str]:
+def _com_print(path: str, printer: str, timeout: int = 180) -> tuple[bool, str]:
     """WPS 只登记了「打印」（只能打到默认打印机），没有「打印到」：
     改让 Word / WPS 自己打印——先把它的当前打印机换成选的这台，打完换回原来的，不改 Windows 的默认打印机。"""
     enc = base64.b64encode(_PRINT_PS.encode("utf-16-le")).decode()
@@ -177,6 +180,7 @@ def _com_print(path: str, printer: str, timeout: int = 180) -> Tuple[bool, str]:
             capture_output=True,
             timeout=timeout,
             creationflags=NO_WINDOW,
+            check=False,
         )
     except subprocess.TimeoutExpired:
         return (
@@ -193,7 +197,7 @@ def _com_print(path: str, printer: str, timeout: int = 180) -> Tuple[bool, str]:
     )
 
 
-def print_to(path: str, printer: str) -> Tuple[bool, str]:
+def print_to(path: str, printer: str) -> tuple[bool, str]:
     import ctypes
 
     if printer not in printers():
@@ -217,7 +221,7 @@ def print_to(path: str, printer: str) -> Tuple[bool, str]:
     return _com_print(str(path), printer)
 
 
-def pick_folder(initial: str = "") -> Tuple[Optional[str], str]:
+def pick_folder(initial: str = "") -> tuple[str | None, str]:
     if FOLDER_PICKER is not None:
         return FOLDER_PICKER(initial)
     if not IS_WIN:

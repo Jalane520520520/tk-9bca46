@@ -108,7 +108,7 @@ def fault_text(error):
     while error is not None and id(error) not in seen:
         seen.add(id(error))
         if isinstance(error, OSError) and error.errno:
-            message = "[Errno %s] %s" % (error.errno, error.strerror)
+            message = f"[Errno {error.errno}] {error.strerror}"
         elif isinstance(error, (json.JSONDecodeError, UnicodeError)):
             message = str(error)[:300]
         else:

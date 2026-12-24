@@ -256,7 +256,7 @@ class FailuresWhileMakingAReport(Base):
             "spm_report.web_post_admin.machine_db",
             side_effect=ValueError("boom"),
         ):
-            status, _, body = self.req(
+            _status, _, body = self.req(
                 "POST",
                 "/pictures/upload",
                 {"machine": "A-0002"},
@@ -306,14 +306,14 @@ class WhatStaysTheSame(Base):
 class RouteAndPasswordsInTheLog(Base):
     def test_log_has_time_route_and_no_secrets(self):
         message = (
-            "ODBC failed: DRIVER={x};SERVER=h;UID=sa;PWD=%s;Trusted=no" % SECRET
+            f"ODBC failed: DRIVER={{x}};SERVER=h;UID=sa;PWD={SECRET};Trusted=no"
         )
         with mock.patch.object(
             web_post_report, "estimate_text", side_effect=RuntimeError(message)
         ):
-            status, _, body = self.req(
+            _status, _, body = self.req(
                 "POST",
-                "/estimate?token=%s" % SECRET,
+                f"/estimate?token={SECRET}",
                 dict(FORM, password=SECRET),
                 self.ck,
             )

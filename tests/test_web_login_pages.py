@@ -60,14 +60,14 @@ class Pages(unittest.TestCase):
         self.assertNotIn("class=err", both)
 
     def test_forgot_page_shows_the_machine_code(self):
-        with mock.patch.object(web_login, "_machine", lambda: "AAAA-<1>"):
+        with mock.patch.object(web_login, "_machine", return_value="AAAA-<1>"):
             got = web_login.forgot_page().decode("utf-8")
         self.assertIn("<h1>重设管理员密码</h1>", got)
         self.assertIn("机器码：<b>AAAA-&lt;1&gt;</b>", got)
         self.assertIn("action=/forgot", got)
         self.assertIn("href=/>返回登录", got)
         self.assertNotIn("class=err", got)
-        with mock.patch.object(web_login, "_machine", lambda: "X"):
+        with mock.patch.object(web_login, "_machine", return_value="X"):
             self.assertIn(
                 "<div class=err>证书 &lt;不对&gt;</div>",
                 web_login.forgot_page("证书 <不对>").decode("utf-8"),
@@ -88,7 +88,7 @@ class Pages(unittest.TestCase):
     def test_machine_code_comes_from_the_licence_module(self):
         from spm_report import license as lic
 
-        with mock.patch.object(lic, "machine_code", lambda: "CCCC-3333"):
+        with mock.patch.object(lic, "machine_code", return_value="CCCC-3333"):
             self.assertEqual(web_login._machine(), "CCCC-3333")
 
     def test_setup_page(self):
@@ -328,7 +328,7 @@ class AdminSettings(Web):
 
 class LoginShells(Web):
     def test_the_reset_and_first_setup_pages_use_the_login_look(self):
-        with mock.patch.object(web_login, "_machine", lambda: "AAAA"):
+        with mock.patch.object(web_login, "_machine", return_value="AAAA"):
             self.assertIn(
                 "<body class='login'>", web_login.forgot_page().decode("utf-8")
             )

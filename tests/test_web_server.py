@@ -48,7 +48,7 @@ class Threads(unittest.TestCase):
         Spy, made = self.spy()
         with (
             mock.patch.object(sys, "platform", "win32"),
-            mock.patch.object(web_report, "_startfile", lambda p: None),
+            mock.patch.object(web_report, "_startfile", return_value=None),
             mock.patch.object(threading, "Thread", Spy),
         ):
             web_report.open_file("a.docx")
@@ -59,7 +59,7 @@ class Threads(unittest.TestCase):
         Spy, made = self.spy()
         with (
             mock.patch.object(sys, "platform", "win32"),
-            mock.patch.object(os, "startfile", lambda p, v: None, create=True),
+            mock.patch.object(os, "startfile", return_value=None, create=True),
             mock.patch.object(threading, "Thread", Spy),
         ):
             web_post_report.print_file("a.docx")
@@ -86,9 +86,7 @@ class Handlers(Web):
     def test_json_replies_are_utf8_with_chinese_kept_readable(self):
         h = self.handler()
         h._json({"text": "没连上"})
-        self.assertEqual(
-            h.wfile.getvalue(), '{"text": "没连上"}'.encode("utf-8")
-        )
+        self.assertEqual(h.wfile.getvalue(), '{"text": "没连上"}'.encode())
         self.assertEqual(
             h.sent,
             [
@@ -123,7 +121,7 @@ class Handlers(Web):
     ):
         h = self.handler({"X-Inline": "1"})
         h._pic_reply(("a", "admin"), msg="已上传")
-        self.assertIn("已上传".encode("utf-8"), h.wfile.getvalue())
+        self.assertIn("已上传".encode(), h.wfile.getvalue())
 
     def test_without_the_inline_mark_the_whole_picture_page_comes_back(self):
         h = self.handler()
@@ -158,8 +156,10 @@ class Routes(Web):
         self.user = ("admin", "admin")
         outer = self
         for p in (
-            mock.patch.object(web.Handler, "_user", lambda self: outer.user),
-            mock.patch.object(auth, "needs_setup", lambda: False),
+            mock.patch.object(
+                web.Handler, "_user", side_effect=lambda: outer.user
+            ),
+            mock.patch.object(auth, "needs_setup", return_value=False),
         ):
             p.start()
             self.addCleanup(p.stop)
@@ -186,7 +186,7 @@ class Routes(Web):
         web_state.SUDO["other"] = datetime.datetime.now() + datetime.timedelta(
             hours=1
         )
-        status, headers, body = self.get("/logout", "s=abc")
+        status, headers, _body = self.get("/logout", "s=abc")
         self.assertEqual(status, 200)
         self.assertNotIn("abc", web_state.SUDO)
         self.assertIn("other", web_state.SUDO)
@@ -215,7 +215,7 @@ class Routes(Web):
             self.assertEqual(body, b"FILE-" + name.encode("utf-8"))
 
     def test_a_file_that_was_not_made_is_not_found(self):
-        status, headers, body = self.get("/download?f=x.docx")
+        status, _headers, body = self.get("/download?f=x.docx")
         self.assertEqual(status, 404)
         self.assertIn("找不到文件", body.decode("utf-8"))
         self.assertEqual(self.get("/download")[0], 404)
@@ -263,14 +263,14 @@ class Routes(Web):
             ("/db", "仅管理员可修改数据库连接。<a href=/>返回</a>"),
             ("/admin", "仅管理员可管理账号。<a href=/>返回</a>"),
         ):
-            status, headers, body = self.get(path)
+            status, _headers, body = self.get(path)
             self.assertEqual(status, 403, path)
             self.assertIn(text, body.decode("utf-8"))
 
     def test_the_demo_report_is_made_and_the_browser_is_sent_to_its_download(
         self,
     ):
-        import spm_report.demo as demo
+        from spm_report import demo
 
         def fake(out, now):
             Path(out).write_bytes(b"d")
@@ -301,12 +301,10 @@ class Startup(unittest.TestCase):
         self.httpd = mock.Mock()
         self.opened = []
         for p in (
-            mock.patch.object(web, "safe_console", lambda: None),
-            mock.patch.object(web, "running_url", lambda: None),
+            mock.patch.object(web, "safe_console", return_value=None),
+            mock.patch.object(web, "running_url", return_value=None),
             mock.patch.object(web, "serve", self.fake_serve),
-            mock.patch.object(
-                webbrowser, "open", lambda url: self.opened.append(url)
-            ),
+            mock.patch.object(webbrowser, "open", self.opened.append),
         ):
             p.start()
             self.addCleanup(p.stop)
@@ -334,7 +332,7 @@ class Startup(unittest.TestCase):
         out = io.StringIO()
         with (
             mock.patch.object(
-                web, "running_url", lambda: "http://127.0.0.1:1234/"
+                web, "running_url", return_value="http://127.0.0.1:1234/"
             ),
             contextlib.redirect_stdout(out),
         ):
@@ -352,7 +350,7 @@ class Startup(unittest.TestCase):
         prints = []
         with (
             mock.patch.object(
-                web, "running_url", lambda: "http://127.0.0.1:1234/"
+                web, "running_url", return_value="http://127.0.0.1:1234/"
             ),
             mock.patch.object(web, "say", prints.append),
         ):
@@ -395,10 +393,10 @@ class Startup(unittest.TestCase):
 
         with (
             mock.patch.object(web, "serve", serve),
-            mock.patch.object(lic, "notify", lambda why: False),
+            mock.patch.object(lic, "notify", return_value=False),
+            self.assertRaises(web.NoLicense),
         ):
-            with self.assertRaises(web.NoLicense):
-                web.main([])
+            web.main([])
 
     def test_serve_uses_the_standard_port_when_none_is_given(self):
         from spm_report import license as lic
@@ -413,13 +411,17 @@ class Startup(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp())
         settings = Settings(output_dir=tmp / "out")
         with (
-            mock.patch.object(lic, "check", lambda: (True, "ok")),
-            mock.patch.object(web, "load_settings", lambda: settings),
-            mock.patch.object(web, "make_source", lambda s, k: object()),
-            mock.patch.object(auth, "needs_setup", lambda: False),
+            mock.patch.object(lic, "check", side_effect=lambda: (True, "ok")),
+            mock.patch.object(
+                web, "load_settings", side_effect=lambda: settings
+            ),
+            mock.patch.object(
+                web, "make_source", side_effect=lambda s, k: object()
+            ),
+            mock.patch.object(auth, "needs_setup", return_value=False),
             mock.patch.object(web, "ThreadingHTTPServer", FakeServer),
             mock.patch.object(web, "ROOT", tmp),
-            mock.patch.object(web, "launcher_dirs", lambda: []),
+            mock.patch.object(web, "launcher_dirs", list),
         ):
             self.real_serve(open_browser=False)
         self.assertEqual(seen, [("127.0.0.1", 8765)])
@@ -447,13 +449,17 @@ class Startup(unittest.TestCase):
         settings = Settings(output_dir=tmp / "out")
         source = object()
         with (
-            mock.patch.object(lic, "check", lambda: (True, "ok")),
-            mock.patch.object(web, "load_settings", lambda: settings),
-            mock.patch.object(web, "make_source", lambda s, k: source),
-            mock.patch.object(auth, "needs_setup", lambda: False),
+            mock.patch.object(lic, "check", side_effect=lambda: (True, "ok")),
+            mock.patch.object(
+                web, "load_settings", side_effect=lambda: settings
+            ),
+            mock.patch.object(
+                web, "make_source", side_effect=lambda s, k: source
+            ),
+            mock.patch.object(auth, "needs_setup", return_value=False),
             mock.patch.object(web, "ThreadingHTTPServer", FakeServer),
             mock.patch.object(web, "ROOT", tmp),
-            mock.patch.object(web, "launcher_dirs", lambda: []),
+            mock.patch.object(web, "launcher_dirs", list),
             mock.patch.object(threading, "Timer", FakeTimer),
         ):
             self.real_serve("", 9123, True)

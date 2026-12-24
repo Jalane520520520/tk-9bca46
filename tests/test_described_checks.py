@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from spm_report import auth, web_admin, web_login, web_main_page, web_state
 from spm_report.web_admin import AdminDialog
 from tests.described_support import EVIL, MARK, Live
@@ -107,12 +109,12 @@ class PermissionMatrix(Live):
     def test_logout_voids_the_session_on_the_server(self):
         ck = self.login("boss", "boss-123456")
         self.call("GET", "/logout", cookie=ck)
-        st, _, body = self.call("GET", "/admin", cookie=ck)
+        _st, _, body = self.call("GET", "/admin", cookie=ck)
         self.assertIn(b"name=password", body)
 
     def test_a_forged_or_empty_token_is_not_a_session(self):
         for ck in ("s=", "s=AAAA", "s=" + "A" * 64, "x=1", "s=boss", "s=admin"):
-            st, _, body = self.call("GET", "/admin", cookie=ck)
+            _st, _, body = self.call("GET", "/admin", cookie=ck)
             self.assertIn(b"name=password", body, ck)
 
     def test_public_routes_need_no_login(self):
@@ -121,7 +123,7 @@ class PermissionMatrix(Live):
             self.assertEqual(st, 200, r)
 
     def test_session_cookie_flags(self):
-        st, h, _ = self.call(
+        _st, h, _ = self.call(
             "POST", "/login", {"user": "boss", "password": "boss-123456"}
         )
         c = h.get("Set-Cookie", "")
@@ -176,7 +178,7 @@ class Escaping(Live):
         web_state.STATE["source"] = self.src
         body = web_main_page.main_page(("boss", "admin"))
         self.assertNotIn(f"<{MARK}".encode(), body)
-        st, _, body = self.call(
+        _st, _, body = self.call(
             "POST",
             "/devices",
             {"db": ["db1"]},
@@ -216,7 +218,11 @@ class Escaping(Live):
 
 
 class FormEdges(Live):
-    GOOD = {"db": ["db1"], "machine": ["M-1"], "item": ["速度 RMS"]}
+    GOOD: ClassVar[dict] = {
+        "db": ["db1"],
+        "machine": ["M-1"],
+        "item": ["速度 RMS"],
+    }
 
     def edge_forms(self):
         g = self.GOOD
@@ -295,15 +301,17 @@ class FormEdges(Live):
         ck = self.login("boss", "boss-123456")
         bad = []
         for name, kw in (
-            ("not utf8", dict(raw=b"db=\xff\xfe&machine=M-1")),
-            ("empty body", dict(raw=b"")),
-            ("just an ampersand", dict(raw=b"&&&===")),
+            ("not utf8", {"raw": b"db=\xff\xfe&machine=M-1"}),
+            ("empty body", {"raw": b""}),
+            ("just an ampersand", {"raw": b"&&&==="}),
             (
                 "bad multipart",
-                dict(
-                    raw=b"--x\r\nbroken",
-                    headers={"Content-Type": "multipart/form-data; boundary=x"},
-                ),
+                {
+                    "raw": b"--x\r\nbroken",
+                    "headers": {
+                        "Content-Type": "multipart/form-data; boundary=x"
+                    },
+                },
             ),
         ):
             st, _, body = self.call("POST", "/preview", cookie=ck, **kw)

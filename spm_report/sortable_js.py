@@ -3,10 +3,4 @@
 
 from spm_report import sortable_js_1, sortable_js_2, sortable_js_3
 
-SORTABLE_JS = "".join(
-    (
-        sortable_js_1.PART,
-        sortable_js_2.PART,
-        sortable_js_3.PART,
-    )
-)
+SORTABLE_JS = f"{sortable_js_1.PART}{sortable_js_2.PART}{sortable_js_3.PART}"

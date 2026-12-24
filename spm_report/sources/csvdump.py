@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import csv
 from datetime import datetime
-from typing import Dict, List
 
 from spm_report.config import ROOT
 from spm_report.measurement_catalog import (
@@ -23,7 +22,7 @@ def clean_no(s: str) -> str:
     return "".join(s.split())
 
 
-def _rows(name: str) -> List[dict]:
+def _rows(name: str) -> list[dict]:
     with open(NOTES / name, encoding="utf-8-sig") as f:
         return list(csv.DictReader(f))
 
@@ -55,10 +54,10 @@ class CsvSource:
                     seen.add(key)
                     self.meas.append(r)
 
-    def list_databases(self) -> List[str]:
+    def list_databases(self) -> list[str]:
         return ["BONM"]
 
-    def techniques(self, database: str) -> Dict[int, str]:
+    def techniques(self, database: str) -> dict[int, str]:
         return technique_names((r["AssInt"], r["TechName"]) for r in self.tech)
 
     def measurement_catalog(self, database: str):
@@ -77,14 +76,14 @@ class CsvSource:
             ],
         )
 
-    def list_machines(self, database: str) -> List[Machine]:
+    def list_machines(self, database: str) -> list[Machine]:
         out = []
         for no, name in self.comps.items():
             out.append(Machine(no, no, name))
         return out
 
-    def readings(self, database: str, machine: Machine) -> List[Reading]:
-        rows: List[Reading] = []
+    def readings(self, database: str, machine: Machine) -> list[Reading]:
+        rows: list[Reading] = []
         names = self.techniques(
             database
         )  # 导出里有的行没有 TechName，同一个设置要用同一个名字

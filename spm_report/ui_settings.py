@@ -6,7 +6,6 @@ import re
 import threading
 import unicodedata
 from pathlib import Path
-from typing import Dict, Optional
 
 from spm_report import state_files
 from spm_report.atomic import write_atomic
@@ -23,7 +22,7 @@ DEFAULT_THRESHOLDS = {
 }
 
 
-def load(path: Optional[Path] = None) -> dict:
+def load(path: Path | None = None) -> dict:
     path = path or PATH
     data = {
         "title": load_report().title,
@@ -107,7 +106,7 @@ def clean_thresholds(th) -> dict:
     return out
 
 
-def save(data: dict, path: Optional[Path] = None) -> None:
+def save(data: dict, path: Path | None = None) -> None:
     path = path or PATH
     text = json.dumps(data, ensure_ascii=False, indent=2)
     with _FILE_LOCK:
@@ -121,7 +120,7 @@ LIMIT_SHAPE = r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)"
 LIMIT_THOUSANDS = r"[+-]?[1-9][0-9]{0,2},[0-9]{3}"
 
 
-def parse_number(text: str) -> Optional[float]:
+def parse_number(text: str) -> float | None:
     """A typed limit: full-width digits, a decimal comma and the Chinese full stop are
     the number (4,5 is 4.5); 1,000 could be either, so no guess. The page reads it
     with the same two patterns and the same steps (LIMIT_SHAPE, LIMIT_THOUSANDS)."""
@@ -138,7 +137,7 @@ def parse_number(text: str) -> Optional[float]:
     return v if math.isfinite(v) else None
 
 
-def stored_number(value) -> Optional[float]:
+def stored_number(value) -> float | None:
     """A limit read back from the file: a number is a number (str(1e-05) is code to
     parse_number), text is read as a typed one."""
     if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -149,7 +148,7 @@ def stored_number(value) -> Optional[float]:
 def show_number(v: float) -> str:
     """限值写回表格：读回来要是同一个数（:g 只留 6 位，12.345678 存回去就成了 12.3457）。"""
     text = repr(float(v))
-    return text[:-2] if text.endswith(".0") else text
+    return text.removesuffix(".0")
 
 
 def clean_title(text: str) -> str:
@@ -157,7 +156,7 @@ def clean_title(text: str) -> str:
     return "".join(c for c in text if ord(c) >= 32 and ord(c) != 127).strip()
 
 
-def thresholds_from_form(form: Dict[str, list], labels, old=None) -> dict:
+def thresholds_from_form(form: dict[str, list], labels, old=None) -> dict:
     """An empty box removes the limit; text that is no number keeps the old one (P-20)."""
     out = {}
     for label in labels:

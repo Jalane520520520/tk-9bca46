@@ -5,13 +5,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
-import license_tool as lt  # noqa: E402
-import make_license as ml  # noqa: E402
+import license_tool as lt
+import make_license as ml
 
 CODE = "ABCD-1234-EF56-7890"
 
@@ -135,9 +136,11 @@ class EdgeSweepTest(unittest.TestCase):
         ):
             p = Path(tempfile.mkdtemp()) / "key.pem"
             write(p)
-            with mock.patch.dict(os.environ, {"SPM_LICENSE_KEY": str(p)}):
-                with self.assertRaises(ml.KeyMissing) as c:
-                    self._issue()
+            with (
+                mock.patch.dict(os.environ, {"SPM_LICENSE_KEY": str(p)}),
+                self.assertRaises(ml.KeyMissing) as c,
+            ):
+                self._issue()
             self.assertIn("key.pem 打不开", str(c.exception))
 
     def test_customer_too_long_or_control_rejected(self):
@@ -234,7 +237,7 @@ class DateForms(unittest.TestCase):
 class EdgeDates(unittest.TestCase):
     """Rank 3.7 / H21: the issuer and the app over boundary dates; a Chinese answer, never a crash."""
 
-    DATES = {
+    DATES: ClassVar[dict] = {
         "2028-00-00": ("不是真实日期", "无效"),
         "2028-02-30": ("不是真实日期", "无效"),
         "0001-01-01": ("已经过了", "已过期"),

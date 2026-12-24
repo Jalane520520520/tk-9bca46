@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 from spm_report import (
     config,
@@ -60,7 +60,7 @@ class Selection(NamedTuple):
     items: list
     decimals: int
     shows_every_reading: bool
-    thresholds: "Thresholds"
+    thresholds: Thresholds
 
 
 def read_request(f) -> ReportRequest:
@@ -95,7 +95,7 @@ def period_label(request: ReportRequest) -> str:
     return PERIOD_EVERY if request.period.shows_every_reading else PERIOD_NEWEST
 
 
-def selection(f, request: Optional[ReportRequest] = None):
+def selection(f, request: ReportRequest | None = None):
     """The devices and readings the form (or an already read request) asks for,
     or None and what is wrong."""
     request = request or read_request(f)
@@ -154,7 +154,7 @@ class Thresholds:
         return self.per.get(no, self.glob)
 
 
-def form_thresholds(f, db: Optional[str] = None) -> Thresholds:
+def form_thresholds(f, db: str | None = None) -> Thresholds:
     ui = ui_settings.load()
     glob, per = (
         ui["thresholds"],

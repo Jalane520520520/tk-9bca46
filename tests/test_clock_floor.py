@@ -204,9 +204,11 @@ class ThePcClockIsTurnedBack(unittest.TestCase):
         self.files = Path(tempfile.mkdtemp())
         self.log = clock_floor.ClockLog([], [])
         for patch in (
-            mock.patch.object(clock_floor, "read_clock_log", lambda: self.log),
             mock.patch.object(
-                clock_floor, "watched_folders", lambda: [self.files]
+                clock_floor, "read_clock_log", side_effect=lambda: self.log
+            ),
+            mock.patch.object(
+                clock_floor, "watched_folders", side_effect=lambda: [self.files]
             ),
             mock.patch.dict(os.environ, {"ProgramData": tempfile.mkdtemp()}),
         ):

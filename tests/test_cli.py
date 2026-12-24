@@ -23,7 +23,7 @@ class Check(unittest.TestCase):
     def run_cli(self, *argv):
         out, err = io.StringIO(), io.StringIO()
         with (
-            mock.patch.object(cli, "load_settings", lambda: Settings()),
+            mock.patch.object(cli, "load_settings", side_effect=Settings),
             redirect_stdout(out),
             redirect_stderr(err),
         ):

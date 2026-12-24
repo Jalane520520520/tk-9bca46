@@ -4,7 +4,7 @@ import datetime
 import importlib
 import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from spm_report.config import Settings
 from spm_report.faultlog import logger
@@ -80,13 +80,13 @@ class SqlSource:
     is_mock = False
 
     def __init__(
-        self, settings: Settings, queries: Optional[Dict[str, str]] = None
+        self, settings: Settings, queries: dict[str, str] | None = None
     ):
         self.settings = settings
         self.queries = queries if queries is not None else load_queries()
-        self._conns: Dict[str, Any] = {}
-        self._cache: Dict[tuple, tuple] = {}
-        self._older: Dict[tuple, tuple] = {}
+        self._conns: dict[str, Any] = {}
+        self._cache: dict[tuple, tuple] = {}
+        self._older: dict[tuple, tuple] = {}
         # 网页一打开会同时发几个请求，共用一条连接：同时查会撞（两台真测 11-03，设备/预览随机 503），排队查
         self._lock = threading.RLock()
 
@@ -124,7 +124,7 @@ class SqlSource:
 
     def _run(
         self, database: str, name: str, params: tuple = (), is_enough=None
-    ) -> List[dict]:
+    ) -> list[dict]:
         sql = self.queries.get(name, "")
         check_read_only(sql)
         with self._lock:
@@ -165,7 +165,7 @@ class SqlSource:
 
     def _run_locked(
         self, database: str, sql: str, params: tuple, is_enough=None
-    ) -> List[dict]:
+    ) -> list[dict]:
         """is_enough：一批一批读，够了就停，返回空。"""
         conn = self._connect(database)
         try:
@@ -201,17 +201,17 @@ class SqlSource:
                 ),
             ) from e
 
-    def list_databases(self) -> List[str]:
+    def list_databases(self) -> list[str]:
         if self.settings.databases:
             return list(self.settings.databases)
         rows = self._run("master", "databases")
         return [r["name"] for r in rows]
 
-    def techniques(self, database: str) -> Dict[int, str]:
+    def techniques(self, database: str) -> dict[int, str]:
         rows = self._run(database, "techniques")
         return technique_names((r["assignment"], r["tech_name"]) for r in rows)
 
-    def _user_values(self, database: str) -> Dict[int, tuple]:
+    def _user_values(self, database: str) -> dict[int, tuple]:
         key = ("user_values", database)
         hit = self._fresh(key)
         if hit is not None:
@@ -225,9 +225,9 @@ class SqlSource:
                     found[int(r["point_id"])] = (name, unit)
         return self._keep(key, found)
 
-    def _older_records(self, database: str, records: List[dict]) -> List[dict]:
+    def _older_records(self, database: str, records: list[dict]) -> list[dict]:
         """最新的记录里缺的值，以前的记录里可能有：只有缺的那几项技术才往前找，找齐就停。"""
-        groups: Dict[tuple, list] = {}
+        groups: dict[tuple, list] = {}
         for r in records:
             if r.get("symcache"):
                 groups.setdefault(
@@ -253,9 +253,9 @@ class SqlSource:
         return out
 
     def _search_older(
-        self, database: str, assignment: int, title: str, blobs: List[bytes]
-    ) -> List[bytes]:
-        useful: List[bytes] = []
+        self, database: str, assignment: int, title: str, blobs: list[bytes]
+    ) -> list[bytes]:
+        useful: list[bytes] = []
         found: set = set()
 
         def is_enough(batch):
@@ -298,7 +298,7 @@ class SqlSource:
             raise
         return self._keep(key, catalog)
 
-    def list_machines(self, database: str) -> List[Machine]:
+    def list_machines(self, database: str) -> list[Machine]:
         try:
             rows = self._run(database, "machines")
             if "unnamed_machines" in self.queries:
@@ -320,12 +320,12 @@ class SqlSource:
             for r in rows
         ]
 
-    def readings(self, database: str, machine: Machine) -> List[Reading]:
+    def readings(self, database: str, machine: Machine) -> list[Reading]:
         return self._readings(database, machine, "all", ["measurements"])
 
     def readings_in(
         self, database: str, machine: Machine, start=None, end=None
-    ) -> List[Reading]:
+    ) -> list[Reading]:
         """每项技术最新的一条；给了开始或结束时间，再加上这段时间里的全部记录。"""
         if start is None and end is None:
             return self._readings(
@@ -348,15 +348,15 @@ class SqlSource:
         database: str,
         machine: Machine,
         kind: str,
-        names: List[str],
+        names: list[str],
         limits: tuple = (),
-    ) -> List[Reading]:
+    ) -> list[Reading]:
         key = (database, machine.no, kind)
         hit = self._fresh(key)
         if hit is not None and hit[0] == limits:
             return list(hit[1])
         points = self._run(database, "points", (machine.no,))
-        meas: Dict[int, dict] = {}
+        meas: dict[int, dict] = {}
         for name in names:
             for r in self._run(
                 database,
@@ -375,7 +375,7 @@ class SqlSource:
             lambda name: self._run(database, name, (machine.no,)),
             {point: v for point, v in user.items() if point in here},
         )
-        rows: List[Reading] = []
+        rows: list[Reading] = []
         for p in points:
             got = False
             for value in typed.get(int(p["point_id"]), []):
@@ -409,7 +409,7 @@ class SqlSource:
         self._keep(key, (limits, rows))
         return list(rows)
 
-    def check(self, database: str) -> List[str]:
+    def check(self, database: str) -> list[str]:
         lines = []
         row = (
             self._connect(database)
@@ -441,7 +441,7 @@ class SqlSource:
             self._conns.clear()
 
 
-def test_connection(settings: Settings) -> List[str]:
+def test_connection(settings: Settings) -> list[str]:
     try:
         importlib.import_module("pyodbc")  # is the driver there at all
     except ImportError:
@@ -465,7 +465,7 @@ def test_connection(settings: Settings) -> List[str]:
         src.close()
 
 
-def scan_local() -> List[str]:
+def scan_local() -> list[str]:
     try:
         import winreg
     except ImportError:

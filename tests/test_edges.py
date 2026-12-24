@@ -355,8 +355,10 @@ class PrintersJustAfterBoot(unittest.TestCase):
         )
         with (
             mock.patch.object(fresh, "IS_WIN", True),
-            mock.patch.object(fresh.time, "monotonic", lambda: 1.0),
-            mock.patch.object(fresh.subprocess, "run", lambda *a, **k: ps),
+            mock.patch.object(fresh.time, "monotonic", return_value=1.0),
+            mock.patch.object(
+                fresh.subprocess, "run", side_effect=lambda *a, **k: ps
+            ),
         ):
             self.assertEqual(fresh.printers(), ["HP"])
 

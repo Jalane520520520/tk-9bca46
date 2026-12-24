@@ -99,7 +99,7 @@ class NoSecretInAPage(Live):
             "/pictures",
             "/forgot",
         ):
-            st, _, body = self.call("GET", r, cookie=ck)
+            _st, _, body = self.call("GET", r, cookie=ck)
             text = body.decode("utf-8", "replace")
             seen.append(r)
             for s in self.SECRETS + tuple(hashes):
@@ -110,9 +110,9 @@ class NoSecretInAPage(Live):
             output_dir=self.tmp / "out", password="DBSECRET-777"
         )
         ck = self.login("boss", "boss-123456")
-        st, _, body = self.call("GET", "/db", cookie=ck)
+        _st, _, body = self.call("GET", "/db", cookie=ck)
         self.assertNotIn("DBSECRET-777", body.decode("utf-8", "replace"))
-        st, _, body = self.call(
+        _st, _, body = self.call(
             "POST",
             "/db/save",
             {"host": ["h"], "password": ["DBSECRET-888"]},

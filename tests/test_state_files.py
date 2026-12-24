@@ -31,10 +31,10 @@ def good_texts(d: Path) -> dict:
     return {
         "ui_settings.json": '{"thresholds": {"速度 RMS": {"正常": 1.25}}}',
         "quick_reports.json": '[{"name": "卡片一号", "m": ["M-1"]}]',
-        "last_selection.json": '{"admin": {"db": ["%s"], "time_from": ["07:41"], "备注": "上次"}}'
-        % DB,
-        "settings.ini": "[数据源]\n类型 = none\n输出文件夹 = %s\n"
-        % (d / "设置输出").as_posix(),
+        "last_selection.json": f'{{"admin": {{"db": ["{DB}"], "time_from": ["07:41"], "备注": "上次"}}}}',
+        "settings.ini": "[数据源]\n类型 = none\n输出文件夹 = {}\n".format(
+            (d / "设置输出").as_posix()
+        ),
         "report.ini": "[报告]\n标题 = 本厂报告表头\n",
         "users.json": '{"users": {"管理员": {"role": "admin"}}}',
     }
@@ -165,7 +165,7 @@ def _case(name, kind):
 
 for _name in good_texts(Path(".")):
     for _kind in ("garbage", "gbk", "bom"):
-        _attr = "test_%s_%s" % (_name.replace(".", "_"), _kind)
+        _attr = "test_{}_{}".format(_name.replace(".", "_"), _kind)
         setattr(DamagedStateFile, _attr, _case(_name, _kind))
 
 

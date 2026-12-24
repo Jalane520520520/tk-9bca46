@@ -46,9 +46,9 @@ class WriteAtomic(unittest.TestCase):
                 "os.replace", side_effect=PermissionError("in use")
             ) as replace,
             mock.patch("time.sleep") as sleep,
+            self.assertRaises(PermissionError),
         ):
-            with self.assertRaises(PermissionError):
-                atomic.write_atomic(self.dir / "a.txt", "new")
+            atomic.write_atomic(self.dir / "a.txt", "new")
         self.assertEqual(replace.call_count, atomic.REPLACE_TRIES)
         self.assertEqual(sleep.call_count, atomic.REPLACE_TRIES - 1)
         self.assertEqual((self.dir / "a.txt").read_text(), "old")

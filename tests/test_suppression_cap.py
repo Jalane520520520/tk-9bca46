@@ -27,6 +27,7 @@ class SuppressionCap(unittest.TestCase):
             [sys.executable, str(SCRIPT), str(package), *flags, str(baseline)],
             capture_output=True,
             text=True,
+            check=False,
         )
 
     def package_with(self, tmp, source):

@@ -194,7 +194,7 @@ def form(items=ITEMS, day_from=None, day_to=None, limits="{}"):
         "machine": ["A-0001"],
         "item": list(items),
         "period": ["range" if day_from else "latest"],
-        "th_all": ['{"": %s}' % limits],
+        "th_all": [f'{{"": {limits}}}'],
     }
     return dict(f, date_from=[day_from], date_to=[day_to]) if day_from else f
 

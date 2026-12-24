@@ -7,18 +7,11 @@ tools) runs them too.
 import ast
 import pathlib
 import re
-import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "checks.yml"
 
-RUFF_DEFAULT_GROUPS = ("E4", "E7", "E9", "F")
 RUN_SUITE_OPTIONS_ONLY = r"run-suite\.sh(\s+-\S+)*\s*$"
-
-
-def ruff_select() -> list[str]:
-    config = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))
-    return config["tool"]["ruff"]["lint"]["select"]
 
 
 def jobs() -> dict[str, str]:
@@ -40,12 +33,6 @@ def runs_whole_suite(job_text: str) -> bool:
         if re.search(r"pytest\b[^|;&]*\s(tests/?|\.)\s*$", code):
             return True
     return False
-
-
-def test_ruff_selects_the_full_default_groups():
-    select = ruff_select()
-    for group in RUFF_DEFAULT_GROUPS:
-        assert group in select, f"{group} is not in ruff lint select"
 
 
 def test_the_full_suite_runs_on_windows():

@@ -28,7 +28,7 @@ def page_text() -> str:
 TEXT = page_text()
 
 
-def n(rx: str, flags: int = re.I) -> int:
+def n(rx: str, flags: int = re.IGNORECASE) -> int:
     return len(re.findall(rx, TEXT, flags))
 
 
@@ -36,7 +36,7 @@ def img_without_alt() -> int:
     return len(
         [
             t
-            for t in re.findall(r"<img\b[^>]*>", TEXT, re.I)
+            for t in re.findall(r"<img\b[^>]*>", TEXT, re.IGNORECASE)
             if "alt" not in t.lower()
         ]
     )
@@ -45,14 +45,16 @@ def img_without_alt() -> int:
 def inputs_without_a_label() -> int:
     visible = [
         t
-        for t in re.findall(r"<input\b[^>]*>", TEXT, re.I)
+        for t in re.findall(r"<input\b[^>]*>", TEXT, re.IGNORECASE)
         if "hidden" not in t.lower()
     ]
     return max(len(visible) - n(r"<label\b") - n(r"aria-label"), 0)
 
 
 def blank_target_without_rel() -> int:
-    tags = re.findall(r"<a\b[^>]*target\s*=\s*['\"]?_blank[^>]*>", TEXT, re.I)
+    tags = re.findall(
+        r"<a\b[^>]*target\s*=\s*['\"]?_blank[^>]*>", TEXT, re.IGNORECASE
+    )
     return len([t for t in tags if "noopener" not in t])
 
 

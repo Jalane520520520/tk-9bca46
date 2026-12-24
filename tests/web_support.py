@@ -149,9 +149,9 @@ class Web(unittest.TestCase):
             mock.patch.object(
                 config,
                 "load_report",
-                lambda: ReportConfig(picture_dir=self.tmp / "pics"),
+                side_effect=lambda: ReportConfig(picture_dir=self.tmp / "pics"),
             ),
-            mock.patch.object(quick, "last", lambda name: {}),
+            mock.patch.object(quick, "last", side_effect=lambda name: {}),
         ):
             p.start()
             self.addCleanup(p.stop)

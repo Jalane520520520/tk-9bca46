@@ -161,7 +161,7 @@ class MeetingChangesTest(unittest.TestCase):
         from spm_report.sources.csvdump import CsvSource
 
         s = CsvSource()
-        m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
+        m = next(x for x in s.list_machines("BONM") if x.no == "YM-7001")
         out = build_report(
             [(m, s.readings("BONM", m))],
             load_report(),
@@ -220,7 +220,7 @@ class MeetingChangesTest(unittest.TestCase):
         from spm_report.sources.csvdump import CsvSource
 
         s = CsvSource()
-        m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
+        m = next(x for x in s.list_machines("BONM") if x.no == "YM-7001")
         for (w, h), check in [((40, 20), "wide"), ((10, 40), "tall")]:
             with tempfile.TemporaryDirectory() as d:
                 (Path(d) / "YM-7001.png").write_bytes(tiny_png(w, h))
@@ -299,7 +299,7 @@ class MeetingChangesTest(unittest.TestCase):
                     + tiny_png()
                     + f"\r\n--{b}--\r\n".encode()
                 )
-                st, _, h = req(
+                _st, _, h = req(
                     "POST",
                     "/pictures/upload",
                     body,

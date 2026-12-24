@@ -18,7 +18,7 @@ class PasswordHash(unittest.TestCase):
         self.assertEqual(
             got,
             hashlib.pbkdf2_hmac(
-                "sha256", "pw-密码".encode("utf-8"), salt, 200_000
+                "sha256", "pw-密码".encode(), salt, 200_000
             ).hex(),
         )
         self.assertRegex(got, r"^[0-9a-f]{64}$")

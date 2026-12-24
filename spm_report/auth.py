@@ -21,7 +21,6 @@ import secrets
 import sys
 import threading
 from pathlib import Path
-from typing import Optional
 
 from spm_report import clock, password_rule, secret, state_files
 from spm_report.atomic import write_atomic
@@ -52,7 +51,7 @@ def _mirrors(path: Path) -> list:
     return [Path(d) / "SPMReport" / STORE_NAME for d in dirs if d]
 
 
-def _unseal(outer, folder: Path) -> Optional[dict]:
+def _unseal(outer, folder: Path) -> dict | None:
     try:
         data = json.loads(secret.unprotect(outer["sealed"], folder))
         return data if isinstance(data.get("users"), dict) else None
@@ -60,7 +59,7 @@ def _unseal(outer, folder: Path) -> Optional[dict]:
         return None  # not sealed by this PC, or not an accounts file
 
 
-def _open(file: Path) -> Optional[dict]:
+def _open(file: Path) -> dict | None:
     try:
         outer = json.loads(file.read_text("utf-8-sig"))
     except (OSError, ValueError):  # missing, unreadable, or not JSON
@@ -68,7 +67,7 @@ def _open(file: Path) -> Optional[dict]:
     return _unseal(outer, file.parent)
 
 
-def load(path: Optional[Path] = None) -> dict:
+def load(path: Path | None = None) -> dict:
     path = path or USERS_PATH
     mirrors = _mirrors(path)
     outer = state_files.read_json(
@@ -82,13 +81,16 @@ def load(path: Optional[Path] = None) -> dict:
                 return data
     if data is not None:
         return data
-    if outer is not None and not any(m.exists() for m in mirrors):
-        if isinstance(outer.get("users"), dict):  # the old, unsealed file
-            return outer
+    if (
+        outer is not None
+        and isinstance(outer.get("users"), dict)  # the old, unsealed file
+        and not any(m.exists() for m in mirrors)
+    ):
+        return outer
     return {"users": {}}
 
 
-def save(data: dict, path: Optional[Path] = None) -> None:
+def save(data: dict, path: Path | None = None) -> None:
     path = path or USERS_PATH
     text = json.dumps(data, ensure_ascii=False)
     write_atomic(
@@ -107,8 +109,8 @@ def save(data: dict, path: Optional[Path] = None) -> None:
 def set_password(
     name: str,
     password: str,
-    role: Optional[str] = None,
-    path: Optional[Path] = None,
+    role: str | None = None,
+    path: Path | None = None,
 ) -> None:
     data = load(path)
     user = data["users"].get(name, {"role": role or "operator"})
@@ -129,9 +131,7 @@ def _hashed(password: str) -> dict:
     }
 
 
-def verify(
-    name: str, password: str, path: Optional[Path] = None
-) -> Optional[str]:
+def verify(name: str, password: str, path: Path | None = None) -> str | None:
     user = load(path)["users"].get(name)
     if not user:
         # Hash anyway, so an unknown name takes as long as a wrong password
@@ -146,7 +146,7 @@ def verify(
     return user["role"] if hmac.compare_digest(got, user["hash"]) else None
 
 
-def rename(old: str, new: str, path: Optional[Path] = None) -> None:
+def rename(old: str, new: str, path: Path | None = None) -> None:
     data = load(path)
     data["users"] = {
         (new if n == old else n): u for n, u in data["users"].items()
@@ -154,7 +154,7 @@ def rename(old: str, new: str, path: Optional[Path] = None) -> None:
     save(data, path)
 
 
-def delete(name: str, path: Optional[Path] = None) -> None:
+def delete(name: str, path: Path | None = None) -> None:
     data = load(path)
     data["users"].pop(name, None)
     save(data, path)
@@ -163,11 +163,11 @@ def delete(name: str, path: Optional[Path] = None) -> None:
 INSTALLED_MARK = ".installed"
 
 
-def _mark(path: Optional[Path]) -> Path:
+def _mark(path: Path | None) -> Path:
     return (path or USERS_PATH).with_name(INSTALLED_MARK)
 
 
-def needs_setup(path: Optional[Path] = None) -> bool:
+def needs_setup(path: Path | None = None) -> bool:
     p = path or USERS_PATH
     return (
         not load(path)["users"]
@@ -176,7 +176,7 @@ def needs_setup(path: Optional[Path] = None) -> bool:
     )
 
 
-def setup_admin(password: str, path: Optional[Path] = None) -> bool:
+def setup_admin(password: str, path: Path | None = None) -> bool:
     if not needs_setup(path):
         return False
     password_rule.check(password)
@@ -185,7 +185,7 @@ def setup_admin(password: str, path: Optional[Path] = None) -> bool:
     return True
 
 
-def init_admin(path: Optional[Path] = None) -> Optional[str]:
+def init_admin(path: Path | None = None) -> str | None:
     if load(path)["users"] or _mark(path).exists():
         return None
     password = secrets.token_urlsafe(9)
@@ -202,7 +202,7 @@ CLOCK_SLACK = datetime.timedelta(minutes=10)
 
 
 def add_trial(
-    name: str, password: str, days: int, path: Optional[Path] = None
+    name: str, password: str, days: int, path: Path | None = None
 ) -> None:
     set_password(name, password, role="operator", path=path)
     data = load(path)
@@ -212,8 +212,8 @@ def add_trial(
 
 
 def trial_left(
-    user: dict, now: Optional[datetime.datetime] = None
-) -> Optional[datetime.timedelta]:
+    user: dict, now: datetime.datetime | None = None
+) -> datetime.timedelta | None:
     if not user.get("trial_days"):
         return None
     days = datetime.timedelta(days=user["trial_days"])
@@ -228,10 +228,10 @@ def trial_left(
 
 def check_access(
     name: str,
-    now: Optional[datetime.datetime] = None,
-    path: Optional[Path] = None,
+    now: datetime.datetime | None = None,
+    path: Path | None = None,
     first: bool = False,
-    data: Optional[dict] = None,
+    data: dict | None = None,
 ) -> str:
     """Why the account may not use the app now ("" when it may). `data` is the
     accounts file when the caller has just read it, so it is read once."""
@@ -270,9 +270,9 @@ _RESET_LOCK = threading.Lock()  # one reset by certificate at a time
 def reset_with_certificate(
     raw: bytes,
     password: str,
-    path: Optional[Path] = None,
-    machine: Optional[str] = None,
-    public_key_b64: Optional[str] = None,
+    path: Path | None = None,
+    machine: str | None = None,
+    public_key_b64: str | None = None,
 ) -> str:
     from spm_report import license as lic
 
@@ -284,7 +284,7 @@ def reset_with_certificate(
         return _reset_once(serial, password, path)
 
 
-def _reset_once(serial, password: str, path: Optional[Path]) -> str:
+def _reset_once(serial, password: str, path: Path | None) -> str:
     data = load(path)
     if serial in data.get("reset_used", []):
         raise ValueError("该重设证书已使用，请联系供应商重新获取")

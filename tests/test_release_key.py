@@ -11,11 +11,11 @@ CI = HERE.parent / "ci"
 FIX = HERE / "fixtures"
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent / "tools"))
-import license_tool as lt  # noqa: E402
-import make_license as ml  # noqa: E402
+import license_tool as lt
+import make_license as ml
 
-from spm_report import auth  # noqa: E402
-from spm_report import license as lic  # noqa: E402
+from spm_report import auth
+from spm_report import license as lic
 
 
 class ReleaseKeyTest(unittest.TestCase):
@@ -65,15 +65,15 @@ class ToolKeyTest(unittest.TestCase):
             type(
                 "A",
                 (),
-                dict(
-                    cmd="issue",
-                    key=str(Path(t) / "key.pem"),
-                    customer="甲",
-                    machine="AAAA-1111-BBBB-2222",
-                    expires="",
-                    out=t,
-                    ledger=t,
-                ),
+                {
+                    "cmd": "issue",
+                    "key": str(Path(t) / "key.pem"),
+                    "customer": "甲",
+                    "machine": "AAAA-1111-BBBB-2222",
+                    "expires": "",
+                    "out": t,
+                    "ledger": t,
+                },
             )()
         )
         self.assertFalse(r["ok"])

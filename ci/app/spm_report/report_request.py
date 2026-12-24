@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-from typing import Optional, Tuple
 
 from spm_report.dates import parse_clock, parse_day
 
@@ -17,10 +16,10 @@ PERIODS = (PERIOD_LATEST, PERIOD_RANGE)
 class Period:
     """The days (and clock times) of a report. No day at all is the newest reading."""
 
-    d_from: Optional[datetime.date] = None
-    d_to: Optional[datetime.date] = None
-    t_from: Optional[datetime.time] = None
-    t_to: Optional[datetime.time] = None
+    d_from: datetime.date | None = None
+    d_to: datetime.date | None = None
+    t_from: datetime.time | None = None
+    t_to: datetime.time | None = None
 
     @property
     def shows_every_reading(self) -> bool:
@@ -59,7 +58,7 @@ class RawPeriod:
     time_from: str = ""
     time_to: str = ""
 
-    def read(self) -> Tuple[Period, str]:
+    def read(self) -> tuple[Period, str]:
         """The period and the first thing wrong with it, in words ('' if fine)."""
         d_from, d_to = parse_day(self.date_from), parse_day(self.date_to)
         for raw, day in ((self.date_from, d_from), (self.date_to, d_to)):
@@ -79,9 +78,15 @@ class RawPeriod:
                     )
         if d_from and d_to and d_from > d_to:
             return Period(), "开始日期不能晚于结束日期"
-        if d_from and d_to and d_from == d_to and t_from and t_to:
-            if t_from > t_to:
-                return Period(), "开始时间不能晚于结束时间"
+        if (
+            d_from
+            and d_to
+            and d_from == d_to
+            and t_from
+            and t_to
+            and t_from > t_to
+        ):
+            return Period(), "开始时间不能晚于结束时间"
         return Period(d_from, d_to, t_from, t_to), ""
 
 
@@ -92,8 +97,8 @@ class ReportRequest:
     page named, and the period; select() says them after the choices are checked."""
 
     db: str
-    machines: Tuple[str, ...]
-    items: Tuple[str, ...]
+    machines: tuple[str, ...]
+    items: tuple[str, ...]
     period: Period
     decimals: int = 2
     db_problem: str = ""

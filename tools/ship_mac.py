@@ -39,20 +39,20 @@ RELAY_KEY = "REPLACE_WITH_RELAY_HOST_KEY"
 HTTP_PORT = 18765
 SERVER_SSH = "-i /root/.ssh/spm_server_1215 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 
-FAST_SPEC = """
+FAST_SPEC = f"""
 from PyInstaller.config import CONF
 from PyInstaller.loader.pyimod01_archive import ZlibArchiveReader
 from PyInstaller.utils.misc import load_py_data_struct
-full = 'build/%(name)s/'
+full = 'build/{NAME}/'
 modules = load_py_data_struct(full + 'PYZ-00.toc')[1]
 scripts = [e for e in load_py_data_struct(full + 'PKG-00.toc')[2] if e[2] == 'PYSOURCE']
 compiled = ZlibArchiveReader(full + 'PYZ-00.pyz')
-CONF['code_cache'][id(modules)] = {
+CONF['code_cache'][id(modules)] = {{
     n: compiled.extract(n) for n, src, _ in modules
-    if src != '-' and n in compiled.toc and n.split('.')[0] != 'spm_report'}
+    if src != '-' and n in compiled.toc and n.split('.')[0] != 'spm_report'}}
 pyz = PYZ(modules)
-exe = EXE(pyz, scripts, [], exclude_binaries=True, name='%(name)s', console=False, icon=['spm.ico'])
-""" % {"name": NAME}
+exe = EXE(pyz, scripts, [], exclude_binaries=True, name='{NAME}', console=False, icon=['spm.ico'])
+"""
 
 
 class Clock:
@@ -157,6 +157,7 @@ def pyinstaller(*args):
             stdout=log,
             stderr=subprocess.STDOUT,
             timeout=600,
+            check=False,
         ).returncode
     if rc:
         raise Stop(f"PyInstaller failed, see {OUT / 'ship_build.log'}")
@@ -234,18 +235,25 @@ def open_tunnel(serve):
                 ["ssh-keyscan", "-p", "8443", "-t", "ed25519", RELAY],
                 capture_output=True,
                 text=True,
+                check=False,
             ).stdout
         )
     if (
         RELAY_KEY
         not in subprocess.run(
-            ["ssh-keygen", "-lf", hosts], capture_output=True, text=True
+            ["ssh-keygen", "-lf", hosts],
+            capture_output=True,
+            text=True,
+            check=False,
         ).stdout
     ):
         hosts.unlink()
         raise Stop("the relay host key does not match")
     ip = subprocess.run(
-        ["ipconfig", "getifaddr", "en0"], capture_output=True, text=True
+        ["ipconfig", "getifaddr", "en0"],
+        capture_output=True,
+        text=True,
+        check=False,
     ).stdout.strip()
     if not ip:
         raise Stop(
@@ -328,6 +336,7 @@ def aliyun(action, *args):
         ],
         capture_output=True,
         text=True,
+        check=False,
     )
     if out.returncode:
         raise Stop(f"aliyun {action}: {out.stderr[-300:]}")

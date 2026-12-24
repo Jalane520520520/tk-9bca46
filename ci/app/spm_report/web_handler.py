@@ -8,10 +8,11 @@ import html
 import json
 import time
 import urllib.parse
+from collections.abc import Callable
 from email.parser import BytesParser
 from http import cookies
 from http.server import BaseHTTPRequestHandler
-from typing import Any, Callable
+from typing import Any
 
 from spm_report import auth, faultlog, web_state
 from spm_report.faultlog import logger

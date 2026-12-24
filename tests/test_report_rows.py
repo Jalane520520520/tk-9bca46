@@ -1,5 +1,6 @@
 import datetime
 import unittest
+from typing import ClassVar
 
 from spm_report import render_report as rr
 from spm_report.model import Reading
@@ -97,7 +98,7 @@ class Rounding(unittest.TestCase):
 
 
 class TableRows(unittest.TestCase):
-    ITEMS = ["HDm", "HDc"]
+    ITEMS: ClassVar[list] = ["HDm", "HDc"]
 
     def test_one_row_per_value_and_the_point_and_name_only_on_the_first_row_of_a_point(
         self,

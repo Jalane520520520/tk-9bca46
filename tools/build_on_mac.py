@@ -117,9 +117,12 @@ def wine(args, cwd, log, timeout):
                 stdout=f,
                 stderr=subprocess.STDOUT,
                 timeout=timeout,
+                check=False,
             ).returncode
         except subprocess.TimeoutExpired as err:
-            subprocess.run([str(WINE.parent / "wineserver"), "-k"], env=env())
+            subprocess.run(
+                [str(WINE.parent / "wineserver"), "-k"], env=env(), check=False
+            )
             raise Stop(
                 f"超时 {timeout} 秒：{' '.join(map(str, args))[:120]}（看 {log}）"
             ) from err
@@ -163,6 +166,7 @@ def setup():
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=300,
+            check=False,
         )
     if not (PREFIX / "drive_c" / "Python312" / "python.exe").exists():
         for m in PY_MSIS:
@@ -180,23 +184,22 @@ def setup():
         (PREFIX / "drive_c" / "Python312" / f"py{PY_VER}.txt").write_text(
             PY_VER
         )
-    if not ISCC.exists():
-        if (
-            wine(
-                [
-                    fetch(*INNO),
-                    "/VERYSILENT",
-                    "/SUPPRESSMSGBOXES",
-                    "/NORESTART",
-                    "/CURRENTUSER",
-                ],
-                DL,
-                log,
-                300,
-            )
-            or not ISCC.exists()
-        ):
-            raise Stop(f"Inno Setup 没装上（看 {log}）")
+    if not ISCC.exists() and (
+        wine(
+            [
+                fetch(*INNO),
+                "/VERYSILENT",
+                "/SUPPRESSMSGBOXES",
+                "/NORESTART",
+                "/CURRENTUSER",
+            ],
+            DL,
+            log,
+            300,
+        )
+        or not ISCC.exists()
+    ):
+        raise Stop(f"Inno Setup 没装上（看 {log}）")
     print(f"setup ok: {WINE}  {PREFIX}  {ISCC.name}")
 
 

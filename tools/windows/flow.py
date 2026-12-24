@@ -19,12 +19,12 @@ for f in ("users.json", ".installed", "settings.ini"):
     if p.exists():
         p.unlink()
 
-from spm_report import auth, web, web_state  # noqa: E402
+from spm_report import auth, web, web_state
 
 PORT = 8791
 httpd = web.serve("sql", PORT, open_browser=False)
 pw = None
-data = json.load(open(ROOT / "users.json", encoding="utf-8"))
+data = json.loads((ROOT / "users.json").read_text(encoding="utf-8"))
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
 jar = http.cookiejar.CookieJar()
@@ -50,7 +50,7 @@ def text(b):
         r"<script.*?</script>|<style.*?</style>",
         " ",
         b.decode("utf-8", "replace"),
-        flags=re.S,
+        flags=re.DOTALL,
     )
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t)).strip()
 
@@ -208,9 +208,9 @@ def export(tag, mode, host, port):
 export("本机", "本机", LOCAL, "")
 export("远端", "远端", HOST_IP, "1433")
 
-from spm_report.render_report import table_rows  # noqa: E402
-from spm_report.sources.csvdump import CsvSource  # noqa: E402
-from spm_report.sources.sql import SqlSource  # noqa: E402
+from spm_report.render_report import table_rows
+from spm_report.sources.csvdump import CsvSource
+from spm_report.sources.sql import SqlSource
 
 csvs, sqls = CsvSource(), SqlSource(web_state.STATE["settings"])
 same = 0
@@ -225,7 +225,7 @@ for m in csvs.list_machines("BONM"):
         False,
         None,
     )
-    sm = [x for x in sqls.list_machines("BONM") if x.no == m.no][0]
+    sm = next(x for x in sqls.list_machines("BONM") if x.no == m.no)
     c = table_rows(
         sqls.readings("BONM", sm),
         ["HDm", "HDc", "速度 RMS", "HDrp"],

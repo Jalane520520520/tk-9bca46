@@ -197,7 +197,7 @@ class Instance:
         try:
             data, _ = self.sock.recvfrom(256)
             return secrets.compare_digest(data, self.token.encode())
-        except (socket.timeout, OSError):
+        except (TimeoutError, OSError):
             return False
 
     def close(self):
@@ -351,7 +351,7 @@ def run_window(gui, source="", debug=False, folder=None):
             daemon=True,
         )
         thread.start()
-        url = "http://127.0.0.1:%d/" % server.server_address[1]
+        url = f"http://127.0.0.1:{server.server_address[1]}/"
         gui.settings["ALLOW_DOWNLOADS"] = True
         gui.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
         window = gui.create_window(

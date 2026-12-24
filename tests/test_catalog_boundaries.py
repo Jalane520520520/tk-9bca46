@@ -356,7 +356,7 @@ class BytesHelper(unittest.TestCase):
 class DisplayGroups(unittest.TestCase):
     def merged(self, *values):
         groups = [
-            grp("设置%d" % i, [v], assignment=i, kind=2)
+            grp(f"设置{i}", [v], assignment=i, kind=2)
             for i, v in enumerate(values)
         ]
         out = catalog.display_groups(groups)

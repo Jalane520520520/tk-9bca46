@@ -11,13 +11,12 @@ import json
 import os
 import threading
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
 
 _LOCK = threading.Lock()
-DAMAGED: Dict[str, str] = {}  # file name -> what the page says
+DAMAGED: dict[str, str] = {}  # file name -> what the page says
 
 
-def set_aside(path: Union[str, Path], raw: Optional[bytes] = None) -> None:
+def set_aside(path: str | Path, raw: bytes | None = None) -> None:
     """Rename a damaged file to <name>.bad. A file rewritten since it was read (bytes no
     longer raw) is left alone and not named: the next read judges it again."""
     path = Path(path)
@@ -36,7 +35,7 @@ def set_aside(path: Union[str, Path], raw: Optional[bytes] = None) -> None:
         DAMAGED[path.name] = f"{path.name} 已损坏，已改用默认设置；{kept}"
 
 
-def notices() -> List[str]:
+def notices() -> list[str]:
     with _LOCK:
         return list(DAMAGED.values())
 
@@ -46,7 +45,7 @@ def forget() -> None:
         DAMAGED.clear()
 
 
-def read_raw(path: Union[str, Path]) -> Optional[Tuple[bytes, str]]:
+def read_raw(path: str | Path) -> tuple[bytes, str] | None:
     """(the bytes, the text with any BOM dropped); None when missing or set aside."""
     path = Path(path)
     try:
@@ -60,13 +59,13 @@ def read_raw(path: Union[str, Path]) -> Optional[Tuple[bytes, str]]:
         return None
 
 
-def read_text(path: Union[str, Path]) -> Optional[str]:
+def read_text(path: str | Path) -> str | None:
     """The file as text (BOM dropped); None when it is missing or was set aside."""
     got = read_raw(path)
     return None if got is None else got[1]
 
 
-def read_json(path: Union[str, Path], default, want: type = object):
+def read_json(path: str | Path, default, want: type = object):
     """The file's JSON value; default when it is missing or was set aside."""
     path = Path(path)
     try:

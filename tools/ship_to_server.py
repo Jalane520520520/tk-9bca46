@@ -1,9 +1,9 @@
-"""Build the app on this Mac, send what changed to the factory server, swap it in, time every step.
+r"""Build the app on this Mac, send what changed to the factory server, swap it in, time every step.
 
-python3 tools/ship_to_server.py               rehearsal in D:\\SPM测试\\t_swap\\rehearsal
+python3 tools/ship_to_server.py               rehearsal in D:\SPM测试\t_swap\rehearsal
 python3 tools/ship_to_server.py --install     the installed app (closes it, backs up, swaps, reopens)
 --source DIR   tree with spm_report/, queries.sql and ci/app (default: this deal folder)
---backup NAME  backup folder under D:\\SPM测试 (default: 旧版备份_<month day_time>)
+--backup NAME  backup folder under D:\SPM测试 (default: 旧版备份_<month day_time>)
 --full         analyse every import again
 """
 
@@ -108,7 +108,7 @@ def port_answers(folder, since):
     try:
         if os.path.getmtime(f) < since - 1:
             return None
-        port = int(open(f, encoding="utf-8").read())
+        port = int(pathlib.Path(f).read_text(encoding="utf-8"))
         return urllib.request.urlopen(
             f"http://127.0.0.1:{port}/", timeout=3
         ).status
@@ -126,6 +126,7 @@ def close_app(exe):
                     ["taskkill", "/PID", str(pid)],
                     capture_output=True,
                     creationflags=0x08000000,
+                    check=False,
                 )
             ask_at = time.time() + 2
         time.sleep(0.2)
@@ -252,7 +253,7 @@ def on_server():
     log = SWAP + "ship.log"
     if os.path.exists(log):
         os.remove(log)
-    quiet = dict(capture_output=True, creationflags=0x08000000)
+    quiet = {"capture_output": True, "creationflags": 0x08000000}
     t = time.time()
     made = subprocess.run(
         [
@@ -270,12 +271,13 @@ def on_server():
             f"{ROOT}python\\pythonw.exe {SWAP}ship.py --swap-task",
         ],
         **quiet,
+        check=False,
     )
     try:
         if (
             made.returncode
             or subprocess.run(
-                ["schtasks", "/Run", "/TN", TASK], **quiet
+                ["schtasks", "/Run", "/TN", TASK], **quiet, check=False
             ).returncode
         ):
             raise Stop("the one-time task did not start")
@@ -283,14 +285,14 @@ def on_server():
         while "RESULT " not in text and time.time() < t + 120:
             time.sleep(0.2)
             text = (
-                open(log, encoding="utf-8").read()
+                pathlib.Path(log).read_text(encoding="utf-8")
                 if os.path.exists(log)
                 else ""
             )
     finally:
         gone = (
             subprocess.run(
-                ["schtasks", "/Delete", "/F", "/TN", TASK], **quiet
+                ["schtasks", "/Delete", "/F", "/TN", TASK], **quiet, check=False
             ).returncode
             == 0
         )

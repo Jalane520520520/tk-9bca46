@@ -100,15 +100,19 @@ class OutsideTheWindow(unittest.TestCase):
 
     def test_the_command_line_passwd_refuses_a_weak_password(self):
         auth.set_password("op", PASSWORD, role="operator")
-        with mock.patch("getpass.getpass", return_value=WEAK):
-            with self.assertRaisesRegex(SystemExit, re.escape(MISSING)):
-                auth.main(["passwd", "op"])
+        with (
+            mock.patch("getpass.getpass", return_value=WEAK),
+            self.assertRaisesRegex(SystemExit, re.escape(MISSING)),
+        ):
+            auth.main(["passwd", "op"])
         self.assertEqual(auth.verify("op", PASSWORD), "operator")
 
     def test_the_command_line_trial_refuses_a_weak_password(self):
-        with mock.patch("getpass.getpass", return_value=WEAK):
-            with self.assertRaisesRegex(SystemExit, re.escape(MISSING)):
-                auth.main(["trial", "t1", "3"])
+        with (
+            mock.patch("getpass.getpass", return_value=WEAK),
+            self.assertRaisesRegex(SystemExit, re.escape(MISSING)),
+        ):
+            auth.main(["trial", "t1", "3"])
         self.assertNotIn("t1", auth.load()["users"])
 
     def test_the_first_admin_password_made_by_the_program_meets_the_rule(self):

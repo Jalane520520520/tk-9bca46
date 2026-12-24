@@ -198,9 +198,9 @@ class Connecting(unittest.TestCase):
         with (
             use(fake),
             patch.object(sql, "scan_local", return_value=[".\\SQLEXPRESS"]),
+            self.assertRaises(DbError) as cm,
         ):
-            with self.assertRaises(DbError) as cm:
-                SqlSource(remote_settings(**settings), {})._connect("BONM")
+            SqlSource(remote_settings(**settings), {})._connect("BONM")
         return cm.exception
 
     def test_driver_is_looked_up_when_empty_or_auto_and_taken_literally_otherwise(
@@ -267,17 +267,23 @@ class Connecting(unittest.TestCase):
         self,
     ):
         fake = FakePyodbc(connect_error=Exception("08001"))
-        with use(fake), patch.object(sql, "scan_local", return_value=[]):
-            with self.assertRaises(DbError) as cm:
-                SqlSource(
-                    remote_settings(mode="本机", server=".\\SQLEXPRESS"), {}
-                )._connect("BONM")
+        with (
+            use(fake),
+            patch.object(sql, "scan_local", return_value=[]),
+            self.assertRaises(DbError) as cm,
+        ):
+            SqlSource(
+                remote_settings(mode="本机", server=".\\SQLEXPRESS"), {}
+            )._connect("BONM")
         self.assertEqual(
             str(cm.exception), "本机未安装 SQL Server，请选择「远端主机」"
         )
-        with use(fake), patch.object(sql, "scan_local", return_value=[]):
-            with self.assertRaises(DbError) as cm:
-                SqlSource(remote_settings(mode="远端"), {})._connect("BONM")
+        with (
+            use(fake),
+            patch.object(sql, "scan_local", return_value=[]),
+            self.assertRaises(DbError) as cm,
+        ):
+            SqlSource(remote_settings(mode="远端"), {})._connect("BONM")
         self.assertIn("无法连接到主机", str(cm.exception))
 
     def test_windows_login_against_a_remote_host_asks_for_sql_authentication(
@@ -315,18 +321,19 @@ class TestingTheConnection(unittest.TestCase):
         self.assertTrue(all(c.closed for c in fake.conns))
 
     def test_a_missing_driver_module_says_to_reinstall(self):
-        with patch.dict(sys.modules, {"pyodbc": None}):
-            with self.assertRaises(RuntimeError) as cm:
-                test_connection(remote_settings())
+        with (
+            patch.dict(sys.modules, {"pyodbc": None}),
+            self.assertRaises(RuntimeError) as cm,
+        ):
+            test_connection(remote_settings())
         self.assertEqual(
             str(cm.exception), "本机缺少数据库组件（pyodbc），请重新安装软件"
         )
 
     def test_a_refusal_is_reported_in_plain_chinese(self):
         fake = FakePyodbc(connect_error=Exception("Login failed (18456)"))
-        with use(fake):
-            with self.assertRaises(RuntimeError) as cm:
-                test_connection(remote_settings())
+        with use(fake), self.assertRaises(RuntimeError) as cm:
+            test_connection(remote_settings())
         self.assertEqual(str(cm.exception), "登录失败：账号或密码错误")
 
     def test_a_cut_during_the_test_is_a_failure_to_connect_and_names_the_port_entered(
@@ -339,9 +346,8 @@ class TestingTheConnection(unittest.TestCase):
                 )
             }
         )
-        with use(fake):
-            with self.assertRaises(RuntimeError) as cm:
-                test_connection(remote_settings(server="10.0.0.5,1444"))
+        with use(fake), self.assertRaises(RuntimeError) as cm:
+            test_connection(remote_settings(server="10.0.0.5,1444"))
         self.assertEqual(
             str(cm.exception).replace(" ", ""),
             "无法连接到主机10.0.0.5,1444：请检查服务器地址、端口1444（默认1433）和防火墙设置",

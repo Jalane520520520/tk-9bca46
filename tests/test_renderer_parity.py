@@ -73,7 +73,7 @@ def form(title=SHORT_TITLE, limits="{}", machines=(MACHINE,), items=1):
         "machine": list(machines),
         "item": LABELS[:items],
         "period": ["latest"],
-        "th_all": ['{"": %s}' % limits],
+        "th_all": [f'{{"": {limits}}}'],
         "title": [title],
     }
 
@@ -105,8 +105,10 @@ class Parity(unittest.TestCase):
         cfg = dataclasses.replace(load_report(), picture_dir=self.pictures)
         patches = [
             mock.patch.object(ui_settings, "PATH", self.dir / "ui.json"),
-            mock.patch.object(config, "load_report", lambda *a: cfg),
-            mock.patch.object(web_state, "is_trial", lambda user: False),
+            mock.patch.object(
+                config, "load_report", side_effect=lambda *a: cfg
+            ),
+            mock.patch.object(web_state, "is_trial", return_value=False),
             mock.patch.dict(
                 web_state.STATE,
                 {
