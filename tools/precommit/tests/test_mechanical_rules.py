@@ -182,6 +182,24 @@ class PrivateNames(unittest.TestCase):
             {PRIVATE_NAME_RULE},
         )
 
+    def test_a_test_reading_a_modules_private_constant_is_reported(self):
+        source = (
+            "from spm_report import web_preview\n\n\n"
+            "def test_x():\n"
+            "    assert web_preview._COL_X\n"
+        )
+        self.assertEqual(
+            rule_ids(source, "tests/test_web_preview.py"), {PRIVATE_NAME_RULE}
+        )
+
+    def test_a_modules_dunder_names_are_clean(self):
+        source = (
+            "from spm_report import web_preview\n\n\n"
+            "def test_x():\n"
+            "    assert web_preview.__name__\n"
+        )
+        self.assertEqual(rule_ids(source, "tests/test_web_preview.py"), set())
+
     def test_public_names_and_an_objects_own_attributes_are_clean(self):
         source = (
             "import unittest\n\n"
