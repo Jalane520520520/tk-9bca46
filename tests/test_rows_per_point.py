@@ -1,198 +1,154 @@
+"""One row per Measuring point and item, the same in the preview, Word, PDF and page count.
+
+Data: the Client's real SITEDB records (tests/real_rows_support.py), read by the app's own
+SqlSource; a test changes only the one value under test.
+"""
+
 import datetime
-import html
-import tempfile
 import unittest
-from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
-import pypdf
-from docx import Document
-
 from spm_report import decode, quick, web_dbchoice, web_form, web_state
-from spm_report.config import load_report
-from spm_report.render_pdf import build_pdf
-from spm_report.render_report import (
-    WARN,
-    ReportOptions,
-    build_report,
-    estimate_report_pages,
-    table_rows,
-)
-from spm_report.sources import sql
-from tests.rows_per_point_support import (
-    ENVELOPE,
-    ITEMS,
-    NEW,
-    OLD,
-    SHOCK,
-    SPEED,
-    add_old,
-    add_point,
-    form,
-    preview_rows,
+from spm_report.render_report import WARN
+from tests.real_rows_support import (
+    DATABASE,
+    MACHINE_NO,
+    SHOCK_11,
+    SHOCK_107,
+    SHOCK_NEW,
+    SHOCK_OLD,
+    SPEED_OLD,
+    RowsReport,
+    at,
+    damaged,
+    real,
     source,
 )
-from tests.web_support import preview_data
+from tests.rows_per_point_support import ITEMS, add_point, form
 
-OLD_T, NEW_T = "2024-07-17 10:23", "2024-07-23 09:53"
-
-
-MAY, MAY_T = datetime.datetime(2024, 5, 6, 8, 30), "2024-05-06 08:30"
-
-
-SHOCK_40 = (decode.SHOCK, "高清冲击脉冲", {"RPM": 1494, "HDm": 40, "HDc": 9})
-
-
-SPEED_ROWS = [
-    ("位移 Rms", "1.00"),
-    ("速度 RMS", "2.00"),
-    ("加速度 Rms", "3.00"),
-    ("速度峰值", "4.00"),
-    ("速度峰峰值", "5.00"),
+# The real values a Report prints, two decimals.
+SHOCK_ROWS = [("HDm", "35.40"), ("HDc", "6.50")]  # SHOCK_NEW
+SPEED_2_ROWS = [  # point 2, 2024-07-22 15:47
+    ("位移 Rms", "1.10"),
+    ("速度 RMS", "0.35"),
+    ("加速度 Rms", "1.99"),
+    ("速度峰值", "2.26"),
+    ("速度峰峰值", "3.70"),
 ]
+SPEED_4_ROWS = [  # point 4, 2024-07-23 09:53
+    ("位移 Rms", "0.68"),
+    ("速度 RMS", "0.25"),
+    ("加速度 Rms", "1.58"),
+    ("速度峰值", "1.23"),
+    ("速度峰峰值", "2.45"),
+]
+SPEED_5_ROWS = [  # point 5, 2025-02-28 09:09
+    ("位移 Rms", "13.68"),
+    ("速度 RMS", "3.37"),
+    ("加速度 Rms", "4.72"),
+    ("速度峰值", "12.25"),
+    ("速度峰峰值", "21.37"),
+]
+SPEED_OLD_ROWS = [
+    ("位移 Rms", "1.14"),
+    ("速度 RMS", "0.34"),
+    ("加速度 Rms", "1.82"),
+    ("速度峰值", "1.46"),
+    ("速度峰峰值", "2.92"),
+]
+AT_2_SPEED, AT_2_ENVELOPE = "2024-07-22 15:47", "2024-07-22 16:30"
+AT_3 = "2024-07-23 10:07"
+AT_4_SPEED, AT_4_ENVELOPE = "2024-07-23 09:53", "2024-07-23 09:52"
+AT_5 = "2025-02-28 09:09"
+AT_TEMPERATURE = "2024-07-17 10:23"
 
 
-class RowsPerPointTest(unittest.TestCase):
-    def report(self, f, src=None):
-        src = src or source()
-        with patch.dict(web_state.STATE, {"source": src}):
-            picked, problem = web_form.selection(f)
-            self.assertEqual(problem, "")
-            page = preview_data(f)
-            estimate = web_form.estimate_text(f)["total"]
-        devices, items, decimals, every, th = (
-            picked.devices,
-            picked.items,
-            picked.decimals,
-            picked.shows_every_reading,
-            picked.thresholds,
-        )
-        with tempfile.TemporaryDirectory() as tmp:
-            opts = ReportOptions(
-                items=items,
-                decimals=decimals,
-                shows_every_reading=every,
-                thresholds=th,
-            )
-            word = build_report(
-                devices, load_report(), Path(tmp) / "a.docx", opts
-            )
-            doc = Document(str(word))
-            self.assertIn(
-                devices[0][0].name, "".join(doc.element.body.itertext())
-            )
-            rows = [[c.text for c in r.cells] for r in doc.tables[1].rows][1:]
-            pdf = pypdf.PdfReader(
-                str(
-                    build_pdf(devices, load_report(), Path(tmp) / "a.pdf", opts)
-                )
-            )
-            pdf_text = "\n".join(p.extract_text() for p in pdf.pages)
-        machine = devices[0][0]
-        self.assertIn(machine.name, html.unescape(page["html"]))
-        self.assertEqual(
-            rows,
-            table_rows(devices[0][1], items, decimals, every, th(machine.no)),
-        )
-        self.assertEqual(
-            [r for r in rows if any(r)], preview_rows(page["html"])
-        )
-        self.assertEqual(
-            [
-                len(pdf.pages),
-                estimate,
-                sum(
-                    n
-                    for _, n in estimate_report_pages(
-                        devices,
-                        load_report(),
-                        options=ReportOptions(
-                            items=items,
-                            decimals=decimals,
-                            thresholds=th,
-                            shows_every_reading=every,
-                        ),
-                    )
-                ),
-            ],
-            [page["total"]] * 3,
-        )
-        self.assertEqual(
-            pdf_text.count("..."), sum(r[4] == "..." for r in rows)
-        )
-        return rows
+def latest_rows():
+    """What a Report of the newest value of every item lists for A-0001."""
+    return (
+        [("01", name, v, at(SHOCK_NEW)) for name, v in SHOCK_ROWS]
+        + [("02", name, v, AT_2_SPEED) for name, v in SPEED_2_ROWS]
+        + [("02", "HDrp", "21.20", AT_2_ENVELOPE)]
+        + [("03", "HDrp", "35.60", AT_3)]
+        + [
+            ("04", "HDm", "33.80", at(SHOCK_11)),
+            ("04", "HDc", "17.80", at(SHOCK_11)),
+        ]
+        + [("04", name, v, AT_4_SPEED) for name, v in SPEED_4_ROWS]
+        + [
+            ("04", "HDrp", "23.20", AT_4_ENVELOPE),
+            ("04", "轴承温度", "30.90", AT_TEMPERATURE),
+        ]
+        + [("05", "HDm", "20.60", AT_5), ("05", "HDc", "-7.60", AT_5)]
+        + [("05", name, v, AT_5) for name, v in SPEED_5_ROWS]
+        + [("06", "", "...", "—")]
+    )
 
-    def seen(self, rows):
-        point, out = "", []
-        for r in rows:
-            point = r[0] or point
-            out.append((point[-2:], r[2], r[4], r[5]))
-        return out
 
+class RowsPerPointTest(RowsReport):
     def test_latest_value_lists_only_what_each_point_has_ever_measured(self):
         rows = self.report(form())
-        self.assertEqual(
-            self.seen(rows),
-            [("01", "HDm", "35.00", NEW_T), ("01", "HDc", "7.00", NEW_T)]
-            + [("02", name, v, NEW_T) for name, v in SPEED_ROWS]
-            + [("02", "HDrp", "21.00", OLD_T)]
-            + [("03", "HDm", "35.00", OLD_T), ("03", "HDc", "7.00", OLD_T)]
-            + [("04", "HDm", "35.00", NEW_T), ("04", "HDc", "7.00", NEW_T)]
-            + [("04", name, v, NEW_T) for name, v in SPEED_ROWS]
-            + [
-                ("04", "HDrp", "21.00", NEW_T),
-                ("04", "轴承温度", "30.90", OLD_T),
-            ]
-            + [("05", "HDrp", "21.00", NEW_T), ("06", "", "...", "—")],
-        )
-        self.assertEqual(len(rows), 21)
+        self.assertEqual(self.seen(rows), latest_rows())
+        self.assertEqual(len(rows), 26)
         self.assertEqual(
             [r[:2] for r in rows if r[0]],
-            [[f"A-0001-0{n}", f"点{n}"] for n in range(1, 7)],
+            [[f"{MACHINE_NO}-0{n}", f"测点0{n}"] for n in range(1, 7)],
         )
 
     def test_item_measured_before_but_not_in_the_period_keeps_one_row_with_three_dots(
         self,
     ):
-        rows = self.report(form(day_from="2024/07/20", day_to="2024/07/25"))
+        rows = self.report(form(day_from="2024/07/23", day_to="2024/07/25"))
         self.assertEqual(
             self.seen(rows),
-            [("01", "HDm", "35.00", NEW_T), ("01", "HDc", "7.00", NEW_T)]
-            + [("02", name, v, NEW_T) for name, v in SPEED_ROWS]
-            + [("02", "HDrp", "...", "—")]
-            + [("03", "HDm", "...", "—"), ("03", "HDc", "...", "—")]
-            + [("04", "HDm", "35.00", NEW_T), ("04", "HDc", "7.00", NEW_T)]
-            + [("04", name, v, NEW_T) for name, v in SPEED_ROWS]
-            + [("04", "HDrp", "21.00", NEW_T), ("04", "轴承温度", "...", "—")]
-            + [("05", "HDrp", "21.00", NEW_T), ("06", "", "...", "—")],
+            [
+                ("01", "HDm", "35.40", at(SHOCK_NEW)),
+                ("01", "HDm", "35.00", at(SHOCK_OLD)),
+                ("01", "HDc", "6.50", at(SHOCK_NEW)),
+                ("01", "HDc", "6.40", at(SHOCK_OLD)),
+            ]
+            + [("02", name, "...", "—") for name, _ in SPEED_2_ROWS]
+            + [("02", "HDrp", "...", "—"), ("03", "HDrp", "35.60", AT_3)]
+            + [
+                ("04", "HDm", "33.80", at(SHOCK_11)),
+                ("04", "HDc", "17.80", at(SHOCK_11)),
+            ]
+            + [("04", name, v, AT_4_SPEED) for name, v in SPEED_4_ROWS]
+            + [
+                ("04", "HDrp", "23.20", AT_4_ENVELOPE),
+                ("04", "轴承温度", "...", "—"),
+            ]
+            + [("05", "HDm", "...", "—"), ("05", "HDc", "...", "—")]
+            + [("05", name, "...", "—") for name, _ in SPEED_5_ROWS]
+            + [("06", "", "...", "—")],
         )
         self.assertEqual([r[3] for r in rows if r[2] == "轴承温度"], ["摄氏度"])
 
     def test_period_with_no_readings_at_all_keeps_every_item_once(self):
         rows = self.report(form(day_from="2020/01/01", day_to="2020/01/02"))
         self.assertEqual(
-            [r[:2] for r in self.seen(rows)],
-            [r[:2] for r in self.seen(self.report(form()))],
+            [r[:2] for r in self.seen(rows)], [r[:2] for r in latest_rows()]
         )
         self.assertEqual({r[2:] for r in self.seen(rows)}, {("...", "—")})
 
     def test_point_that_never_measured_the_ticked_items_keeps_one_row(self):
         rows = self.report(form(["HDm", "HDc"]))
         self.assertEqual(
-            [r for r in self.seen(rows) if r[0] in ("02", "05", "06")],
+            [r for r in self.seen(rows) if r[0] in ("02", "03", "06")],
             [
                 ("02", "", "...", "—"),
-                ("05", "", "...", "—"),
+                ("03", "", "...", "—"),
                 ("06", "", "...", "—"),
             ],
         )
         self.assertEqual(len(rows), 9)
 
     def test_record_that_cannot_be_decoded_keeps_its_time(self):
-        site = {1: [(SHOCK, NEW)], 2: [(SHOCK, NEW)]}
-        src = source(site, temperature=None, broken={(2, NEW)})
-        want = [("01", "HDm", "35.00", NEW_T), ("02", "HDm", "...", NEW_T)]
+        src = source({1: [SHOCK_NEW], 4: [damaged(SHOCK_11)]}, temperature=None)
+        want = [
+            ("01", "HDm", "35.40", at(SHOCK_NEW)),
+            ("04", "HDm", "...", at(SHOCK_11)),
+        ]
         self.assertEqual(self.seen(self.report(form(["HDm"]), src)), want)
         self.assertEqual(
             self.seen(
@@ -204,33 +160,42 @@ class RowsPerPointTest(unittest.TestCase):
             self.seen(
                 self.report(form(["HDm"], "2024/07/01", "2024/07/02"), src)
             ),
-            [("01", "HDm", "...", "—"), ("02", "HDm", "...", "—")],
+            [("01", "HDm", "...", "—"), ("04", "HDm", "...", "—")],
         )
 
     def test_alarm_summary_counts_only_values_over_the_limit(self):
         rows = self.report(form(limits='{"HDm": {"预警": 30}}'))
-        self.assertEqual(len(rows), 21 + 2 + 3)
-        self.assertEqual(rows[22][:2], ["报警统计", "共 3 项"])
+        self.assertEqual(len(rows), 26 + 2 + 2)
+        self.assertEqual(rows[27][:2], ["报警统计", "共 2 项"])
         self.assertEqual(
-            [(r[0], r[2], r[4]) for r in rows[23:]],
-            [(f"A-0001-0{n}", "HDm", "35.00 " + WARN) for n in (1, 3, 4)],
+            [(r[0], r[2], r[4]) for r in rows[28:]],
+            [
+                (f"{MACHINE_NO}-01", "HDm", "35.40 " + WARN),
+                (f"{MACHINE_NO}-04", "HDm", "33.80 " + WARN),
+            ],
         )
 
     def test_machine_number_without_a_device_row_is_listed_and_reported(self):
         src = source()
-        src._conns["SITEDB"].execute(
+        src._conns[DATABASE].execute(
             "INSERT INTO COMPREG VALUES ('   Z-0009', '水泵')"
         )
-        add_point(src, 11, "    TJ", "TJ-01", [(SHOCK, NEW)])
-        add_point(src, 12, "TJ", "TJ-02", [(SPEED, OLD)])
-        add_point(src, 13, " D-0005", "D-0005-01", temperature=41.5)
+        add_point(src, 11, "    TJ", "TJ-01", [real(SHOCK_NEW)])
+        add_point(src, 12, "TJ", "TJ-02", [real(SPEED_OLD)])
+        add_point(
+            src,
+            13,
+            " D-0005",
+            "D-0005-01",
+            temperature=("2024-07-23 09:53:00", 41.5),
+        )
         add_point(src, 14, " C-0004", "C-0004-01", technique="从未测过")
-        add_point(src, 15, "   ", "X-01", [(SHOCK, NEW)], technique="空编号")
-        add_point(src, 16, None, "X-02", [(SHOCK, NEW)], technique="没有编号")
+        add_point(src, 15, "   ", "X-01", [real(SHOCK_NEW)], "空编号")
+        add_point(src, 16, None, "X-02", [real(SHOCK_NEW)], "没有编号")
         self.assertEqual(
-            [(m.no, m.name) for m in src.list_machines("SITEDB")],
+            [(m.no, m.name) for m in src.list_machines(DATABASE)],
             [
-                ("A-0001", "试验台"),
+                (MACHINE_NO, "试验台"),
                 ("Z-0009", "水泵"),
                 ("D-0005", "无设备名"),
                 ("TJ", "无设备名"),
@@ -238,16 +203,16 @@ class RowsPerPointTest(unittest.TestCase):
         )
         self.assertFalse(
             {"从未测过", "空编号", "没有编号"}
-            & set(src.techniques("SITEDB").values())
+            & set(src.techniques(DATABASE).values())
         )
         self.assertEqual(
             self.seen(self.report(dict(form(), machine=["TJ"]), src)),
-            [("01", "HDm", "35.00", NEW_T), ("01", "HDc", "7.00", NEW_T)]
-            + [("02", name, v, OLD_T) for name, v in SPEED_ROWS],
+            [("01", name, v, at(SHOCK_NEW)) for name, v in SHOCK_ROWS]
+            + [("02", name, v, at(SPEED_OLD)) for name, v in SPEED_OLD_ROWS],
         )
         self.assertEqual(
             self.seen(self.report(dict(form(), machine=["D-0005"]), src)),
-            [("01", "轴承温度", "41.50", NEW_T)],
+            [("01", "轴承温度", "41.50", "2024-07-23 09:53")],
         )
         self.assertEqual(self.report(form(), src), self.report(form()))
 
@@ -255,219 +220,58 @@ class RowsPerPointTest(unittest.TestCase):
         self,
     ):
         src = source(site={}, temperature=None)
-        src._conns["SITEDB"].execute("DELETE FROM COMPREG")
-        add_point(src, 11, "    TJ", "TJ-01", [(SHOCK, NEW)])
+        src._conns[DATABASE].execute("DELETE FROM COMPREG")
+        add_point(src, 11, "    TJ", "TJ-01", [real(SHOCK_NEW)])
         self.assertEqual(
             self.seen(self.report(dict(form(["HDm"]), machine=["TJ"]), src)),
-            [("01", "HDm", "35.00", NEW_T)],
+            [("01", "HDm", "35.40", at(SHOCK_NEW))],
         )
 
     def test_point_with_two_technique_rows_for_one_number_shows_each_record_once(
         self,
     ):
         src = source()
-        add_point(src, 11, "    TJ", "TJ-01", [(SHOCK, OLD), (SHOCK, NEW)])
-        src._conns["SITEDB"].execute("DELETE FROM MPKT_TECH WHERE MpktInt = 11")
-        src._conns["SITEDB"].executemany(
+        add_point(
+            src, 11, "    TJ", "TJ-01", [real(SHOCK_OLD), real(SHOCK_NEW)]
+        )
+        assignment = decode.parse_record(real(SHOCK_NEW)).assignment
+        src._conns[DATABASE].execute("DELETE FROM MPKT_TECH WHERE MpktInt = 11")
+        src._conns[DATABASE].executemany(
             "INSERT INTO MPKT_TECH VALUES (11, ?, ?, ?)",
-            [
-                (decode.SHOCK + 1, 7, "10-1000 Hz"),
-                (decode.SHOCK + 1, 6, "高清冲击脉冲"),
-            ],
+            [(assignment, 7, "10-1000 Hz"), (assignment, 6, "高清冲击脉冲")],
         )
         rows = self.report(
             dict(form(["HDm"], "2024/07/01", "2024/07/31"), machine=["TJ"]), src
         )
         self.assertEqual(
             sorted(self.seen(rows)),
-            [("01", "HDm", "35.00", OLD_T), ("01", "HDm", "35.00", NEW_T)],
+            [
+                ("01", "HDm", "35.00", at(SHOCK_OLD)),
+                ("01", "HDm", "35.40", at(SHOCK_NEW)),
+            ],
         )
-
-    def test_period_before_the_first_new_record_shows_the_older_records(self):
-        src = source({1: [(SHOCK, NEW)]}, temperature=None)
-        add_old(src, 1, [(SHOCK_40, MAY), (SHOCK, OLD)])
-        self.assertEqual(
-            self.seen(
-                self.report(form(["HDm"], "2024/05/01", "2024/05/31"), src)
-            ),
-            [("01", "HDm", "40.00", MAY_T)],
-        )
-        self.assertEqual(
-            self.seen(self.report(form(["HDm"]), src)),
-            [("01", "HDm", "35.00", NEW_T)],
-        )
-
-    def test_period_across_both_tables_has_every_record_once(self):
-        src = source({1: [(SHOCK, OLD), (SHOCK, NEW)]}, temperature=None)
-        add_old(src, 1, [(SHOCK_40, MAY), (SHOCK, OLD)])
-        want = [
-            ("01", "HDm", "35.00", NEW_T),
-            ("01", "HDm", "35.00", OLD_T),
-            ("01", "HDm", "40.00", MAY_T),
-        ]
-        self.assertEqual(
-            self.seen(
-                self.report(form(["HDm"], "2024/05/01", "2024/07/31"), src)
-            ),
-            want,
-        )
-        f = form(["HDm"], "2024/05/01", "2024/07/31")
-        self.assertEqual(
-            self.seen(self.report(dict(f, date_from=[""]), src)), want
-        )
-        self.assertEqual(
-            self.seen(self.report(dict(f, date_to=[""]), src)), want
-        )
-
-    def test_period_limits_are_exact_to_the_minute(self):
-        src = source({1: [(SHOCK, NEW)]}, temperature=None)
-        at = [
-            datetime.datetime(2024, 5, 2, 8, m, s)
-            for m, s in ((29, 59), (30, 0), (45, 59), (46, 0))
-        ]
-        add_old(src, 1, [(SHOCK, t) for t in at])
-        f = dict(
-            form(["HDm"], "2024/05/02", "2024/05/02"),
-            with_time=["1"],
-            time_from=["08:30"],
-            time_to=["08:45"],
-        )
-        self.assertEqual(
-            [r[3] for r in self.seen(self.report(f, src))],
-            ["2024-05-02 08:45", "2024-05-02 08:30"],
-        )
-        f = form(["HDm"], "2024/05/01", "9999/12/31")
-        self.assertEqual(len(self.report(f, src)), 5)
-
-    def test_machine_with_only_older_records_is_listed_ticked_and_reported(
-        self,
-    ):
-        src = source()
-        add_point(src, 11, "    TJ", "TJ-01", technique="振动速度")
-        src._conns["SITEDB"].execute(
-            "UPDATE MPKT_TECH SET AssInt = ? WHERE MpktInt = 11",
-            (decode.VIBRATION + 1,),
-        )
-        add_old(src, 11, [(SPEED, MAY)])
-        tj = src.list_machines("SITEDB")[-1]
-        self.assertEqual(tj.no, "TJ")
-        self.assertTrue(web_dbchoice.has_data(src, "SITEDB", tj))
-        self.assertEqual(
-            self.seen(
-                self.report(dict(form(["速度 RMS"]), machine=["TJ"]), src)
-            ),
-            [("01", "速度 RMS", "2.00", MAY_T)],
-        )
-
-    def states(self, src):
-        return {
-            v["label"]: v["reason"] or "可选"
-            for g in src.measurement_catalog("SITEDB")
-            for v in g["values"]
-        }
-
-    def test_tick_list_counts_older_records(self):
-        src = source(
-            {1: [(SHOCK, NEW)], 2: [(ENVELOPE, NEW)]}, temperature=None
-        )
-        src._conns["SITEDB"].execute("DELETE FROM measva")
-        self.assertEqual(
-            self.states(src),
-            {"HDm": "无记录", "HDc": "无记录", "HDrp": "无记录"},
-        )
-        src._cache.clear()
-        add_old(src, 1, [(SHOCK, OLD)])
-        self.assertEqual(
-            self.states(src), {"HDm": "可选", "HDc": "可选", "HDrp": "无记录"}
-        )
-
-    def test_item_in_any_stored_record_can_be_ticked_and_one_never_recorded_stays_grey(
-        self,
-    ):
-        no_hdc = (decode.SHOCK, SHOCK[1], {"RPM": 1494, "HDm": 35})
-        only_hdm = (decode.SHOCK, SHOCK[1], {"RPM": 1494, "HDm": 36})
-        for where in ("new", "old"):
-            with self.subTest(where):
-                src = source(
-                    {1: [(no_hdc, NEW)] + [(SHOCK, OLD)] * (where == "new")},
-                    temperature=None,
-                )
-                if where == "old":
-                    add_old(src, 1, [(only_hdm, MAY), (SHOCK, OLD)])
-                self.assertEqual(
-                    self.states(src), {"HDm": "可选", "HDc": "可选"}
-                )
-                self.assertEqual(
-                    self.seen(
-                        self.report(
-                            form(["HDc"], "2024/07/01", "2024/07/18"), src
-                        )
-                    ),
-                    [("01", "HDc", "7.00", OLD_T)],
-                )
-        src = source({1: [(no_hdc, NEW)]}, temperature=None)
-        add_old(src, 1, [(only_hdm, MAY), (no_hdc, OLD)])
-        self.assertEqual(self.states(src), {"HDm": "可选", "HDc": "不支持"})
 
     def test_newest_record_that_cannot_be_read_does_not_hide_the_items(self):
-        src = source(
-            {1: [((decode.SHOCK, "1000 Hz", SHOCK[2]), OLD)]}, temperature=None
-        )
-        src._conns["SITEDB"].execute(
+        """SHOCK_107's setup is named 100 阶次, 800 线数: the name does not say 冲击脉冲."""
+        src = source({1: [SHOCK_107]}, temperature=None)
+        src._conns[DATABASE].execute(
             "INSERT INTO measva VALUES (1, ?, ?, X'00')",
-            (decode.SHOCK + 1, NEW.isoformat(" ")),
+            (
+                decode.parse_record(real(SHOCK_107)).assignment,
+                "2025-02-28 09:10:00",
+            ),
         )
         self.assertEqual(self.states(src), {"HDm": "可选", "HDc": "可选"})
         self.assertTrue(
-            web_dbchoice.has_data(src, "SITEDB", src.list_machines("SITEDB")[0])
+            web_dbchoice.has_data(src, DATABASE, src.list_machines(DATABASE)[0])
         )
-
-    def test_item_first_recorded_after_the_search_can_be_ticked_within_ten_minutes(
-        self,
-    ):
-        no_hdc = (decode.SHOCK, SHOCK[1], {"RPM": 1494, "HDm": 35})
-        src = source({1: [(no_hdc, NEW)]}, temperature=None)
-        now = [1000.0]
-        with (
-            patch.object(
-                sql, "time", SimpleNamespace(monotonic=lambda: now[0])
-            ),
-            patch.object(src, "_run", wraps=src._run) as run,
-        ):
-            self.assertEqual(self.states(src)["HDc"], "不支持")
-            add_old(src, 1, [(SHOCK, OLD)])
-            now[0] += 30
-            self.assertEqual(self.states(src)["HDc"], "不支持")
-            self.assertEqual(
-                [c.args[1] for c in run.call_args_list].count("older_records"),
-                1,
-            )
-            now[0] += 600
-            self.assertEqual(self.states(src)["HDc"], "可选")
-            now[0] += 6000
-            self.assertEqual(self.states(src)["HDc"], "可选")
-            self.assertEqual(
-                [c.args[1] for c in run.call_args_list].count("older_records"),
-                2,
-            )
-
-    def test_database_without_the_older_table_still_opens(self):
-        src = source(old_table=False)
-        for f in (
-            form(),
-            form(day_from="2024/07/20", day_to="2024/07/25"),
-            form(day_from="2020/01/01", day_to="2020/01/02"),
-        ):
-            src._cache.clear()
-            self.assertEqual(self.report(f, src), self.report(f))
-        self.assertEqual(self.states(src), self.states(source()))
 
     def test_quick_report_gives_the_same_rows(self):
         card = quick.clean_card(
             {
                 "name": "常用",
-                "db": "SITEDB",
-                "m": ["A-0001"],
+                "db": DATABASE,
+                "m": [MACHINE_NO],
                 "items": ITEMS,
                 "period": "range",
                 "from": "2024-07-20",

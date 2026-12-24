@@ -1,9 +1,7 @@
 import datetime
-import html
-import re
 import sqlite3
 
-from spm_report import decode, web_preview
+from spm_report import decode
 from spm_report.config import Settings
 from spm_report.sources.sql import SqlSource, load_queries
 from tests.records import add_handheld_column, record
@@ -88,75 +86,69 @@ def source(site=SITE, temperature=(4, OLD), broken=(), old_table=True):
             "CREATE TABLE MR_OLD3 (MpktInt INT, AssInt INT, StartDT STAMP, SymCache BLOB)"
         )
     db.create_function("OBJECT_ID", 1, lambda name: 1 if old_table else None)
+    src = SqlSource(Settings(databases=["SITEDB"]), load_queries())
+    src._conns["SITEDB"] = db
     for point, saved in site.items():
-        db.execute(
-            "INSERT INTO MPKT VALUES (?,?,?,?,?)",
-            (
-                point,
-                f"A-0001-0{point}",
-                "   A-0001",
-                f"点{point}",
-                settings_blob("轴承温度", "摄氏度"),
-            ),
+        add_point(
+            src,
+            point,
+            "   A-0001",
+            f"A-0001-0{point}",
+            [made_up(point, one, broken) for one in saved],
+            name=f"点{point}",
         )
-        for family, title, values in {s[1]: s for s, _ in saved}.values():
-            db.execute(
-                "INSERT INTO MPKT_TECH VALUES (?,?,6,?)",
-                (point, family + 1, title),
-            )
-        for (family, title, values), at in saved:
-            marker = (
-                bytes.fromhex("ffffffffff")
-                if (point, at) in broken
-                else stored(values)
-            )
-            db.execute(
-                "INSERT INTO measva VALUES (?,?,?,?)",
-                (
-                    point,
-                    family + 1,
-                    at.isoformat(" "),
-                    record(
-                        family,
-                        title,
-                        values,
-                        family + 1,
-                        marker=marker,
-                        measured_at=at,
-                    ),
-                ),
-            )
     if temperature:
         point, at = temperature
         db.execute("INSERT INTO MPKT_TECH VALUES (?,0,9,'轴承温度')", (point,))
         db.execute(
             "INSERT INTO MEASRES VALUES (?,?,30.9)", (point, at.isoformat(" "))
         )
-    src = SqlSource(Settings(databases=["SITEDB"]), load_queries())
-    src._conns["SITEDB"] = db
     return src
 
 
+def made_up(point, saved, broken=()):
+    """The SymCache record of one made-up ((family, title, values), time)."""
+    (family, title, values), at = saved
+    marker = (
+        bytes.fromhex("ffffffffff") if (point, at) in broken else stored(values)
+    )
+    return record(
+        family, title, values, family + 1, marker=marker, measured_at=at
+    )
+
+
 def add_point(
-    src, point, machine, number, saved=(), technique=None, temperature=None
+    src,
+    point,
+    machine,
+    number,
+    saved=(),
+    technique=None,
+    temperature=None,
+    name="轴承座",
 ):
+    """One Measuring point row, machine as MpCompno stores it, and its records.
+
+    saved: SymCache records, stored under the assignment, time and setup name each
+    one holds; technique: a setup with no record; temperature: (time, value) of a
+    bearing temperature Reading."""
     db = src._conns["SITEDB"]
     db.execute(
         "INSERT INTO MPKT VALUES (?,?,?,?,?)",
-        (point, number, machine, "轴承座", settings_blob("轴承温度", "摄氏度")),
+        (point, number, machine, name, settings_blob("轴承温度", "摄氏度")),
     )
-    for (family, title, values), at in saved:
-        db.execute(
-            "INSERT INTO MPKT_TECH VALUES (?,?,6,?)", (point, family + 1, title)
-        )
+    setups = set()
+    for data in saved:
+        rec = decode.parse_record(data)
+        if rec.assignment not in setups:
+            setups.add(rec.assignment)
+            db.execute(
+                "INSERT INTO MPKT_TECH VALUES (?,?,6,?)",
+                (point, rec.assignment, rec.title),
+            )
         db.execute(
             "INSERT INTO measva VALUES (?,?,?,?)",
-            (
-                point,
-                family + 1,
-                at.isoformat(" "),
-                record(family, title, values, family + 1, measured_at=at),
-            ),
+            (point, rec.assignment, rec.measured_at.isoformat(" "), data),
         )
     if technique:
         db.execute("INSERT INTO MPKT_TECH VALUES (?,7,6,?)", (point, technique))
@@ -164,27 +156,17 @@ def add_point(
         db.execute("INSERT INTO MPKT_TECH VALUES (?,0,9,'轴承温度')", (point,))
         db.execute(
             "INSERT INTO MEASRES VALUES (?,?,?)",
-            (point, NEW.isoformat(" "), temperature),
+            (point, *temperature),
         )
 
 
 def add_old(src, point, saved):
-    for (family, title, values), at in saved:
+    """SymCache records stored under point in the older table MR_OLD3."""
+    for data in saved:
+        rec = decode.parse_record(data)
         src._conns["SITEDB"].execute(
             "INSERT INTO MR_OLD3 VALUES (?,?,?,?)",
-            (
-                point,
-                family + 1,
-                at.isoformat(" "),
-                record(
-                    family,
-                    title,
-                    values,
-                    family + 1,
-                    marker=stored(values),
-                    measured_at=at,
-                ),
-            ),
+            (point, rec.assignment, rec.measured_at.isoformat(" "), data),
         )
 
 
@@ -197,19 +179,3 @@ def form(items=ITEMS, day_from=None, day_to=None, limits="{}"):
         "th_all": ['{"": %s}' % limits],
     }
     return dict(f, date_from=[day_from], date_to=[day_to]) if day_from else f
-
-
-def preview_rows(page):
-    lines = {}
-    for n, sheet in enumerate(page.split("<div class=sheet")[1:]):
-        for top, left, text in re.findall(
-            r"<div class='' style='top:([\d.]+)cm;left:([\d.]+)cm;[^']*'>(.*?)</div>",
-            sheet,
-        ):
-            text = html.unescape(re.sub("<[^>]+>", "", text))
-            if not text.startswith("设备编号"):
-                lines.setdefault((n, float(top)), {})[float(left)] = text
-    return [
-        [line.get(round(x, 3), "") for x in web_preview._COL_X]
-        for _, line in sorted(lines.items())
-    ]
