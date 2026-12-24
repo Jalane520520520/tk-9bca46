@@ -59,6 +59,11 @@ if [ -f "${GITHUB_EVENT_PATH:-}" ]; then
   this_job=(-newer "$GITHUB_EVENT_PATH")
 fi
 masked_root="${RUNNER_TEMP:-/tmp}/langfuse-masked"
+# The hook runs without the tokens mask.py masks, bar the one it signs in with.
+unset_for_hook=()
+while IFS= read -r name; do
+  unset_for_hook+=(-u "$name")
+done < <("$venv/bin/python" "$(dirname "$0")/mask.py" --unset-for-hook)
 handed=0
 # Top-level sessions only: the hook reads each session's subagents itself.
 while IFS= read -r transcript; do
@@ -69,8 +74,7 @@ while IFS= read -r transcript; do
   fi
   jq -cn --arg s "$(basename "$transcript" .jsonl)" --arg t "$masked" \
     '{session_id: $s, transcript_path: $t, hook_event_name: "SessionEnd"}' \
-    | env -u FACTORY_PAT -u GH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u DEEPSEEK_API_KEY \
-        "$venv/bin/python" "$hook" || true
+    | env "${unset_for_hook[@]}" "$venv/bin/python" "$hook" || true
   handed=$((handed + 1))
 done < <(find "$HOME/.claude/projects" -mindepth 2 -maxdepth 2 -name '*.jsonl' \
   "${this_job[@]}" 2>/dev/null)

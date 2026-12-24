@@ -1,11 +1,14 @@
 """Copies one Claude Code session with its secrets replaced by <REDACTED>.
 
 Usage: python mask.py SRC_TRANSCRIPT DEST_DIR
+       python mask.py --unset-for-hook
   Writes DEST_DIR/<id>.jsonl and DEST_DIR/<id>/ (the subagents and tool
   results the hook reads beside the transcript), and prints the new transcript
   path. Every string is masked: in .jsonl and .json files each string value of
   the JSON, in any other text file the whole text. A file that is not UTF-8
   text cannot be masked, so it raises CannotMask and the session is not sent.
+  --unset-for-hook prints the MASK_ENV_NAMES the hook must run without, one
+  per line, so send-sessions.sh does not keep a second list.
 
 What counts as a secret:
 - the value of every environment variable named in MASK_ENV_NAMES below, word
@@ -35,6 +38,8 @@ MASK_ENV_NAMES = (
     "LANGFUSE_CREDENTIAL_KEY",
     "SPM_TEST_ADMIN_PW",
 )
+# The hook signs in with this one; every other name is taken from its env.
+HOOK_NEEDS = ("LANGFUSE_SECRET_KEY",)
 
 CREDENTIAL_NAMES = (
     r"pwd|password|passwd|pass|secret|client_secret|token|access_token|"
@@ -141,4 +146,9 @@ def main(src_transcript: str, dest_dir: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    if sys.argv[1:] == ["--unset-for-hook"]:
+        sys.stdout.write(
+            "".join(f"{n}\n" for n in MASK_ENV_NAMES if n not in HOOK_NEEDS)
+        )
+    else:
+        main(sys.argv[1], sys.argv[2])

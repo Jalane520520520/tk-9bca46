@@ -157,3 +157,21 @@ def test_a_json_value_under_a_secret_key_is_replaced(tmp_path):
         "Password": "<REDACTED>",
         "token": "<REDACTED>",
     }
+
+
+def test_the_hook_runs_without_every_masked_token_but_its_own_key():
+    run = subprocess.run(
+        [sys.executable, "-I", str(MASK), "--unset-for-hook"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    names = run.stdout.split()
+    assert {
+        "FACTORY_PAT",
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "SPM_TEST_ADMIN_PW",
+    } <= set(names)
+    assert "LANGFUSE_SECRET_KEY" not in names
