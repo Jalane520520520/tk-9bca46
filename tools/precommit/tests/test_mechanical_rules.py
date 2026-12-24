@@ -201,6 +201,7 @@ class PrivateNames(unittest.TestCase):
         self.assertEqual(rule_ids(source, "tests/test_web_preview.py"), set())
 
     def test_a_private_name_through_an_aliased_import_is_reported(self):
+        # test_access_popup.py's import, and the same alias written as ci/checks does.
         for line in (
             "from spm_report import license as lic\n",
             "import spm_report.license as lic\n",
@@ -255,10 +256,14 @@ class PrivateNames(unittest.TestCase):
         self.assertEqual(missed, [], f"add to OWN_SCRIPTS: exit {exit_code}")
 
     def test_a_standard_library_private_name_is_clean(self):
-        source = "import os\n\n\ndef test_x():\n    os._exit(0)\n"
-        self.assertEqual(
-            rule_ids(source, "tests/test_web_login_pages.py"), set()
+        # test_desktop.py's crashed child process ends with os._exit(0); here it is
+        # taken out of the child's code string so the rule sees it as test code.
+        source = (
+            "import os\n\n\n"
+            "def test_crashed_process_does_not_leave_instance_locked():\n"
+            "    os._exit(0)\n"
         )
+        self.assertEqual(rule_ids(source, "tests/test_desktop.py"), set())
 
     def test_public_names_and_an_objects_own_attributes_are_clean(self):
         source = (
