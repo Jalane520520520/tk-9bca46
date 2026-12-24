@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "checks.yml"
 
 RUFF_DEFAULT_GROUPS = ("E4", "E7", "E9", "F")
-RUN_SUITE_OPTIONS_ONLY = r"run-suite\.sh(\s+-\S+)*\s*$"
+RUN_SUITE_OPTIONS_ONLY = r"(?m)run-suite\.sh(\s+-\S+)*\s*$"
 
 
 def ruff_select() -> list[str]:

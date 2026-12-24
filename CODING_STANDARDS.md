@@ -41,7 +41,8 @@ professional.
 8. Read once and group in memory instead of a query per row.
 9. Enumerations live in one module.
 10. A real invariant raises; `assert` vanishes under `python -O`.
-11. Keep secrets out of logs.
+11. Keep secrets out of logs. Data sent to an outside service (tracing, an LLM
+    provider) is masked first; what cannot be masked is not sent.
 12. Pair colour with a second signal (text, icon or shape).
 
 ## This app
@@ -79,3 +80,16 @@ professional.
 4. A red-team test a ticket names (`redteam-results/`) is copied into `tests/`
    as written and made to pass. Any change to it is stated in the PR; a gentler
    test in its place is a finding.
+5. A test that replaces another keeps every case the old one checked; a case it
+   drops is named in the PR.
+6. A guard test ("no test in this area uses X") reads every test file in that
+   area, not only the files the change touched. Reading all of `tests/` takes
+   about 20 ms.
+7. A security fix has a test for each way round it a reasonable attacker would
+   try: remove the check, delete its key, redo it with the app's own code. The
+   red-team test's one route is not enough.
+8. A check or self-test of what the app shows calls the function that decides
+   it; it never re-implements the decision beside it.
+9. Made-up data (see `GLOSSARY.md`, Test data) is listed in the PR body under
+   "Made-up cases", each with why the Live Database and the Recorded copy lack
+   it.
