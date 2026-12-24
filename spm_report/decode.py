@@ -84,30 +84,60 @@ class Record(NamedTuple):
     rpm_at: int
 
 
+class UnreadableRecord(ValueError):
+    """这条记录读不出来；消息说是哪一处不对。"""
+
+
 def parse_record(data: bytes) -> Optional[Record]:
     try:
-        after_title = DATE_AFTER_TITLE[data[0]]
-        p = 6 if data[5] & 0x80 else 10
-        if data[p : p + 2] != AFTER_POINT[data[0]]:
-            return None
-        assignment = struct.unpack_from("<i", data, p + 2)[0]
-        family, length = data[p + 6], data[p + 9]
-        if data[p + 7 : p + 9] != b"\x01\x01" or not length & 0x80:
-            return None
-        if data[0] not in ONLY_VERSIONS.get(family, AFTER_POINT):
-            return None
-        start = p + 10
-        end = start + 2 * (length & 0x7F)
-        title = data[start:end].decode("utf-16le")
-        date_at = end + after_title
-        days = struct.unpack_from("<d", data, date_at)[0]
-        if not 30000 < days < 80000:
-            return None
-        measured_at = datetime(1899, 12, 30) + timedelta(
-            seconds=round(days * 86400)
-        )
-    except (IndexError, KeyError, struct.error, UnicodeDecodeError):
+        return _parse(data)
+    except UnreadableRecord:
         return None
+
+
+def _parse(data: bytes) -> Record:
+    try:
+        return _parse_layout(data)
+    except (IndexError, struct.error):
+        raise UnreadableRecord(
+            f"记录只有 {len(data)} 字节，没到测量时间就断了"
+        ) from None
+    except UnicodeDecodeError:
+        raise UnreadableRecord("技术名称不是 UTF-16LE 文字") from None
+
+
+def _parse_layout(data: bytes) -> Record:
+    if not data:
+        raise UnreadableRecord("SymCache 是空的")
+    if data[0] not in AFTER_POINT:
+        raise UnreadableRecord(f"版本 {data[0]:02x} 没见过（只见过 07、08）")
+    after_title = DATE_AFTER_TITLE[data[0]]
+    p = 6 if data[5] & 0x80 else 10
+    if data[p : p + 2] != AFTER_POINT[data[0]]:
+        raise UnreadableRecord(
+            f"测点号后面是 {data[p : p + 2].hex(' ')}，"
+            f"版本 {data[0]:02x} 应是 {AFTER_POINT[data[0]].hex(' ')}"
+        )
+    assignment = struct.unpack_from("<i", data, p + 2)[0]
+    family, length = data[p + 6], data[p + 9]
+    if data[p + 7 : p + 9] != b"\x01\x01" or not length & 0x80:
+        raise UnreadableRecord("测量类别后面不是 01 01 加名称长度")
+    if data[0] not in ONLY_VERSIONS.get(family, AFTER_POINT):
+        raise UnreadableRecord(
+            f"类别 {family} 只见过版本 08 的记录，版本 {data[0]:02x} 的不读"
+        )
+    start = p + 10
+    end = start + 2 * (length & 0x7F)
+    title = data[start:end].decode("utf-16le")
+    date_at = end + after_title
+    days = struct.unpack_from("<d", data, date_at)[0]
+    if not 30000 < days < 80000:
+        raise UnreadableRecord(
+            f"测量时间位置上的数 {days:g} 不是 1982–2119 年的日期"
+        )
+    measured_at = datetime(1899, 12, 30) + timedelta(
+        seconds=round(days * 86400)
+    )
     rpm_at = date_at + RPM_AFTER_DATE
     return Record(
         assignment,
@@ -117,6 +147,47 @@ def parse_record(data: bytes) -> Optional[Record]:
         data[date_at + 8 : rpm_at],
         rpm_at,
     )
+
+
+def why_unreadable(data: Union[bytes, str]) -> str:
+    """这条记录为什么一个数也读不出来；能读就返回空。"""
+    if isinstance(data, str):
+        try:
+            data = bytes.fromhex(data)
+        except ValueError:
+            return "SymCache 不是十六进制"
+    try:
+        rec = _parse(data)
+    except UnreadableRecord as e:
+        return str(e)
+    if rec.family not in BITS:
+        return f"测量类别 {rec.family} 没见过（只见过 0、4、5、7）"
+    if len(rec.marker) != 5 or rec.marker[0] != 0:
+        return f"RPM 前的标记 {rec.marker.hex(' ')} 不是 00 加 4 字节"
+    mask = int.from_bytes(rec.marker[1:], "little")
+    unseen = sorted(
+        bit
+        for bit in range(32)
+        if mask >> bit & 1 and bit not in SEEN[rec.family]
+    )
+    if unseen:
+        bits = "、".join(map(str, unseen))
+        return f"标记里有没见过的位 {bits}，不知道占几个字节，整条不读"
+    values = decode_symcache(data)
+    if not looks_valid(values):
+        return (
+            f"RPM 读出来是 {values.get('RPM')}，不在 0–100000 之间，整条不当真"
+        )
+    return ""
+
+
+def stored_bits(data: bytes) -> set:
+    """标记里置 1 的位号（读不出记录就是空集）。"""
+    rec = parse_record(data)
+    if rec is None or len(rec.marker) != 5:
+        return set()
+    mask = int.from_bytes(rec.marker[1:], "little")
+    return {bit for bit in range(32) if mask >> bit & 1}
 
 
 def _f32(b: bytes, offset: int):

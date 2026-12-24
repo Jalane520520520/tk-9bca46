@@ -136,7 +136,7 @@ def kind_of(title="", family=None):
     return None if family is None else {SHOCK: 1, ENVELOPE: 4}.get(family)
 
 
-def _bytes(raw):
+def record_bytes(raw):
     if isinstance(raw, str):
         try:
             return bytes.fromhex(raw)
@@ -146,7 +146,7 @@ def _bytes(raw):
 
 
 def read_record(raw, title=""):
-    raw = _bytes(raw)
+    raw = record_bytes(raw)
     rec = parse_record(raw)
     kind = kind_of(
         title or (rec.title if rec else ""), rec.family if rec else None
@@ -164,7 +164,7 @@ def untitled_records(rows):
     名称和报告里一样用「测量技术 序号」，不和同序号、有名称的技术并在一起。"""
     out = []
     for r in rows:
-        raw = _bytes(r["symcache"])
+        raw = record_bytes(r["symcache"])
         rec = parse_record(raw)
         if rec and rec.family == LR_HR:
             a = int(r["assignment"])
@@ -265,7 +265,7 @@ def build_catalog(techniques, records):
                 units[key] = row["user_unit"]
                 continue
             if row.get("symcache"):
-                blobs.append(_bytes(row["symcache"]))
+                blobs.append(record_bytes(row["symcache"]))
             elif row.get("elsewhere"):
                 blobs.append(b"")
     out = []
