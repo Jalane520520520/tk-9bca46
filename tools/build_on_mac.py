@@ -210,6 +210,17 @@ def copy_source(work):
         (work / d).mkdir()
 
 
+def keep_only_out(work):
+    """一次打包约 373 MB，只有 out/ 有用；不清的话，打几次 Mac 的盘就满了。"""
+    for item in work.iterdir():
+        if item.name == "out":
+            continue
+        if item.is_dir() and not item.is_symlink():
+            shutil.rmtree(item)
+        else:
+            item.unlink()
+
+
 def build(no_runtimes):
     if not no_runtimes:
         raise Stop(
@@ -224,6 +235,13 @@ def build(no_runtimes):
         )
     work = WORK / uuid.uuid4().hex[:12]
     work.mkdir(parents=True)
+    try:
+        return build_in(work)
+    finally:
+        keep_only_out(work)
+
+
+def build_in(work):
     log = work / "out" / "build.log"
     t0 = time.time()
     r = {
