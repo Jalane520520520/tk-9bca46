@@ -1,6 +1,8 @@
 # Mechanical mistakes that people kept catching by hand in review.
-# Run with --baseline-commit, so only what a change ADDS is reported: what is already in
-# the project is not a pass, it is waiting to be cleaned (count: semgrep without the baseline).
+# tools/precommit/check_mechanical.py runs them. The project holds no finding of most rules, so
+# every finding counts. A rule in its NOT_YET_CLEAN list still has old findings: of that rule only
+# what a change ADDS is reported (--baseline-commit); the old ones wait to be cleaned (count:
+# semgrep without the baseline).
 # Run with --disable-nosem: no comment can silence these rules.
 rules:
   # A date or ticket number says when or why code was written: that is git history.
