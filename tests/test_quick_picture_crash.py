@@ -13,7 +13,6 @@ replays through the app's SqlSource over a stand-in driver (see SiteCrashReplay)
 from __future__ import annotations
 
 import datetime
-import http.client
 import io
 import json
 import re
@@ -57,38 +56,6 @@ def pdf_pages(path: Path):
 
 def pdf_text(path: Path) -> str:
     return "".join(text for text, _ in pdf_pages(path))
-
-
-class Upload:
-    """The page's picture upload (the X-Inline request web_main_script.py sends)."""
-
-    def upload(self, machine: str, filename: str, data: bytes) -> dict:
-        b = "----spm43"
-        body = (
-            (
-                f'--{b}\r\nContent-Disposition: form-data; name="machine"\r\n\r\n{machine}\r\n'
-                f'--{b}\r\nContent-Disposition: form-data; name="db"\r\n\r\n{DATABASE}\r\n'
-                f'--{b}\r\nContent-Disposition: form-data; name="picture"; filename="{filename}"\r\n'
-                "Content-Type: application/octet-stream\r\n\r\n"
-            ).encode()
-            + data
-            + f"\r\n--{b}--\r\n".encode()
-        )
-        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
-        c.request(
-            "POST",
-            "/pictures/upload",
-            body,
-            {
-                "Content-Type": f"multipart/form-data; boundary={b}",
-                "X-Inline": "1",
-                "Cookie": self.cookie["admin"],
-            },
-        )
-        r = c.getresponse()
-        got = json.loads(r.read())
-        c.close()
-        return got
 
 
 def without_print_time(text: str) -> str:
@@ -196,8 +163,13 @@ class QuickReportReprints(LiveApp):
         self.assertNotIn("2026-08-11 13:06", printed)  # before 13:20
 
 
-class PictureFormats(LiveApp, Upload):
+class PictureFormats(LiveApp):
     """28: the picture box takes png and jpg; any other file gets a clear message."""
+
+    def upload(self, machine: str, filename: str, data: bytes) -> dict:
+        return json.loads(
+            self.upload_picture(DATABASE, machine, filename, data, "admin").text
+        )
 
     def saved_picture(self, machine: str):
         return find_picture(self.d / "pics", machine, DATABASE)
@@ -244,7 +216,7 @@ class PictureFormats(LiveApp, Upload):
         self.assertIn("id=picker accept='image/*'", page)
 
 
-class PictureBoxPerMachine(LiveApp, Upload):
+class PictureBoxPerMachine(LiveApp):
     """29: every Machine on the page has its own picture box; its picture is printed on its
     own first page and on no other page."""
 
@@ -264,8 +236,17 @@ class PictureBoxPerMachine(LiveApp, Upload):
             MACHINE: (40, 30),
             OTHER: (30, 40),
         }  # told apart by their shape
-        self.upload(MACHINE, "a.png", picture("PNG", sizes[MACHINE]))
-        self.upload(OTHER, "b.jpg", picture("JPEG", sizes[OTHER]))
+        for machine, filename, kind in (
+            (MACHINE, "a.png", "PNG"),
+            (OTHER, "b.jpg", "JPEG"),
+        ):
+            self.upload_picture(
+                DATABASE,
+                machine,
+                filename,
+                picture(kind, sizes[machine]),
+                "admin",
+            )
         items = re.findall(
             r"name=item value='([^']+)'(?: checked)?>",  # not the ones without data
             json.loads(

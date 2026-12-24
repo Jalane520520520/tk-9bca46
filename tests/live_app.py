@@ -95,9 +95,11 @@ class LiveApp(unittest.TestCase):
             "POST", "/login", {"user": who, "password": PASSWORD}
         ).cookie
 
-    def req(self, method, path, form=None, who=None, body=None) -> Reply:
+    def req(
+        self, method, path, form=None, who=None, body=None, headers=None
+    ) -> Reply:
         """One request as the account `who` (nobody when None); form is a dict of lists or strings,
-        body the raw bytes to send instead."""
+        body the raw bytes to send instead, headers any the request adds or replaces."""
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
         c.request(
             method,
@@ -110,6 +112,7 @@ class LiveApp(unittest.TestCase):
             {
                 "Content-Type": "application/x-www-form-urlencoded",
                 "Cookie": self.cookie.get(who, ""),
+                **(headers or {}),
             },
         )
         r = c.getresponse()
@@ -120,6 +123,32 @@ class LiveApp(unittest.TestCase):
             got.decode("utf-8", "replace"),
             got,
             r.getheader("Location") or "",
+        )
+
+    def upload_picture(
+        self, database: str, machine: str, filename: str, data: bytes, who: str
+    ) -> Reply:
+        """The page's Point picture upload: the X-Inline request web_main_script.py sends."""
+        boundary = "----spm-live-app"
+        body = (
+            (
+                f'--{boundary}\r\nContent-Disposition: form-data; name="machine"\r\n\r\n{machine}\r\n'
+                f'--{boundary}\r\nContent-Disposition: form-data; name="db"\r\n\r\n{database}\r\n'
+                f'--{boundary}\r\nContent-Disposition: form-data; name="picture"; filename="{filename}"\r\n'
+                "Content-Type: application/octet-stream\r\n\r\n"
+            ).encode()
+            + data
+            + f"\r\n--{boundary}--\r\n".encode()
+        )
+        return self.req(
+            "POST",
+            "/pictures/upload",
+            who=who,
+            body=body,
+            headers={
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "X-Inline": "1",
+            },
         )
 
     def download_link(self, page: str) -> str:
