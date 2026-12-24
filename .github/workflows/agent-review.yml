@@ -186,6 +186,16 @@ jobs:
           OUTPUT_DIR: ${{ runner.temp }}
         run: npx tsx .sandcastle/agent-workflows/review/review.ts
 
+      - name: Send the sessions to Langfuse
+        # Also after a failed run: that is the one worth reading.
+        continue-on-error: true
+        if: always()
+        env:
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_BASE_URL: https://us.cloud.langfuse.com
+        run: bash .sandcastle/langfuse/send-sessions.sh review "$PR_NUMBER"
+
       - name: Push the review's fixes
         id: push
         env:

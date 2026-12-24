@@ -191,6 +191,16 @@ jobs:
           EVIDENCE_BASE: ${{ steps.branch.outputs.base }}
         run: npx tsx .sandcastle/agent-workflows/implement/implement.ts
 
+      - name: Send the sessions to Langfuse
+        # Also after a failed run: that is the one worth reading.
+        continue-on-error: true
+        if: always()
+        env:
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_BASE_URL: https://us.cloud.langfuse.com
+        run: bash .sandcastle/langfuse/send-sessions.sh implement "$ISSUE_NUMBER"
+
       - name: Check the agent committed
         # The agent owns the commits now, so this step owns the question of
         # whether there are any. No commit means no pull request, and the run

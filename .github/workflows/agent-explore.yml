@@ -170,6 +170,16 @@ jobs:
         # .sandcastle/agent-workflows/explore/plan-schema.ts.
         run: npx tsx .sandcastle/agent-workflows/explore/explore.ts
 
+      - name: Send the sessions to Langfuse
+        # Also after a failed run: that is the one worth reading.
+        continue-on-error: true
+        if: always() && steps.batch.outputs.numbers != '[]'
+        env:
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_BASE_URL: https://us.cloud.langfuse.com
+        run: bash .sandcastle/langfuse/send-sessions.sh explore
+
       - name: Hand the plan to the apply job
         # A file, not a job output: GitHub drops a whole job output that looks
         # like it holds a secret, and a ticket about the SQL login quotes

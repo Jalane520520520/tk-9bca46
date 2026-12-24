@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Sends the Claude Code sessions this job ran to Langfuse, so each factory run
+# shows its turns, tool calls, tokens and time there.
+#
+# It runs Langfuse's own Claude Code hook (langfuse/Claude-Observability-Plugin
+# v1.2.2, MIT) once per session, as a SessionEnd. Sandcastle copies every
+# session back to the runner at ~/.claude/projects/<folder>/<id>.jsonl, and a
+# GitHub runner is fresh for each job, so every file there is this job's.
+#
+# Usage: bash .sandcastle/langfuse/send-sessions.sh STEP NUMBER
+#   STEP is explore, implement or review; NUMBER is the ticket or PR. They
+#   become the trace tags, with the run id, so Langfuse can group by step.
+# Needs LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_BASE_URL. Without
+# the keys it does nothing. It never fails the job: tracing is a side channel.
+set -uo pipefail
+
+step="${1:-unknown}"
+number="${2:-}"
+if [ -z "${LANGFUSE_PUBLIC_KEY:-}" ] || [ -z "${LANGFUSE_SECRET_KEY:-}" ]; then
+  echo "Langfuse keys are not set; no traces sent."
+  exit 0
+fi
+
+# Pinned to the v1.2.2 commit and checked byte for byte before it runs.
+hook_url="https://raw.githubusercontent.com/langfuse/Claude-Observability-Plugin/b1619f994240ad49de4a97caa01d7d7853944fc0/hooks/langfuse_hook.py"
+hook_sha="c6316bcef445b78e622d6f164c861074762fa479126e8f2751393c609bd192e9"
+hook="${RUNNER_TEMP:-/tmp}/langfuse_hook.py"
+
+if ! curl -fsSL --max-time 30 "$hook_url" -o "$hook" \
+  || ! echo "$hook_sha  $hook" | sha256sum -c --quiet -; then
+  echo "::warning::Could not get Langfuse's hook at the pinned version; no traces sent."
+  exit 0
+fi
+# Its own environment, so the SDK never touches the machine's Python.
+venv="${RUNNER_TEMP:-/tmp}/langfuse-venv"
+if ! python3 -m venv "$venv" \
+  || ! "$venv/bin/python" -m pip install --quiet --disable-pip-version-check "langfuse>=4.7,<5"; then
+  echo "::warning::Could not install the Langfuse SDK; no traces sent."
+  exit 0
+fi
+
+export CLAUDE_PLUGIN_DATA="${RUNNER_TEMP:-/tmp}/langfuse-state"
+export CC_LANGFUSE_TRACE_TAGS
+CC_LANGFUSE_TRACE_TAGS="$(jq -cn --arg s "$step" --arg n "$number" --arg r "${GITHUB_RUN_ID:-}" \
+  '["factory", $s] + (if $n != "" then ["#" + $n] else [] end) + (if $r != "" then ["run-" + $r] else [] end)')"
+
+sent=0
+# Top-level sessions only: the hook reads each session's subagents itself.
+while IFS= read -r transcript; do
+  jq -cn --arg s "$(basename "$transcript" .jsonl)" --arg t "$transcript" \
+    '{session_id: $s, transcript_path: $t, hook_event_name: "SessionEnd"}' \
+    | "$venv/bin/python" "$hook" || true
+  sent=$((sent + 1))
+done < <(find "$HOME/.claude/projects" -mindepth 2 -maxdepth 2 -name '*.jsonl' 2>/dev/null)
+
+echo "Sent $sent session(s) to Langfuse, tags $CC_LANGFUSE_TRACE_TAGS."
+tail -n 5 "$CLAUDE_PLUGIN_DATA/langfuse_hook.log" 2>/dev/null || true
