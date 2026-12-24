@@ -29,6 +29,11 @@ def jobs() -> dict[str, str]:
     return dict(zip(parts[1::2], parts[2::2], strict=True))
 
 
+def runner(job_text: str) -> str:
+    """The job's `runs-on:` value, e.g. `ubuntu-24.04`."""
+    return re.search(r"^\s+runs-on:\s*(.+)", job_text, flags=re.M).group(1)
+
+
 def runs_whole_suite(job_text: str) -> bool:
     """True when a step starts the full suite: run-suite.sh with no file
     names after it (options such as -vv or --timeout=300 are fine), or pytest
@@ -51,7 +56,7 @@ def test_ruff_selects_the_full_default_groups():
 def test_the_full_suite_runs_on_windows():
     all_jobs = jobs()
     assert "windows" in all_jobs
-    assert "windows-" in all_jobs["windows"].split("runs-on:")[1].split("\n")[0]
+    assert "windows-latest" in runner(all_jobs["windows"])
     assert runs_whole_suite(all_jobs["windows"])
 
 
@@ -59,7 +64,7 @@ def test_the_full_suite_runs_on_no_linux_job():
     linux_jobs = {
         name: text
         for name, text in jobs().items()
-        if "ubuntu-" in text.split("runs-on:")[1].split("\n")[0]
+        if "ubuntu-24.04" in runner(text)
     }
     # Ticket 52 moved the browser checks into the Windows job (Edge), so the
     # only Linux job left is "linux".
