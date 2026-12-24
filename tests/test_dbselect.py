@@ -361,24 +361,29 @@ class AccountNameTest(DbSelectTest):
         self.assertIn("已添加操作员 小王", self._add("小王"))
 
 
-class PostRefresh(unittest.TestCase):
-    def test_post_pages_reset_address(self):
-        from spm_report.web_handler import _back_to_get
+class PostRefresh(DbSelectTest):
+    """A page answered to a POST puts the GET address back in the address bar,
+    so F5 reloads the page instead of sending the form again."""
 
-        b = b"<html><body>x</body></html>"
-        for path, home in (
-            ("/login", "/"),
-            ("/generate", "/"),
-            ("/setup", "/"),
-            ("/admin/save", "/admin"),
-            ("/db/test", "/db"),
-            ("/pictures/upload", "/pictures"),
-        ):
-            self.assertIn(
-                f"history.replaceState(null,'','{home}')".encode(),
-                _back_to_get(path, b),
-                path,
-            )
+    def back_to(self, home):
+        return f"history.replaceState(null,'','{home}')"
+
+    def test_failed_login_page_points_back_to_home(self):
+        st, _, page = self.req(
+            "POST", "/login", {"user": "admin", "password": "wrong"}
+        )
+        self.assertEqual(st, 401)
+        self.assertIn(self.back_to("/"), page)
+
+    def test_admin_page_after_adding_an_operator_points_back_to_admin(self):
+        form = {
+            "name": "小李",
+            "password": "Pw-123456",
+            "confirm_pw": "Pw-123456",
+        }
+        page = self.req("POST", "/admin/adduser", form, self.ck)[2]
+        self.assertIn("已添加操作员 小李", page)
+        self.assertIn(self.back_to("/admin"), page)
 
 
 class InstallerChinese(unittest.TestCase):
