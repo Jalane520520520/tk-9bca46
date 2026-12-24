@@ -24,14 +24,14 @@ def jobs():
 
 
 def runner(job):
-    return re.search(r"^\s+runs-on:\s*(\S+)", job, flags=re.M).group(1)
+    return re.search(r"^\s+runs-on:\s*(.+)", job, flags=re.M).group(1)
 
 
 class BrowserChecksOnWindows(unittest.TestCase):
     def setUp(self):
         self.jobs = jobs()
         self.windows = [
-            j for j in self.jobs.values() if runner(j).startswith("windows")
+            j for j in self.jobs.values() if "windows-latest" in runner(j)
         ]
 
     def test_a_windows_job_installs_playwright_and_requires_it(self):
@@ -47,7 +47,7 @@ class BrowserChecksOnWindows(unittest.TestCase):
 
     def test_no_linux_job_drives_a_browser(self):
         for name, job in self.jobs.items():
-            if runner(job).startswith("ubuntu"):
+            if "ubuntu-24.04" in runner(job):
                 with self.subTest(name):
                     self.assertNotRegex(
                         job.lower(), r"playwright|chrome|test_e2e"

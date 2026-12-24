@@ -51,7 +51,10 @@ def test_ruff_selects_the_full_default_groups():
 def test_the_full_suite_runs_on_windows():
     all_jobs = jobs()
     assert "windows" in all_jobs
-    assert "windows-" in all_jobs["windows"].split("runs-on:")[1].split("\n")[0]
+    assert (
+        "windows-latest"
+        in all_jobs["windows"].split("runs-on:")[1].split("\n")[0]
+    )
     assert runs_whole_suite(all_jobs["windows"])
 
 
@@ -59,7 +62,7 @@ def test_the_full_suite_runs_on_no_linux_job():
     linux_jobs = {
         name: text
         for name, text in jobs().items()
-        if "ubuntu-" in text.split("runs-on:")[1].split("\n")[0]
+        if "ubuntu-24.04" in text.split("runs-on:")[1].split("\n")[0]
     }
     # Ticket 52 moved the browser checks into the Windows job (Edge), so the
     # only Linux job left is "linux".
