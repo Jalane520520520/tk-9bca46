@@ -4,14 +4,16 @@
 #
 # It runs Langfuse's own Claude Code hook (langfuse/Claude-Observability-Plugin
 # v1.2.2, MIT) once per session, as a SessionEnd. Sandcastle copies every
-# session back to the runner at ~/.claude/projects/<folder>/<id>.jsonl, and a
-# GitHub runner is fresh for each job, so every file there is this job's.
+# session back to the runner at ~/.claude/projects/<folder>/<id>.jsonl. The
+# runner is self-hosted, so that folder may still hold other jobs' sessions:
+# only files written since this job's event file are this job's.
 #
 # Usage: bash .sandcastle/langfuse/send-sessions.sh STEP NUMBER
 #   STEP is explore, implement or review; NUMBER is the ticket or PR. They
 #   become the trace tags, with the run id, so Langfuse can group by step.
-# Needs LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_BASE_URL. Without
-# the keys it does nothing. It never fails the job: tracing is a side channel.
+# Needs LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY, and LANGFUSE_BASE_URL for
+# any host but the hook's default, the EU cloud. Without the keys it does
+# nothing. It never fails the job: tracing is a side channel.
 set -uo pipefail
 
 step="${1:-unknown}"
@@ -39,19 +41,28 @@ if ! python3 -m venv "$venv" \
   exit 0
 fi
 
-export CLAUDE_PLUGIN_DATA="${RUNNER_TEMP:-/tmp}/langfuse-state"
+# The hook keeps its log and state in CC_LANGFUSE_STATE_DIR, ~/.claude/state
+# by default; one folder per job keeps the log below to this job.
+export CC_LANGFUSE_STATE_DIR="${RUNNER_TEMP:-/tmp}/langfuse-state"
 export CC_LANGFUSE_TRACE_TAGS
 CC_LANGFUSE_TRACE_TAGS="$(jq -cn --arg s "$step" --arg n "$number" --arg r "${GITHUB_RUN_ID:-}" \
   '["factory", $s] + (if $n != "" then ["#" + $n] else [] end) + (if $r != "" then ["run-" + $r] else [] end)')"
 
-sent=0
+# The runner writes the event file when the job starts; outside Actions, all.
+this_job=()
+if [ -f "${GITHUB_EVENT_PATH:-}" ]; then
+  this_job=(-newer "$GITHUB_EVENT_PATH")
+fi
+handed=0
 # Top-level sessions only: the hook reads each session's subagents itself.
 while IFS= read -r transcript; do
   jq -cn --arg s "$(basename "$transcript" .jsonl)" --arg t "$transcript" \
     '{session_id: $s, transcript_path: $t, hook_event_name: "SessionEnd"}' \
     | "$venv/bin/python" "$hook" || true
-  sent=$((sent + 1))
-done < <(find "$HOME/.claude/projects" -mindepth 2 -maxdepth 2 -name '*.jsonl' 2>/dev/null)
+  handed=$((handed + 1))
+done < <(find "$HOME/.claude/projects" -mindepth 2 -maxdepth 2 -name '*.jsonl' \
+  "${this_job[@]}" 2>/dev/null)
 
-echo "Sent $sent session(s) to Langfuse, tags $CC_LANGFUSE_TRACE_TAGS."
-tail -n 5 "$CLAUDE_PLUGIN_DATA/langfuse_hook.log" 2>/dev/null || true
+# The hook exits 0 even when it sends nothing; its log says what it sent.
+echo "Handed $handed session(s) to Langfuse's hook, tags $CC_LANGFUSE_TRACE_TAGS."
+cat "$CC_LANGFUSE_STATE_DIR/langfuse_hook.log" 2>/dev/null || true
