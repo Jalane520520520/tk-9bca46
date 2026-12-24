@@ -111,5 +111,28 @@ class FullSuite(unittest.TestCase):
         )
         greps = re.findall(r"grep -E '\^\(([^)]*)\)", text)
         self.assertEqual(len(greps), 2)
+        windows = greps[1].split("|")
+        pins = {
+            line.split("==")[0].strip().lower()
+            for line in (ROOT / "requirements-check.txt")
+            .read_text("utf-8")
+            .splitlines()
+            if "==" in line and not line.startswith("#")
+        }
+        imported = set()
+        for path in (ROOT / "tests").rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+                if isinstance(node, ast.Import):
+                    imported |= {a.name.split(".")[0] for a in node.names}
+                elif (
+                    isinstance(node, ast.ImportFrom)
+                    and node.module
+                    and not node.level
+                ):
+                    imported.add(node.module.split(".")[0])
+        # Every checking-tools pin a test imports is installed where the suite runs.
+        needed = {pin for pin in pins if pin.replace("-", "_") in imported}
+        self.assertEqual(needed - set(windows), set())
         for names in greps:
             self.assertIn("pypdf", names.split("|"))
+            self.assertIn("openpyxl", names.split("|"))
