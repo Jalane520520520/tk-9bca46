@@ -4,7 +4,7 @@ red line sits under its group (the limit table, the date boxes, a device's pictu
 import unittest
 
 from spm_report import quick
-from tests.test_page_script import BONM, MACHINE, WARN, PageScript
+from tests.test_page_script import BONM, BUSY_MACHINE, WARN, PageScript
 
 
 def alarmed(box) -> bool:
@@ -82,11 +82,11 @@ class TypedLimits(PageScript):
 
     def test_a_wrong_text_for_one_device_keeps_what_that_device_used(self):
         self.type_limit("4.6")
-        self.p.select_option("#thfor", MACHINE)
+        self.p.select_option("#thfor", BUSY_MACHINE)
         self.type_limit("3")
         self.p.locator(WARN).blur()
         self.type_limit("3 mm")
-        self.assertEqual((self.saved(MACHINE), self.saved()), (3, 4.6))
+        self.assertEqual((self.saved(BUSY_MACHINE), self.saved()), (3, 4.6))
         self.p.select_option("#thfor", "")
         self.assertEqual(self.p.input_value(WARN), "4.6")
         self.assertNotIn("请输入数字", self.message())
@@ -148,7 +148,7 @@ class DateAlarm(PageScript):
         self.assertFalse(alarmed(self.p.locator(self.FROM)))
 
     def test_a_quick_report_with_backwards_dates_is_not_saved(self):
-        self.show_only(MACHINE)
+        self.show_only(BUSY_MACHINE)
         self.enter(self.FROM, "2026/08/20")
         self.enter(self.TO, "2026/08/05")
         self.p.click("#qadd")
@@ -165,7 +165,7 @@ class DateAlarm(PageScript):
                 {
                     "name": "日报",
                     "db": BONM,
-                    "m": [MACHINE],
+                    "m": [BUSY_MACHINE],
                     "items": ["速度 RMS"],
                     "period": "range",
                     "from": "2026/08/20",
@@ -188,7 +188,7 @@ class PictureAlarm(PageScript):
     """A damaged photo is refused when it is picked, at its device's row."""
 
     def pick(self, data: bytes):
-        self.p.click(f"em.thumb[data-no='{MACHINE}']")
+        self.p.click(f"em.thumb[data-no='{BUSY_MACHINE}']")
         with self.p.expect_response("**/pictures/upload"):
             self.p.set_input_files(
                 "#picker",
@@ -205,11 +205,11 @@ class PictureAlarm(PageScript):
         before = self.p.evaluate(rows)
         self.pick(damaged_jpeg())
         self.assertTrue(
-            alarmed(self.p.locator(f"em.thumb[data-no='{MACHINE}']"))
+            alarmed(self.p.locator(f"em.thumb[data-no='{BUSY_MACHINE}']"))
         )
         self.assertEqual(
             self.p.inner_text("#devbox + .fieldmsg"),
-            f"{MACHINE} 的测点图未保存：该图片已损坏，请重新选择",
+            f"{BUSY_MACHINE} 的测点图未保存：该图片已损坏，请重新选择",
         )
         self.assertEqual(self.p.evaluate(rows), before)  # no device row moved
         self.assertEqual(self.p.inner_text("#warn"), "")
@@ -227,7 +227,7 @@ class PictureAlarm(PageScript):
         Image.new("RGB", (40, 30), (30, 120, 200)).save(good, "JPEG")
         self.pick(good.getvalue())
         self.assertFalse(
-            alarmed(self.p.locator(f"em.thumb[data-no='{MACHINE}']"))
+            alarmed(self.p.locator(f"em.thumb[data-no='{BUSY_MACHINE}']"))
         )
         self.assertEqual(self.p.locator(".fieldmsg").count(), 0)
 

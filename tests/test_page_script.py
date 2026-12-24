@@ -31,15 +31,15 @@ except ImportError:
 BONM, SECOND = real_export.DATABASE, real_export.SECOND
 # The recorded export's one Machine with many Readings of a point on a day: YM-7001-01 has five
 # 位移 Rms Readings on 2000-01-03 (09:49, 11:48, 13:48, 15:48, 17:48) and its newest on 2026-08-11.
-MACHINE, ITEM, DAY = "YM-7001", "位移 Rms", datetime.date(2000, 1, 3)
-ALL = [
+BUSY_MACHINE, ITEM, DAY = "YM-7001", "位移 Rms", datetime.date(2000, 1, 3)
+DAY_VALUES = [
     "1.00",
     "1.82",
     "1.42",
     "1.26",
     "1.75",
 ]  # the five, at two decimals, by time
-NEWEST = "0.86"  # 0.8568 at 2026-08-11 14:34
+NEWEST_VALUE = "0.86"  # 0.8568 at 2026-08-11 14:34
 WARN = "input[name='th|速度 RMS|预警']"
 FIRST_PAGE_MS = 30000
 NO_CHROME = "没有浏览器（Windows 用 Edge，其他用 Chrome），Playwright 打不开：{}"  # "Playwright": REQUIRE_UI fails it
@@ -224,7 +224,7 @@ class QuickReport(PageScript):
                     {
                         "name": "日报",
                         "db": BONM,
-                        "m": [MACHINE],
+                        "m": [BUSY_MACHINE],
                         "items": [ITEM],
                         "period": "range",
                     },
@@ -249,7 +249,7 @@ class QuickReport(PageScript):
         )
         doc.close()
         shown = self.p.inner_text("#preview")
-        values = ALL + [NEWEST]
+        values = DAY_VALUES + [NEWEST_VALUE]
         return [v for v in values if v in shown], [
             v for v in values if v in printed
         ]
@@ -266,7 +266,7 @@ class QuickReport(PageScript):
         ):
             with self.subTest(a.isoformat()):
                 self.click_card(**{"from": a.isoformat(), "to": b.isoformat()})
-                self.assertEqual(self.rows(), (ALL, ALL))
+                self.assertEqual(self.rows(), (DAY_VALUES, DAY_VALUES))
                 self.assertEqual(
                     (
                         self.p.input_value("[name=date_from]"),
@@ -281,7 +281,7 @@ class QuickReport(PageScript):
         self.p.reload()
         self.ready()
         self.p.check("input[name=period][value=range]")
-        self.p.uncheck("input[name=machine][value='YM-7001A']")
+        self.p.uncheck(f"input[name=machine][value='{real_export.MACHINE}']")
         self.p.fill("[name=date_from]", f"{old:%Y/%m/%d}")
         self.p.fill(
             "[name=date_to]", f"{old + datetime.timedelta(days=6):%Y/%m/%d}"
@@ -318,7 +318,7 @@ class QuickReport(PageScript):
         quick.save([])
         self.p.reload()
         self.ready()
-        self.show_only(MACHINE, ITEM)
+        self.show_only(BUSY_MACHINE, ITEM)
         self.set_decimals("0")
         self.p.click("#qadd")
         with self.p.expect_response("**/quick/save"):
@@ -338,7 +338,7 @@ class QuickReport(PageScript):
         with self.p.expect_response("**/quick/print"):
             self.p.click("#qs .q .nm")
         self.p.wait_for_timeout(900)
-        self.assertEqual(self.rows(), ([NEWEST], [NEWEST]))
+        self.assertEqual(self.rows(), ([NEWEST_VALUE], [NEWEST_VALUE]))
         self.assertEqual(self.p.input_value("[name=decimals]"), "2")
 
     def test_a_saved_date_that_cannot_be_read_says_so_and_prints_nothing(self):
@@ -369,11 +369,11 @@ class QuickReport(PageScript):
         self.p.wait_for_timeout(600)
         day = DAY.isoformat()
         self.click_card(**{"from": day, "to": day})
-        self.assertEqual(self.rows(), (ALL, ALL))
+        self.assertEqual(self.rows(), (DAY_VALUES, DAY_VALUES))
 
     def test_a_card_for_the_newest_value_shows_only_that(self):
         self.click_card(period="latest")
-        self.assertEqual(self.rows(), ([NEWEST], [NEWEST]))
+        self.assertEqual(self.rows(), ([NEWEST_VALUE], [NEWEST_VALUE]))
 
     def test_the_button_names_the_file_that_was_made(self):
         made = self.click_card(period="latest")
@@ -382,13 +382,14 @@ class QuickReport(PageScript):
 
 
 class NewestPreview(PageScript):
-    """The page asks for MACHINE, then for PG-7006 (熔融泵齿轮箱); only the second answer may be drawn.
+    """The page asks for BUSY_MACHINE, then for LATER (熔融泵齿轮箱); only the second answer may be drawn.
     D-00001 has no Readings in the export, so its count says 无数据 whatever is ticked."""
 
+    LATER = "PG-7006"
     SECOND_ASKED = {
-        "YM-7001": "",
-        "YM-7001A": "",
-        "PG-7006": "1 页",
+        BUSY_MACHINE: "",
+        real_export.MACHINE: "",
+        LATER: "1 页",
         "D-00001": "无数据",
     }
 
@@ -429,8 +430,8 @@ class NewestPreview(PageScript):
 
     def test_a_late_answer_to_an_older_request_draws_nothing(self):
         self.answer((2, "ok"), (0, "ok"))
-        self.tick(MACHINE)
-        self.tick("PG-7006")
+        self.tick(BUSY_MACHINE)
+        self.tick(self.LATER)
         self.drawn("共 1 页")
         now = self.on_screen()
         self.assertEqual(now, (True, self.SECOND_ASKED, "共 1 页"))
@@ -439,15 +440,15 @@ class NewestPreview(PageScript):
 
     def test_a_late_error_of_an_older_request_is_not_shown(self):
         self.answer((2, "fail"), (0, "ok"))
-        self.tick(MACHINE)
-        self.tick("PG-7006")
+        self.tick(BUSY_MACHINE)
+        self.tick(self.LATER)
         self.p.wait_for_timeout(2500)
         self.assertEqual(self.on_screen(), (True, self.SECOND_ASKED, "共 1 页"))
 
     def test_an_error_of_the_newest_request_is_shown_and_stays(self):
         self.answer((2, "ok"), (0, "fail"))
-        self.tick(MACHINE)
-        self.tick("PG-7006")
+        self.tick(BUSY_MACHINE)
+        self.tick(self.LATER)
         self.drawn("预览加载失败，请稍后重试")
         self.assertEqual(
             self.p.inner_text("#pages"), "预览加载失败，请稍后重试"
@@ -464,25 +465,25 @@ class PeriodLabel(PageScript):
     def seen(self):
         shown = self.p.inner_text("#preview")
         return self.p.inner_text("#s_t"), [
-            v for v in ALL + [NEWEST] if v in shown
+            v for v in DAY_VALUES + [NEWEST_VALUE] if v in shown
         ]
 
     def setUp(self):
         super().setUp()
-        self.show_only(MACHINE, ITEM)
+        self.show_only(BUSY_MACHINE, ITEM)
         self.previewed(lambda: self.p.check("input[name=period][value=range]"))
 
     def test_without_dates_the_label_says_the_newest_value(self):
-        self.assertEqual(self.seen(), (self.NEWEST, [NEWEST]))
+        self.assertEqual(self.seen(), (self.NEWEST, [NEWEST_VALUE]))
         self.previewed(lambda: self.p.fill("[name=date_from]", "  "))
-        self.assertEqual(self.seen(), (self.NEWEST, [NEWEST]))
+        self.assertEqual(self.seen(), (self.NEWEST, [NEWEST_VALUE]))
 
     def test_with_one_date_it_says_every_reading_until_the_date_is_cleared(
         self,
     ):
         for name, values in (
-            ("date_from", ALL + [NEWEST]),
-            ("date_to", ALL),
+            ("date_from", DAY_VALUES + [NEWEST_VALUE]),
+            ("date_to", DAY_VALUES),
         ):
             with self.subTest(name):
                 self.previewed(
@@ -490,7 +491,7 @@ class PeriodLabel(PageScript):
                 )
                 self.assertEqual(self.seen(), (self.EVERY, values))
                 self.previewed(lambda: self.p.fill(f"[name={name}]", ""))
-                self.assertEqual(self.seen(), (self.NEWEST, [NEWEST]))
+                self.assertEqual(self.seen(), (self.NEWEST, [NEWEST_VALUE]))
 
 
 if __name__ == "__main__":
