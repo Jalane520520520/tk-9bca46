@@ -11,6 +11,9 @@ hypothesis==6.174.1
 coverage==7.18.0
 # Tests that read the generated PDFs (tests/test_rows_per_point.py, test_two_setups.py, test_per_database.py).
 pypdf==7.4.2
+# Reads the original Condmaster Excel, notes/1008数据.xls (tools/check_measurement_truth.py,
+# tests/test_measurement_catalog.py, ticket 57). A test pin, never in the app.
+openpyxl==3.1.5
 ruff==0.17.7
 pyright==1.1.414
 import-linter==2.17

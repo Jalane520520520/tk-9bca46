@@ -98,6 +98,13 @@ class FullSuite(unittest.TestCase):
                 missing[top] = where
         self.assertEqual(missing, {})
 
+    def test_test_pins_stay_out_of_the_app(self):
+        # requirements-check.txt holds what only the checks and tests use (openpyxl
+        # reads the original Excel, ticket 57); requirements.txt is what the
+        # installer ships, so a name in both would ship a test tool to the client.
+        shared = pins("requirements.txt") & pins("requirements-check.txt")
+        self.assertEqual(shared, set())
+
     def test_ci_installs_the_pins_the_tests_import(self):
         text = (ROOT / ".github" / "workflows" / "checks.yml").read_text(
             "utf-8"
