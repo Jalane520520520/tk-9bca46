@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -364,11 +365,20 @@ class DeviceRows(RealWeb):
 
     def test_values_are_listed_under_the_names_fang_zong_uses(self):
         _, i = self.section()
-        for family in ("冲击脉冲", "振动速度", "振动加速度", "高清包络"):
-            self.assertIn(f"<div class=cap><b>{family}</b> ", i)
+        self.assertEqual(
+            re.findall(r"<div class=cap><b>(.*?)</b>", i),
+            ["冲击脉冲", "振动速度", "振动加速度", "高清包络"],
+        )
         self.assertIn(
-            "<label class='ck'><input type=checkbox name=item value='速度 RMS' checked>"
-            "速度 RMS</label>",
+            "<div class=cap><b>振动速度</b> <span>（5 项）</span>"
+            " <small style='color:#86868b'>1000 Hz, 1600 线数，振动速度</small></div>"
+            "<div class=two>"
+            "<label class='ck'><input type=checkbox name=item value='位移 Rms'>位移 Rms</label>"
+            "<label class='ck'><input type=checkbox name=item value='速度 RMS' checked>速度 RMS</label>"
+            "<label class='ck'><input type=checkbox name=item value='加速度 Rms'>加速度 Rms</label>"
+            "<label class='ck'><input type=checkbox name=item value='速度峰值'>速度峰值</label>"
+            "<label class='ck'><input type=checkbox name=item value='速度峰峰值'>速度峰峰值</label>"
+            "</div>",
             i,
         )
         self.assertIn(
