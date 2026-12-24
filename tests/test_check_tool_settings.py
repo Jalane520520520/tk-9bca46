@@ -1,8 +1,9 @@
 """The check tools' settings match docs/check-tool-settings.md (ticket 58).
 
 A setting changed in pyproject.toml, .prettierrc.json, .importlinter,
-scripts/check-commit.sh or the CI workflow without its row in the table, or a
-row changed without the setting, fails here.
+scripts/check-commit.sh, the commit hook's tools/precommit/package.json or the
+CI workflow without its row in the table, or a row changed without the
+setting, fails here.
 """
 
 import configparser
@@ -69,6 +70,21 @@ def semgrep_settings(script):
     }
 
 
+def vulture_command_settings(commands):
+    """A --min-confidence given to vulture on its command line, if any."""
+    found = []
+    for command in commands:
+        words = shlex.split(command, comments=True)
+        if not any("vulture" in word for word in words[:2]):
+            continue
+        for flag, value in zip(words, words[1:]):
+            if flag == "--min-confidence":
+                found.append(value)
+    if not found:
+        return {}
+    return {("vulture", "min_confidence"): ", ".join(found)}
+
+
 def prettier_settings(config):
     found = {
         ("prettier", key): toml_text(value)
@@ -97,8 +113,16 @@ def configured_settings(root):
     found |= section_settings(
         "coverage", tools["coverage"]["report"], {"fail_under": "0.0"}
     )
-    found |= semgrep_settings(
-        (root / "scripts" / "check-commit.sh").read_text("utf-8")
+    check_commit = (root / "scripts" / "check-commit.sh").read_text("utf-8")
+    found |= semgrep_settings(check_commit)
+    hook = json.loads(
+        (root / "tools" / "precommit" / "package.json").read_text("utf-8")
+    )
+    found |= vulture_command_settings(
+        [
+            *check_commit.replace("\\\n", " ").splitlines(),
+            *hook["scripts"].values(),
+        ]
     )
     found |= prettier_settings(
         json.loads((root / ".prettierrc.json").read_text("utf-8"))
@@ -156,6 +180,15 @@ class ReadingTheSettings(unittest.TestCase):
                 ("semgrep", "exclude-rule"): "some.rule",
             },
         )
+
+    def test_a_vulture_flag_in_the_hook_or_the_script_is_read(self):
+        self.assertEqual(
+            vulture_command_settings(
+                ['run "${B}vulture"', "vulture spm_report --min-confidence 80"]
+            ),
+            {("vulture", "min_confidence"): "80"},
+        )
+        self.assertEqual(vulture_command_settings(['run "${B}vulture"']), {})
 
     def test_an_absent_key_reads_as_its_default(self):
         self.assertEqual(

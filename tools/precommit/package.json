@@ -11,7 +11,7 @@
     "check:state-writes": "semgrep --config semgrep-rules.yml --disable-nosem --metrics=off --disable-version-check --quiet --error {files}",
     "check:mechanical": "python3 tools/precommit/check_mechanical.py {files}",
     "check:requirements-trace": "python3 scripts/check_requirements_trace.py 需求.json --baseline scripts/requirements_trace_baseline.json",
-    "check:dead-code": "vulture spm_report --min-confidence 80",
+    "check:dead-code": "vulture",
     "check:style": "${PYTHON:-python3} -m pytest -q -p no:cacheprovider tests/test_style_lint.py",
     "check:package": "${PYTHON:-python3} -m pytest -q -p no:cacheprovider tests/test_package_contents.py",
     "check:imports": "lint-imports",
@@ -62,7 +62,9 @@
         "tools/precommit/check_mechanical.py"
       ],
       "check:dead-code": [
-        "spm_report/*.py"
+        "spm_report/*.py",
+        "scripts/vulture_whitelist.py",
+        "pyproject.toml"
       ],
       "check:style": [
         "spm_report/*.py",
