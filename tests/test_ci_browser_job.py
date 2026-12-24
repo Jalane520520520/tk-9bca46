@@ -10,7 +10,7 @@ import re
 import unittest
 from pathlib import Path
 
-from tests.test_ci_config import RUN_SUITE_OPTIONS_ONLY
+from tests.test_ci_config import RUN_SUITE_OPTIONS_ONLY, runner
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/checks.yml"
 
@@ -21,10 +21,6 @@ def jobs():
     body = text.split("\njobs:\n", 1)[1]
     parts = re.split(r"^  ([a-z][\w-]*):\n", body, flags=re.M)
     return dict(zip(parts[1::2], parts[2::2], strict=True))
-
-
-def runner(job):
-    return re.search(r"^\s+runs-on:\s*(.+)", job, flags=re.M).group(1)
 
 
 class BrowserChecksOnWindows(unittest.TestCase):
