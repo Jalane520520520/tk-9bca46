@@ -82,10 +82,28 @@ def forgot_page(error: str = "") -> bytes:
 <form method=post action=/forgot enctype=multipart/form-data><div class=lbox>
 <label class=f style='cursor:pointer'><input type=file name=cert accept=.lic hidden onchange="this.nextElementSibling.textContent=this.files[0]?this.files[0].name:'选择供应商提供的证书'"><span style='display:block;padding:10px 13px;color:#fff'>选择供应商提供的证书</span></label>
 <div class=f><input type=password name=new placeholder=新密码 autocomplete=new-password></div>
-<div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=重设>→</button></div></div>{checklist("new")}{err}</form>
+<div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=重设>→</button></div></div>{checklist("new")}{err}</form>{SEND_ONCE}
 <a class=forgot href=/>返回登录</a>""",
         cls="login",
     )
+
+
+# A certificate resets once: a second → while the first is on its way would come back
+# as "already used" after the reset worked. Back to the page (browser cache) can send
+# again.
+SEND_ONCE = """<script>
+(function () {
+  var form = document.currentScript.previousElementSibling, sent = false;
+  form.addEventListener('submit', function (e) {
+    if (sent) { e.preventDefault(); return; }
+    sent = true;
+    form.querySelector('button').disabled = true;
+  });
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) { sent = false; form.querySelector('button').disabled = false; }
+  });
+})();
+</script>"""
 
 
 def certificate_refused_page(why: str) -> bytes:
