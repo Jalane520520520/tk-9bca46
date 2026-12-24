@@ -31,7 +31,9 @@ export LANGFUSE_BASE_URL="${LANGFUSE_BASE_URL:-https://us.cloud.langfuse.com}"
 # Pinned to the v1.2.2 commit and checked byte for byte before it runs.
 hook_url="https://raw.githubusercontent.com/langfuse/Claude-Observability-Plugin/b1619f994240ad49de4a97caa01d7d7853944fc0/hooks/langfuse_hook.py"
 hook_sha="c6316bcef445b78e622d6f164c861074762fa479126e8f2751393c609bd192e9"
-hook="${RUNNER_TEMP:-/tmp}/langfuse_hook.py"
+# Everything this step writes goes under the job's temp folder.
+work_dir="${RUNNER_TEMP:-/tmp}"
+hook="$work_dir/langfuse_hook.py"
 
 if ! curl -fsSL --max-time 30 "$hook_url" -o "$hook" \
   || ! echo "$hook_sha  $hook" | sha256sum -c --quiet -; then
@@ -39,7 +41,7 @@ if ! curl -fsSL --max-time 30 "$hook_url" -o "$hook" \
   exit 0
 fi
 # Its own environment, so the SDK never touches the machine's Python.
-venv="${RUNNER_TEMP:-/tmp}/langfuse-venv"
+venv="$work_dir/langfuse-venv"
 if ! python3 -m venv "$venv" \
   || ! "$venv/bin/python" -m pip install --quiet --disable-pip-version-check "langfuse>=4.7,<5"; then
   echo "::warning::Could not install the Langfuse SDK; no traces sent."
@@ -48,7 +50,7 @@ fi
 
 # The hook keeps its log and state in CC_LANGFUSE_STATE_DIR, ~/.claude/state
 # by default; one folder per job keeps the log below to this job.
-export CC_LANGFUSE_STATE_DIR="${RUNNER_TEMP:-/tmp}/langfuse-state"
+export CC_LANGFUSE_STATE_DIR="$work_dir/langfuse-state"
 export CC_LANGFUSE_TRACE_TAGS
 CC_LANGFUSE_TRACE_TAGS="$(jq -cn --arg s "$step" --arg n "$number" --arg r "${GITHUB_RUN_ID:-}" \
   '["factory", $s] + (if $n != "" then ["#" + $n] else [] end) + (if $r != "" then ["run-" + $r] else [] end)')"
@@ -58,7 +60,7 @@ this_job=()
 if [ -f "${GITHUB_EVENT_PATH:-}" ]; then
   this_job=(-newer "$GITHUB_EVENT_PATH")
 fi
-masked_root="${RUNNER_TEMP:-/tmp}/langfuse-masked"
+masked_root="$work_dir/langfuse-masked"
 # The hook runs without the tokens mask.py masks, bar the one it signs in with.
 unset_for_hook=()
 while IFS= read -r name; do
