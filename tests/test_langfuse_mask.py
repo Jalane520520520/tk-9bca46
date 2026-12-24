@@ -111,3 +111,26 @@ def test_a_file_that_is_not_utf8_stops_the_session_instead_of_leaving_unmasked(
     assert not (
         tmp_path / "masked" / "abc" / "tool-results" / "out.txt"
     ).exists()
+
+
+def test_a_line_separator_inside_a_string_keeps_the_record_whole_and_masked(
+    tmp_path,
+):
+    folder = tmp_path / "projects" / "-home-runner-work"
+    folder.mkdir(parents=True)
+    transcript = folder / "abc.jsonl"
+    record = {
+        "type": "user",
+        "message": {"content": 'a\u2028 password="Hunter2xyz"'},
+    }
+    transcript.write_text(
+        json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    masked = _mask(transcript, tmp_path / "masked", {})
+
+    records = masked.read_text(encoding="utf-8").split("\n")
+    assert records[-1] == ""
+    assert len(records) == 2
+    assert "Hunter2xyz" not in records[0]
+    assert json.loads(records[0])["type"] == "user"

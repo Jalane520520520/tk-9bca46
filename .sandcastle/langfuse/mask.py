@@ -90,7 +90,9 @@ def mask_file(src: Path, dest: Path, values: list[str]) -> None:
         raise CannotMask(f"{src}: {error}") from error
     if src.suffix == ".jsonl":
         lines = []
-        for line in text.splitlines():
+        # Only "\n" ends a JSONL record; splitlines() would also split on the
+        # U+2028 and form feeds JSON leaves raw inside strings.
+        for line in text.rstrip("\n").split("\n") if text else []:
             try:
                 lines.append(
                     json.dumps(
