@@ -25,6 +25,12 @@ run "$PY" scripts/check_sizes.py spm_report --baseline scripts/sizes_baseline.js
 run "$PY" scripts/check_suppressions.py spm_report --baseline scripts/suppressions_baseline.json
 run "$PY" scripts/check_requirements_trace.py 需求.json --baseline scripts/requirements_trace_baseline.json
 run "${B}semgrep" --config semgrep-rules.yml --disable-nosem --metrics=off --disable-version-check --quiet --error spm_report
+# The Registry's Python rules (ticket 58), fetched by name at run time, so this needs the
+# network. Never --config auto: that sends project data out to pick the rules. One rule off:
+# render_word._safe uses SHA-1 only to shorten a long picture-folder name, not to sign
+# anything, and a new hash would rename every Database's existing picture folder.
+run "${B}semgrep" --config p/python --disable-nosem --metrics=off --disable-version-check --quiet --error \
+    --exclude-rule python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 spm_report
 # Mechanical mistakes (semgrep-mechanical.yml): only what is new since HEAD is reported.
 # In CI, HEAD is the PR's base here (tools/precommit/stage_for_ci.sh), so this judges the
 # whole PR. The script holds the scanned paths and the Semgrep flags for the hook too.
