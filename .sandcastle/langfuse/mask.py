@@ -4,7 +4,8 @@ Usage: python mask.py SRC_TRANSCRIPT DEST_DIR
   Writes DEST_DIR/<id>.jsonl and DEST_DIR/<id>/ (the subagents and tool
   results the hook reads beside the transcript), and prints the new transcript
   path. Every string is masked: in .jsonl and .json files each string value of
-  the JSON, in any other text file the whole text.
+  the JSON, in any other text file the whole text. A file that is not UTF-8
+  text cannot be masked, so it raises CannotMask and the session is not sent.
 
 What counts as a secret:
 - the value of every environment variable named in MASK_ENV_NAMES below, word
@@ -20,7 +21,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -54,6 +54,10 @@ SHAPES = re.compile(
 )
 
 
+class CannotMask(Exception):
+    """A file in the session could not be read as text, so it cannot be masked."""
+
+
 def known_values() -> list[str]:
     values = {os.environ.get(name, "") for name in MASK_ENV_NAMES}
     # Longest first, so a value that contains another is masked whole.
@@ -81,9 +85,9 @@ def mask_file(src: Path, dest: Path, values: list[str]) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
         text = src.read_text(encoding="utf-8")
-    except (UnicodeDecodeError, OSError):
-        shutil.copyfile(src, dest)
-        return
+    except (UnicodeDecodeError, OSError) as error:
+        # A raw copy would send its secrets unmasked.
+        raise CannotMask(f"{src}: {error}") from error
     if src.suffix == ".jsonl":
         lines = []
         for line in text.splitlines():

@@ -83,3 +83,31 @@ def test_secrets_are_replaced_and_the_rest_is_kept(tmp_path):
     ).exists()
     for line in masked.read_text().splitlines():
         json.loads(line)
+
+
+def test_a_file_that_is_not_utf8_stops_the_session_instead_of_leaving_unmasked(
+    tmp_path,
+):
+    transcript = _session(tmp_path, [{"type": "user"}], {})
+    tool_result = transcript.with_suffix("") / "tool-results" / "out.txt"
+    tool_result.parent.mkdir(parents=True)
+    tool_result.write_bytes("PWD=秘密口令123;".encode("gbk"))
+
+    run = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            str(MASK),
+            str(transcript),
+            str(tmp_path / "masked"),
+        ],
+        capture_output=True,
+        text=True,
+        env={},
+    )
+
+    assert run.returncode != 0
+    assert "CannotMask" in run.stderr
+    assert not (
+        tmp_path / "masked" / "abc" / "tool-results" / "out.txt"
+    ).exists()
