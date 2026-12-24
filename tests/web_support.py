@@ -133,10 +133,14 @@ def F(db="db1", machine=("M-1",), item=("速度 RMS",), **extra):
 
 
 class Web(unittest.TestCase):
+    def make_source(self):
+        """The source the app reads; tests/real_web.py gives the real Database instead."""
+        return Src()
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "pics").mkdir()
-        self.src = Src()
+        self.src = self.make_source()
         old = dict(web_state.STATE)
         web_state.STATE["source"] = self.src
         web_state.STATE["settings"] = Settings(output_dir=self.tmp / "out")
