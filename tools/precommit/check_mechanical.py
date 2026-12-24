@@ -75,9 +75,9 @@ def commands(files):
     """Two Semgrep runs: the clean rules on every line, NOT_YET_CLEAN on new lines only."""
     scan = [semgrep_exe(), "--config", RULES, *FLAGS]
     targets = list(files or PATHS)
-    every_line = [*scan, *_excluded(NOT_YET_CLEAN), *targets]
     if not has_commit():
         return [[*scan, *targets]]
+    every_line = [*scan, *_excluded(NOT_YET_CLEAN), *targets]
     clean = [rule for rule in rule_ids() if rule not in NOT_YET_CLEAN]
     new_lines = [
         *scan,
