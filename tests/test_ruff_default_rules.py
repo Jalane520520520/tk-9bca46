@@ -17,12 +17,13 @@ import tomllib
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-DEFAULT_RULES_FILE = (
-    ROOT / "tests" / "fixtures" / "ruff_0.17.7_default_rules.txt"
-)
 PINNED_RUFF = "0.17.7"
+DEFAULT_RULES_FILE = (
+    ROOT / "tests" / "fixtures" / f"ruff_{PINNED_RUFF}_default_rules.txt"
+)
 RULE_CODE = re.compile(r"\(([A-Z]+[0-9]+)\),?$")
 # Default rules turned off on purpose, by name: (files, code) -> reason in pyproject.toml.
+# Written here as well as there, so turning off one more rule takes two edits.
 TURNED_OFF_ON_PURPOSE = {
     ("tools/precommit/**", code)
     for code in (
@@ -117,6 +118,17 @@ class PyprojectKeepsTheDefaults(unittest.TestCase):
         self.assertLessEqual(
             TURNED_OFF_ON_PURPOSE, turned_off_selectors(lint_config())
         )
+
+    def test_no_other_ruff_config_replaces_pyproject(self):
+        # A ruff.toml in any folder replaces pyproject.toml for the files under it.
+        tracked = subprocess.run(
+            ["git", "ls-files", "*ruff.toml"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        self.assertEqual(tracked, [])
 
     def test_a_prefix_turns_off_every_rule_under_it(self):
         self.assertEqual(
