@@ -4,18 +4,17 @@ export, and SITEDB, the same rows with D-00001 called D-00002 and one Reading ch
 The demo tests at the end read the app's own demo data (`serve("mock")`): that is the feature
 they are about."""
 
-import http.client
 import json
 import sys
 import tempfile
 import threading
 import unittest
-import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, web, web_form, web_state
 from spm_report.config import Settings
+from spm_report.sources.mock import MockSource
 from tests.live_app import LiveApp
 from tests.real_export import (
     CHANGED,
@@ -301,46 +300,16 @@ class AccountNameTest(LiveApp):
         self.assertIn("已添加操作员 小王", self._add("小王"))
 
 
-class DemoServer(unittest.TestCase):
-    """The app on its own demo data, as `serve("mock")` starts it."""
+class DemoServer(LiveApp):
+    """The app on its own demo data, the source `serve("mock")` starts with."""
 
-    def setUp(self):
-        d = Path(tempfile.mkdtemp())
-        auth.USERS_PATH = d / "users.json"
-        auth.set_password("admin", "Pw-123456", role="admin")
-        web.Handler.open_after = False
-        self.httpd = web.serve("mock", port=0, open_browser=False)
-        web_state.STATE["settings"].output_dir = d
-        self.port = self.httpd.server_address[1]
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.addCleanup(self.httpd.shutdown)
-        self.ck = self.req(
-            "POST", "/login", {"user": "admin", "password": "Pw-123456"}
-        )[1]
-
-    def req(self, method, path, form=None, cookie=""):
-        c = http.client.HTTPConnection("127.0.0.1", self.port)
-        body = urllib.parse.urlencode(form or {}, doseq=True)
-        c.request(
-            method,
-            path,
-            body if form is not None else None,
-            {
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Cookie": cookie,
-            },
-        )
-        r = c.getresponse()
-        return (
-            r.status,
-            (r.getheader("Set-Cookie") or "").split(";")[0],
-            r.read().decode("utf-8"),
-        )
+    def make_source(self, folder):
+        return MockSource()
 
 
 class DemoLabelTest(DemoServer):
     def test_demo_page_has_banner(self):
-        self.assertIn("id=demobar", self.req("GET", "/", cookie=self.ck)[2])
+        self.assertIn("id=demobar", self.req("GET", "/", who="admin").text)
 
     def test_demo_report_is_marked(self):
         from docx import Document
@@ -351,7 +320,7 @@ class DemoLabelTest(DemoServer):
             "item": "HDm",
             "period": "latest",
         }
-        self.req("POST", "/generate", form, self.ck)
+        self.req("POST", "/generate", form, "admin")
         f = list(web_state.STATE["settings"].output_dir.glob("*.docx"))[0]
         self.assertIn(
             "【演示数据】",
@@ -359,7 +328,7 @@ class DemoLabelTest(DemoServer):
         )
 
     def test_demo_banner_links_to_connection_page(self):
-        self.assertIn("<a href=/db", self.req("GET", "/", cookie=self.ck)[2])
+        self.assertIn("<a href=/db", self.req("GET", "/", who="admin").text)
 
 
 class PortFallbackTest(unittest.TestCase):
@@ -389,7 +358,6 @@ class PortFallbackTest(unittest.TestCase):
 class DemoDataTest(unittest.TestCase):
     def test_every_demo_point_shows_all_default_values(self):
         from spm_report.render_report import DEFAULT_ITEMS, table_rows
-        from spm_report.sources.mock import MockSource
 
         src = MockSource()
         for db in src.list_databases():
