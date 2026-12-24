@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 
 from spm_report import decode
-from spm_report.item_audit import READABLE, audit_items
-from spm_report.measurement_catalog import NEED_SAMPLE, NO_RECORDS
+from spm_report.item_audit import audit_items
+from spm_report.measurement_catalog import NEED_SAMPLE, NO_RECORDS, READABLE
 from tests.measurement_catalog_support import SHOCK
 from tests.real_database import open_database, say
 from tests.records import as_version_7, lr_hr_samples, record

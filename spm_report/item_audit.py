@@ -15,28 +15,23 @@ from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from spm_report.decode import (
     BITS,
-    ENVELOPE,
-    LR_HR,
-    SHOCK,
     UNCONFIRMED,
-    VIBRATION,
     parse_record,
     stored_bits,
     why_unreadable,
 )
 from spm_report.measurement_catalog import (
     CANONICAL,
+    FAMILY_OF_KIND,
     NEED_SAMPLE,
     NO_RECORDS,
+    READABLE,
     VALUE_NAMES,
     VERIFIED,
     kind_of,
     read_record,
     record_bytes,
 )
-
-READABLE = "能读"
-KIND_FAMILY = {1: SHOCK, 2: VIBRATION, 3: VIBRATION, 4: ENVELOPE, 5: LR_HR}
 
 
 class Verdict(NamedTuple):
@@ -163,7 +158,7 @@ def _why_item_missing(row, title, kind, label) -> str:
             f"{label} 这一位还没用真实读数核对过，不读"
             + _unconfirmed_bits(rec.family, raw)
         )
-    if KIND_FAMILY.get(kind) != rec.family:
+    if FAMILY_OF_KIND.get(kind) != rec.family:
         return f"这条是类别 {rec.family} 的记录，{label} 不在这一类里"
     if label not in {lab for _, lab, _ in VERIFIED[kind]}:
         return f"类别 {rec.family} 的记录里没有核对过的 {label}，不读"

@@ -42,6 +42,8 @@ CANONICAL = {
     s.lower(): s for s in ("HDm", "HDc", "HDrp", "LR", "HR", "dBm", "dBc")
 }
 SHOCK_PULSE = ("HDm", "HDc", "LR", "HR", "dBm", "dBc")
+# 一项的三种状态：能读、不支持（有记录但读不出）、无记录（库里没有记录）
+READABLE = "能读"
 NEED_SAMPLE = "不支持"
 NO_RECORDS = "无记录"
 KIND_NAMES = {
@@ -115,6 +117,10 @@ def _rank(value):
     return (
         2 if value["supported"] else 1 if value["reason"] == NEED_SAMPLE else 0
     )
+
+
+# 每种核对过的值（VERIFIED 的键）存在哪一测量类别的记录里；kind_of 反过来查
+FAMILY_OF_KIND = {1: SHOCK, 2: VIBRATION, 3: VIBRATION, 4: ENVELOPE, 5: LR_HR}
 
 
 def kind_of(title="", family=None):
