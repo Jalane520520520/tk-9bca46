@@ -42,6 +42,22 @@ _Avoid_: licence, 授权
 A signed file, bound to one PC code, that lets the Admin set a new password once.
 _Avoid_: 重置码, 恢复码
 
+### Test data
+
+Three kinds, from most to least real. A ticket that says "the real Database" means the Live Database.
+
+**Live Database (真实数据库)**:
+The Client's own Condmaster Database, read live on their machine, read only (`tests/real_database.open_database()`).
+_Avoid_: real data (without saying which)
+
+**Recorded copy (记录副本)**:
+Rows copied once from the Live Database and kept in the repo (`tests/fixtures`, `tests/real_export.py`). Real values, but not live: a copy cannot show what changed since. A test that falls back to it says so in its run.
+_Avoid_: the real Database, fake
+
+**Made-up data (编造数据)**:
+A value no Live Database or Recorded copy holds, written by a person or an agent, such as a Machine named `泵&一` for an escaping test. Every made-up case is listed in the PR body under "Made-up cases", with why the real data lacks it.
+_Avoid_: mock data, sample data
+
 ### Plant data
 
 **Database (数据库)**:
