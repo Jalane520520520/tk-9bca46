@@ -342,7 +342,8 @@ class Oct11DesignsTest(unittest.TestCase):
                 orig_load(), picture_dir=Path(d) / "pics"
             )
             httpd = web.serve("csv", port=0, open_browser=False)
-            # D-00001 is a Machine of BONM only (SECOND calls it D-00002), and BONM is listed second
+            # BONM is listed second, and only BONM has this Machine (SECOND calls it real_export.RENAMED)
+            only_in_bonm = "D-00001"
             source = real_export.Databases(Path(d))
             source.names = [real_export.SECOND, real_export.DATABASE]
             web_state.STATE["source"] = source
@@ -376,7 +377,7 @@ class Oct11DesignsTest(unittest.TestCase):
                 b = "----x"
                 body = (
                     (
-                        f'--{b}\r\nContent-Disposition: form-data; name="machine"\r\n\r\nD-00001\r\n'
+                        f'--{b}\r\nContent-Disposition: form-data; name="machine"\r\n\r\n{only_in_bonm}\r\n'
                         f'--{b}\r\nContent-Disposition: form-data; name="picture"; filename="a.png"\r\n'
                         f"Content-Type: image/png\r\n\r\n"
                     ).encode()
@@ -393,12 +394,12 @@ class Oct11DesignsTest(unittest.TestCase):
                     json.loads(h),
                     {
                         "ok": True,
-                        "text": "D-00001 的测点图已保存",
+                        "text": f"{only_in_bonm} 的测点图已保存",
                         "show": True,
                     },
                 )
                 st, _, img = req(
-                    "GET", "/picture?m=D-00001", None, {"Cookie": ck}
+                    "GET", f"/picture?m={only_in_bonm}", None, {"Cookie": ck}
                 )
                 self.assertEqual((st, img), (200, tiny_png()))
             finally:
