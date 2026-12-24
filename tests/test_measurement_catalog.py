@@ -293,8 +293,8 @@ class CatalogTest(unittest.TestCase):
 
         try:
             with tempfile.TemporaryDirectory() as folder:
-                export = real_export.write_notes(Path(folder))
-                _, matches = matched_truth(export)
+                export_folder = real_export.write_notes(Path(folder))
+                _, matches = matched_truth(export_folder)
         except ImportError:
             self.skipTest(
                 "openpyxl is needed only for original Excel verification"
