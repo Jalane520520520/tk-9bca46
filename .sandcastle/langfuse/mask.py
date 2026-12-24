@@ -1,0 +1,127 @@
+"""Copies one Claude Code session with its secrets replaced by <REDACTED>.
+
+Usage: python mask.py SRC_TRANSCRIPT DEST_DIR
+  Writes DEST_DIR/<id>.jsonl and DEST_DIR/<id>/ (the subagents and tool
+  results the hook reads beside the transcript), and prints the new transcript
+  path. Every string is masked: in .jsonl and .json files each string value of
+  the JSON, in any other text file the whole text.
+
+What counts as a secret:
+- the value of every environment variable named in MASK_ENV_NAMES below, word
+  for word (the factory's own tokens, if the job hands them to this step);
+- connection-string passwords (PWD=..., Password=...), so a ticket that quotes
+  the SQL login does not leave with its password;
+- "password"/"secret"/"token"/"api key" assignments and the known token shapes
+  (GitHub, Anthropic, Langfuse, DeepSeek-style sk-, AWS, Bearer, PEM keys).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+REDACTED = "<REDACTED>"
+
+MASK_ENV_NAMES = (
+    "FACTORY_PAT",
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "DEEPSEEK_API_KEY",
+    "LANGFUSE_SECRET_KEY",
+    "SPM_TEST_ADMIN_PW",
+)
+
+# Keep the name, drop the value: "PWD=abc;" -> "PWD=<REDACTED>;".
+ASSIGNMENT = re.compile(
+    r"(?i)(\b(?:pwd|password|passwd|pass|secret|client_secret|token|access_token|"
+    r"api[_-]?key|auth)\b[\"']?\s*[:=]\s*[\"']?)([^\s\"';,&]{3,})"
+)
+SHAPES = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----"
+    r"|\bgh[pousr]_[A-Za-z0-9]{20,}"
+    r"|\bgithub_pat_[A-Za-z0-9_]{20,}"
+    r"|\bsk-ant-[A-Za-z0-9_\-]{20,}"
+    r"|\b[sp]k-lf-[A-Za-z0-9\-]{8,}"
+    r"|\bsk-[A-Za-z0-9]{20,}"
+    r"|\bAKIA[0-9A-Z]{16}\b"
+    r"|(?i:\bbearer\s+)[A-Za-z0-9._\-]{20,}",
+    re.DOTALL,
+)
+
+
+def known_values() -> list[str]:
+    values = {os.environ.get(name, "") for name in MASK_ENV_NAMES}
+    # Longest first, so a value that contains another is masked whole.
+    return sorted((v for v in values if len(v) >= 6), key=len, reverse=True)
+
+
+def mask_text(text: str, values: list[str]) -> str:
+    for value in values:
+        text = text.replace(value, REDACTED)
+    text = SHAPES.sub(REDACTED, text)
+    return ASSIGNMENT.sub(lambda m: m.group(1) + REDACTED, text)
+
+
+def mask_json(node, values: list[str]):
+    if isinstance(node, str):
+        return mask_text(node, values)
+    if isinstance(node, list):
+        return [mask_json(item, values) for item in node]
+    if isinstance(node, dict):
+        return {key: mask_json(item, values) for key, item in node.items()}
+    return node
+
+
+def mask_file(src: Path, dest: Path, values: list[str]) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        text = src.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError):
+        shutil.copyfile(src, dest)
+        return
+    if src.suffix == ".jsonl":
+        lines = []
+        for line in text.splitlines():
+            try:
+                lines.append(
+                    json.dumps(
+                        mask_json(json.loads(line), values), ensure_ascii=False
+                    )
+                )
+            except json.JSONDecodeError:
+                lines.append(mask_text(line, values))
+        out = "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+    elif src.suffix == ".json":
+        try:
+            out = json.dumps(
+                mask_json(json.loads(text), values), ensure_ascii=False
+            )
+        except json.JSONDecodeError:
+            out = mask_text(text, values)
+    else:
+        out = mask_text(text, values)
+    dest.write_text(out, encoding="utf-8")
+
+
+def main(src_transcript: str, dest_dir: str) -> None:
+    src = Path(src_transcript)
+    dest = Path(dest_dir)
+    values = known_values()
+    mask_file(src, dest / src.name, values)
+    beside = src.with_suffix("")  # <id>/: subagents, tool results
+    if beside.is_dir():
+        for path in beside.rglob("*"):
+            if path.is_file():
+                mask_file(
+                    path, dest / beside.name / path.relative_to(beside), values
+                )
+    sys.stdout.write(f"{dest / src.name}\n")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])

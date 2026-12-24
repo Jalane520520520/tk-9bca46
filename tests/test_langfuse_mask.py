@@ -1,0 +1,85 @@
+"""The Langfuse step sends only a masked copy of each session (.sandcastle/langfuse/mask.py)."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+MASK = (
+    Path(__file__).resolve().parent.parent
+    / ".sandcastle"
+    / "langfuse"
+    / "mask.py"
+)
+
+
+def _session(tmp_path: Path, lines: list[dict], beside: dict[str, str]) -> Path:
+    folder = tmp_path / "projects" / "-home-runner-work"
+    folder.mkdir(parents=True)
+    transcript = folder / "abc.jsonl"
+    transcript.write_text(
+        "".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8"
+    )
+    for name, text in beside.items():
+        path = folder / "abc" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return transcript
+
+
+def _mask(transcript: Path, dest: Path, env: dict[str, str]) -> Path:
+    run = subprocess.run(
+        [sys.executable, "-I", str(MASK), str(transcript), str(dest)],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    return Path(run.stdout.strip())
+
+
+def test_secrets_are_replaced_and_the_rest_is_kept(tmp_path):
+    ticket = "Connect with DRIVER={SQL Server};UID=reader;PWD=Hunter2xyz;DATABASE=Condmaster"
+    transcript = _session(
+        tmp_path,
+        [
+            {"type": "user", "message": {"content": ticket}},
+            {
+                "type": "assistant",
+                "message": {
+                    "content": [
+                        {"type": "text", "text": "token: ghp_" + "a" * 36}
+                    ]
+                },
+            },
+        ],
+        {
+            "subagents/agent-1.jsonl": json.dumps(
+                {"text": "the pat is factory-pat-value-123"}
+            )
+            + "\n",
+            "tool-results/out.txt": "Authorization: Bearer " + "b" * 40,
+        },
+    )
+    masked = _mask(
+        transcript,
+        tmp_path / "masked",
+        {"FACTORY_PAT": "factory-pat-value-123"},
+    )
+
+    sent = "".join(
+        p.read_text() for p in (tmp_path / "masked").rglob("*") if p.is_file()
+    )
+    for secret in (
+        "Hunter2xyz",
+        "ghp_" + "a" * 36,
+        "factory-pat-value-123",
+        "b" * 40,
+    ):
+        assert secret not in sent
+    assert "UID=reader;PWD=<REDACTED>;DATABASE=Condmaster" in masked.read_text()
+    assert (
+        tmp_path / "masked" / "abc" / "subagents" / "agent-1.jsonl"
+    ).exists()
+    for line in masked.read_text().splitlines():
+        json.loads(line)

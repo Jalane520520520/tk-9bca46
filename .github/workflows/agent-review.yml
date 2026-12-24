@@ -196,7 +196,10 @@ jobs:
         env:
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
-          LANGFUSE_BASE_URL: https://us.cloud.langfuse.com
+          # Only for masking: mask.py replaces these values word for word; the hook never sees them.
+          FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: bash .sandcastle/langfuse/send-sessions.sh review "$PR_NUMBER"
 
       - name: Push the review's fixes

@@ -11,9 +11,13 @@
 # Usage: bash .sandcastle/langfuse/send-sessions.sh STEP NUMBER
 #   STEP is explore, implement or review; NUMBER is the ticket or PR. They
 #   become the trace tags, with the run id, so Langfuse can group by step.
-# Needs LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY, and LANGFUSE_BASE_URL for
-# any host but the hook's default, the EU cloud. Without the keys it does
-# nothing. It never fails the job: tracing is a side channel.
+# Secrets never leave: each session is copied with its secrets replaced by
+# <REDACTED> (mask.py says what counts), and only that copy goes to the hook. A
+# session that cannot be masked is not sent.
+#
+# Needs LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY. LANGFUSE_BASE_URL defaults
+# to the US cloud, where the project is. Without the keys it does nothing. It
+# never fails the job: tracing is a side channel.
 set -uo pipefail
 
 step="${1:-unknown}"
@@ -22,6 +26,7 @@ if [ -z "${LANGFUSE_PUBLIC_KEY:-}" ] || [ -z "${LANGFUSE_SECRET_KEY:-}" ]; then
   echo "Langfuse keys are not set; no traces sent."
   exit 0
 fi
+export LANGFUSE_BASE_URL="${LANGFUSE_BASE_URL:-https://us.cloud.langfuse.com}"
 
 # Pinned to the v1.2.2 commit and checked byte for byte before it runs.
 hook_url="https://raw.githubusercontent.com/langfuse/Claude-Observability-Plugin/b1619f994240ad49de4a97caa01d7d7853944fc0/hooks/langfuse_hook.py"
@@ -53,12 +58,19 @@ this_job=()
 if [ -f "${GITHUB_EVENT_PATH:-}" ]; then
   this_job=(-newer "$GITHUB_EVENT_PATH")
 fi
+masked_root="${RUNNER_TEMP:-/tmp}/langfuse-masked"
 handed=0
 # Top-level sessions only: the hook reads each session's subagents itself.
 while IFS= read -r transcript; do
-  jq -cn --arg s "$(basename "$transcript" .jsonl)" --arg t "$transcript" \
+  dest="$masked_root/$(basename "$(dirname "$transcript")")"
+  if ! masked="$("$venv/bin/python" "$(dirname "$0")/mask.py" "$transcript" "$dest")"; then
+    echo "::warning::Could not mask $(basename "$transcript"); not sent."
+    continue
+  fi
+  jq -cn --arg s "$(basename "$transcript" .jsonl)" --arg t "$masked" \
     '{session_id: $s, transcript_path: $t, hook_event_name: "SessionEnd"}' \
-    | "$venv/bin/python" "$hook" || true
+    | env -u FACTORY_PAT -u GH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u DEEPSEEK_API_KEY \
+        "$venv/bin/python" "$hook" || true
   handed=$((handed + 1))
 done < <(find "$HOME/.claude/projects" -mindepth 2 -maxdepth 2 -name '*.jsonl' \
   "${this_job[@]}" 2>/dev/null)
