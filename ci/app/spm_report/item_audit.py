@@ -16,9 +16,11 @@ from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 from spm_report.decode import (
     BITS,
     UNCONFIRMED,
+    Record,
+    UnreadableRecord,
+    marker_bits,
     parse_record,
-    stored_bits,
-    why_unreadable,
+    readable_record,
 )
 from spm_report.measurement_catalog import (
     CANONICAL,
@@ -132,7 +134,7 @@ def _audit_item(technique: _Technique, label: str, value_key) -> Verdict:
         f"测点 {point} 技术 {assignment} 最新一条记录"
         f"（{_when(newest.get('measured_at'))}，共 {len(technique.rows)} 条）"
     )
-    why = _why_item_missing(newest, title, technique.kind, label)
+    why = _why_item_missing(newest, technique, label)
     return verdict(
         NEED_SAMPLE, when=newest.get("measured_at"), reason=f"{where}：{why}"
     )
@@ -142,37 +144,40 @@ def _when(at) -> str:
     return at.strftime("%Y-%m-%d %H:%M:%S") if at else "没有时间"
 
 
-def _why_item_missing(row, title, kind, label) -> str:
+def _why_item_missing(row: dict, technique: _Technique, label: str) -> str:
     if row.get("symcache") is None:
         return "没有 SymCache，数值不在 measva / MR_OLD3 里"
-    raw = record_bytes(row["symcache"])
-    broken = why_unreadable(raw)
-    rec = parse_record(raw)
-    if broken or rec is None:
-        return broken
+    try:
+        record = readable_record(record_bytes(row["symcache"]))
+    except UnreadableRecord as e:
+        return str(e)
+    title, kind, family = technique.title, technique.kind, record.family
     if kind is None and label == title:
-        return f"不知道类别 {rec.family} 的「{title}」存的是什么值，不读"
+        return f"不知道类别 {family} 的「{title}」存的是什么值，不读"
     if kind is None:
         return (
-            f"类别 {rec.family} 的记录里，名称「{title}」中的 "
+            f"类别 {family} 的记录里，名称「{title}」中的 "
             f"{label} 这一位还没用真实读数核对过，不读"
-            + _unconfirmed_bits(rec.family, raw)
+            + _unconfirmed_bits(record)
         )
-    if FAMILY_OF_KIND.get(kind) != rec.family:
-        return f"这条是类别 {rec.family} 的记录，{label} 不在这一类里"
-    if label not in {lab for _, lab, _ in VERIFIED[kind]}:
-        return f"类别 {rec.family} 的记录里没有核对过的 {label}，不读"
-    bit = _bit_of(rec.family, kind, label)
+    if FAMILY_OF_KIND.get(kind) != family:
+        return f"这条是类别 {family} 的记录，{label} 不在这一类里"
+    if label not in {verified for _, verified, _ in VERIFIED[kind]}:
+        return f"类别 {family} 的记录里没有核对过的 {label}，不读"
+    bit = _bit_of(family, kind, label)
     return f"标记里第 {bit} 位没置 1，这条记录没存 {label}，更早的记录里也没有"
 
 
-def _unconfirmed_bits(family: int, raw: bytes) -> str:
-    present = [b for b in UNCONFIRMED.get(family, ()) if b in stored_bits(raw)]
+def _unconfirmed_bits(record: Record) -> str:
+    stored = marker_bits(record.marker)
+    present = [b for b in UNCONFIRMED.get(record.family, ()) if b in stored]
     if not present:
         return ""
     return f"（记录里存了第 {'、'.join(map(str, present))} 位）"
 
 
 def _bit_of(family: int, kind: int, label: str) -> int:
-    value_key = next(k for k, lab, _ in VERIFIED[kind] if lab == label)
+    value_key = next(
+        k for k, verified, _ in VERIFIED[kind] if verified == label
+    )
     return BITS[family][value_key]

@@ -7,7 +7,12 @@ from pathlib import Path
 
 from spm_report import decode
 from spm_report.item_audit import audit_items
-from spm_report.measurement_catalog import NEED_SAMPLE, NO_RECORDS, READABLE
+from spm_report.measurement_catalog import (
+    NEED_SAMPLE,
+    NO_RECORDS,
+    READABLE,
+    record_bytes,
+)
 from tests.measurement_catalog_support import SHOCK
 from tests.real_database import open_database, say
 from tests.records import as_version_7, lr_hr_samples, record
@@ -225,9 +230,10 @@ class UnsupportedItemsNameTheirReason(unittest.TestCase):
 
     def test_every_sitedb_record_decodes(self):
         for r in sitedb_records():
-            self.assertEqual(decode.why_unreadable(r["symcache"]), "")
+            decode.readable_record(record_bytes(r["symcache"]))
 
     def test_parse_record_still_answers_none_for_broken_records(self):
         for broken in (b"", b"\x09" * 80, b"not hex", bytes(200)):
             self.assertIsNone(decode.parse_record(broken))
-            self.assertNotEqual(decode.why_unreadable(broken), "")
+            with self.assertRaises(decode.UnreadableRecord):
+                decode.readable_record(broken)

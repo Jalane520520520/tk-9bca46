@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import struct
 from datetime import datetime, timedelta
-from typing import Dict, NamedTuple, Optional, Union
+from typing import Dict, List, NamedTuple, Optional, Union
 
 SHOCK, VIBRATION, ENVELOPE, LR_HR = 4, 0, 7, 5
 AFTER_POINT = {7: b"\x01\x3b", 8: b"\x01\x40"}
@@ -57,11 +57,16 @@ SEEN = {
 UNCONFIRMED = {SHOCK: (14, 15, 17, 18)}
 
 
+def marker_bits(marker: bytes) -> List[int]:
+    """标记里置 1 的位号，从小到大（标记 = 00 + 4 字节小端）。"""
+    mask = int.from_bytes(marker[1:], "little")
+    return [bit for bit in range(32) if mask >> bit & 1]
+
+
 def offsets(family: int, marker: bytes) -> Dict[str, int]:
     if len(marker) != 5 or marker[0] != 0:
         return {}
-    mask = int.from_bytes(marker[1:], "little")
-    stored = [bit for bit in range(32) if mask >> bit & 1]
+    stored = marker_bits(marker)
     if not set(stored) <= SEEN.get(family, set()):
         return {}
     out = {
@@ -149,45 +154,29 @@ def _parse_layout(data: bytes) -> Record:
     )
 
 
-def why_unreadable(data: Union[bytes, str]) -> str:
-    """这条记录为什么一个数也读不出来；能读就返回空。"""
-    if isinstance(data, str):
-        try:
-            data = bytes.fromhex(data)
-        except ValueError:
-            return "SymCache 不是十六进制"
-    try:
-        rec = _parse(data)
-    except UnreadableRecord as e:
-        return str(e)
+def readable_record(data: bytes) -> Record:
+    """这条记录能读出数时返回它；读不出就抛 UnreadableRecord，消息说为什么。"""
+    rec = _parse(data)
     if rec.family not in BITS:
-        return f"测量类别 {rec.family} 没见过（只见过 0、4、5、7）"
+        raise UnreadableRecord(
+            f"测量类别 {rec.family} 没见过（只见过 0、4、5、7）"
+        )
     if len(rec.marker) != 5 or rec.marker[0] != 0:
-        return f"RPM 前的标记 {rec.marker.hex(' ')} 不是 00 加 4 字节"
-    mask = int.from_bytes(rec.marker[1:], "little")
-    unseen = sorted(
-        bit
-        for bit in range(32)
-        if mask >> bit & 1 and bit not in SEEN[rec.family]
-    )
+        raise UnreadableRecord(
+            f"RPM 前的标记 {rec.marker.hex(' ')} 不是 00 加 4 字节"
+        )
+    unseen = [b for b in marker_bits(rec.marker) if b not in SEEN[rec.family]]
     if unseen:
         bits = "、".join(map(str, unseen))
-        return f"标记里有没见过的位 {bits}，不知道占几个字节，整条不读"
+        raise UnreadableRecord(
+            f"标记里有没见过的位 {bits}，不知道占几个字节，整条不读"
+        )
     values = decode_symcache(data)
     if not looks_valid(values):
-        return (
+        raise UnreadableRecord(
             f"RPM 读出来是 {values.get('RPM')}，不在 0–100000 之间，整条不当真"
         )
-    return ""
-
-
-def stored_bits(data: bytes) -> set:
-    """标记里置 1 的位号（读不出记录就是空集）。"""
-    rec = parse_record(data)
-    if rec is None or len(rec.marker) != 5:
-        return set()
-    mask = int.from_bytes(rec.marker[1:], "little")
-    return {bit for bit in range(32) if mask >> bit & 1}
+    return rec
 
 
 def _f32(b: bytes, offset: int):
