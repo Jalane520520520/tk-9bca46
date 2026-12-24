@@ -157,6 +157,14 @@ class LeavesOnlyTheResult(unittest.TestCase):
             self._build(interrupted)
         self.assert_only_out_left()
 
+    def test_a_full_disk_is_written_into_the_result(self):
+        def disk_full(*_):
+            raise OSError(28, "No space left on device")
+
+        self.assertEqual(self._build(disk_full), 1)
+        self.assertIn("No space left on device", self._result()["error"])
+        self.assert_only_out_left()
+
     def test_a_cleanup_that_fails_does_not_change_the_result(self):
         with mock.patch.object(
             bom.shutil, "rmtree", side_effect=OSError("busy")

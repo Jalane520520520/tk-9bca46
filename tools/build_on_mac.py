@@ -207,8 +207,7 @@ def copy_source(work):
     for top in ("app", "checks", "installer"):
         shutil.copytree(ci / top, work / top, ignore=skip)
     shutil.copy2(ci / "patch_key.py", work)
-    for d in ("vendor", OUT):
-        (work / d).mkdir()
+    (work / "vendor").mkdir()
 
 
 def keep_only_out(work):
@@ -239,7 +238,7 @@ def build(no_runtimes):
             f"Wine 里的 Python 不是 {PY_VER}：把 {PREFIX} 移走，再跑 --setup"
         )
     work = WORK / uuid.uuid4().hex[:12]
-    work.mkdir(parents=True)
+    (work / OUT).mkdir(parents=True)
     try:
         return build_in(work)
     finally:
@@ -342,7 +341,8 @@ def build_in(work):
             size=setup_exe.stat().st_size,
             sha256=sha256(setup_exe).upper(),
         )
-    except Stop as e:
+    except (Stop, OSError) as e:
+        # OSError 多半是盘满（11-28 ENOSPC）：写进结果，清理后才看得到原因。
         r["error"] = str(e)
     r["secs"] = int(time.time() - t0)
     (work / OUT / "build_result.json").write_text(
