@@ -3,7 +3,7 @@
 Usage: python mask.py SRC_TRANSCRIPT DEST_DIR
        python mask.py --unset-for-hook
   Writes DEST_DIR/<id>.jsonl and DEST_DIR/<id>/ (the subagents and tool
-  results the hook reads beside the transcript), and prints the new transcript
+  results the hook reads session_folder the transcript), and prints the new transcript
   path. Every string is masked: in .jsonl and .json files each string value of
   the JSON, in any other text file the whole text. A file that is not UTF-8
   text cannot be masked, so it raises CannotMask and the session is not sent.
@@ -69,17 +69,19 @@ class CannotMask(Exception):
     """A file in the session could not be read as text, so it cannot be masked."""
 
 
-def known_values() -> list[str]:
+def secret_env_values() -> list[str]:
     values = {os.environ.get(name, "") for name in MASK_ENV_NAMES}
     # Longest first, so a value that contains another is masked whole.
-    return sorted((v for v in values if len(v) >= 6), key=len, reverse=True)
+    return sorted(
+        (value for value in values if len(value) >= 6), key=len, reverse=True
+    )
 
 
 def mask_text(text: str, values: list[str]) -> str:
     for value in values:
         text = text.replace(value, REDACTED)
     text = SHAPES.sub(REDACTED, text)
-    return ASSIGNMENT.sub(lambda m: m.group(1) + REDACTED, text)
+    return ASSIGNMENT.sub(lambda match: match.group(1) + REDACTED, text)
 
 
 def mask_json(node, values: list[str]):
@@ -133,14 +135,19 @@ def mask_file(src: Path, dest: Path, values: list[str]) -> None:
 def main(src_transcript: str, dest_dir: str) -> None:
     src = Path(src_transcript)
     dest = Path(dest_dir)
-    values = known_values()
+    values = secret_env_values()
     mask_file(src, dest / src.name, values)
-    beside = src.with_suffix("")  # <id>/: subagents, tool results
-    if beside.is_dir():
-        for path in beside.rglob("*"):
+    # The hook reads the subagents and tool results here, so they go masked too.
+    session_folder = src.with_suffix("")
+    if session_folder.is_dir():
+        for path in session_folder.rglob("*"):
             if path.is_file():
                 mask_file(
-                    path, dest / beside.name / path.relative_to(beside), values
+                    path,
+                    dest
+                    / session_folder.name
+                    / path.relative_to(session_folder),
+                    values,
                 )
     sys.stdout.write(f"{dest / src.name}\n")
 
@@ -148,7 +155,9 @@ def main(src_transcript: str, dest_dir: str) -> None:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--unset-for-hook"]:
         sys.stdout.write(
-            "".join(f"{n}\n" for n in MASK_ENV_NAMES if n not in HOOK_NEEDS)
+            "".join(
+                f"{name}\n" for name in MASK_ENV_NAMES if name not in HOOK_NEEDS
+            )
         )
     else:
         main(sys.argv[1], sys.argv[2])
