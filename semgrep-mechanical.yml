@@ -81,3 +81,52 @@ rules:
           - metavariable-regex:
               metavariable: $SQL
               regex: '(?i)^\s*(insert\s+into|create\s+table)\b'
+
+  # R1: every message the Client reads lives in the message catalog, spm_report/messages.py,
+  # where Jalane reviews each wording change (CODEOWNERS). A string with Chinese text or
+  # full-width punctuation in any other spm_report module is client text outside it.
+  # Docstrings and comments are for us and are not reported. selfcheck output is sent to
+  # us, so it is out of scope (CODING_STANDARDS.md, Client wording).
+  - id: client-text-outside-catalog
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Client text outside the message catalog. Put the message in spm_report/messages.py
+      and use it from there, so the wording is reviewed in one place.
+    paths:
+      include:
+        - /spm_report/
+      exclude:
+        - /spm_report/messages.py
+        - /spm_report/selfcheck.py
+    options:
+      # Only the literal itself is reported, not each place a name that holds it is used.
+      constant_propagation: false
+      symbolic_propagation: false
+    patterns:
+      - pattern-either:
+          - pattern: '"..."'
+          - pattern: 'f"..."'
+      - pattern-regex: '[\x{3000}-\x{303f}\x{4e00}-\x{9fff}\x{ff00}-\x{ffef}]+'
+      # The module docstring: the first string in the file, after comments only.
+      - pattern-not-regex: '\A(?:[ \t]*(?:#[^\n]*)?\n)*[ \t]*[rRuU]?(?:"{3}(?s:.*?)"{3}|''{3}(?s:.*?)''{3})'
+      # A function or class docstring: the first statement of its body, a bare string.
+      - pattern-not-inside:
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    def $F(...):
+                      $DOC
+                      ...
+                - pattern: |
+                    class $C(...):
+                      $DOC
+                      ...
+                - pattern: |
+                    class $C:
+                      $DOC
+                      ...
+            - metavariable-regex:
+                metavariable: $DOC
+                regex: '\A[rRuU]?["'']'
+            - focus-metavariable: $DOC

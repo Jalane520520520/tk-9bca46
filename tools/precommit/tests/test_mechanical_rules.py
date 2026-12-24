@@ -19,7 +19,8 @@ RULES = PROJECT / "semgrep-mechanical.yml"
 COMMENT_RULE = "comment-with-date-or-ticket"
 SKIP_RULE = "skip-without-platform-reason"
 MADE_UP_DATA_RULE = "test-makes-up-data"
-ALL_RULES = (COMMENT_RULE, SKIP_RULE, MADE_UP_DATA_RULE)
+CLIENT_TEXT_RULE = "client-text-outside-catalog"
+ALL_RULES = (COMMENT_RULE, SKIP_RULE, MADE_UP_DATA_RULE, CLIENT_TEXT_RULE)
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 NO_BASE = "0" * 40
 
@@ -141,6 +142,65 @@ class MadeUpData(unittest.TestCase):
         self.assertEqual(rule_ids(source, "tests/test_edges.py"), set())
 
 
+# The 404 reply of PR 25, where Jalane asked for the wording to change.
+PR25_NOT_FOUND = (
+    "class RouteMixin(HandlerBase):\n"
+    "    def _post_not_found(self, u, f, user):\n"
+    '        return self._send(page("没有这个页面"), 404)\n'
+)
+
+
+class ClientText(unittest.TestCase):
+    def test_pr25s_missing_page_text_outside_the_catalog_is_reported(self):
+        self.assertEqual(
+            rule_ids(PR25_NOT_FOUND, "spm_report/web_dispatch.py"),
+            {CLIENT_TEXT_RULE},
+        )
+
+    def test_the_same_text_inside_the_catalog_is_clean(self):
+        source = 'NO_SUCH_PAGE = "没有这个页面"\n'
+        self.assertEqual(rule_ids(source, "spm_report/messages.py"), set())
+
+    def test_text_in_an_f_string_a_constant_or_embedded_script_is_reported(
+        self,
+    ):
+        # Shipped forms: a refusal built with a number, a module constant, and a
+        # message inside the JavaScript a page module holds as a Python string.
+        for line in (
+            'PICTURE_TOO_BIG = f"图片超过 {PICTURE_LIMIT // (1024 * 1024)} MB，请压缩后重试"\n',
+            'TOO_BIG = "提交的内容太大，请刷新页面后重试。"\n',
+            'SCRIPT = """\nfunction f() {\n  alert(\'请先选择设备\');\n}\n"""\n',
+            'MARK = "（"\n',
+        ):
+            with self.subTest(line):
+                self.assertEqual(
+                    rule_ids(line, "spm_report/web_routes.py"),
+                    {CLIENT_TEXT_RULE},
+                )
+
+    def test_docstrings_comments_and_plain_text_are_clean(self):
+        source = (
+            "#!/usr/bin/env python\n"
+            '"""模块说明：只给我们看。\n第二行。"""\n'
+            "\n"
+            "import html  # 注释也只给我们看\n"
+            "\n\n"
+            "class Page:\n"
+            '    """类说明。"""\n'
+            "\n"
+            "    def body(self):\n"
+            '        """方法说明。"""\n'
+            '        return html.escape("plain ascii")\n'
+        )
+        self.assertEqual(rule_ids(source, "spm_report/web_login.py"), set())
+
+    def test_text_outside_spm_report_and_in_selfcheck_is_not_client_text(self):
+        line = 'NOTE = "自检结果发给供应商"\n'
+        for name in ("spm_report/selfcheck.py", "tests/test_x.py"):
+            with self.subTest(name):
+                self.assertEqual(rule_ids(line, name), set())
+
+
 AUTH_OLD = (
     "def load(path):\n"
     "    outer = state_files.read_json(\n"
@@ -155,6 +215,7 @@ HANDOVER_OLD = (
     "        return\n"
 )
 NEW_DATED_LINE = "    x = 1  # 开发机：硬件 UUID；uuid.getnode() 是会变的私有网卡地址（10-31 三天换 3 次码）\n"
+NEW_CLIENT_TEXT = '\n\ndef refuse():\n    return page("没有这个页面"), 404\n'
 NEW_SKIP = HANDOVER_OLD.replace("return", 'self.skipTest("没有交付文件夹")')
 COPIED = (
     "semgrep-mechanical.yml",
@@ -270,6 +331,24 @@ class OnlyNewLinesBlock(ScratchRepo):
         exit_code, output = self.hook("tests/test_handover_key.py")
         self.assertEqual(exit_code, 1, output)
         self.assertIn(SKIP_RULE, output)
+
+    def test_new_client_text_in_an_old_module_is_blocked(self):
+        self.write("spm_report/auth.py", AUTH_OLD + NEW_CLIENT_TEXT)
+        exit_code, output = self.hook("spm_report/auth.py")
+        self.assertEqual(exit_code, 1, output)
+        self.assertIn(CLIENT_TEXT_RULE, output)
+
+    def test_an_edit_beside_old_client_text_passes(self):
+        self.write("spm_report/auth.py", AUTH_OLD + NEW_CLIENT_TEXT)
+        self.commit("old client text")
+        self.write(
+            "spm_report/auth.py",
+            (AUTH_OLD + NEW_CLIENT_TEXT).replace(
+                "return outer", "return outer or {}"
+            ),
+        )
+        exit_code, output = self.hook("spm_report/auth.py")
+        self.assertEqual(exit_code, 0, output)
 
     def test_the_whole_project_check_blocks_a_new_skip_and_passes_old_lines(
         self,
