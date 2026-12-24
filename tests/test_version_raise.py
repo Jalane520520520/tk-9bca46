@@ -157,6 +157,13 @@ class TagRelease(unittest.TestCase):
             self.assertEqual(again.returncode, 1)
             self.assertIn("v1.14.1 is already on", again.stderr)
 
+    def test_a_commit_must_be_named(self):
+        got = subprocess.run(
+            ["bash", str(TAG_SCRIPT)], capture_output=True, text=True
+        )
+        self.assertEqual(got.returncode, 2)
+        self.assertIn("usage:", got.stderr)
+
     def tag(self, repo, commit):
         return subprocess.run(
             ["bash", "scripts/tag-release.sh", commit],
