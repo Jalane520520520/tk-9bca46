@@ -6,15 +6,16 @@ for the four requirements.
 """
 
 import io
-import sys
 import unittest
 
 import docx
 from playwright.sync_api import sync_playwright
 
+from spm_report.host import is_windows
+from spm_report.report_request import PERIOD_LATEST
 from tests.browser_support import browser_channel
 from tests.live_app import LiveApp
-from tests.real_export import DATABASE, MACHINE
+from tests.real_export import MACHINE
 
 # 30: 「都搞成黑体的」. 微软雅黑 is a 黑体 (sans-serif) face, the one the accepted note names;
 # SimHei is the classic 黑体. A 宋体 (serif) face is what the Provider asked to leave.
@@ -62,18 +63,17 @@ class SettingsScreen(LiveApp):
         page = self.open_main_page()
         for where in ("body", "summary b >> nth=1", ".line label >> nth=0"):
             with self.subTest(where):
-                look = page.locator(where).first.evaluate(
+                family, size = page.locator(where).first.evaluate(
                     "e => { const s = getComputedStyle(e);"
                     " return [s.fontFamily, s.fontSize]; }"
                 )
-                family, size = look
                 self.assertEqual(size, AGREED_SIZE)
                 faces = [f.strip().strip('"') for f in family.split(",")]
                 self.assertTrue(HEITI_FACES & set(faces), family)
                 self.assertFalse(
                     [f for f in faces if f.startswith(SONGTI_FACES)], family
                 )
-        if sys.platform == "win32":  # the face Windows really draws with
+        if is_windows():  # the face Windows really draws with
             self.assertTrue(HEITI_FACES & set(self.drawn_faces(page)))
 
     def drawn_faces(self, page):
@@ -121,31 +121,39 @@ class SettingsScreen(LiveApp):
     def test_35_two_decimal_choices_and_a_report_follows_each(self):
         page = self.open_main_page()
         self.open_advanced(page)
-        options = page.locator("select[name=decimals] option")
-        self.assertEqual(options.all_inner_texts(), DECIMALS)
+        self.assertEqual(
+            page.locator("select[name=decimals] option").all_inner_texts(),
+            DECIMALS,
+        )
         for choice in DECIMALS:
             with self.subTest(choice):
-                value = options.filter(has_text=choice).get_attribute("value")
-                self.assertEqual(self.value_in_report(value), SHOWN[choice])
+                self.assertEqual(
+                    self.value_in_report(page, choice), SHOWN[choice]
+                )
 
-    def value_in_report(self, decimals):
-        """The 位移 Rms cell of POINT in the Word Report the app makes with this decimals value."""
-        made = self.req(
-            "POST",
-            "/generate",
-            {
-                "db": DATABASE,
-                "machine": MACHINE,
-                "item": DISPLACEMENT,
-                "period": "latest",
-                "decimals": decimals,
-                "fname": f"位数{decimals}",
-                "outdir": str(self.d / "out"),
-            },
-            "admin",
+    def value_in_report(self, page, choice):
+        """The 位移 Rms cell of POINT in the Word Report the page makes with this decimals choice."""
+        if not page.locator("select[name=decimals]").is_visible():
+            self.open_advanced(
+                page
+            )  # closed again after the last Report reloaded the page
+        page.select_option("select[name=decimals]", label=choice)
+        page.evaluate(
+            """([machine, item]) => {
+              for (const box of document.querySelectorAll('input[name=machine], input[name=item]'))
+                box.checked = box.value === machine || box.value === item;
+            }""",
+            [MACHINE, DISPLACEMENT],
         )
-        self.assertIn("已生成 1 台设备", made.text)
-        got = self.req("GET", self.download_link(made.text), who="admin")
+        page.check("input[name=period][value=" + PERIOD_LATEST + "]")
+        page.fill("#outdir", str(self.d / "out"))
+        page.fill("input[name=fname]", f"位数{choice}")
+        page.click("#gobtn")
+        done = page.locator("#done")
+        done.wait_for()
+        self.assertIn("已生成 1 台设备", done.inner_text())
+        link = done.locator("a[download]").get_attribute("href")
+        got = self.req("GET", link, who="admin")
         word = docx.Document(io.BytesIO(got.body))
         rows = [
             [c.text.strip() for c in r.cells]
