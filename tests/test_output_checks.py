@@ -128,9 +128,15 @@ class OutputChecks(LiveApp):
         page = self.generate(fmt="docx", machine=ALL_MACHINES)
         body = self.req("GET", self.download_link(page.text), who="op").body
         word = docx.Document(io.BytesIO(body))
-        for n, section in enumerate(word.sections):
-            with self.subTest(section=n):
-                self.assertIn(
-                    SOURCE_LINE,
-                    [p.text for p in section.header.paragraphs],
+        # Word shows a section's one header on every page only when no first-page or even-page
+        # header replaces it there.
+        self.assertFalse(word.settings.odd_and_even_pages_header_footer)
+        for number, section in enumerate(word.sections):
+            with self.subTest(section=number):
+                self.assertFalse(section.different_first_page_header_footer)
+                self.assertTrue(
+                    any(
+                        SOURCE_LINE in paragraph.text
+                        for paragraph in section.header.paragraphs
+                    )
                 )
