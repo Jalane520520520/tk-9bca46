@@ -105,6 +105,10 @@ def env():
     return e
 
 
+def stop_wine():
+    subprocess.run([str(WINE.parent / "wineserver"), "-k"], env=env())
+
+
 def wine(args, cwd, log, timeout):
     """在 Wine 里跑一条 Windows 命令；输出写进 log（Wine 的控制台输出接管道会丢，写文件才稳）。"""
     with open(log, "ab") as f:
@@ -119,8 +123,12 @@ def wine(args, cwd, log, timeout):
                 stderr=subprocess.STDOUT,
                 timeout=timeout,
             ).returncode
+        except KeyboardInterrupt:
+            # Wine 的子进程不随 Ctrl-C 停，还在往工作目录写，清理就删不干净。
+            stop_wine()
+            raise
         except subprocess.TimeoutExpired as err:
-            subprocess.run([str(WINE.parent / "wineserver"), "-k"], env=env())
+            stop_wine()
             raise Stop(
                 f"超时 {timeout} 秒：{' '.join(map(str, args))[:120]}（看 {log}）"
             ) from err

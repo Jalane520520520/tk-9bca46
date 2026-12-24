@@ -177,6 +177,27 @@ class LeavesOnlyTheResult(unittest.TestCase):
         self.assertEqual(self.warm.read_text(), "ship_mac.py's")
 
 
+class StopsWineOnCtrlC(unittest.TestCase):
+    """Wine's programs outlive Ctrl-C and keep writing into the folder being cleared."""
+
+    def test_ctrl_c_stops_wineserver(self):
+        import tempfile
+
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        calls = []
+
+        def run(cmd, **_):
+            calls.append(cmd)
+            if len(calls) == 1:
+                raise KeyboardInterrupt
+
+        with mock.patch.object(bom.subprocess, "run", side_effect=run):
+            with self.assertRaises(KeyboardInterrupt):
+                bom.wine(["python.exe"], tmp, tmp / "build.log", 60)
+        self.assertEqual(calls[1], [str(bom.WINE.parent / "wineserver"), "-k"])
+
+
 class RefusesWhatItCannotDo(unittest.TestCase):
     def test_wrong_python_refused(self):
         import tempfile
