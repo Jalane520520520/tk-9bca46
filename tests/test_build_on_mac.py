@@ -157,6 +157,13 @@ class LeavesOnlyTheResult(unittest.TestCase):
             self._build(interrupted)
         self.assert_only_out_left()
 
+    def test_a_cleanup_that_fails_does_not_change_the_result(self):
+        with mock.patch.object(
+            bom.shutil, "rmtree", side_effect=OSError("busy")
+        ):
+            self.assertEqual(self._build(builds_everything), 0)
+        self.assertTrue(self._result()["ok"])
+
     def test_the_warm_folder_of_ship_mac_stays(self):
         self._build(builds_everything)
         self.assertEqual(self.warm.read_text(), "ship_mac.py's")

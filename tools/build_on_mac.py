@@ -216,10 +216,14 @@ def keep_only_out(work):
     for item in work.iterdir():
         if item.name == OUT:
             continue
-        if item.is_dir() and not item.is_symlink():
-            shutil.rmtree(item)
-        else:
-            item.unlink()
+        try:
+            if item.is_dir() and not item.is_symlink():
+                shutil.rmtree(item)
+            else:
+                item.unlink()
+        except OSError as e:
+            # 清不掉只提醒：安装包已经在 out/，结果由打包本身决定，不由清理决定。
+            print(f"没清掉 {item}：{e}", file=sys.stderr)
 
 
 def build(no_runtimes):
