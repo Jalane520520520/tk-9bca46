@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from spm_report import messages
+
 
 class Access(Enum):
     ALWAYS = "always"  # before the set-up and login checks
@@ -15,9 +17,9 @@ class Access(Enum):
 
 FORM_BYTES = 1024 * 1024  # the largest form, a page's own fields, is a few KB
 PICTURE_LIMIT = 15 * 1024 * 1024  # the largest picture an Admin may upload
-PICTURE_TOO_BIG = f"图片超过 {PICTURE_LIMIT // (1024 * 1024)} MB，请压缩后重试"
-UNREADABLE = "提交的内容无法识别，请刷新页面后重试。"
-TOO_BIG = "提交的内容太大，请刷新页面后重试。"
+PICTURE_TOO_BIG = messages.PICTURE_TOO_BIG.format(
+    megabytes=PICTURE_LIMIT // (1024 * 1024)
+)
 
 
 @dataclass(frozen=True)
@@ -27,12 +29,8 @@ class Route:
     denied: str = ""
     json: bool = False  # the page's script reads the reply as JSON
     max_bytes: int = FORM_BYTES  # a larger body is refused before it is read
-    too_big: str = TOO_BIG  # what the refusal says
+    too_big: str = messages.FORM_TOO_BIG  # what the refusal says
 
-
-NO_PICTURE_RIGHT = "仅管理员可更换测点图。<a href=/>返回</a>"
-NO_DB_RIGHT = "仅管理员可修改数据库连接。<a href=/>返回</a>"
-NO_ACCOUNT_RIGHT = "仅管理员可管理账号。<a href=/>返回</a>"
 
 MAIN_PAGE = Route("_get_main")
 GET_ROUTES = {
@@ -40,10 +38,12 @@ GET_ROUTES = {
     "/logout": Route("_get_logout", Access.ALWAYS),
     "/forgot": Route("_get_forgot", Access.SIGNED_OUT),
     "/download": Route("_get_download"),
-    "/pictures": Route("_get_pictures", Access.ADMIN, NO_PICTURE_RIGHT),
+    "/pictures": Route(
+        "_get_pictures", Access.ADMIN, messages.NO_PICTURE_RIGHT
+    ),
     "/picture": Route("_get_picture"),
-    "/db": Route("_get_db", Access.ADMIN, NO_DB_RIGHT),
-    "/admin": Route("_get_admin", Access.ADMIN, NO_ACCOUNT_RIGHT),
+    "/db": Route("_get_db", Access.ADMIN, messages.NO_DB_RIGHT),
+    "/admin": Route("_get_admin", Access.ADMIN, messages.NO_ACCOUNT_RIGHT),
     "/demo": Route("_get_demo"),
 }
 
@@ -64,15 +64,15 @@ POST_ROUTES = {
     "/pictures/upload": Route(
         "_post_picture_upload",
         Access.ADMIN,
-        NO_PICTURE_RIGHT,
+        messages.NO_PICTURE_RIGHT,
         max_bytes=PICTURE_LIMIT + FORM_BYTES,  # the picture and its form
         too_big=PICTURE_TOO_BIG,
     ),
-    "/db/test": Route("_post_db", Access.ADMIN, NO_DB_RIGHT),
-    "/db/save": Route("_post_db", Access.ADMIN, NO_DB_RIGHT),
+    "/db/test": Route("_post_db", Access.ADMIN, messages.NO_DB_RIGHT),
+    "/db/save": Route("_post_db", Access.ADMIN, messages.NO_DB_RIGHT),
 }
 POST_PREFIXES = {
-    "/admin/": Route("_post_admin", Access.ADMIN, NO_ACCOUNT_RIGHT),
+    "/admin/": Route("_post_admin", Access.ADMIN, messages.NO_ACCOUNT_RIGHT),
 }
 # The routes whose failure must answer in JSON, not in a page.
 JSON_ROUTES = frozenset(p for p, r in POST_ROUTES.items() if r.json)

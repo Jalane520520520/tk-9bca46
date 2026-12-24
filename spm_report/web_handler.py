@@ -13,7 +13,7 @@ from http import cookies
 from http.server import BaseHTTPRequestHandler
 from typing import Any, Callable
 
-from spm_report import auth, faultlog, web_state
+from spm_report import auth, faultlog, messages, web_state
 from spm_report.faultlog import logger
 from spm_report.sources import DbError
 from spm_report.web_admin import (
@@ -43,9 +43,6 @@ def _back_to_get(path: str, body: bytes) -> bytes:
         if i >= 0
         else body.rstrip()[:-7] + js + b"</html>"
     )
-
-
-FAULT_MESSAGE = "程序发生错误，本次操作未完成。请重试；如问题仍然存在，请将本机的 desktop.log 文件发送给供应商。"
 
 
 class BadLength(ValueError):
@@ -190,7 +187,7 @@ class HandlerBase(BaseHTTPRequestHandler):
         if self.has_reply_started:
             return  # the reply has begun; a second one would only corrupt it
         self._drop_queued_headers()
-        text = FAULT_MESSAGE + f"（错误编号：{number}）"
+        text = messages.FAULT + messages.FAULT_NUMBER.format(number=number)
         try:
             if self._replies_in_json():
                 return self._json(
@@ -205,8 +202,9 @@ class HandlerBase(BaseHTTPRequestHandler):
                 )
             return self._send(
                 page(
-                    f"<div class='wrap acc'><h2>程序错误</h2><div class=err>{html.escape(text)}</div>"
-                    "<p><a href=/>返回</a></p></div>"
+                    f"<div class='wrap acc'><h2>{messages.FAULT_HEADING}</h2>"
+                    f"<div class=err>{html.escape(text)}</div>"
+                    f"<p><a href=/>{messages.BACK}</a></p></div>"
                 ),
                 500,
             )
@@ -218,13 +216,16 @@ class HandlerBase(BaseHTTPRequestHandler):
         self.has_reply_started = False
         if activity is not None and not activity.enter():
             self.close_connection = True  # a body is not read while closing
-            return self._send(page("程序正在关闭，请稍候再打开。"), 503)
+            return self._send(page(messages.CLOSING), 503)
         try:
             return fn()
         except DbError as e:
             if self.headers.get("X-Inline"):
                 return self._json(
-                    {"ok": False, "text": f"无法连接到数据库：{e}"}
+                    {
+                        "ok": False,
+                        "text": messages.DATABASE_UNREACHABLE.format(reason=e),
+                    }
                 )
             return self._send(db_down_page(self._user(), str(e)), 503)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):

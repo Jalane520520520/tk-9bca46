@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import urllib.parse
 
-from spm_report import config, web_state
+from spm_report import config, messages, web_state
 from spm_report.picture_read import PictureUnreadable, picture_for_report
 from spm_report.roles import is_admin
 from spm_report.web_admin import AdminDialog, admin_page, db_page, pictures_page
@@ -47,7 +47,7 @@ class GetMixin(HandlerBase):
         )
         path = made_file(name, user)
         if not path:
-            return self._send(page("找不到文件"), 404)
+            return self._send(page(messages.NO_SUCH_FILE), 404)
         data = path.read_bytes()
         self.send_response(200)
         self.send_header(
@@ -75,11 +75,11 @@ class GetMixin(HandlerBase):
             pinned = operator_db()[0]
             pic = operators_picture(src, folder, no, pinned) if pinned else None
         if not pic:
-            return self._send(page("没有这张图"), 404)
+            return self._send(page(messages.NO_SUCH_PICTURE), 404)
         try:
             got = picture_for_report(pic)
         except PictureUnreadable:
-            return self._send(page("没有这张图"), 404)
+            return self._send(page(messages.NO_SUCH_PICTURE), 404)
         self.send_response(200)
         self.send_header("Content-Type", got.media_type)
         self.send_header("Cache-Control", "no-store")

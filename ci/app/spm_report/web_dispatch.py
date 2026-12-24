@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import urllib.parse
 
-from spm_report import auth
+from spm_report import auth, messages
 from spm_report.roles import is_admin
 from spm_report.web_dbchoice import operator_db
 from spm_report.web_handler import BadLength, HandlerBase
@@ -12,7 +12,6 @@ from spm_report.web_login import login_page, page, setup_page
 from spm_report.web_routes import (
     GET_ROUTES,
     MAIN_PAGE,
-    UNREADABLE,
     Access,
     Route,
     operator_form,
@@ -39,7 +38,7 @@ class RouteMixin(HandlerBase):
             size = self._body_size()
         except BadLength:
             self.close_connection = True
-            return self._refuse(UNREADABLE, 400)
+            return self._refuse(messages.FORM_UNREADABLE, 400)
         if size <= route.max_bytes:
             return True
         self._refuse(route.too_big, 413)
@@ -79,11 +78,11 @@ class RouteMixin(HandlerBase):
         try:
             f = self._form()
         except UnicodeDecodeError:
-            return self._send(page(UNREADABLE), 400)
+            return self._send(page(messages.FORM_UNREADABLE), 400)
         if route.access is Access.ALWAYS:
             return getattr(self, route.handler)(u, f, None)
         user = self._user()
-        if not self._admits(route, user, ("请先登录", 401)):
+        if not self._admits(route, user, (messages.NOT_SIGNED_IN, 401)):
             return None
         f.pop("db_problem", None)
         if not is_admin(user):
@@ -91,4 +90,4 @@ class RouteMixin(HandlerBase):
         return getattr(self, route.handler)(u, f, user)
 
     def _post_not_found(self, u, f, user):
-        return self._send(page("没有这个页面"), 404)
+        return self._send(page(messages.NO_SUCH_PAGE), 404)

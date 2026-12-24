@@ -19,6 +19,7 @@ from spm_report import (
     auth,
     console,
     host,
+    messages,
     roles,
     web,
     web_form,
@@ -31,18 +32,18 @@ from tests.web_support import F, Web, save_admin_limits
 NOON = datetime.datetime(2026, 12, 1, 12, 0, 0)
 
 ADMIN_ONLY_GET = {
-    "/pictures": web_routes.NO_PICTURE_RIGHT,
-    "/db": web_routes.NO_DB_RIGHT,
-    "/admin": web_routes.NO_ACCOUNT_RIGHT,
+    "/pictures": messages.NO_PICTURE_RIGHT,
+    "/db": messages.NO_DB_RIGHT,
+    "/admin": messages.NO_ACCOUNT_RIGHT,
 }
 ADMIN_ONLY_POST = {
-    "/pictures/upload": web_routes.NO_PICTURE_RIGHT,
-    "/db/test": web_routes.NO_DB_RIGHT,
-    "/db/save": web_routes.NO_DB_RIGHT,
-    "/admin/save": web_routes.NO_ACCOUNT_RIGHT,
-    "/admin/delete": web_routes.NO_ACCOUNT_RIGHT,
-    "/admin/adduser": web_routes.NO_ACCOUNT_RIGHT,
-    "/admin/anything-else": web_routes.NO_ACCOUNT_RIGHT,
+    "/pictures/upload": messages.NO_PICTURE_RIGHT,
+    "/db/test": messages.NO_DB_RIGHT,
+    "/db/save": messages.NO_DB_RIGHT,
+    "/admin/save": messages.NO_ACCOUNT_RIGHT,
+    "/admin/delete": messages.NO_ACCOUNT_RIGHT,
+    "/admin/adduser": messages.NO_ACCOUNT_RIGHT,
+    "/admin/anything-else": messages.NO_ACCOUNT_RIGHT,
 }
 
 
