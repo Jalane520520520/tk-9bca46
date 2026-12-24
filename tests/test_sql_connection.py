@@ -161,7 +161,7 @@ class NotSpmDatabase(unittest.TestCase):
 
 
 class DriverChoice(unittest.TestCase):
-    def driver_used(self, installed):
+    def driver_in_connection_string(self, installed):
         fake = FakePyodbc(drivers=installed)
         with use(fake):
             SqlSource(
@@ -171,7 +171,7 @@ class DriverChoice(unittest.TestCase):
 
     def test_newest_installed_driver_wins(self):
         self.assertEqual(
-            self.driver_used(
+            self.driver_in_connection_string(
                 [
                     "SQL Server",
                     "ODBC Driver 17 for SQL Server",
@@ -181,16 +181,19 @@ class DriverChoice(unittest.TestCase):
             "DRIVER={ODBC Driver 18 for SQL Server}",
         )
         self.assertEqual(
-            self.driver_used(["SQL Server", "ODBC Driver 17 for SQL Server"]),
+            self.driver_in_connection_string(
+                ["SQL Server", "ODBC Driver 17 for SQL Server"]
+            ),
             "DRIVER={ODBC Driver 17 for SQL Server}",
         )
         self.assertEqual(
-            self.driver_used(["SQL Server"]), "DRIVER={SQL Server}"
+            self.driver_in_connection_string(["SQL Server"]),
+            "DRIVER={SQL Server}",
         )
 
     def test_no_driver_says_to_call_the_supplier(self):
         with self.assertRaises(DbError) as cm:
-            self.driver_used(["Other"])
+            self.driver_in_connection_string(["Other"])
         self.assertEqual(
             str(cm.exception),
             "未安装数据库驱动（ODBC Driver 18 for SQL Server），请联系供应商",
