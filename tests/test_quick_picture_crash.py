@@ -31,7 +31,9 @@ from tests import sql_support
 from tests.live_app import LiveApp, pdf_text
 from tests.real_export import DATABASE, MACHINE
 
-OTHER = "PG-7006"  # a second Machine of the export, with its own Readings
+SECOND_MACHINE = (
+    "PG-7006"  # a second Machine of the export, with its own Readings
+)
 WRONG_FORMAT = "请选择图片文件（PNG、JPG、BMP、GIF、TIF）"
 
 
@@ -67,7 +69,12 @@ class QuickReportReprints(LiveApp):
     """26: a Quick report, saved once, prints what the page prints for the same choices."""
 
     def save_card(self, **card) -> None:
-        card = {"name": "两台", "db": DATABASE, "m": [MACHINE, OTHER], **card}
+        card = {
+            "name": "两台",
+            "db": DATABASE,
+            "m": [MACHINE, SECOND_MACHINE],
+            **card,
+        }
         got = self.req(
             "POST", "/quick/save", {"cards": json.dumps([card])}, "admin"
         )
@@ -85,7 +92,12 @@ class QuickReportReprints(LiveApp):
         got = self.req(
             "POST",
             "/generate",
-            {"db": DATABASE, "machine": [MACHINE, OTHER], "fmt": "pdf", **form},
+            {
+                "db": DATABASE,
+                "machine": [MACHINE, SECOND_MACHINE],
+                "fmt": "pdf",
+                **form,
+            },
             "admin",
         )
         self.assertIn("已生成 2 台设备", got.text)
@@ -110,16 +122,18 @@ class QuickReportReprints(LiveApp):
         )
         self.assertEqual(without_print_time(first), without_print_time(by_hand))
         self.assertEqual(without_print_time(again), without_print_time(first))
-        for machine in (MACHINE, OTHER):
+        for machine in (MACHINE, SECOND_MACHINE):
             self.assertIn(f"设备编号：{machine}", first)
 
     def test_the_cards_decimals_are_the_ones_printed(self):
         self.save_card(items=["速度 RMS"], period="latest", decimals="0")
         printed = without_print_time(report_text(self.quick_print()))
-        two = self.page_report(
+        two_decimals = self.page_report(
             {"item": "速度 RMS", "period": "latest", "decimals": "2"}
         )
-        self.assertNotEqual(printed, without_print_time(report_text(two)))
+        self.assertNotEqual(
+            printed, without_print_time(report_text(two_decimals))
+        )
         self.assertNotRegex(printed, r"速度 RMS mm/sec \d+\.\d")
 
     def test_the_cards_items_are_the_only_ones_printed(self):
@@ -235,11 +249,11 @@ class PictureBoxPerMachine(LiveApp):
     def test_each_picture_lands_on_its_machines_first_page_only(self):
         sizes = {
             MACHINE: (40, 30),
-            OTHER: (30, 40),
+            SECOND_MACHINE: (30, 40),
         }  # told apart by their shape
         for machine, filename, kind in (
             (MACHINE, "a.png", "PNG"),
-            (OTHER, "b.jpg", "JPEG"),
+            (SECOND_MACHINE, "b.jpg", "JPEG"),
         ):
             self.upload_picture(
                 DATABASE,
@@ -262,7 +276,7 @@ class PictureBoxPerMachine(LiveApp):
                 "machine": [
                     "YM-7001",
                     MACHINE,
-                    OTHER,
+                    SECOND_MACHINE,
                 ],  # YM-7001 has no picture
                 "item": items,  # every item, so a Machine runs over more pages
                 "period": "range",
@@ -278,11 +292,11 @@ class PictureBoxPerMachine(LiveApp):
         owner = None
         seen = {}
         for text, pictures in pages:
-            first = re.search(r"设备编号：(\S+)", text)
-            if first:
-                owner = first.group(1)
-            seen.setdefault(owner, []).append((bool(first), pictures))
-        self.assertEqual(set(seen), {"YM-7001", MACHINE, OTHER})
+            machine_heading = re.search(r"设备编号：(\S+)", text)
+            if machine_heading:
+                owner = machine_heading.group(1)
+            seen.setdefault(owner, []).append((bool(machine_heading), pictures))
+        self.assertEqual(set(seen), {"YM-7001", MACHINE, SECOND_MACHINE})
         self.assertTrue(
             any(len(p) > 1 for p in seen.values()), "no Machine ran over a page"
         )
@@ -342,7 +356,7 @@ class SiteCrashReplay(LiveApp):
                 queries["old_table"]: (["id"], [(None,)]),
                 queries["machines"]: (
                     ["machine_no", "machine_name"],
-                    [(MACHINE, "分配箱"), (OTHER, "熔融泵齿轮箱")],
+                    [(MACHINE, "分配箱"), (SECOND_MACHINE, "熔融泵齿轮箱")],
                 ),
             }
         )
@@ -355,7 +369,11 @@ class SiteCrashReplay(LiveApp):
         return SqlSource(sql_support.remote_settings())
 
     def test_the_requests_of_opening_the_page_at_once_do_not_crash(self):
-        form = {"db": DATABASE, "machine": [MACHINE, OTHER], "item": "速度 RMS"}
+        form = {
+            "db": DATABASE,
+            "machine": [MACHINE, SECOND_MACHINE],
+            "item": "速度 RMS",
+        }
         clicks = [
             ("GET", "/", None),
             ("POST", "/devices", {"db": DATABASE}),
