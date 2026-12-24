@@ -37,6 +37,12 @@ class Reply(NamedTuple):
     location: str = ""  # the Location header of a redirect, "" when none
 
 
+def pdf_text(body: bytes) -> str:
+    """All the text of a PDF Report, page after page."""
+    pdf = pdfium.PdfDocument(body)
+    return "".join(page.get_textpage().get_text_range() for page in pdf)
+
+
 class LiveApp(unittest.TestCase):
     accounts = (("admin", "admin"), ("op", "operator"))
 
@@ -160,10 +166,7 @@ class LiveApp(unittest.TestCase):
         got = self.req("GET", link, who=who)
         self.assertEqual(got.status, 200, link)
         if got.body.startswith(b"%PDF"):
-            pdf = pdfium.PdfDocument(got.body)
-            return "".join(
-                pdf[i].get_textpage().get_text_range() for i in range(len(pdf))
-            )
+            return pdf_text(got.body)
         word = docx.Document(io.BytesIO(got.body))
         cells = [c.text for t in word.tables for r in t.rows for c in r.cells]
         return "\n".join([p.text for p in word.paragraphs] + cells)

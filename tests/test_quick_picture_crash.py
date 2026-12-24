@@ -28,7 +28,7 @@ from PIL import Image
 from spm_report.render_word import find_picture
 from spm_report.sources.sql import SqlSource, load_queries
 from tests import sql_support
-from tests.live_app import LiveApp
+from tests.live_app import LiveApp, pdf_text
 from tests.real_export import DATABASE, MACHINE
 
 OTHER = "PG-7006"  # a second Machine of the export, with its own Readings
@@ -54,8 +54,8 @@ def pdf_pages(path: Path):
     return pages
 
 
-def pdf_text(path: Path) -> str:
-    return "".join(text for text, _ in pdf_pages(path))
+def report_text(path: Path) -> str:
+    return pdf_text(path.read_bytes())
 
 
 def without_print_time(text: str) -> str:
@@ -96,10 +96,10 @@ class QuickReportReprints(LiveApp):
         self.save_card(items=["速度 RMS", "HDm"], period="latest", decimals="0")
         self.start(restart=True)  # saved means it outlives the program
         first, again = (
-            pdf_text(self.quick_print()),
-            pdf_text(self.quick_print()),
+            report_text(self.quick_print()),
+            report_text(self.quick_print()),
         )
-        by_hand = pdf_text(
+        by_hand = report_text(
             self.page_report(
                 {
                     "item": ["速度 RMS", "HDm"],
@@ -115,16 +115,16 @@ class QuickReportReprints(LiveApp):
 
     def test_the_cards_decimals_are_the_ones_printed(self):
         self.save_card(items=["速度 RMS"], period="latest", decimals="0")
-        printed = without_print_time(pdf_text(self.quick_print()))
+        printed = without_print_time(report_text(self.quick_print()))
         two = self.page_report(
             {"item": "速度 RMS", "period": "latest", "decimals": "2"}
         )
-        self.assertNotEqual(printed, without_print_time(pdf_text(two)))
+        self.assertNotEqual(printed, without_print_time(report_text(two)))
         self.assertNotRegex(printed, r"速度 RMS mm/sec \d+\.\d")
 
     def test_the_cards_items_are_the_only_ones_printed(self):
         self.save_card(items=["HDm"], period="latest", decimals="2")
-        printed = pdf_text(self.quick_print())
+        printed = report_text(self.quick_print())
         self.assertIn("HDm", printed)
         self.assertNotIn("速度 RMS", printed)
 
@@ -143,7 +143,7 @@ class QuickReportReprints(LiveApp):
         with mock.patch(
             "spm_report.clock.today", lambda: datetime.date(2026, 8, 12)
         ):
-            printed = pdf_text(self.quick_print())
+            printed = report_text(self.quick_print())
         by_hand = self.page_report(
             {
                 "item": "速度 RMS",
@@ -157,7 +157,8 @@ class QuickReportReprints(LiveApp):
             }
         )
         self.assertEqual(
-            without_print_time(printed), without_print_time(pdf_text(by_hand))
+            without_print_time(printed),
+            without_print_time(report_text(by_hand)),
         )
         self.assertIn("2026-08-11 13:51", printed)  # inside the times
         self.assertNotIn("2026-08-11 13:06", printed)  # before 13:20
