@@ -14,6 +14,7 @@ from spm_report import (
     web_preview,
     web_state,
 )
+from spm_report.measurement_catalog import KIND_NAMES
 from tests import real_export
 from tests.real_export import DATABASE, MACHINE
 from tests.real_web import (
@@ -245,7 +246,8 @@ class Preview(RealWeb):
         self.assertIn("打印时间：" + stamp, got["html"])
 
 
-VELOCITY, ENVELOPE = 2, 4  # the families' kind in the tick list
+KIND_OF = {name: kind for kind, name in KIND_NAMES.items()}
+VELOCITY, ENVELOPE = KIND_OF["振动速度"], KIND_OF["高清包络"]
 
 
 class DeviceRows(RealWeb):
