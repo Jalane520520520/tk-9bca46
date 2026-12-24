@@ -82,11 +82,13 @@ rules:
               metavariable: $SQL
               regex: '(?i)^\s*(insert\s+into|create\s+table)\b'
 
-  # CODING_STANDARDS, Tests and commits 1: a test goes through the public module. Ruff's
-  # PLC2701 sees only `from x import _name`; this catches `module._name` and
-  # `module._NAME` on any imported module, the standard library's included (os._exit).
-  # Objects' own private attributes (self._x) are not modules, so they pass, and so
-  # do dunders (module.__name__).
+  # CODING_STANDARDS, Tests and commits 1: a test goes through the public module. This
+  # catches `module._name`, `module._NAME` and `from module import _name` on the app's own
+  # modules: spm_report and tools, whether imported by package, under an alias, or as a
+  # bare tool script once its folder is on sys.path (OWN_SCRIPTS below lists every one;
+  # test_mechanical_rules checks it against tools/). Ruff's PLC2701 is off for tests.
+  # Python's and other libraries' privates (os._exit) are not ours to open up, so they
+  # pass, and so do objects' own attributes (self._x) and dunders (module.__name__).
   - id: test-reaches-private-name
     languages: [python]
     severity: ERROR
@@ -96,24 +98,45 @@ rules:
     paths:
       include:
         - /tests/
-    patterns:
-      # Only the app's own modules: Python's own privates (os._exit) are not ours to open up.
-      - pattern-either:
-          - patterns:
-              - pattern-inside: |
-                  from $P import $M
-                  ...
-              - metavariable-regex:
-                  metavariable: $P
-                  regex: "^(spm_report|tools)(\\.|$)"
-          - patterns:
-              - pattern-inside: |
-                  import $P.$M
-                  ...
-              - metavariable-regex:
-                  metavariable: $P
-                  regex: "^(spm_report|tools)$"
-      - pattern: $M.$F
-      - metavariable-regex:
-          metavariable: $F
-          regex: "^_[A-Za-z]"
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern-either:
+                      - pattern-inside: |
+                          from $P import $M
+                          ...
+                      - pattern-inside: |
+                          from $P import $X as $M
+                          ...
+                      - pattern-inside: |
+                          import $P.$M
+                          ...
+                      - pattern-inside: |
+                          import $P.$X as $M
+                          ...
+                  - metavariable-regex:
+                      metavariable: $P
+                      regex: "^(spm_report|tools)(\\.|$)"
+              # OWN_SCRIPTS: every module under tools/, which tests import bare.
+              - patterns:
+                  - pattern-inside: |
+                      import $M
+                      ...
+                  - metavariable-regex:
+                      metavariable: $M
+                      regex: "^(app_shot|build_on_mac|build_on_wuying|build_sample_v2|calibrate_pages|capture_feedback_1109|capture_theme_review|check_measurement_truth|design_options|example_steps|runner|shrink|license_tool|make_demo|make_demo_report|make_license|check_mechanical|check_prettier|check_size|run|staged|ship_mac|ship_to_server|site_replay|build_db|flow|set_test_password)$"
+          - pattern: $M.$F
+          - metavariable-regex:
+              metavariable: $F
+              regex: "^_[A-Za-z]"
+      - patterns:
+          - pattern-either:
+              - pattern: from $P import $F
+              - pattern: from $P import $F as $A
+          - metavariable-regex:
+              metavariable: $P
+              regex: "^(spm_report|tools)(\\.|$)"
+          - metavariable-regex:
+              metavariable: $F
+              regex: "^_[A-Za-z]"

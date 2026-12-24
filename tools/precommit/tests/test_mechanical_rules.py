@@ -200,6 +200,60 @@ class PrivateNames(unittest.TestCase):
         )
         self.assertEqual(rule_ids(source, "tests/test_web_preview.py"), set())
 
+    def test_a_private_name_through_an_aliased_import_is_reported(self):
+        for line in (
+            "from spm_report import license as lic\n",
+            "import spm_report.license as lic\n",
+        ):
+            with self.subTest(line):
+                source = (
+                    line + "\n\ndef test_x():\n    lic._popup_lines(None)\n"
+                )
+                self.assertEqual(
+                    rule_ids(source, "tests/test_access_popup.py"),
+                    {PRIVATE_NAME_RULE},
+                )
+
+    def test_a_private_name_imported_from_our_module_is_reported(self):
+        source = (
+            "def test_x():\n"
+            "    from spm_report.web_handler import _back_to_get\n"
+        )
+        self.assertEqual(
+            rule_ids(source, "tests/test_dbselect.py"), {PRIVATE_NAME_RULE}
+        )
+
+    def test_every_tool_script_imported_bare_is_ours(self):
+        # Tests put a tools folder on sys.path and import the script by its bare name.
+        tools = PROJECT / "tools"
+        stems = sorted(
+            {
+                path.stem
+                for path in tools.rglob("*.py")
+                if "tests" not in path.relative_to(tools).parts
+                and not path.name.startswith("test_")
+            }
+        )
+        lines = []
+        for i, stem in enumerate(stems):
+            lines += [f"import {stem}", f"import {stem} as m{i}"]
+        lines += ["", "", "def test_x():"]
+        for i, stem in enumerate(stems):
+            lines += [f"    {stem}._x", f"    m{i}._x"]
+        exit_code, output = semgrep_on(
+            "\n".join(lines) + "\n", "tests/test_tools.py", RULES, "--json"
+        )
+        reported = {
+            finding["start"]["line"]
+            for finding in json.loads(output)["results"]
+        }
+        missed = [
+            line.strip()
+            for number, line in enumerate(lines, start=1)
+            if line.endswith("._x") and number not in reported
+        ]
+        self.assertEqual(missed, [], f"add to OWN_SCRIPTS: exit {exit_code}")
+
     def test_a_standard_library_private_name_is_clean(self):
         source = "import os\n\n\ndef test_x():\n    os._exit(0)\n"
         self.assertEqual(
