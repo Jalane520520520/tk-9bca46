@@ -41,7 +41,7 @@ class EditedOutsideTheApp(unittest.TestCase):
         self._write(outer)
         self.assertIsNone(auth.verify("op", "Op-pw-123", self.path))
 
-    def test_resealed_file_without_the_key_file_is_refused_once_checked(self):
+    def test_made_up_check_without_the_key_file_is_refused(self):
         data = self._inner()
         data["users"]["op"]["role"] = "admin"
         data["users"]["admin"]["role"] = "operator"
