@@ -97,7 +97,7 @@ class SameStepsAsWuying(unittest.TestCase):
 class LeavesOnlyTheResult(unittest.TestCase):
     """A build's work folder is about 373 MB, so a few builds fill the Mac's disk."""
 
-    def _run(self, wine):
+    def setUp(self):
         import tempfile
 
         tmp = Path(tempfile.mkdtemp())
@@ -107,16 +107,20 @@ class LeavesOnlyTheResult(unittest.TestCase):
         (python / "python.exe").write_bytes(b"")
         (python / f"py{bom.PY_VER}.txt").write_text(bom.PY_VER)
         (tmp / "ISCC.exe").write_bytes(b"")
+        self.tmp = tmp
         self.builds = tmp / "spm-build"
+        # ship_mac.py's WARM, a sibling of every work folder.
         self.warm = self.builds / "fast" / "app" / "warm.txt"
         self.warm.parent.mkdir(parents=True)
         self.warm.write_text("ship_mac.py's")
+
+    def _build(self, wine):
         with (
             mock.patch.object(bom, "wine", side_effect=wine),
             mock.patch.object(bom, "WORK", self.builds),
-            mock.patch.object(bom, "WINE", tmp),
-            mock.patch.object(bom, "ISCC", tmp / "ISCC.exe"),
-            mock.patch.object(bom, "PREFIX", tmp / "p"),
+            mock.patch.object(bom, "WINE", self.tmp),
+            mock.patch.object(bom, "ISCC", self.tmp / "ISCC.exe"),
+            mock.patch.object(bom, "PREFIX", self.tmp / "p"),
         ):
             return bom.build(no_runtimes=True)
 
@@ -124,31 +128,37 @@ class LeavesOnlyTheResult(unittest.TestCase):
         (work,) = (d for d in self.builds.iterdir() if d.name != "fast")
         return work
 
+    def _result(self):
+        text = (self._work() / bom.OUT / "build_result.json").read_text("utf-8")
+        return json.loads(text)
+
+    def assert_only_out_left(self):
+        self.assertEqual([p.name for p in self._work().iterdir()], [bom.OUT])
+
     def test_a_finished_build_leaves_only_out(self):
-        self.assertEqual(self._run(builds_everything), 0)
-        self.assertEqual([p.name for p in self._work().iterdir()], ["out"])
+        self.assertEqual(self._build(builds_everything), 0)
+        self.assert_only_out_left()
 
     def test_the_installer_and_the_result_stay(self):
-        self._run(builds_everything)
-        out = self._work() / "out"
-        result = json.loads((out / "build_result.json").read_text("utf-8"))
+        self._build(builds_everything)
+        result = self._result()
         self.assertTrue(result["ok"])
         self.assertEqual(Path(result["installer"]).read_bytes(), b"setup")
 
     def test_a_failed_build_leaves_only_out(self):
-        self.assertEqual(self._run(lambda *_: 1), 1)
-        self.assertEqual([p.name for p in self._work().iterdir()], ["out"])
+        self.assertEqual(self._build(lambda *_: 1), 1)
+        self.assert_only_out_left()
 
     def test_an_interrupted_build_leaves_only_out(self):
         def interrupted(*_):
             raise KeyboardInterrupt
 
         with self.assertRaises(KeyboardInterrupt):
-            self._run(interrupted)
-        self.assertEqual([p.name for p in self._work().iterdir()], ["out"])
+            self._build(interrupted)
+        self.assert_only_out_left()
 
     def test_the_warm_folder_of_ship_mac_stays(self):
-        self._run(builds_everything)
+        self._build(builds_everything)
         self.assertEqual(self.warm.read_text(), "ship_mac.py's")
 
 

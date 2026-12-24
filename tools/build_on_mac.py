@@ -32,6 +32,7 @@ WINE = (
 PREFIX = HOME / ".wine-spm"
 DL = HOME / ".local" / "wine-dl"
 WORK = HOME / ".local" / "spm-build"
+OUT = "out"  # 工作目录里打完唯一留下的文件夹
 PY = r"C:\Python312\python.exe"
 ISCC = (
     PREFIX
@@ -206,14 +207,14 @@ def copy_source(work):
     for top in ("app", "checks", "installer"):
         shutil.copytree(ci / top, work / top, ignore=skip)
     shutil.copy2(ci / "patch_key.py", work)
-    for d in ("vendor", "out"):
+    for d in ("vendor", OUT):
         (work / d).mkdir()
 
 
 def keep_only_out(work):
     """一次打包约 373 MB，只有 out/ 有用；不清的话，打几次 Mac 的盘就满了。"""
     for item in work.iterdir():
-        if item.name == "out":
+        if item.name == OUT:
             continue
         if item.is_dir() and not item.is_symlink():
             shutil.rmtree(item)
@@ -242,7 +243,7 @@ def build(no_runtimes):
 
 
 def build_in(work):
-    log = work / "out" / "build.log"
+    log = work / OUT / "build.log"
     t0 = time.time()
     r = {
         "work": str(work),
@@ -323,7 +324,7 @@ def build_in(work):
             [ISCC, "/DNoRuntimes", r"installer\SPMReport.iss"], work, log, 900
         ):
             raise Stop("iscc")
-        setup_exe = work / "out" / f"{NAME}_测试版_安装.exe"
+        setup_exe = work / OUT / f"{NAME}_测试版_安装.exe"
         if not (
             setup_exe.exists()
             and (d / f"{NAME}.exe").exists()
@@ -340,7 +341,7 @@ def build_in(work):
     except Stop as e:
         r["error"] = str(e)
     r["secs"] = int(time.time() - t0)
-    (work / "out" / "build_result.json").write_text(
+    (work / OUT / "build_result.json").write_text(
         json.dumps(r, ensure_ascii=False, indent=1), "utf-8"
     )
     print(json.dumps(r, ensure_ascii=False, indent=1))
