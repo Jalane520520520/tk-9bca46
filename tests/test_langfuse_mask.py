@@ -134,3 +134,26 @@ def test_a_line_separator_inside_a_string_keeps_the_record_whole_and_masked(
     assert len(records) == 2
     assert "Hunter2xyz" not in records[0]
     assert json.loads(records[0])["type"] == "user"
+
+
+def test_a_json_value_under_a_secret_key_is_replaced(tmp_path):
+    tool_call = {
+        "type": "tool_use",
+        "input": {
+            "server": "10.0.0.5",
+            "Password": "Hunter2",
+            "token": "abc123",
+        },
+    }
+    transcript = _session(tmp_path, [{"message": {"content": [tool_call]}}], {})
+
+    masked = _mask(transcript, tmp_path / "masked", {})
+
+    sent = json.loads(masked.read_text(encoding="utf-8"))["message"]["content"][
+        0
+    ]
+    assert sent["input"] == {
+        "server": "10.0.0.5",
+        "Password": "<REDACTED>",
+        "token": "<REDACTED>",
+    }

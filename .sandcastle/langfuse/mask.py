@@ -32,15 +32,21 @@ MASK_ENV_NAMES = (
     "GITHUB_TOKEN",
     "CLAUDE_CODE_OAUTH_TOKEN",
     "DEEPSEEK_API_KEY",
-    "LANGFUSE_SECRET_KEY",
+    "LANGFUSE_CREDENTIAL_KEY",
     "SPM_TEST_ADMIN_PW",
 )
 
+CREDENTIAL_NAMES = (
+    r"pwd|password|passwd|pass|secret|client_secret|token|access_token|"
+    r"api[_-]?key|auth"
+)
 # Keep the name, drop the value: "PWD=abc;" -> "PWD=<REDACTED>;".
 ASSIGNMENT = re.compile(
-    r"(?i)(\b(?:pwd|password|passwd|pass|secret|client_secret|token|access_token|"
-    r"api[_-]?key|auth)\b[\"']?\s*[:=]\s*[\"']?)([^\s\"';,&]{3,})"
+    rf"(?i)(\b(?:{CREDENTIAL_NAMES})\b[\"']?\s*[:=]\s*[\"']?)([^\s\"';,&]{{3,}})"
 )
+# A parsed JSON object's key never reaches ASSIGNMENT, so it is matched apart:
+# {"password": "abc"} -> {"password": "<REDACTED>"}.
+CREDENTIAL_KEY = re.compile(rf"(?i)(?:{CREDENTIAL_NAMES})")
 SHAPES = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----"
     r"|\bgh[pousr]_[A-Za-z0-9]{20,}"
@@ -77,7 +83,12 @@ def mask_json(node, values: list[str]):
     if isinstance(node, list):
         return [mask_json(item, values) for item in node]
     if isinstance(node, dict):
-        return {key: mask_json(item, values) for key, item in node.items()}
+        return {
+            key: REDACTED
+            if isinstance(item, str) and item and CREDENTIAL_KEY.fullmatch(key)
+            else mask_json(item, values)
+            for key, item in node.items()
+        }
     return node
 
 
