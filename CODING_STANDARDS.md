@@ -67,6 +67,8 @@ professional.
 7. Docs match code: the version number lives only in `spm_report/_version.py`;
    comments and the `ci/installer/SPMReport.iss` header read it, never copy
    it.
+   Every app change raises it (PATCH fix, MINOR feature, MAJOR break) with one
+   `CHANGELOG.md` entry: `scripts/check_version_raise.py`.
 8. The legacy print path (old Word/WPS) and unreachable routes are removed
    only on the owner's say.
 
