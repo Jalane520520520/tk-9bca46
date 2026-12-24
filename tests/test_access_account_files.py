@@ -9,7 +9,7 @@ from unittest import mock
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from spm_report import auth
+from spm_report import accounts_file, auth
 from tests.access_support import A, Isolated, issue, pub_of, tmp
 
 
@@ -62,10 +62,12 @@ class Storage(Isolated):
     ):
         auth.save({"users": {"小王": {"role": "operator"}}})
         body = json.loads((self.app / "users.json").read_text("utf-8"))
-        self.assertEqual(list(body), ["sealed"])
+        self.assertEqual(list(body), ["sealed", "check"])
         self.assertNotIn("小王", (self.app / "users.json").read_text("utf-8"))
         for m in auth._mirrors(auth.USERS_PATH):
-            self.assertEqual(list(json.loads(m.read_text("utf-8"))), ["sealed"])
+            self.assertEqual(
+                list(json.loads(m.read_text("utf-8"))), ["sealed", "check"]
+            )
         self.assertEqual(auth.load(), {"users": {"小王": {"role": "operator"}}})
 
     def test_non_ascii_names_are_stored_as_they_are_before_sealing(self):
@@ -190,8 +192,12 @@ class ResetCertificate(Isolated):
         ):
             self.reset(self.raw())
 
-    def test_the_first_admin_in_the_list_is_the_one_reset(self):
-        auth.set_password("boss2", "pw-boss2-1", role="admin", path=self.p)
+    def test_the_one_admin_is_reset_because_a_second_admin_cannot_be_saved(
+        self,
+    ):
+        # ticket 75: accounts have one Admin, so the reset has one to pick
+        with self.assertRaises(accounts_file.NotAccounts):
+            auth.set_password("boss2", "pw-boss2-1", role="admin", path=self.p)
         auth.set_password("op0", "pw-op0-123", role="operator", path=self.p)
         self.assertEqual(self.reset(self.raw()), "boss")
 
