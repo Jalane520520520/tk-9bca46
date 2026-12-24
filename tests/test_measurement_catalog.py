@@ -290,12 +290,7 @@ class CatalogTest(unittest.TestCase):
     def test_acceleration_matches_original_condmaster_excel(self):
         from tools.check_measurement_truth import matched_truth
 
-        try:
-            _, matches = matched_truth()
-        except ImportError:
-            self.skipTest(
-                "openpyxl is needed only for original Excel verification"
-            )
+        _, matches = matched_truth(real_export.export_files())
         checked = 0
         for truth, raw in matches:
             if raw["AssignmentInt"] != "3":

@@ -8,6 +8,8 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from playwright.sync_api import sync_playwright
+
 from spm_report import (
     auth,
     config,
@@ -22,18 +24,14 @@ from spm_report.model import Machine
 from tests import web_support as wb
 from tests.browser_support import browser_channel
 
-try:
-    from playwright.sync_api import sync_playwright
-except ImportError:
-    sync_playwright = None
-
 NOW = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
 WARN = "input[name='th|速度 RMS|预警']"
 FIRST_PAGE_MS = 30000
-NO_CHROME = "没有浏览器（Windows 用 Edge，其他用 Chrome），Playwright 打不开：{}"  # "Playwright": REQUIRE_UI fails it
+NO_CHROME = (
+    "没有浏览器（Windows 用 Edge，其他用 Chrome），Playwright 打不开：{}"
+)
 
 
-@unittest.skipIf(sync_playwright is None, "没有 Playwright")
 class PageScript(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -43,8 +41,8 @@ class PageScript(unittest.TestCase):
             cls.browser = cls.pw.chromium.launch(
                 channel=browser_channel(), headless=True
             )
-        except Exception as e:  # noqa: BLE001
-            raise unittest.SkipTest(NO_CHROME.format(e))  # noqa: B904
+        except Exception as e:
+            raise AssertionError(NO_CHROME.format(e)) from e
         cls.addClassCleanup(cls.browser.close)
 
     def setUp(self):

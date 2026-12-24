@@ -1,28 +1,44 @@
-import re
-import sys
+"""tools/check_handover_key.py: the hand-over check run on the machine that holds out/."""
+
+import tempfile
 import unittest
 from pathlib import Path
 
-DEAL = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(DEAL / "ci" / "app" / "tools"))
-import make_license as ml  # noqa: E402
+from tools import check_handover_key, make_license
 
 
 class HandoverKeyTest(unittest.TestCase):
-    def test_every_handover_key_matches_app(self):
-        app_pub = re.search(
-            r'PUBLIC_KEY[^=]*=\s*"([^"]+)"',
-            (DEAL / "ci/app/spm_report/license.py").read_text("utf-8"),
-        ).group(1)
-        keys = sorted((DEAL / "out").glob("交客户_v*/key.pem"))
-        if not keys:
-            self.skipTest("没有交付文件夹")
-        for k in keys:
-            if k.parent.name < "交客户_v1.13":
-                continue
-            self.assertEqual(
-                ml.pub_b64(ml.load_key(str(k))), app_pub, f"{k} 不是正式钥匙"
-            )
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.out = Path(folder.name)
+
+    def key(self, handover):
+        path = self.out / handover / "key.pem"
+        return path, make_license.new_key(path)
+
+    def test_a_key_of_another_pair_is_reported(self):
+        path, public_key = self.key("交客户_v1.14")
+        keys = check_handover_key.handover_keys(self.out)
+        self.assertEqual(keys, [path])
+        self.assertEqual(
+            check_handover_key.mismatched_keys(keys, public_key), []
+        )
+        self.assertEqual(
+            check_handover_key.mismatched_keys(keys, "another public key"),
+            [path],
+        )
+
+    def test_folders_before_the_real_key_are_not_checked(self):
+        self.key("交客户_v1.11")
+        self.assertEqual(check_handover_key.handover_keys(self.out), [])
+
+    def test_no_handover_folder_fails(self):
+        self.assertEqual(check_handover_key.main([str(self.out)]), 1)
+
+    def test_a_key_that_is_not_the_apps_fails(self):
+        self.key("交客户_v1.14")
+        self.assertEqual(check_handover_key.main([str(self.out)]), 1)
 
 
 if __name__ == "__main__":
