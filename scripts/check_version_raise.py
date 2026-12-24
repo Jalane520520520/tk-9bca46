@@ -26,6 +26,10 @@ class VersionUnreadable(ValueError):
     """_version.py does not hold one MAJOR.MINOR.PATCH version."""
 
 
+class GitFailed(RuntimeError):
+    """A git command the check needs exited non-zero."""
+
+
 def parse_version(text: str) -> tuple[int, int, int]:
     match = VERSION.search(text)
     if match is None:
@@ -55,7 +59,7 @@ def changed_app_files(root: pathlib.Path, base: str) -> list[str]:
     """App files that differ from BASE in the working tree, new ones included."""
     tracked = git(root, "diff", "-z", "--name-only", base, "--", *APP_PATHS)
     if tracked.returncode != 0:
-        raise RuntimeError(tracked.stderr)
+        raise GitFailed(tracked.stderr)
     untracked = git(
         root,
         "ls-files",
@@ -65,6 +69,8 @@ def changed_app_files(root: pathlib.Path, base: str) -> list[str]:
         "--",
         *APP_PATHS,
     )
+    if untracked.returncode != 0:
+        raise GitFailed(untracked.stderr)
     names = tracked.stdout.split("\0") + untracked.stdout.split("\0")
     return sorted({name for name in names if name})
 
@@ -75,7 +81,7 @@ def has_changelog_entry(
     changelog = root / "CHANGELOG.md"
     if not changelog.exists():
         return False
-    heading = re.compile(rf"^## \[?{re.escape(dotted(version))}\]?\b", re.M)
+    heading = re.compile(rf"^## {re.escape(dotted(version))}$", re.M)
     return bool(heading.search(changelog.read_text(encoding="utf-8")))
 
 

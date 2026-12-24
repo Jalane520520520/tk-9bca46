@@ -9,6 +9,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "check_version_raise.py"
+TAG_SCRIPT = ROOT / "scripts" / "tag-release.sh"
+sys.path.insert(0, str(ROOT / "scripts"))
+import check_version_raise  # noqa: E402
 
 
 def git(folder, *args):
@@ -26,9 +29,9 @@ def write(folder, name, text):
     path.write_text(text, encoding="utf-8")
 
 
-def set_version(folder, version, changelog=True):
+def set_version(folder, version, has_changelog=True):
     write(folder, "spm_report/_version.py", f'__version__ = "{version}"\n')
-    if changelog:
+    if has_changelog:
         write(folder, "CHANGELOG.md", f"# Changelog\n\n## {version}\n\n- x\n")
 
 
@@ -86,7 +89,7 @@ class VersionRaise(unittest.TestCase):
 
     def test_a_raise_without_its_changelog_entry_is_red(self):
         write(self.repo, "spm_report/web.py", "A = 2\n")
-        set_version(self.repo, "1.15.0", changelog=False)
+        set_version(self.repo, "1.15.0", has_changelog=False)
         self.assert_red("CHANGELOG.md has no '## 1.15.0' entry")
 
     def test_staged_changes_count_as_in_ci(self):
@@ -119,10 +122,9 @@ class ThisRepo(unittest.TestCase):
         self.assertIn("scripts/check_version_raise.py", text)
 
     def test_the_current_version_has_a_changelog_entry(self):
-        version = (ROOT / "spm_report" / "_version.py").read_text("utf-8")
-        number = version.split('"')[1]
-        changelog = (ROOT / "CHANGELOG.md").read_text("utf-8")
-        self.assertIn(f"\n## {number}\n", changelog)
+        text = (ROOT / check_version_raise.VERSION_FILE).read_text("utf-8")
+        version = check_version_raise.parse_version(text)
+        self.assertTrue(check_version_raise.has_changelog_entry(ROOT, version))
 
 
 class TagRelease(unittest.TestCase):
@@ -169,6 +171,3 @@ class TagRelease(unittest.TestCase):
                 "GIT_AUTHOR_EMAIL": "t@t",
             },
         )
-
-
-TAG_SCRIPT = ROOT / "scripts" / "tag-release.sh"
