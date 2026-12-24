@@ -89,11 +89,10 @@ jobs:
     permissions:
       contents: read # the checkout. The tickets are read with FACTORY_PAT.
 
-    # The batch it was given, and the plan it came back with. The apply job
-    # reads both.
+    # The batch it was given. The plan goes to the apply job as a file (see
+    # "Hand the plan to the apply job").
     outputs:
       batch: ${{ steps.batch.outputs.numbers }}
-      plan: ${{ steps.plan.outputs.json }}
 
     env:
       GH_REPO: ${{ github.repository }}
@@ -172,11 +171,15 @@ jobs:
         run: npx tsx .sandcastle/agent-workflows/explore/explore.ts
 
       - name: Hand the plan to the apply job
-        id: plan
+        # A file, not a job output: GitHub drops a whole job output that looks
+        # like it holds a secret, and a ticket about the SQL login quotes
+        # `UID=u;PWD=...` (run 51325443738 blocked 25 tickets that way).
         if: steps.batch.outputs.numbers != '[]'
-        run: |
-          set -euo pipefail
-          echo "json=$(jq -c . "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+        uses: actions/upload-artifact@v4
+        with:
+          name: explore-plan
+          path: ${{ runner.temp }}/plan.json
+          if-no-files-found: error
 
       - name: Hand the screenshots to the apply job
         if: steps.batch.outputs.numbers != '[]'
@@ -213,16 +216,21 @@ jobs:
           path: /tmp/evidence
           merge-multiple: true
 
+      - name: Take the plan from the explore job
+        uses: actions/download-artifact@v4
+        with:
+          name: explore-plan
+          path: /tmp
+
       - name: Check the plan
         env:
           # Through env, never pasted into the script. A `${{ }}` inside
-          # `run:` is text bash runs, and the plan was written by an agent
-          # that has just read a pile of untrusted issues.
+          # `run:` is text bash runs.
           BATCH: ${{ needs.explore.outputs.batch }}
-          PLAN: ${{ needs.explore.outputs.plan }}
         run: |
           set -euo pipefail
-          printf '%s' "$PLAN" > /tmp/plan.json
+          # The plan was written by an agent that has just read a pile of
+          # untrusted issues: it is read as data, never run.
           [ -s /tmp/plan.json ] || { echo "The explore run returned no plan." >&2; exit 1; }
 
           # Every rule, written as "what is wrong". An empty list means apply.
