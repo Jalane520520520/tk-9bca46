@@ -96,6 +96,11 @@ jobs:
           git reset --soft "$GITHUB_SHA"
           PYRIGHT_PYTHON_IGNORE_WARNINGS=1 "$TOOLS_BIN/pyright"
           "$TOOLS_BIN/lint-imports"
+      - name: Factory workflow tests (.sandcastle, vitest)
+        if: ${{ !cancelled() }}
+        run: |
+          npm ci
+          npx vitest run .sandcastle
 
   hook-tests:
     name: hook tests (tools/precommit/tests)
