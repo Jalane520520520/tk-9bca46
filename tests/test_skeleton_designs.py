@@ -5,6 +5,7 @@ from pathlib import Path
 from spm_report import web_form, web_main_page, web_state
 from spm_report.render_word import find_picture
 from spm_report.report_request import Period
+from tests import real_export
 from tests.skeleton_support import tiny_png
 
 
@@ -340,7 +341,11 @@ class Oct11DesignsTest(unittest.TestCase):
             config.load_report = lambda: dataclasses.replace(
                 orig_load(), picture_dir=Path(d) / "pics"
             )
-            httpd = web.serve("mock", port=0, open_browser=False)
+            httpd = web.serve("csv", port=0, open_browser=False)
+            # D-00001 is a Machine of BONM only (SECOND calls it D-00002), and BONM is listed second
+            source = real_export.Databases(Path(d))
+            source.names = [real_export.SECOND, real_export.DATABASE]
+            web_state.STATE["source"] = source
             port = httpd.server_address[1]
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
             try:
@@ -364,13 +369,14 @@ class Oct11DesignsTest(unittest.TestCase):
                     {"Content-Type": "application/x-www-form-urlencoded"},
                 )
                 self.assertEqual(
-                    web_state.STATE["source"].list_databases()[1], "BONM"
+                    web_state.STATE["source"].list_databases()[1],
+                    real_export.DATABASE,
                 )
                 self.assertIn("accept='image/*'", home.decode("utf-8"))
                 b = "----x"
                 body = (
                     (
-                        f'--{b}\r\nContent-Disposition: form-data; name="machine"\r\n\r\nYM-7001\r\n'
+                        f'--{b}\r\nContent-Disposition: form-data; name="machine"\r\n\r\nD-00001\r\n'
                         f'--{b}\r\nContent-Disposition: form-data; name="picture"; filename="a.png"\r\n'
                         f"Content-Type: image/png\r\n\r\n"
                     ).encode()
@@ -387,12 +393,12 @@ class Oct11DesignsTest(unittest.TestCase):
                     json.loads(h),
                     {
                         "ok": True,
-                        "text": "YM-7001 的测点图已保存",
+                        "text": "D-00001 的测点图已保存",
                         "show": True,
                     },
                 )
                 st, _, img = req(
-                    "GET", "/picture?m=YM-7001", None, {"Cookie": ck}
+                    "GET", "/picture?m=D-00001", None, {"Cookie": ck}
                 )
                 self.assertEqual((st, img), (200, tiny_png()))
             finally:
