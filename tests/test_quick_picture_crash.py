@@ -325,10 +325,6 @@ class TimedCursor(sql_support.FakeCursor):
             with driver.guard:
                 driver.busy[id(self.conn)] -= 1
 
-    def fetchmany(self, size):
-        rows, self.rows = self.rows[:size], self.rows[size:]
-        return rows
-
 
 class SiteCrashReplay(LiveApp):
     """41: 「点一下就崩溃了」 (phone call 11-15). The Site's steps were never written down; the
