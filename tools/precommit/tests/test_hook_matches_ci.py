@@ -1,4 +1,5 @@
-"""The commit hook and CI run each shared tool with the same settings.
+"""The commit hook and CI run ruff format, ruff check, vulture and Semgrep's
+no-in-place-writes rule with the same settings.
 
 The hook's commands live in tools/precommit/package.json, CI's in
 scripts/check-commit.sh. When one changes and the other does not, a commit can pass
@@ -20,7 +21,9 @@ CI = PROJECT / "scripts" / "check-commit.sh"
 # the ones the tool's own config excludes.
 HOOK_ONLY = {"{files}", "--force-exclude"}
 # Each tool is told apart by its name and, for ruff, its subcommand.
-TOOLS = (("ruff", "format"), ("ruff", "check"), ("vulture",))
+TOOLS = (("ruff", "format"), ("ruff", "check"), ("vulture",), ("semgrep",))
+# What CI scans where the hook scans the staged files ({files}).
+CI_SCANS = {("semgrep",): "spm_report"}
 
 
 def options(words, tool):
@@ -52,14 +55,17 @@ def ci_command(tool):
             re.sub(r'^"?\$\{B\}', "", w).strip('"') for w in shlex.split(line)
         ]
         try:
-            return options(words, tool)
+            found = options(words, tool)
         except StopIteration:
             continue
+        return [w for w in found if w != CI_SCANS.get(tool)]
     raise AssertionError(f"CI never runs {' '.join(tool)}")
 
 
 class HookMatchesCi(unittest.TestCase):
-    def test_each_shared_tool_has_the_same_settings_in_the_hook_and_in_ci(self):
+    def test_ruff_vulture_and_semgrep_have_the_same_settings_in_the_hook_and_in_ci(
+        self,
+    ):
         for tool in TOOLS:
             with self.subTest(tool=" ".join(tool)):
                 self.assertEqual(hook_command(tool), ci_command(tool))
