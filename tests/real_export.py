@@ -120,15 +120,15 @@ class Databases:
     def __init__(self, folder: Path, edit=None):
         """edit(name, text), when given, changes both copies the same way, before SECOND's own change."""
         folder = Path(folder)
-        same = edit or (lambda name, text: text)
+        edit_both = edit or (lambda name, text: text)
         self.copies = {
-            DATABASE: real_source(folder / "first", same),
+            DATABASE: real_source(folder / "first", edit_both),
             SECOND: real_source(
                 folder / "second",
                 edit=lambda name, text: (
-                    same(name, text).replace("D-00001", RENAMED)
+                    edit_both(name, text).replace("D-00001", RENAMED)
                     if name == "设备表.csv"
-                    else same(name, text)
+                    else edit_both(name, text)
                 ),
             ),
         }
