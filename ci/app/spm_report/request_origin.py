@@ -3,9 +3,10 @@
 A foreign page can make the browser POST a form here (login CSRF, ticket 83): an attacker
 with valid credentials would log the victim's browser into the attacker's account. The
 browser names the page that sent the request in `Origin` and `Sec-Fetch-Site`, and a page
-cannot change either. A request with neither header (a script, an old browser) is let
-through: the check is there to stop a browser driven by a foreign page, and such a browser
-always sends at least one of them.
+cannot change either. A request with neither header is let through, because a script has
+no page to forge from. An old browser (IE11, Firefox before 70) sends neither on a form
+POST, so a foreign page can still log it in; the app's own window (WebView2, Chromium)
+and every current browser send both.
 """
 
 from __future__ import annotations
