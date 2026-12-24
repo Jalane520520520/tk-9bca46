@@ -81,3 +81,28 @@ rules:
           - metavariable-regex:
               metavariable: $SQL
               regex: '(?i)^\s*(insert\s+into|create\s+table)\b'
+
+  # CODING_STANDARDS, Tests and commits 1: a test goes through the public module. Ruff's
+  # PLC2701 sees only `from x import _name`; this catches `module._name` on an imported
+  # module. Objects' own private attributes (self._x) are not modules, so they pass.
+  - id: test-reaches-private-name
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A test reaches a module's private name. Go through the module's public functions,
+      or make the name public if a test truly needs it.
+    paths:
+      include:
+        - /tests/
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              import $M
+              ...
+          - pattern-inside: |
+              from $P import $M
+              ...
+      - pattern: $M.$F
+      - metavariable-regex:
+          metavariable: $F
+          regex: '^_[a-z]'

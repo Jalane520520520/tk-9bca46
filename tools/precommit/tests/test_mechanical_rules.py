@@ -19,7 +19,8 @@ RULES = PROJECT / "semgrep-mechanical.yml"
 COMMENT_RULE = "comment-with-date-or-ticket"
 SKIP_RULE = "skip-without-platform-reason"
 MADE_UP_DATA_RULE = "test-makes-up-data"
-ALL_RULES = (COMMENT_RULE, SKIP_RULE, MADE_UP_DATA_RULE)
+PRIVATE_NAME_RULE = "test-reaches-private-name"
+ALL_RULES = (COMMENT_RULE, SKIP_RULE, MADE_UP_DATA_RULE, PRIVATE_NAME_RULE)
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 NO_BASE = "0" * 40
 
@@ -167,6 +168,31 @@ COPIED = (
     "tools/precommit/stage_for_ci.sh",
     "tools/precommit/tests/support.py",
 )
+
+
+class PrivateNames(unittest.TestCase):
+    def test_a_test_calling_a_modules_private_function_is_reported(self):
+        source = (
+            "from spm_report import web_handler\n\n\n"
+            "def test_x():\n"
+            "    web_handler._back_to_get('/', b'')\n"
+        )
+        self.assertEqual(
+            rule_ids(source, "tests/test_web_login_pages.py"),
+            {PRIVATE_NAME_RULE},
+        )
+
+    def test_public_names_and_an_objects_own_attributes_are_clean(self):
+        source = (
+            "import unittest\n\n"
+            "from spm_report import web_handler\n\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_x(self):\n"
+            "        self._page = web_handler.render('/')\n"
+        )
+        self.assertEqual(
+            rule_ids(source, "tests/test_web_login_pages.py"), set()
+        )
 
 
 class ScratchRepo(unittest.TestCase):
