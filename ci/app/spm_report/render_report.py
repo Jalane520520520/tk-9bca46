@@ -503,7 +503,7 @@ def build_report(
     doc = new_document(now, trial)
     if title is not None:
         cfg = dataclasses.replace(cfg, title=title)
-    base = cfg
+    base, rows = cfg, []
     for i, (m, readings) in enumerate(devices):
         th = th_of(thresholds, m.no)
         cfg = (
