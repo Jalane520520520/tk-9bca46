@@ -23,7 +23,6 @@ from tests.real_export import (
     SECOND,
     Databases,
     real_machine,
-    real_source,
 )
 from tests.web_support import VELOCITY, D, F, Web, png, save_admin_limits, vel
 
@@ -191,8 +190,7 @@ class HasMachine(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.folder = Path(tmp.name)
-        self.src = Databases(self.folder)
+        self.src = Databases(Path(tmp.name))
         self.asked = []
         readable = self.src.list_machines
 
@@ -201,15 +199,6 @@ class HasMachine(unittest.TestCase):
             return readable(database)
 
         self.src.list_machines = list_machines
-
-    def renamed_in_first(self, old, new):
-        """DATABASE with Machine `old` numbered `new`: the recorded copies have no such number."""
-        self.src.copies[DATABASE] = real_source(
-            self.folder / "renamed",
-            edit=lambda name, text: (
-                text.replace(old, new) if name == "设备表.csv" else text
-            ),
-        )
 
     def test_found_in_the_page_database_or_any_other(self):
         has = web_dbchoice._has_machine
@@ -243,14 +232,7 @@ class HasMachine(unittest.TestCase):
         self.assertEqual(self.asked, [SECOND, DATABASE])
 
     def test_a_database_that_cannot_be_read_is_skipped(self):
-        readable = self.src.list_machines
-
-        def list_machines(database):
-            if database == DATABASE:
-                raise DbError("没有权限")
-            return readable(database)
-
-        self.src.list_machines = list_machines
+        self.src.cannot_read(DATABASE, DbError("没有权限"))
         self.assertTrue(web_dbchoice._has_machine(self.src, RENAMED, DATABASE))
         self.assertFalse(
             web_dbchoice._has_machine(self.src, "D-00001", DATABASE)
@@ -279,11 +261,11 @@ class HasMachine(unittest.TestCase):
                 self.assertFalse(
                     web_dbchoice._has_machine(self.src, no, DATABASE)
                 )
-        self.renamed_in_first("D-00001", "P-1/2")
+        self.src.renumber("D-00001", "P-1/2")
         self.assertTrue(web_dbchoice._has_machine(self.src, "P-1/2", DATABASE))
 
     def test_a_name_with_a_dot_or_space_is_fine(self):
-        self.renamed_in_first("D-00001", "A 1.2")
+        self.src.renumber("D-00001", "A 1.2")
         self.assertTrue(web_dbchoice._has_machine(self.src, "A 1.2", DATABASE))
 
 

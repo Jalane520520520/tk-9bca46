@@ -44,14 +44,7 @@ PNG = (
 def second_unreadable(folder) -> Databases:
     """Both real Databases, with SECOND failing the way a lost connection does."""
     databases = Databases(folder)
-    readable = databases.list_machines
-
-    def list_machines(database):
-        if database == SECOND:
-            raise DbError("中途连不上主机，请检查网络后重试")
-        return readable(database)
-
-    databases.list_machines = list_machines
+    databases.cannot_read(SECOND, DbError("中途连不上主机，请检查网络后重试"))
     return databases
 
 

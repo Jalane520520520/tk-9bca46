@@ -112,13 +112,15 @@ class Databases:
     DATABASE is the real export. SECOND holds the same recorded rows under the other real
     Database name, with two values changed: the Machine D-00001 is called RENAMED (the device
     list differs) and the newest 速度 RMS Reading at POINT is CHANGED (a Report differs).
-    `names` is what the server lists; a test may shorten it."""
+    `names` is what the server lists; a test may shorten it. empty(), cannot_read() and
+    renumber() make the few cases no recording holds out of these two."""
 
     is_mock = False
     label = "两个数据库：BONM 的真实导出，和改了两个值的同一份"
 
     def __init__(self, folder: Path):
-        folder = Path(folder)
+        self.folder = folder = Path(folder)
+        self.unreadable: dict = {}  # Database name: the DbError its list_machines raises
         self.copies = {
             DATABASE: real_source(folder / "first"),
             SECOND: real_source(
@@ -138,7 +140,26 @@ class Databases:
     def list_databases(self):
         return list(self.names)
 
+    def empty(self, database):
+        """The server still lists database, but it holds no Machines (no recording has one)."""
+        del self.copies[database]
+
+    def cannot_read(self, database, error):
+        """list_machines(database) raises error, as a lost connection or a missing permission does."""
+        self.unreadable[database] = error
+
+    def renumber(self, old, new):
+        """DATABASE with its Machine `old` numbered `new`: a number no recording holds."""
+        self.copies[DATABASE] = real_source(
+            Path(tempfile.mkdtemp(dir=self.folder)),
+            edit=lambda name, text: (
+                text.replace(old, new) if name == "设备表.csv" else text
+            ),
+        )
+
     def list_machines(self, database):
+        if database in self.unreadable:
+            raise self.unreadable[database]
         copy = self.copies.get(database)
         return copy.list_machines(database) if copy else []
 

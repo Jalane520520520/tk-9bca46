@@ -28,8 +28,7 @@ PAGES_KNOWN = "/共 \\d+ 页/.test(document.getElementById('pages').textContent)
 
 def second_without_machines(folder) -> Databases:
     databases = Databases(folder)
-    listed = databases.list_machines
-    databases.list_machines = lambda db: [] if db == SECOND else listed(db)
+    databases.empty(SECOND)
     return databases
 
 
