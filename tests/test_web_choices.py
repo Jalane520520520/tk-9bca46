@@ -1,6 +1,7 @@
 import datetime
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -16,7 +17,13 @@ from spm_report import (
 from spm_report.config import ReportConfig
 from spm_report.model import Machine, Reading
 from spm_report.sources import DbError
-from tests.real_export import real_machine
+from tests.real_export import (
+    DATABASE,
+    RENAMED,
+    SECOND,
+    Databases,
+    real_machine,
+)
 from tests.web_support import VELOCITY, D, F, Web, png, save_admin_limits, vel
 
 
@@ -176,28 +183,60 @@ class Estimate(Web):
         self.assertTrue(got["text"].startswith(f"预计 {got['total']} 页"))
 
 
-class HasMachine(Web):
+class HasMachine(unittest.TestCase):
+    """Which Database holds a Machine, on the Client's real Databases (tests/real_export.py):
+    D-00001 is only in DATABASE, its renamed copy RENAMED only in SECOND."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.src = Databases(Path(tmp.name))
+        self.asked = []
+        readable = self.src.list_machines
+
+        def list_machines(database):
+            self.asked.append(database)
+            return readable(database)
+
+        self.src.list_machines = list_machines
+
     def test_found_in_the_page_database_or_any_other(self):
-        self.assertTrue(web_dbchoice._has_machine(self.src, "M-1", "db1"))
-        self.assertTrue(web_dbchoice._has_machine(self.src, "M-9", "db1"))
-        self.assertTrue(web_dbchoice._has_machine(self.src, "M-9"))
-        self.assertFalse(web_dbchoice._has_machine(self.src, "M-77", "db1"))
+        has = web_dbchoice._has_machine
+        self.assertTrue(has(self.src, "D-00001", DATABASE))
+        self.assertTrue(has(self.src, RENAMED, DATABASE))
+        self.assertTrue(has(self.src, RENAMED))
+        self.assertFalse(has(self.src, "M-77", DATABASE))
+
+    def test_the_database_that_holds_a_machine_is_named(self):
+        self.assertEqual(web_dbchoice.machine_db(self.src, RENAMED), SECOND)
+        self.assertEqual(
+            web_dbchoice.machine_db(self.src, "D-00001", SECOND), DATABASE
+        )
+
+    def test_a_machine_in_both_databases_belongs_to_the_page_database(self):
+        for db in (DATABASE, SECOND):
+            with self.subTest(db):
+                self.assertEqual(
+                    web_dbchoice.machine_db(self.src, "YM-7001A", db), db
+                )
 
     def test_the_page_database_is_asked_first(self):
-        web_dbchoice._has_machine(self.src, "M-9", "db2")
-        self.assertEqual(self.src.asked, ["db2"])
-        self.src.asked.clear()
-        web_dbchoice._has_machine(self.src, "M-1", "db1")
-        self.assertEqual(self.src.asked, ["db1"])
+        web_dbchoice._has_machine(self.src, RENAMED, SECOND)
+        self.assertEqual(self.asked, [SECOND])
+        self.asked.clear()
+        web_dbchoice._has_machine(self.src, "D-00001", DATABASE)
+        self.assertEqual(self.asked, [DATABASE])
 
     def test_the_other_databases_are_asked_once_each(self):
-        web_dbchoice._has_machine(self.src, "none", "db2")
-        self.assertEqual(self.src.asked, ["db2", "db1"])
+        web_dbchoice._has_machine(self.src, "none", SECOND)
+        self.assertEqual(self.asked, [SECOND, DATABASE])
 
     def test_a_database_that_cannot_be_read_is_skipped(self):
-        self.src.bad = {"db1"}
-        self.assertTrue(web_dbchoice._has_machine(self.src, "M-9", "db1"))
-        self.assertFalse(web_dbchoice._has_machine(self.src, "M-1", "db1"))
+        self.src.cannot_read(DATABASE, DbError("没有权限"))
+        self.assertTrue(web_dbchoice._has_machine(self.src, RENAMED, DATABASE))
+        self.assertFalse(
+            web_dbchoice._has_machine(self.src, "D-00001", DATABASE)
+        )
 
     def test_names_with_path_characters_are_refused_unless_the_database_has_them(
         self,
@@ -219,13 +258,15 @@ class HasMachine(Web):
             "x..y",
         ):
             with self.subTest(no):
-                self.assertFalse(web_dbchoice._has_machine(self.src, no, "db1"))
-        self.src.machines["db1"].append(Machine("3", "P-1/2", "x"))
-        self.assertTrue(web_dbchoice._has_machine(self.src, "P-1/2", "db1"))
+                self.assertFalse(
+                    web_dbchoice._has_machine(self.src, no, DATABASE)
+                )
+        self.src.renumber("D-00001", "P-1/2")
+        self.assertTrue(web_dbchoice._has_machine(self.src, "P-1/2", DATABASE))
 
     def test_a_name_with_a_dot_or_space_is_fine(self):
-        self.src.machines["db1"].append(Machine("3", "A 1.2", "x"))
-        self.assertTrue(web_dbchoice._has_machine(self.src, "A 1.2", "db1"))
+        self.src.renumber("D-00001", "A 1.2")
+        self.assertTrue(web_dbchoice._has_machine(self.src, "A 1.2", DATABASE))
 
 
 class TechniqueNames(unittest.TestCase):

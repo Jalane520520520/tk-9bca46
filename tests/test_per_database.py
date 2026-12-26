@@ -12,7 +12,7 @@ from spm_report import ui_settings, web_form, web_state
 from spm_report.config import ReportConfig
 from spm_report.model import Machine
 from spm_report.render_word import find_picture, save_picture
-from tests.rows_per_point_support import form, source
+from tests.real_export import DATABASE, MACHINE, RENAMED, SECOND, Databases
 
 TODAY = {"速度 RMS": {"预警": 4.0}}
 
@@ -113,17 +113,27 @@ class LimitsPerDatabaseTest(unittest.TestCase):
     def test_the_page_and_a_saved_report_use_the_limits_of_the_chosen_database(
         self,
     ):
-        self.edit("A", "M1", 5.5)
-        src = source()
-        with patch.dict(web_state.STATE, {"source": src}):
-            devices = web_form.selection(form())[0].devices
+        self.edit(SECOND, "M1", 5.5)
+        form = {
+            "db": [SECOND],
+            "machine": [MACHINE, RENAMED],
+            "item": ["速度 RMS"],
+            "period": ["latest"],
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(web_state.STATE, {"source": Databases(folder)}):
+                devices = web_form.selection(form)[0].devices
         self.assertEqual(
-            {m.db for m, _ in devices}, {"SITEDB"}
+            {m.db for m, _ in devices}, {SECOND}
         )  # every machine knows its database
         self.assertEqual(
-            web_form.form_thresholds({"db": ["A"]}).per["M1"]["速度 RMS"],
+            web_form.form_thresholds({"db": [SECOND]}).per["M1"]["速度 RMS"],
             {"预警": 5.5},
         )  # no th_all, like a saved report
+        self.assertEqual(
+            web_form.form_thresholds({"db": [DATABASE]}).per["M1"]["速度 RMS"],
+            {"预警": 4.0},
+        )
 
 
 class PicturesPerDatabaseTest(unittest.TestCase):
