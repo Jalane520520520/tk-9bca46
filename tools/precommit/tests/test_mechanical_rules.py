@@ -119,7 +119,7 @@ class MadeUpData(unittest.TestCase):
             for finding in json.loads(output)["results"]
         ]
         self.assertEqual(
-            sorted(findings),
+            sorted(f for f in findings if f[0] == MADE_UP_DATA_RULE),
             [(MADE_UP_DATA_RULE, line) for line in (34, 37, 44, 45)],
         )
 

@@ -75,7 +75,9 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class BadDateLicenseTest(unittest.TestCase):
+class BadDateLicenseSetup(unittest.TestCase):
+    """Shared setup for the BadDateLicenseTest classes; it holds no tests, so each test runs once."""
+
     def setUp(self):
         import base64
         import json
@@ -99,6 +101,8 @@ class BadDateLicenseTest(unittest.TestCase):
             json.dumps(ml.issue(k, "J", self.m, "2028-00-00")), "utf-8"
         )
 
+
+class BadDateLicenseTest(BadDateLicenseSetup):
     def test_import_says_date_is_wrong(self):
         ok, why = self.lic.import_license(self.f, self.w, self.pub, self.m)
         self.assertFalse(ok)
@@ -174,7 +178,7 @@ class EdgeSweepTest(unittest.TestCase):
         self.assertFalse(list(self.d.rglob("license.lic")))
 
 
-class SignedWeirdFieldsTest(BadDateLicenseTest):
+class SignedWeirdFieldsTest(BadDateLicenseSetup):
     def _signed(self, **kw):
         import base64
         import json
