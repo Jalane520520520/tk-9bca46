@@ -41,12 +41,11 @@ class PostLoginMixin(HandlerBase):
                 forgot_page("两次输入的密码不一致，请重新输入"), 400
             )
         try:
-            name = auth.reset_with_certificate(cert, new)
+            name = login_guard.reset_with_certificate(cert, new)
         except password_rule.WeakPassword as e:  # fixable here: the form again
             return self._send(forgot_page(str(e)), 400)
         except ValueError as e:  # the certificate itself: nothing to type here
             return self._send(certificate_refused_page(str(e)), 403)
-        login_guard.forget(name)  # the wait was for the old password
         return self._send(
             login_page(ok=f"密码已重设，请使用 {name} 和新密码登录")
         )

@@ -118,13 +118,28 @@ def forget(name: str) -> None:
     pass to a new account of that name, and after a new password, which the wrong
     guesses at the old one say nothing about."""
     with _LOCK:
-        counts = _read()
-        if counts.pop(name, None):
-            _write(counts)
+        _forget(name)
+
+
+def _forget(name: str) -> None:
+    counts = _read()
+    if counts.pop(name, None):
+        _write(counts)
 
 
 def set_password(name: str, password: str) -> None:
     """Give the account a new password that works at once: a wait earned by wrong
     guesses at the old password is ended (issue #97)."""
-    auth.set_password(name, password)
-    forget(name)
+    # One step with verify: a guess at the new password counted in between is kept
+    with _LOCK:
+        auth.set_password(name, password)
+        _forget(name)
+
+
+def reset_with_certificate(raw: bytes, password: str) -> str:
+    """auth.reset_with_certificate, and the Admin's new password works at once: the
+    wait was for guesses at the old one (issue #97). Returns the Admin's name."""
+    with _LOCK:
+        name = auth.reset_with_certificate(raw, password)
+        _forget(name)
+    return name
