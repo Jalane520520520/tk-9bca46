@@ -47,12 +47,18 @@ def hook_command(tool):
     raise AssertionError(f"the hook never runs {' '.join(tool)}")
 
 
-def ci_command(tool):
-    for line in CI.read_text("utf-8").splitlines():
+def ci_lines(text):
+    """The script's lines, with a line ending in a backslash joined to the next, as bash reads them."""
+    return text.replace("\\\n", " ").splitlines()
+
+
+def ci_command(tool, text=None):
+    for line in ci_lines(CI.read_text("utf-8") if text is None else text):
         if not line.startswith("run "):
             continue
         words = [
-            re.sub(r'^"?\$\{B\}', "", w).strip('"') for w in shlex.split(line)
+            re.sub(r'^"?\$\{B\}', "", w).strip('"')
+            for w in shlex.split(line, comments=True)
         ]
         try:
             found = options(words, tool)
@@ -69,6 +75,25 @@ class HookMatchesCi(unittest.TestCase):
         for tool in TOOLS:
             with self.subTest(tool=" ".join(tool)):
                 self.assertEqual(hook_command(tool), ci_command(tool))
+
+    def test_a_command_continued_on_the_next_line_is_read_whole(self):
+        script = (
+            'run "${B}semgrep" --config p/python --quiet \\\n'
+            "    --exclude-rule some.rule spm_report\n"
+            'run "${B}vulture" spm_report --min-confidence 80\n'
+        )
+        self.assertEqual(
+            ci_command(("semgrep",), script),
+            ["--config", "p/python", "--quiet", "--exclude-rule", "some.rule"],
+        )
+        self.assertEqual(
+            ci_command(("vulture",), script),
+            ["spm_report", "--min-confidence", "80"],
+        )
+
+    def test_a_comment_after_a_command_is_not_an_option(self):
+        script = 'run "${B}vulture"  # paths and settings: pyproject.toml\n'
+        self.assertEqual(ci_command(("vulture",), script), [])
 
 
 if __name__ == "__main__":
