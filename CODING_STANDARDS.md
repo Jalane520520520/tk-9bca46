@@ -6,7 +6,8 @@ rules, package contents, the requirements trace and the full suite are already
 enforced by the pre-commit hook (`tools/precommit/`) and CI
 (`.github/workflows/checks.yml`); leave those to the tools.
 
-Apply every rule below to each hunk of the diff.
+Apply every rule below to each hunk of the diff, except Screens, which judges
+the whole screen.
 
 ## Client wording
 
@@ -20,6 +21,39 @@ professional.
     IP 地址」「测试数据库连接」.
 - Text only we read is out of scope: `selfcheck` (sent to us),
   `tools/license_tool.py` (ours), `ci/app` (a copy made at packaging).
+
+## Screens
+
+Judge the screen, not the diff: what is wrong is often old and untouched beside
+the new message. For each state the change adds or whose message it changes (the
+page as it opens, each alarm, each refusal), reach it the way a person does and
+take its picture (`bash scripts/evidence.sh STEPS.py NAME`), then judge everything
+on the picture. An old problem on that screen counts like a new one. Give every box
+the change reads a wrong value, and every file picker a file cut in half, one of
+each type it takes. A state you did not see is a finding: name it.
+
+1. Never show two things that contradict each other. When something cannot be
+   done now (a locked account, an expired certificate), everything that still
+   asks for it is gone: the instruction, the boxes, the button. The reason and
+   the next step stay.
+2. Say each fact once on a screen. A tip, placeholder or dialog line never
+   repeats a heading, a checklist or a message. A hint nobody needs is removed.
+3. Nothing breaks the layout. A message, an alarm or a pop-up never pushes the
+   rows of a group apart, sits between them or covers a field: an alarm's line
+   goes under the whole group (5). A value is edited in its own box.
+4. Warn the moment the mistake is made, at the box where it was made. A wrong
+   value or a damaged file is refused when it is typed or added. The preview, the
+   printed Report or a pop-up after printing is too late: a wasted Report costs
+   the Client money.
+5. The same situation looks and reads the same on every page. Every alarm is a
+   red box plus one red line of text under its group.
+6. A change of colour, wording or format is made everywhere it shows: every
+   page, dialog and window, the certificate tool (`tools/license_tool.py`)
+   included, although Client wording leaves its text alone. One left behind is
+   a finding.
+7. Everything is readable in full: nothing is cut off, a short message stays on
+   one line, a label is three or four words. The Client's own words (Client
+   wording) stay as he set them, however long.
 
 ## Reading and naming
 
