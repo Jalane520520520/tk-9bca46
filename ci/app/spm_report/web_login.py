@@ -15,6 +15,7 @@ from spm_report.web_logo import (
     LOGO_B64,
 )
 from spm_report.web_password_js import checklist
+from spm_report.web_submit_once_js import SUBMIT_ONCE
 
 
 def damaged_bar() -> str:
@@ -82,7 +83,7 @@ def forgot_page(error: str = "") -> bytes:
 <form method=post action=/forgot enctype=multipart/form-data><div class=lbox>
 <label class=f style='cursor:pointer'><input type=file name=cert accept=.lic hidden onchange="this.nextElementSibling.textContent=this.files[0]?this.files[0].name:'选择供应商提供的证书'"><span style='display:block;padding:10px 13px;color:#fff'>选择供应商提供的证书</span></label>
 <div class=f><input type=password name=new placeholder=新密码 autocomplete=new-password></div>
-<div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=重设>→</button></div></div>{checklist("new")}{err}</form>
+<div class=f><input type=password name=confirm placeholder=再输一遍 autocomplete=new-password><button title=重设>→</button></div></div>{checklist("new")}{err}{SUBMIT_ONCE}</form>
 <a class=forgot href=/>返回登录</a>""",
         cls="login",
     )

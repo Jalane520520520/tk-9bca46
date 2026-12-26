@@ -40,7 +40,7 @@ class CertificatePage(ChecklistPage):
             p.start()
             self.addCleanup(p.stop)
 
-    def send(self, expires, password, confirm=None):
+    def certificate(self, expires=None):
         cert = self.d / "重设管理员.lic"
         cert.write_text(
             json.dumps(
@@ -48,12 +48,37 @@ class CertificatePage(ChecklistPage):
             ),
             "utf-8",
         )
+        return cert
+
+    def filled(self, cert, password, confirm=None):
         page = self.open("/forgot")
         page.set_input_files("input[name=cert]", str(cert))
         page.fill("input[name=new]", password)
         page.fill("input[name=confirm]", confirm or password)
+        return page
+
+    def send(self, expires, password, confirm=None, cert=None):
+        page = self.filled(cert or self.certificate(expires), password, confirm)
         page.click("form button", force=True)
         page.wait_for_load_state()
+        return page
+
+    def signs_in(self, who, password):
+        return bool(
+            self.req(
+                "POST", "/login", {"user": who, "password": password}
+            ).cookie
+        )
+
+    def press_arrow_twice(self, page, apart_ms=40):
+        """Two real mouse presses on →: Playwright's dblclick sends only one POST."""
+        box = page.locator("form button").bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        page.mouse.click(x, y)
+        page.wait_for_timeout(apart_ms)
+        page.mouse.click(x, y)
+        page.wait_for_selector(".okmsg, .err")
+        page.wait_for_load_state("networkidle")
         return page
 
     def test_an_expired_certificate_leaves_only_why_and_the_machine_code(self):
@@ -75,6 +100,63 @@ class CertificatePage(ChecklistPage):
         page = self.send(None, "Factory-2026", confirm="Factory-2027")
         self.assertIn("两次输入的密码不一致", page.inner_text("body"))
         self.assertEqual(page.locator("input[name=new]").count(), 1)
+
+
+class PressedTwice(CertificatePage):
+    """Issue #98: → pressed twice, 40 ms apart, reset the password and then showed the
+    refusal of the second press. The server's refusal of a used certificate stays."""
+
+    def test_pressing_the_arrow_twice_quickly_shows_the_password_was_reset(
+        self,
+    ):
+        page = self.press_arrow_twice(
+            self.filled(self.certificate(), "Factory-2026")
+        )
+        text = page.inner_text("body")
+        self.assertIn("密码已重设，请使用 admin 和新密码登录", text)
+        self.assertNotIn("该重设证书已使用", text)
+        self.assertTrue(self.signs_in("admin", "Factory-2026"))
+
+    def test_pressing_enter_twice_quickly_shows_the_password_was_reset(self):
+        page = self.filled(self.certificate(), "Factory-2026")
+        page.focus("input[name=confirm]")
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(40)
+        page.keyboard.press("Enter")
+        page.wait_for_selector(".okmsg, .err")
+        page.wait_for_load_state("networkidle")
+        self.assertIn("密码已重设", page.inner_text("body"))
+
+    def test_a_certificate_used_earlier_is_still_refused(self):
+        cert = self.certificate()
+        self.assertIn(
+            "密码已重设",
+            self.send(None, "Factory-2026", cert=cert).inner_text("body"),
+        )
+        page = self.send(None, "Factory-2027", cert=cert)
+        self.assertIn(
+            "该重设证书已使用，请联系供应商重新获取", page.inner_text("body")
+        )
+        self.assertTrue(self.signs_in("admin", "Factory-2026"))
+
+    def test_coming_back_to_the_page_lets_the_form_be_sent_again(self):
+        """Back from the reply, Chrome can show the page as it was left, button locked.
+        Headless Chromium reloads instead, so the page stays (a listener after the
+        page's own cancels the send) and is told it was restored, as the back/forward
+        cache tells it."""
+        page = self.filled(self.certificate(), "Factory-2026")
+        page.evaluate(
+            "document.querySelector('form')"
+            ".addEventListener('submit', e => e.preventDefault())"
+        )
+        page.click("form button")
+        self.assertTrue(page.locator("form button").is_disabled())
+        page.evaluate(
+            "dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))"
+        )
+        self.assertTrue(page.locator("form button").is_enabled())
+        page.fill("input[name=new]", "weak")
+        self.assertTrue(page.locator("form button").is_disabled())  # checklist
 
 
 if __name__ == "__main__":
