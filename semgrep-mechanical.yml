@@ -86,7 +86,8 @@ rules:
   # catches `module._name`, `module._NAME` and `from module import _name` on the app's own
   # modules: spm_report and tools, whether imported by package, under an alias, or as a
   # bare tool script once its folder is on sys.path (OWN_SCRIPTS below lists every one;
-  # test_mechanical_rules checks it against tools/). Ruff's PLC2701 is off for tests.
+  # test_mechanical_rules checks it against tools/). Ruff's PLC2701 is on for tests too,
+  # but it sees only `from module import _name`; the `module._name` reaches are this rule's.
   # Python's and other libraries' privates (os._exit) are not ours to open up, so they
   # pass, and so do objects' own attributes (self._x) and dunders (module.__name__).
   - id: test-reaches-private-name

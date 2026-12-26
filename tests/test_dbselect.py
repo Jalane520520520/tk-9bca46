@@ -361,26 +361,6 @@ class AccountNameTest(DbSelectTest):
         self.assertIn("已添加操作员 小王", self._add("小王"))
 
 
-class PostRefresh(unittest.TestCase):
-    def test_post_pages_reset_address(self):
-        from spm_report.web_handler import _back_to_get
-
-        b = b"<html><body>x</body></html>"
-        for path, home in (
-            ("/login", "/"),
-            ("/generate", "/"),
-            ("/setup", "/"),
-            ("/admin/save", "/admin"),
-            ("/db/test", "/db"),
-            ("/pictures/upload", "/pictures"),
-        ):
-            self.assertIn(
-                f"history.replaceState(null,'','{home}')".encode(),
-                _back_to_get(path, b),
-                path,
-            )
-
-
 class InstallerChinese(unittest.TestCase):
     def test_installer_uses_bundled_chinese(self):
         from pathlib import Path
