@@ -7,18 +7,22 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import tkinter as tk
+
 from spm_report import license as lic
 
 try:
-    import tkinter as tk
-
     tk.Tk().destroy()
     HAS_TK = True
-except Exception:  # noqa: BLE001
+except tk.TclError:  # no screen to open a window on
     HAS_TK = False
 
+# The popup opens on the Client's Windows PC and on the developer's Mac. The Linux machines
+# that run these tests have no screen, so Tk cannot open a window there.
+NO_SCREEN = "Linux 上没有屏幕，Tk 开不了窗口：弹窗只在 Windows 和 Mac 上开"
 
-@unittest.skipUnless(HAS_TK, "没有 tkinter：用 /usr/bin/python3 跑")
+
+@unittest.skipIf(sys.platform == "linux", NO_SCREEN)
 class PopupBuildTest(unittest.TestCase):
     def test_popup_builds_with_machine_code(self):
         root = tk.Tk()
@@ -79,7 +83,7 @@ class PopupErrorTest(unittest.TestCase):
             b.assert_not_called()
 
 
-@unittest.skipUnless(HAS_TK, "没有 tkinter：用 /usr/bin/python3 跑")
+@unittest.skipIf(sys.platform == "linux", NO_SCREEN)
 class PopupImportTest(unittest.TestCase):
     def _popup(self, result):
         root = tk.Tk()

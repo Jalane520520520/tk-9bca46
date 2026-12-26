@@ -149,6 +149,13 @@ AUTH_OLD = (
     "    )  # damaged: set aside (ticket 50)\n"
     "    return outer\n"
 )
+AUTH_CLEAN = AUTH_OLD.replace(" (ticket 50)", "")
+DATA_OLD = (
+    "from spm_report.model import Reading\n\n\n"
+    "def test_rows():\n"
+    '    rows = [Reading("A-1", "速度 RMS", 1.0)]\n'
+    "    return rows\n"
+)
 HANDOVER_OLD = (
     "def test_key(self):\n"
     '    keys = sorted((DEAL / "out").glob("交客户_v*/key.pem"))\n'
@@ -279,8 +286,8 @@ class PrivateNames(unittest.TestCase):
 
 
 class ScratchRepo(unittest.TestCase):
-    """A git repo whose files already hold old violations, as the project does until
-    they are cleaned; it runs the check with the hook's environment."""
+    """A git repo laid out as the project is: no finding of the clean rules, old findings
+    of the rule in NOT_YET_CLEAN; it runs the check with the hook's environment."""
 
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
@@ -289,8 +296,9 @@ class ScratchRepo(unittest.TestCase):
         for name in COPIED:
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(PROJECT / name, self.repo / name)
-        self.write("spm_report/auth.py", AUTH_OLD)
+        self.write("spm_report/auth.py", AUTH_CLEAN)
         self.write("tests/test_handover_key.py", HANDOVER_OLD)
+        self.write("tests/test_rows.py", DATA_OLD)
         self.git("init", "-q", "-b", "main")
 
     def write(self, name, text):
@@ -347,29 +355,26 @@ class ScratchRepo(unittest.TestCase):
 
 
 class OnlyNewLinesBlock(ScratchRepo):
+    """NOT_YET_CLEAN: an old finding waits until someone edits its line."""
+
     def setUp(self):
         super().setUp()
         self.commit("base")
 
-    def test_an_edit_beside_an_old_dated_comment_passes(self):
-        self.write(
-            "spm_report/auth.py",
-            AUTH_OLD.replace("return outer", "return outer or {}"),
-        )
-        exit_code, output = self.hook("spm_report/auth.py")
+    def test_an_edit_beside_old_made_up_data_passes(self):
+        self.write("tests/test_rows.py", DATA_OLD + "\n\nDONE = True\n")
+        exit_code, output = self.hook("tests/test_rows.py")
         self.assertEqual(exit_code, 0, output)
 
-    def test_editing_the_line_that_carries_an_old_dated_comment_blocks(self):
-        # Whoever touches a line cleans it; the old comment is no excuse to keep it.
-        self.write(
-            "spm_report/auth.py", AUTH_OLD.replace("    )  #", "    ) or {}  #")
-        )
-        exit_code, output = self.hook("spm_report/auth.py")
+    def test_editing_the_line_that_makes_up_data_blocks(self):
+        # Whoever touches a line cleans it; the old data is no excuse to keep it.
+        self.write("tests/test_rows.py", DATA_OLD.replace("1.0", "2.0"))
+        exit_code, output = self.hook("tests/test_rows.py")
         self.assertEqual(exit_code, 1, output)
-        self.assertIn(COMMENT_RULE, output)
+        self.assertIn(MADE_UP_DATA_RULE, output)
 
     def test_a_new_dated_comment_is_blocked(self):
-        self.write("spm_report/auth.py", AUTH_OLD + NEW_DATED_LINE)
+        self.write("spm_report/auth.py", AUTH_CLEAN + NEW_DATED_LINE)
         exit_code, output = self.hook("spm_report/auth.py")
         self.assertEqual(exit_code, 1, output)
         self.assertIn(COMMENT_RULE, output)
@@ -386,6 +391,29 @@ class OnlyNewLinesBlock(ScratchRepo):
         exit_code, output = self.whole_project()
         self.assertEqual(exit_code, 0, output)
         self.write("tests/test_handover_key.py", NEW_SKIP)
+        exit_code, output = self.whole_project()
+        self.assertEqual(exit_code, 1, output)
+        self.assertIn(SKIP_RULE, output)
+
+
+class OldLinesOfCleanRulesBlock(ScratchRepo):
+    """The project holds no finding of the clean rules, so one already committed is
+    reported as if it were new: there is no baseline for those rules."""
+
+    def test_an_old_dated_comment_blocks_an_edit_beside_it(self):
+        self.write("spm_report/auth.py", AUTH_OLD)
+        self.commit("base")
+        self.write(
+            "spm_report/auth.py",
+            AUTH_OLD.replace("return outer", "return outer or {}"),
+        )
+        exit_code, output = self.hook("spm_report/auth.py")
+        self.assertEqual(exit_code, 1, output)
+        self.assertIn(COMMENT_RULE, output)
+
+    def test_the_whole_project_check_reports_an_old_skip(self):
+        self.write("tests/test_handover_key.py", NEW_SKIP)
+        self.commit("base")
         exit_code, output = self.whole_project()
         self.assertEqual(exit_code, 1, output)
         self.assertIn(SKIP_RULE, output)
@@ -408,10 +436,7 @@ class FirstPushInCi(ScratchRepo):
         self.assertEqual(exit_code, 0, output)
 
     def test_old_lines_pass_and_a_new_skip_blocks(self):
-        self.write(
-            "spm_report/auth.py",
-            AUTH_OLD.replace("return outer", "return outer or {}"),
-        )
+        self.write("tests/test_rows.py", DATA_OLD + "\n\nDONE = True\n")
         self.commit("clean edit")
         self.stage_for_ci(NO_BASE)
         exit_code, output = self.whole_project()
@@ -437,7 +462,26 @@ class NoCommitYet(ScratchRepo):
         # Without a commit there is nothing old, so every finding is new.
         exit_code, output = self.whole_project()
         self.assertEqual(exit_code, 1, output)
-        self.assertIn(COMMENT_RULE, output)
+        self.assertIn(MADE_UP_DATA_RULE, output)
+
+
+class CleanProject(unittest.TestCase):
+    def test_the_project_holds_no_finding_of_the_clean_rules(self):
+        # The baseline goes rule by rule: a rule leaves NOT_YET_CLEAN once this holds.
+        result = subprocess.run(
+            check_mechanical.commands([])[0],
+            cwd=PROJECT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_every_rule_not_yet_clean_is_a_rule_of_the_file(self):
+        self.assertTrue(
+            set(check_mechanical.NOT_YET_CLEAN)
+            < set(check_mechanical.rule_ids())
+        )
 
 
 class OneCommand(unittest.TestCase):

@@ -393,7 +393,7 @@ def limit_lines(
         parts = [
             f"{lv} {th[lv]:g}"
             if decimals is None
-            else f"{lv} {fmt2(th[lv], 2)}"  # limits: two decimals in every mode (Jalane 12-18)
+            else f"{lv} {fmt2(th[lv], 2)}"  # limits: two decimals in every mode
             for lv in ("正常", "预警", "停机")
             if th.get(lv) is not None
         ]

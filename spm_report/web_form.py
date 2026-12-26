@@ -211,7 +211,7 @@ def estimate_text(f):
     return {"text": text, "warn": warn, "total": total}
 
 
-# Windows Chrome 只有 image/* 使用内置「图片文件」标签；列具体 MIME 仍叫「自定义文件」（11-07 真机）。
+# Windows Chrome 只有 image/* 使用内置「图片文件」标签；列具体 MIME 仍叫「自定义文件」。
 ACCEPT = "image/*"
 
 

@@ -25,7 +25,8 @@ run "$PY" scripts/check_sizes.py spm_report --baseline scripts/sizes_baseline.js
 run "$PY" scripts/check_suppressions.py spm_report --baseline scripts/suppressions_baseline.json
 run "$PY" scripts/check_requirements_trace.py 需求.json --baseline scripts/requirements_trace_baseline.json
 run "${B}semgrep" --config semgrep-rules.yml --disable-nosem --metrics=off --disable-version-check --quiet --error spm_report
-# Mechanical mistakes (semgrep-mechanical.yml): only what is new since HEAD is reported.
+# Mechanical mistakes (semgrep-mechanical.yml): every finding counts, except of the rules
+# still in check_mechanical.NOT_YET_CLEAN, where only what is new since HEAD is reported.
 # In CI, HEAD is the PR's base here (tools/precommit/stage_for_ci.sh), so this judges the
 # whole PR. The script holds the scanned paths and the Semgrep flags for the hook too.
 run "$PY" tools/precommit/check_mechanical.py

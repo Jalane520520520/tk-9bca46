@@ -7,21 +7,16 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from playwright.sync_api import sync_playwright
+
 from spm_report import auth, ui_settings, web, web_dbchoice, web_state
 from spm_report.sources import mock as mock_source
 from tests.browser_support import browser_channel
 from tests.test_page_script import NO_CHROME
 
-try:
-    from playwright.sync_api import sync_playwright
-except ImportError:
-    sync_playwright = None
-
-
 FIRST_PAGE_MS = 30000
 
 
-@unittest.skipIf(sync_playwright is None, "没有 Playwright")
 class DbSwitchE2E(unittest.TestCase):
     def setUp(self):
         self.d = Path(tempfile.mkdtemp())
@@ -46,8 +41,8 @@ class DbSwitchE2E(unittest.TestCase):
             self.browser = self.pw.chromium.launch(
                 channel=browser_channel(), headless=True
             )
-        except Exception as e:  # noqa: BLE001
-            self.skipTest(NO_CHROME.format(e))
+        except Exception as e:
+            raise AssertionError(NO_CHROME.format(e)) from e
         self.addCleanup(self.browser.close)
         self.p = self.browser.new_page()
         self.p.set_default_timeout(8000)

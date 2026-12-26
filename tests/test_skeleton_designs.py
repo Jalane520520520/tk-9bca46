@@ -44,8 +44,6 @@ class Oct10EveningTest(unittest.TestCase):
 
     def test_picture_box_fixed_and_common_formats(self):
         import dataclasses
-        import shutil
-        import subprocess
 
         from docx import Document
         from docx.shared import Cm
@@ -61,8 +59,6 @@ class Oct10EveningTest(unittest.TestCase):
             {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff"}
             <= set(PICTURE_EXTS)
         )
-        if not shutil.which("sips"):
-            self.skipTest("换图片格式要用 macOS 的 sips")
         s = CsvSource()
         m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
         done = 0
@@ -80,22 +76,9 @@ class Oct10EveningTest(unittest.TestCase):
                 ]:
                     folder = Path(d) / f"{shape}_{fmt}"
                     folder.mkdir()
-                    src = folder / "src.png"
-                    Image.new("RGB", (w, h), (120, 160, 200)).save(src)
-                    subprocess.run(
-                        [
-                            "sips",
-                            "-s",
-                            "format",
-                            fmt,
-                            str(src),
-                            "--out",
-                            str(folder / f"YM-7001{ext}"),
-                        ],
-                        check=True,
-                        capture_output=True,
+                    Image.new("RGB", (w, h), (120, 160, 200)).save(
+                        folder / f"YM-7001{ext}", format=fmt
                     )
-                    src.unlink()
                     cfg = dataclasses.replace(load_report(), picture_dir=folder)
                     doc = Document(
                         str(

@@ -167,7 +167,7 @@ def print_file(path: str, printer: str = ""):
 
 def open_file(path: str) -> None:
     if is_windows():
-        # 后台打开：电脑上没有能开 .docx 的软件时，startfile 会一直等「选择应用」窗口关掉，页面就卡着不回（无影真机 11-02）
+        # 后台打开：电脑上没有能开 .docx 的软件时，startfile 会一直等「选择应用」窗口关掉，页面就卡着不回
         threading.Thread(target=_startfile, args=(path,), daemon=True).start()
         return
     if is_mac():

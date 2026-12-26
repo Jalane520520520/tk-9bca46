@@ -15,7 +15,7 @@ from spm_report.config import ROOT, load_report
 PATH = ROOT / "ui_settings.json"
 _FILE_LOCK = threading.Lock()
 LEVELS = ("正常", "预警", "停机")
-# 新装好的软件没有报警值，管理员一个个填（Jalane 12-18，ticket 48）
+# 新装好的软件没有报警值，管理员一个个填
 DEFAULT_THRESHOLDS = {
     "HDm": {},
     "HDc": {},
@@ -29,7 +29,7 @@ def load(path: Optional[Path] = None) -> dict:
         "title": load_report().title,
         "thresholds": json.loads(json.dumps(DEFAULT_THRESHOLDS)),
     }
-    with _FILE_LOCK:  # a damaged file is set aside as <name>.bad (ticket 50)
+    with _FILE_LOCK:  # a damaged file is set aside as <name>.bad
         saved = state_files.read_json(path, None, dict)
     if saved is not None:
         if "title" in saved:
