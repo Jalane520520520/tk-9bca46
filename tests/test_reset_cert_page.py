@@ -23,7 +23,10 @@ import make_license as ml
 M = "AAAA-BBBB-CCCC-DDDD"
 
 
-class CertificatePage(ChecklistPage):
+class CertificateForm(ChecklistPage):
+    """The reset form with a signed certificate; no tests, so each page below runs only
+    its own."""
+
     def setUp(self):
         super().setUp()
         self.key = Ed25519PrivateKey.generate()
@@ -81,6 +84,8 @@ class CertificatePage(ChecklistPage):
         page.wait_for_load_state("networkidle")
         return page
 
+
+class CertificatePage(CertificateForm):
     def test_an_expired_certificate_leaves_only_why_and_the_machine_code(self):
         ended = (
             datetime.date.today() - datetime.timedelta(days=30)
@@ -102,7 +107,7 @@ class CertificatePage(ChecklistPage):
         self.assertEqual(page.locator("input[name=new]").count(), 1)
 
 
-class PressedTwice(CertificatePage):
+class PressedTwice(CertificateForm):
     """Issue #98: → pressed twice, 40 ms apart, reset the password and then showed the
     refusal of the second press. The server's refusal of a used certificate stays."""
 
