@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The commit-time checks on the WHOLE project, as plain commands: format, lint, size ratchet,
-# suppression count (no new noqa or pyright ignore), requirements trace (every done item in 需求.json has a check; old ones in a shrink-only list),
+# suppression count (no new noqa or pyright ignore), version raise, requirements trace (every done item in 需求.json has a check; old ones in a shrink-only list),
 # no in-place writes (Semgrep, state-writes), vulture, style-lint test, package-contents test, and the
 # 5,000-token size check.
 # The git hook (tools/precommit, installed by tools/precommit/install.sh) runs the same checks
@@ -23,6 +23,9 @@ run "${B}ruff" format --check
 run "${B}ruff" check --output-format=concise
 run "$PY" scripts/check_sizes.py spm_report --baseline scripts/sizes_baseline.json
 run "$PY" scripts/check_suppressions.py spm_report --baseline scripts/suppressions_baseline.json
+# A change to the app (spm_report/, ci/app/, ci/installer/) raises the version above HEAD's
+# (in CI the PR's base) and adds its CHANGELOG.md entry (ticket 69).
+run "$PY" scripts/check_version_raise.py
 run "$PY" scripts/check_requirements_trace.py 需求.json --baseline scripts/requirements_trace_baseline.json
 run "${B}semgrep" --config semgrep-rules.yml --disable-nosem --metrics=off --disable-version-check --quiet --error spm_report
 # Mechanical mistakes (semgrep-mechanical.yml): only what is new since HEAD is reported.
