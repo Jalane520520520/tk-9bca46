@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -13,23 +14,45 @@ from spm_report import (
     web_preview,
     web_state,
 )
-from spm_report.model import Machine
-from tests.web_support import (
-    D,
-    F,
-    Web,
-    png,
-    preview_data,
-    save_admin_limits,
-    vel,
+from spm_report.measurement_catalog import KIND_NAMES
+from tests import real_export
+from tests.real_export import DATABASE, MACHINE
+from tests.real_web import (
+    NO_DATA,
+    NOT_CONNECTED,
+    SECOND_MACHINE,
+    RealWeb,
+    catalog_changed,
+    group_of,
+    on_site,
+    only_devices_header,
+    point_rows,
+    real_form,
 )
+from tests.web_support import D, png, preview_data, save_admin_limits
+
+F = real_form
+POINT = f"{MACHINE}-10"  # real 速度 RMS Readings: 0.0236 (08-11 15:02), 0.029 (08-12 16:18)
+BOTH = (MACHINE, SECOND_MACHINE)
 
 
-class Preview(Web):
+def rename(*changes):
+    """The export with texts of its device table changed, each (old, new)."""
+
+    def edit(name, text):
+        if name == "设备表.csv":
+            for old, new in changes:
+                text = text.replace(old, new)
+        return text
+
+    return edit
+
+
+class Preview(RealWeb):
     NOW = D(2026, 12, 1, 8, 5)
 
     def pv(self, f=None, **kw):
-        return preview_data(f or F(machine=("M-1", "M-2")), now=self.NOW, **kw)
+        return preview_data(f or F(machine=BOTH), now=self.NOW, **kw)
 
     def test_a_problem_is_shown_as_a_hint_and_nothing_else(self):
         self.assertEqual(
@@ -46,14 +69,14 @@ class Preview(Web):
         )
         self.assertEqual(
             self.pv(F(machine=("a<b",)))["html"],
-            "<div class=hint>设备 a&lt;b 不在「db1」里，请刷新页面</div>",
+            f"<div class=hint>设备 a&lt;b 不在「{DATABASE}」里，请刷新页面</div>",
         )
 
     def test_one_sheet_per_page_with_the_three_header_lines(self):
         got = self.pv()
         self.assertEqual(
             (got["total"], got["per"], got["warn"], got["text"]),
-            (2, {"M-1": 1, "M-2": 1}, False, ""),
+            (2, {MACHINE: 1, SECOND_MACHINE: 1}, False, ""),
         )
         h = got["html"]
         self.assertIn("<div class=sheet data-n=1>", h)
@@ -76,30 +99,44 @@ class Preview(Web):
 
     def test_device_line_and_table_head_and_values(self):
         h = self.pv()["html"]
-        self.assertIn(">设备编号：M-1\u3000\u3000设备名称：泵一<", h)
-        self.assertIn(">设备编号：M-2\u3000\u3000设备名称：泵二<", h)
+        self.assertIn(f">设备编号：{MACHINE}\u3000\u3000设备名称：分配箱<", h)
+        self.assertIn(
+            f">设备编号：{SECOND_MACHINE}\u3000\u3000设备名称：熔融泵齿轮箱<", h
+        )
         for col in render_report.COLS:
             self.assertEqual(h.count(f">{col}<") >= 2, True)
-        self.assertIn(">4.00<", h)
-        self.assertNotIn(">3.50<", h)
-        self.assertIn(">2026-11-25 09:30<", h)
+        self.assertEqual(
+            point_rows(h, POINT),
+            [["速度 RMS", "mm/sec", "0.03", "2026-08-12 16:18"]],
+        )
 
     def test_a_period_lists_every_measurement_newest_first(self):
-        h = self.pv(F(date_from="2026/11/01", date_to="2026/11/30"))["html"]
-        self.assertLess(h.index(">4.00<"), h.index(">3.50<"))
+        h = self.pv(F(date_from="2026/08/01", date_to="2026/08/31"))["html"]
+        self.assertEqual(
+            [row[2:] for row in point_rows(h, POINT)],
+            [["0.03", "2026-08-12 16:18"], ["0.02", "2026-08-11 15:02"]],
+        )
+
+    def test_a_measuring_point_without_readings_keeps_one_row_of_dots(self):
+        """YM-7001A-01 has no Reading in the real Database (需求 #6: no data shows ...)."""
+        for items in (("速度 RMS",), ("HDm", "HDc")):
+            with self.subTest(items):
+                h = self.pv(F(item=items))["html"]
+                self.assertEqual(
+                    point_rows(h, f"{MACHINE}-01"), [["", "", "...", "—"]]
+                )
 
     def test_device_names_are_escaped(self):
-        self.src.machines["db1"][0] = Machine("1", "M-1", "<b>泵</b>")
+        self.use_export(rename(("分配箱", "<b>泵</b>")))
         h = self.pv()["html"]
         self.assertIn("设备名称：&lt;b&gt;泵&lt;/b&gt;", h)
         self.assertNotIn("<b>泵", h)
 
     def test_a_device_without_results_says_so(self):
-        self.src.by_no["M-2"] = []
-        h = self.pv()["html"]
+        h = self.pv(F(machine=(MACHINE, NO_DATA)))["html"]
         self.assertIn("（这台设备没有测量结果）", h)
         self.assertEqual(
-            self.pv(F(machine=("M-1",)))["html"].count("没有测量结果"), 0
+            self.pv(F(machine=(MACHINE,)))["html"].count("没有测量结果"), 0
         )
 
     def test_the_limit_lines_and_the_taller_picture_box(self):
@@ -128,22 +165,21 @@ class Preview(Web):
         got = json.dumps(
             {
                 "": {"速度 RMS": {"正常": 1, "预警": 2, "停机": 3}},
-                "M-2": {"速度 RMS": {"停机": 9}},
+                SECOND_MACHINE: {"速度 RMS": {"停机": 9}},
             }
         )
-        h = self.pv(F(machine=("M-1", "M-2"), th_all=got))["html"]
+        h = self.pv(F(machine=BOTH, th_all=got))["html"]
         self.assertIn("正常 1.00　预警 2.00　停机 3.00", h)
         self.assertIn(">速度 RMS（mm/sec）：停机 9.00<", h)
 
     def test_a_reading_at_or_over_a_limit_gets_the_yellow_triangle(self):
         save_admin_limits()
-        self.src.by_no["M-1"] = [vel(7.5, D(2026, 11, 25, 9, 30))]
+        self.assertNotIn(web_preview.WARN_HTML, self.pv(F())["html"])
+        self.assertNotIn(render_report.WARN, self.pv(F())["html"])
+        real_export.one_value_changed(self.src, MACHINE, POINT, "速度 RMS", 7.5)
         h = self.pv(F())["html"]
         self.assertIn(web_preview.WARN_HTML, h)
         self.assertIn(">7.50 <span", h)
-        self.src.by_no["M-1"] = [vel(0.5, D(2026, 11, 25, 9, 30))]
-        self.assertNotIn(web_preview.WARN_HTML, self.pv(F())["html"])
-        self.assertNotIn(render_report.WARN, self.pv(F())["html"])
 
     def test_title_from_the_form_is_cleaned_and_escaped(self):
         h = self.pv(F(title="A\x01<报告> "))["html"]
@@ -161,9 +197,9 @@ class Preview(Web):
         self.assertIn(">我的表头</div>", h)
 
     def test_the_picture_goes_into_the_box(self):
-        (self.tmp / "pics" / "M-1.png").write_bytes(png(40, 10))
+        (self.tmp / "pics" / f"{MACHINE}.png").write_bytes(png(40, 10))
         h = self.pv()["html"]
-        self.assertIn("<img src='/picture?m=M-1&db=db1'", h)
+        self.assertIn(f"<img src='/picture?m={MACHINE}&db={DATABASE}'", h)
         self.assertEqual(h.count("<img"), 1)
         self.assertEqual(h.count("［测点图位置］"), 1)
 
@@ -189,7 +225,7 @@ class Preview(Web):
             "<div class=hint style='margin:20px 0'>预览仅显示前 1 页，其余 1 页未显示</div>",
             got["html"],
         )
-        self.assertEqual(got["per"], {"M-1": 1, "M-2": 1})
+        self.assertEqual(got["per"], {MACHINE: 1, SECOND_MACHINE: 1})
 
     def test_all_pages_drawn_gives_no_hint(self):
         self.assertNotIn("预览仅显示", self.pv()["html"])
@@ -210,140 +246,150 @@ class Preview(Web):
         self.assertIn("打印时间：" + stamp, got["html"])
 
 
-class DeviceRows(Web):
-    def section(self, db="db1", form=None, role="admin", src=None):
+KIND_OF = {name: kind for kind, name in KIND_NAMES.items()}
+VELOCITY, ENVELOPE = KIND_OF["振动速度"], KIND_OF["高清包络"]
+
+
+class DeviceRows(RealWeb):
+    def section(self, db=DATABASE, form=None, role="admin", src=None):
         return web_dbchoice.db_section(src or self.src, db, form, role)
 
     def test_devices_are_grouped_by_site_when_the_source_gives_one(self):
+        on_site(self.src, {SECOND_MACHINE: "一号站"})
         m, _ = self.section()
         self.assertIn("<b>未分组</b>", m)
         self.assertIn("<b>一号站</b>", m)
         self.assertEqual(m.count("title=整组勾选"), 2)
-        self.assertLess(m.index("未分组"), m.index("M-1\u3000泵一"))
-        self.assertLess(m.index("M-1\u3000泵一"), m.index("一号站"))
+        self.assertLess(m.index("未分组"), m.index(f"{MACHINE}\u3000分配箱"))
+        self.assertLess(m.index(f"{MACHINE}\u3000分配箱"), m.index("一号站"))
+        self.assertLess(
+            m.index("一号站"), m.index(f"{SECOND_MACHINE}\u3000熔融泵齿轮箱")
+        )
 
     def test_ungrouped_devices_are_a_plain_list(self):
-        self.src.machines["db1"] = [Machine("1", "M-1", "泵一")]
         m, _ = self.section()
         self.assertNotIn("整组勾选", m)
         self.assertTrue(
             m.startswith(
-                "<label class='ck'><input type=checkbox name=machine value='M-1' checked>M-1\u3000泵一"
+                "<label class='ck'><input type=checkbox name=machine value='YM-7001' checked>YM-7001\u3000主齿轮箱"
             )
         )
 
     def test_no_devices(self):
-        self.src.machines["db1"] = []
+        self.use_export(only_devices_header)
         self.assertEqual(
             self.section()[0], "<div class=cap>当前数据库中没有设备</div>"
         )
-        self.src.not_connected = True
-        self.assertEqual(self.section()[0], "<div class=cap>未连接数据库</div>")
+        self.assertEqual(
+            self.section(src=NOT_CONNECTED())[0],
+            "<div class=cap>未连接数据库</div>",
+        )
 
     def test_no_database_gives_no_devices_and_does_not_ask(self):
-        self.assertEqual(
-            self.section("")[0], "<div class=cap>当前数据库中没有设备</div>"
-        )
-        self.assertEqual(self.src.asked, [])
+        with mock.patch.object(
+            self.src, "list_machines", wraps=self.src.list_machines
+        ) as asked:
+            self.assertEqual(
+                self.section("")[0],
+                "<div class=cap>当前数据库中没有设备</div>",
+            )
+        asked.assert_not_called()
 
     def test_a_device_without_data_cannot_be_ticked(self):
-        self.src.by_no["M-2"] = []
         m, _ = self.section()
         self.assertIn(
-            "<label class='ck off'><input type=checkbox name=machine value='M-2' disabled>",
+            f"<label class='ck off'><input type=checkbox name=machine value='{NO_DATA}' disabled>",
             m,
         )
-        self.assertIn("<span data-m='M-2'>无数据</span>", m)
-        self.assertIn("<span data-m='M-1'></span>", m)
+        self.assertIn(f"<span data-m='{NO_DATA}'>无数据</span>", m)
+        self.assertIn(f"<span data-m='{MACHINE}'></span>", m)
 
     def test_devices_with_data_are_ticked_the_first_time(self):
         m, _ = self.section()
-        self.assertIn("value='M-1' checked>", m)
-        self.assertIn("value='M-2' checked>", m)
+        self.assertIn(f"value='{MACHINE}' checked>", m)
+        self.assertIn(f"value='{SECOND_MACHINE}' checked>", m)
 
     def test_after_a_report_the_previous_choice_is_remembered(self):
-        m, _ = self.section(form={"machine": ["M-2"]})
-        self.assertIn("value='M-1'>", m)
-        self.assertIn("value='M-2' checked>", m)
+        m, _ = self.section(form={"machine": [SECOND_MACHINE]})
+        self.assertIn(f"value='{MACHINE}'>", m)
+        self.assertIn(f"value='{SECOND_MACHINE}' checked>", m)
 
     def test_a_remembered_device_without_data_stays_unticked(self):
-        self.src.by_no["M-2"] = []
-        m, _ = self.section(form={"machine": ["M-2"]})
-        self.assertNotIn("value='M-2' checked", m)
+        m, _ = self.section(form={"machine": [NO_DATA]})
+        self.assertNotIn(f"value='{NO_DATA}' checked", m)
 
     def test_names_are_escaped(self):
-        self.src.machines["db1"] = [Machine("1", "M'1", "<i>泵</i>", "<g>")]
+        self.use_export(
+            rename(('"分配箱"', '"<i>泵</i>"'), ('"D-00001"', '"M\'1"'))
+        )
+        on_site(self.src, {"M'1": "<g>"})
         m, _ = self.section()
         self.assertIn("&lt;i&gt;泵&lt;/i&gt;", m)
+        self.assertNotIn("<i>", m)
+        self.assertNotIn("<g>", m)
         self.assertIn("<b>&lt;g&gt;</b>", m)
         self.assertIn("value='M&#x27;1'", m)
 
     def test_only_the_administrator_gets_the_picture_buttons(self):
         self.assertNotIn("thumb", self.section(role="operator")[0])
         self.assertIn(
-            "<em class='thumb' data-no='M-1' title=选测点图>＋</em>",
+            f"<em class='thumb' data-no='{MACHINE}' title=选测点图>＋</em>",
             self.section()[0],
         )
 
     def test_a_device_with_a_picture_shows_it_as_a_thumbnail(self):
-        (self.tmp / "pics" / "M-1.png").write_bytes(png(4, 4))
+        (self.tmp / "pics" / f"{MACHINE}.png").write_bytes(png(4, 4))
         m, _ = self.section()
         self.assertIn(
-            "<em class='thumb has' data-no='M-1' title=换测点图 "
-            "style=\"background-image:url('/picture?m=M-1&db=db1')\"></em>",
+            f"<em class='thumb has' data-no='{MACHINE}' title=换测点图 "
+            f"style=\"background-image:url('/picture?m={MACHINE}&db={DATABASE}')\"></em>",
             m,
         )
         self.assertIn("title=选测点图>＋</em>", m)
 
     def test_a_tif_picture_is_marked_with_a_word_not_drawn(self):
-        (self.tmp / "pics" / "M-1.tif").write_bytes(b"II*\x00")
+        pics = self.tmp / "pics"
+        (pics / f"{MACHINE}.tif").write_bytes(b"II*\x00")
         m, _ = self.section()
         self.assertIn(
-            "<em class='thumb has' data-no='M-1' title=换测点图>图</em>", m
+            f"<em class='thumb has' data-no='{MACHINE}' title=换测点图>图</em>",
+            m,
         )
         for ext in (".jpg", ".jpeg", ".bmp", ".gif"):
             with self.subTest(ext):
-                (self.tmp / "pics" / "M-1.tif").unlink(missing_ok=True)
-                (self.tmp / "pics" / f"M-1{ext}").write_bytes(b"x")
+                (pics / f"{MACHINE}.tif").unlink(missing_ok=True)
+                (pics / f"{MACHINE}{ext}").write_bytes(b"x")
                 self.assertIn(
-                    "background-image:url('/picture?m=M-1", self.section()[0]
+                    f"background-image:url('/picture?m={MACHINE}",
+                    self.section()[0],
                 )
-                (self.tmp / "pics" / f"M-1{ext}").unlink()
+                (pics / f"{MACHINE}{ext}").unlink()
 
     def test_values_are_listed_under_the_names_fang_zong_uses(self):
         _, i = self.section()
         self.assertEqual(
+            re.findall(r"<div class=cap><b>(.*?)</b>", i),
+            ["冲击脉冲", "振动速度", "振动加速度", "高清包络"],
+        )
+        self.assertIn(
+            "<div class=cap><b>振动速度</b> <span>（5 项）</span>"
+            " <small style='color:#86868b'>1000 Hz, 1600 线数，振动速度</small></div>"
+            "<div class=two>"
+            "<label class='ck'><input type=checkbox name=item value='位移 Rms'>位移 Rms</label>"
+            "<label class='ck'><input type=checkbox name=item value='速度 RMS' checked>速度 RMS</label>"
+            "<label class='ck'><input type=checkbox name=item value='加速度 Rms'>加速度 Rms</label>"
+            "<label class='ck'><input type=checkbox name=item value='速度峰值'>速度峰值</label>"
+            "<label class='ck'><input type=checkbox name=item value='速度峰峰值'>速度峰峰值</label>"
+            "</div>",
             i,
-            "<div class=cap><b>振动速度</b> <span>（1 项）</span></div>"
-            "<div class=two><label class='ck'><input type=checkbox name=item value='速度 RMS' checked>"
-            "速度 RMS</label></div>",
+        )
+        self.assertIn(
+            "<label class='ck'><input type=checkbox name=item value='速度 RMS（加速度）'>"
+            "速度 RMS</label>",
+            i,
         )
 
     def test_the_default_values_are_ticked_and_the_others_are_not(self):
-        self.src.catalog = [
-            {
-                "kind": 2,
-                "assignment": 2,
-                "name": "x",
-                "reason": "",
-                "values": [
-                    {
-                        "key": "1",
-                        "label": "速度 RMS",
-                        "unit": "mm/sec",
-                        "supported": True,
-                        "reason": "",
-                    },
-                    {
-                        "key": "2",
-                        "label": "位移 Rms",
-                        "unit": "µm",
-                        "supported": True,
-                        "reason": "",
-                    },
-                ],
-            }
-        ]
         _, i = self.section()
         self.assertIn("value='速度 RMS' checked", i)
         self.assertIn("value='位移 Rms'>", i)
@@ -352,23 +398,6 @@ class DeviceRows(Web):
         self.assertIn("value='速度 RMS'>", i)
 
     def test_a_value_that_cannot_be_read_is_greyed_with_its_reason(self):
-        self.src.catalog = [
-            {
-                "kind": 1,
-                "assignment": 1,
-                "name": "冲击脉冲",
-                "reason": "",
-                "values": [
-                    {
-                        "key": "1",
-                        "label": "HDm",
-                        "unit": "HDn",
-                        "supported": True,
-                        "reason": "",
-                    }
-                ],
-            }
-        ]
         _, i = self.section()
         self.assertIn(
             "<label class='ck off'><input type=checkbox name=item value='LR' disabled>LR（无记录）</label>",
@@ -378,69 +407,49 @@ class DeviceRows(Web):
             "<label class='ck'><input type=checkbox name=item value='HDm' checked>HDm</label>",
             i,
         )
-        self.assertIn("<span>（6 项）</span>", i)
+        self.assertIn("<b>冲击脉冲</b> <span>（6 项）</span>", i)
 
     def test_the_database_setup_name_is_added_in_grey_unless_it_repeats(self):
-        self.src.catalog = [
-            {
-                "kind": 2,
-                "assignment": 2,
-                "name": "现场一号线",
-                "reason": "",
-                "values": [
-                    {
-                        "key": "1",
-                        "label": "速度 RMS",
-                        "unit": "mm/sec",
-                        "supported": True,
-                        "reason": "",
-                    }
-                ],
-            }
-        ]
         _, i = self.section()
-        self.assertIn(" <small style='color:#86868b'>现场一号线</small>", i)
-        self.src.catalog = [
-            {
-                "kind": 2,
-                "assignment": 2,
-                "name": "振动速度",
-                "reason": "",
-                "values": [
-                    {
-                        "key": "1",
-                        "label": "速度 RMS",
-                        "unit": "mm/sec",
-                        "supported": True,
-                        "reason": "",
-                    }
-                ],
-            }
-        ]
-        self.assertNotIn("<small", self.section()[1])
+        self.assertIn(
+            "<b>振动速度</b> <span>（5 项）</span>"
+            " <small style='color:#86868b'>1000 Hz, 1600 线数，振动速度</small>",
+            i,
+        )
+
+        def named_as_its_family(groups):
+            group_of(groups, VELOCITY)["name"] = "振动速度"
+            return groups
+
+        catalog_changed(self.src, named_as_its_family)
+        self.assertIn(
+            "<b>振动速度</b> <span>（5 项）</span></div>", self.section()[1]
+        )
 
     def test_a_group_with_nothing_readable_shows_why(self):
-        self.src.catalog = [
-            {
-                "kind": 2,
-                "assignment": 2,
-                "name": "振动速度",
-                "reason": "不支持",
-                "values": [],
-            }
-        ]
+        def nothing_readable(groups):
+            group_of(groups, ENVELOPE).update(values=[], reason="无记录")
+            return groups
+
+        catalog_changed(self.src, nothing_readable)
         _, i = self.section()
-        self.assertEqual(
-            i, "<div class=cap><b>振动速度</b> <span>（不支持）</span></div>"
+        self.assertTrue(
+            i.endswith(
+                "<div class=cap><b>高清包络</b> <span>（无记录）</span>"
+                " <small style='color:#86868b'>100 阶次, 3200 线数，高清包络值</small></div>"
+            ),
+            i[-300:],
         )
 
     def test_no_catalog_at_all(self):
-        self.src.catalog = []
+        catalog_changed(self.src, lambda groups: [])
         self.assertEqual(
             self.section()[1], "<div class=cap>当前数据库未配置测量技术</div>"
         )
-        self.src.not_connected = True
-        self.assertEqual(self.section()[1], "<div class=cap>未连接数据库</div>")
+        self.assertEqual(
+            self.section(src=NOT_CONNECTED())[1],
+            "<div class=cap>未连接数据库</div>",
+        )
 
 
 if __name__ == "__main__":

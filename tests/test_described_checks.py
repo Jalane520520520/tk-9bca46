@@ -1,12 +1,15 @@
 from spm_report import auth, web_admin, web_login, web_main_page, web_state
 from spm_report.web_admin import AdminDialog
+from tests import real_export
 from tests.described_support import EVIL, MARK, Live
+from tests.real_export import DATABASE, MACHINE
+from tests.real_web import on_site
 
 GET_ROUTES = [
     "/",
     "/download?f=x.docx",
     "/pictures",
-    "/picture?m=M-1&db=db1",
+    f"/picture?m={MACHINE}&db={DATABASE}",
     "/db",
     "/admin",
     "/admin?edit=op",
@@ -93,7 +96,7 @@ class PermissionMatrix(Live):
         st, _, _ = self.call(
             "POST",
             "/estimate",
-            {"db": ["db1"], "machine": ["M-1"], "item": ["速度 RMS"]},
+            {"db": [DATABASE], "machine": [MACHINE], "item": ["速度 RMS"]},
             ck,
         )
         self.assertEqual(st, 200)
@@ -134,8 +137,8 @@ class PermissionMatrix(Live):
             "POST",
             "/preview",
             {
-                "db": ["db1"],
-                "machine": ["M-1"],
+                "db": [DATABASE],
+                "machine": [MACHINE],
                 "item": ["速度 RMS"],
                 "title": ["HACK"],
                 "decimals": ["9"],
@@ -168,18 +171,26 @@ class Escaping(Live):
         self.assertEqual(bad, [], "unescaped markup in the page")
 
     def test_names_from_the_database_are_escaped(self):
-        from spm_report.model import Machine
-
-        self.src.machines["db1"] = [
-            Machine("1", f"<{MARK}>M", f"<{MARK}>name", f"<{MARK}>site")
-        ]
-        web_state.STATE["source"] = self.src
+        src = real_export.real_source(
+            self.tmp / "marked",
+            edit=lambda name, text: (
+                text.replace(f'"{MACHINE}"', f'"<{MARK}>M"').replace(
+                    '"分配箱"', f'"<{MARK}>name"'
+                )
+                if name == "设备表.csv"
+                else text
+            ),
+        )
+        web_state.STATE["source"] = on_site(
+            src, {f"<{MARK}>M": f"<{MARK}>site"}
+        )
         body = web_main_page.main_page(("boss", "admin"))
         self.assertNotIn(f"<{MARK}".encode(), body)
+        self.assertIn(f"&lt;{MARK}&gt;name".encode(), body)
         st, _, body = self.call(
             "POST",
             "/devices",
-            {"db": ["db1"]},
+            {"db": [DATABASE]},
             self.login("boss", "boss-123456"),
         )
         self.assertNotIn(f"<{MARK}".encode(), body)
@@ -203,8 +214,8 @@ class Escaping(Live):
             "POST",
             "/preview",
             {
-                "db": ["db1"],
-                "machine": ["M-1"],
+                "db": [DATABASE],
+                "machine": [MACHINE],
                 "item": ["速度 RMS"],
                 "title": [EVIL],
             },
@@ -216,13 +227,13 @@ class Escaping(Live):
 
 
 class FormEdges(Live):
-    GOOD = {"db": ["db1"], "machine": ["M-1"], "item": ["速度 RMS"]}
+    GOOD = {"db": [DATABASE], "machine": [MACHINE], "item": ["速度 RMS"]}
 
     def edge_forms(self):
         g = self.GOOD
         yield "empty", {}
-        yield "no machine", {"db": ["db1"], "item": ["速度 RMS"]}
-        yield "no item", {"db": ["db1"], "machine": ["M-1"]}
+        yield "no machine", {"db": [DATABASE], "item": ["速度 RMS"]}
+        yield "no item", {"db": [DATABASE], "machine": [MACHINE]}
         yield "unknown db", {**g, "db": ["nope"]}
         yield "unknown machine", {**g, "machine": ["nope"]}
         yield "decimals text", {**g, "decimals": ["abc"]}
@@ -251,11 +262,14 @@ class FormEdges(Live):
         yield "title long", {**g, "title": ["\u957f" * 100000]}
         yield "title control", {**g, "title": ["a\x00b\x1fc\r\nd"]}
         yield "title unicode", {**g, "title": ["\ud7ff\U0001f600\u202e"]}
-        yield "threshold text", {**g, "th_all": ["abc"], "th|M-1|x": ["inf"]}
+        yield (
+            "threshold text",
+            {**g, "th_all": ["abc"], f"th|{MACHINE}|x": ["inf"]},
+        )
         yield "threshold nan", {**g, "th_all": ["nan"], "th_for": ["-1e999"]}
         yield "period junk", {**g, "period": ["??"]}
         yield "every junk", {**g, "every": ["0"]}
-        yield "many machines", {**g, "machine": ["M-1"] * 5000}
+        yield "many machines", {**g, "machine": [MACHINE] * 5000}
         yield "outdir nul", {**g, "outdir": ["a\x00b"]}
         yield "outdir relative", {**g, "outdir": ["../../x"]}
 
@@ -295,7 +309,7 @@ class FormEdges(Live):
         ck = self.login("boss", "boss-123456")
         bad = []
         for name, kw in (
-            ("not utf8", dict(raw=b"db=\xff\xfe&machine=M-1")),
+            ("not utf8", dict(raw=b"db=\xff\xfe&machine=" + MACHINE.encode())),
             ("empty body", dict(raw=b"")),
             ("just an ampersand", dict(raw=b"&&&===")),
             (

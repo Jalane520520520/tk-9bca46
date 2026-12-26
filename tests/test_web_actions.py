@@ -25,7 +25,10 @@ from spm_report import (
     web_state,
 )
 from spm_report.web_report import Made
-from tests.web_support import D, F, Web, make_report, save_admin_limits
+from tests.real_export import MACHINE
+from tests.real_web import SECOND_MACHINE, RealWeb
+from tests.real_web import real_form as F
+from tests.web_support import D, make_report, save_admin_limits
 
 
 class Trial(unittest.TestCase):
@@ -53,7 +56,7 @@ class Trial(unittest.TestCase):
         self.assertFalse(web_state.is_trial(()))
 
 
-class MakeReport(Web):
+class MakeReport(RealWeb):
     USER = ("admin", "admin")
 
     def setUp(self):
@@ -139,7 +142,7 @@ class MakeReport(Web):
             ),
         )
         devices, out, kw = self.calls[0]
-        self.assertEqual([m.no for m, _ in devices], ["M-1"])
+        self.assertEqual([m.no for m, _ in devices], [MACHINE])
         self.assertEqual(kw["items"], ["速度 RMS"])
         self.assertEqual(
             (kw["decimals"], kw["shows_every_reading"], kw["trial"]),
@@ -147,12 +150,12 @@ class MakeReport(Web):
         )
         self.assertIsInstance(kw["now"], D)
         self.assertEqual(kw["title"], ui_settings.load()["title"])
-        self.assertEqual(kw["thresholds"]("M-1")["速度 RMS"]["停机"], 7.2)
+        self.assertEqual(kw["thresholds"](MACHINE)["速度 RMS"]["停机"], 7.2)
 
     def test_a_fresh_install_tells_the_builder_no_alarm_values(self):
         make_report(self.USER, F(outdir=str(self.tmp), fname="a"))
         _devices, _out, kw = self.calls[0]
-        self.assertEqual(kw["thresholds"]("M-1")["速度 RMS"], {})
+        self.assertEqual(kw["thresholds"](MACHINE)["速度 RMS"], {})
 
     def test_a_trial_account_gets_the_trial_mark(self):
         make_report(("trial", "operator"), F(outdir=str(self.tmp), fname="a"))
@@ -189,7 +192,11 @@ class MakeReport(Web):
     def test_pages_are_estimated_for_every_device(self):
         got, _ = make_report(
             self.USER,
-            F(machine=("M-1", "M-2"), outdir=str(self.tmp), fname="a"),
+            F(
+                machine=(MACHINE, SECOND_MACHINE),
+                outdir=str(self.tmp),
+                fname="a",
+            ),
         )
         self.assertEqual((got[1], got[2]), (2, 2))
 

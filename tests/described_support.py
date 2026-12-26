@@ -1,3 +1,5 @@
+"""A live app server on the Client's real Database export (tests/real_export.py, ticket 38)."""
+
 import http.server
 import os
 import shutil
@@ -12,7 +14,7 @@ from unittest import mock
 
 from spm_report import auth, config, quick, ui_settings, web, web_state
 from spm_report.config import ReportConfig, Settings
-from tests.fakes import Src
+from tests import real_export
 
 MARK = "ZXQ"
 
@@ -35,7 +37,7 @@ class Live(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         os.environ.pop("LOCALAPPDATA", None)
-        self.src = Src()
+        self.src = real_export.real_source(self.tmp / "export")
         old = dict(web_state.STATE)
         web_state.STATE["source"] = self.src
         web_state.STATE["settings"] = Settings(output_dir=self.tmp / "out")
