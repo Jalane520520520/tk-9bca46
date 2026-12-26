@@ -19,6 +19,7 @@ from spm_report import (
 from spm_report.config import ReportConfig, Settings
 from spm_report.model import Machine, Reading
 from spm_report.sources.sql import DbError
+from tests import real_export
 
 D = datetime.datetime
 
@@ -155,3 +156,29 @@ class Web(unittest.TestCase):
         ):
             p.start()
             self.addCleanup(p.stop)
+
+
+class RealWeb(Web):
+    """Web, but the pages read the Client's real Database instead of the fake Src (ticket 36).
+
+    The source is tests/real_export.py's Databases: the recorded export of the real BONM
+    Database, and SITEDB beside it holding the same rows with two values changed. A
+    test that is about one value calls use_real(edit=...) to change only that value.
+    self.src.asked lists the Databases asked for their Machines, as the fake's did."""
+
+    def setUp(self):
+        super().setUp()
+        self.use_real()
+
+    def use_real(self, edit=None):
+        source = real_export.Databases(Path(tempfile.mkdtemp()), edit)
+        source.asked = []
+        machines_of = source.list_machines
+
+        def list_machines(database):
+            source.asked.append(database)
+            return machines_of(database)
+
+        source.list_machines = list_machines
+        self.src = web_state.STATE["source"] = source
+        return source
