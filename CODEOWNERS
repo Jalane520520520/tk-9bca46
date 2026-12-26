@@ -1,0 +1,4 @@
+# Every message the Client reads lives in the message catalog. Jalane reviews each
+# wording change there against "every message the client reads is professional"
+# (CODING_STANDARDS.md, Client wording).
+/spm_report/messages.py @Jalane520520520
