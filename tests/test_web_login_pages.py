@@ -1,18 +1,12 @@
-import http.client
 import json
 import sys
-import tempfile
-import threading
 import unittest
-import urllib.parse
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import (
-    auth,
     ui_settings,
-    web,
     web_admin,
     web_css,
     web_form,
@@ -22,6 +16,7 @@ from spm_report import (
 )
 from spm_report._version import __version__
 from spm_report.config import Settings
+from tests.live_app import LiveApp
 from tests.web_support import Web
 
 
@@ -157,69 +152,29 @@ class Pages(unittest.TestCase):
         self.assertIn("（请联系管理员检查数据库连接）", none)
 
 
-class PostPagesResetTheAddress(unittest.TestCase):
+class PostPagesResetTheAddress(LiveApp):
     """A page sent back to a POST rewrites the address bar, so a refresh does not post again."""
 
-    def setUp(self):
-        folder = Path(tempfile.mkdtemp())
-        for target, name, value in (
-            (auth, "USERS_PATH", folder / "users.json"),
-            (web.Handler, "open_after", False),
-        ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        auth.set_password("admin", "pw-123456", role="admin")
-        old = dict(web_state.STATE)
-        self.addCleanup(
-            lambda: (web_state.STATE.clear(), web_state.STATE.update(old))
-        )
-        httpd = web.serve("mock", port=0, open_browser=False)
-        self.addCleanup(httpd.server_close)
-        self.addCleanup(httpd.shutdown)
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        self.port = httpd.server_address[1]
-
-    def post(self, path, form):
-        connection = http.client.HTTPConnection("127.0.0.1", self.port)
-        connection.request(
-            "POST",
-            path,
-            urllib.parse.urlencode(form),
-            {"Content-Type": "application/x-www-form-urlencoded"},
-        )
-        reply = connection.getresponse()
-        answer = reply.status, reply.read().decode("utf-8")
-        connection.close()
-        return answer
+    accounts = (("admin", "admin"),)
+    HOME_SCRIPT = (
+        "<script>history.replaceState(null,'','/')</script></body></html>"
+    )
 
     def test_a_wrong_login_sends_the_address_back_to_the_home_page(self):
-        status, page = self.post(
-            "/login", {"user": "admin", "password": "wrong"}
-        )
-        self.assertEqual(status, 401)
-        self.assertIn("账号或密码错误", page)
-        self.assertTrue(
-            page.endswith(
-                "<script>history.replaceState(null,'','/')</script></body></html>"
-            ),
-            page[-120:],
-        )
+        got = self.req("POST", "/login", {"user": "admin", "password": "wrong"})
+        self.assertEqual(got.status, 401)
+        self.assertIn("账号或密码错误", got.text)
+        self.assertTrue(got.text.endswith(self.HOME_SCRIPT), got.text[-120:])
 
     def test_setup_after_the_admin_is_set_sends_the_address_back_to_the_home_page(
         self,
     ):
-        status, page = self.post(
-            "/setup", {"new": "pw-654321", "confirm": "pw-654321"}
+        got = self.req(
+            "POST", "/setup", {"new": "pw-654321", "confirm": "pw-654321"}
         )
-        self.assertEqual(status, 200)
-        self.assertIn("管理员密码已设置，请直接登录", page)
-        self.assertTrue(
-            page.endswith(
-                "<script>history.replaceState(null,'','/')</script></body></html>"
-            ),
-            page[-120:],
-        )
+        self.assertEqual(got.status, 200)
+        self.assertIn("管理员密码已设置，请直接登录", got.text)
+        self.assertTrue(got.text.endswith(self.HOME_SCRIPT), got.text[-120:])
 
 
 class DbForm(Web):
