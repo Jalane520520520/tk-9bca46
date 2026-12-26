@@ -23,7 +23,7 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from spm_report import clock, password_rule, secret, state_files
+from spm_report import accounts_file, clock, password_rule, state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
 from spm_report.console import say
@@ -54,10 +54,9 @@ def _mirrors(path: Path) -> list:
 
 def _unseal(outer, folder: Path) -> Optional[dict]:
     try:
-        data = json.loads(secret.unprotect(outer["sealed"], folder))
-        return data if isinstance(data.get("users"), dict) else None
-    except (KeyError, TypeError, AttributeError, ValueError, OSError):
-        return None  # not sealed by this PC, or not an accounts file
+        return accounts_file.unseal(outer, folder)
+    except accounts_file.NotAccounts:
+        return None  # not this PC's, edited outside the app, or not an accounts file
 
 
 def _open(file: Path) -> Optional[dict]:
@@ -83,23 +82,20 @@ def load(path: Optional[Path] = None) -> dict:
     if data is not None:
         return data
     if outer is not None and not any(m.exists() for m in mirrors):
-        if isinstance(outer.get("users"), dict):  # the old, unsealed file
-            return outer
+        try:
+            return accounts_file.check_roles(outer)  # the old, unsealed file
+        except accounts_file.NotAccounts:
+            pass  # not shaped as the app wrote it
     return {"users": {}}
 
 
 def save(data: dict, path: Optional[Path] = None) -> None:
     path = path or USERS_PATH
-    text = json.dumps(data, ensure_ascii=False)
-    write_atomic(
-        path, json.dumps({"sealed": secret.protect(text, path.parent)})
-    )
+    write_atomic(path, accounts_file.sealed_text(data, path.parent))
     for m in _mirrors(path):
         try:
             m.parent.mkdir(parents=True, exist_ok=True)
-            write_atomic(
-                m, json.dumps({"sealed": secret.protect(text, m.parent)})
-            )
+            write_atomic(m, accounts_file.sealed_text(data, m.parent))
         except OSError:
             pass
 
