@@ -26,12 +26,16 @@ def item(n, status, checks=None):
     return found
 
 
-def run(items, baseline=None):
+def run(items, baseline=None, side=None):
     with tempfile.TemporaryDirectory() as tmp:
         req = pathlib.Path(tmp) / "需求.json"
         req.write_text(
             json.dumps({"items": items}, ensure_ascii=False), encoding="utf-8"
         )
+        if side is not None:
+            (pathlib.Path(tmp) / "需求_checks.json").write_text(
+                json.dumps(side, ensure_ascii=False), encoding="utf-8"
+            )
         args = [sys.executable, str(SCRIPT), str(req)]
         if baseline is not None:
             base = pathlib.Path(tmp) / "baseline.json"
@@ -56,6 +60,25 @@ class RequirementsTraceTest(unittest.TestCase):
         rc, out = run([item("7", "done")])
         self.assertEqual(rc, 1)
         self.assertIn("7", out)
+
+    def test_a_check_in_the_side_file_counts(self):
+        rc, out = run([item("4", "done")], side={"4": CHECK})
+        self.assertEqual(rc, 0, out)
+
+    def test_an_empty_list_in_the_side_file_is_no_check(self):
+        rc, out = run([item("4", "done")], side={"4": []})
+        self.assertEqual(rc, 1)
+        self.assertIn("4: done but no check", out)
+
+    def test_a_side_file_entry_for_an_unknown_number_fails(self):
+        rc, out = run([item("4", "done", CHECK)], side={"40": CHECK})
+        self.assertEqual(rc, 1)
+        self.assertIn("40: in 需求_checks.json but not in 需求.json", out)
+
+    def test_a_side_file_check_empties_the_baseline_entry(self):
+        rc, out = run([item("5", "done")], baseline=["5"], side={"5": CHECK})
+        self.assertEqual(rc, 1)
+        self.assertIn("remove 5", out)
 
     def test_open_and_dropped_items_need_no_check(self):
         rc, out = run([item("1", "open"), item("2", "dropped", [])])

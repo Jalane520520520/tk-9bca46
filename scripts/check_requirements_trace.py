@@ -1,5 +1,10 @@
 """Every requirement marked done in 需求.json has a check recorded in its `checks`.
 
+A check may also be recorded in 需求_checks.json beside it ({"<n>": [check, ...]}):
+需求.json is over the commit size limit, so a change to it cannot be committed until
+its owner splits it; checks added since live in the side file. A side-file entry for
+a number 需求.json does not have is refused.
+
 Usage:
 python check_requirements_trace.py 需求.json --baseline requirements_trace_baseline.json
 
@@ -17,13 +22,31 @@ import subprocess
 import sys
 
 
-def missing(path: pathlib.Path) -> list:
-    items = json.loads(path.read_text(encoding="utf-8"))["items"]
+def side_file(path: pathlib.Path) -> pathlib.Path:
+    return path.with_name(f"{path.stem}_checks{path.suffix}")
+
+
+def side_checks(path: pathlib.Path) -> dict:
+    """{n: [check, ...]} from the side file beside the requirements; {} when there is none."""
+    side = side_file(path)
+    if not side.exists():
+        return {}
+    return json.loads(side.read_text(encoding="utf-8"))
+
+
+def missing(items: list, side: dict) -> list:
     return [
         str(x["n"])
         for x in items
-        if x.get("status") == "done" and not x.get("checks")
+        if x.get("status") == "done"
+        and not x.get("checks")
+        and not side.get(str(x["n"]))
     ]
+
+
+def unknown_side_entries(items: list, side: dict) -> list:
+    numbers = {str(x["n"]) for x in items}
+    return [n for n in side if n not in numbers]
 
 
 def no_hook_git_env() -> dict:
@@ -49,7 +72,9 @@ def main() -> int:
     ap.add_argument("requirements", type=pathlib.Path)
     ap.add_argument("--baseline", type=pathlib.Path)
     args = ap.parse_args()
-    now = missing(args.requirements)
+    items = json.loads(args.requirements.read_text(encoding="utf-8"))["items"]
+    side = side_checks(args.requirements)
+    now = missing(items, side)
     allowed = (
         json.loads(args.baseline.read_text(encoding="utf-8"))
         if args.baseline
@@ -57,6 +82,10 @@ def main() -> int:
     )
     bad = [
         f"{n}: done but no check in its checks" for n in now if n not in allowed
+    ]
+    bad += [
+        f"{n}: in {side_file(args.requirements).name} but not in {args.requirements.name}"
+        for n in unknown_side_entries(items, side)
     ]
     before = committed(args.baseline) if args.baseline else None
     if before is not None:
