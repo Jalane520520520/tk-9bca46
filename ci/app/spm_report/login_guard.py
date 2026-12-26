@@ -114,8 +114,17 @@ def verify(name: str, password: str, now: datetime.datetime) -> str:
 
 
 def forget(name: str) -> None:
-    """The account was renamed or deleted: its count must not pass to a new account."""
+    """Start the account's count again: after a rename or delete, so the count does not
+    pass to a new account of that name, and after a new password, which the wrong
+    guesses at the old one say nothing about."""
     with _LOCK:
         counts = _read()
         if counts.pop(name, None):
             _write(counts)
+
+
+def set_password(name: str, password: str) -> None:
+    """Give the account a new password that works at once: a wait earned by wrong
+    guesses at the old password is ended (issue #97)."""
+    auth.set_password(name, password)
+    forget(name)

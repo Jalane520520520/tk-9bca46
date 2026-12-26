@@ -212,7 +212,7 @@ class PostAdminMixin(HandlerBase):
                 return done(edit=name, error="该账号已存在")
             changed = []
             if new:
-                auth.set_password(name, new)
+                login_guard.set_password(name, new)
                 if name == user[0]:
                     web_state.keep_session(self._tok())
                 changed.append("密码")
