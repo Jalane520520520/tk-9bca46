@@ -66,7 +66,7 @@ class CertificateForm(ChecklistPage):
         page.wait_for_load_state()
         return page
 
-    def signs_in(self, who, password):
+    def can_sign_in(self, who, password):
         return bool(
             self.req(
                 "POST", "/login", {"user": who, "password": password}
@@ -120,7 +120,7 @@ class PressedTwice(CertificateForm):
         text = page.inner_text("body")
         self.assertIn("密码已重设，请使用 admin 和新密码登录", text)
         self.assertNotIn("该重设证书已使用", text)
-        self.assertTrue(self.signs_in("admin", "Factory-2026"))
+        self.assertTrue(self.can_sign_in("admin", "Factory-2026"))
 
     def test_pressing_enter_twice_quickly_shows_the_password_was_reset(self):
         page = self.filled(self.certificate(), "Factory-2026")
@@ -142,7 +142,7 @@ class PressedTwice(CertificateForm):
         self.assertIn(
             "该重设证书已使用，请联系供应商重新获取", page.inner_text("body")
         )
-        self.assertTrue(self.signs_in("admin", "Factory-2026"))
+        self.assertTrue(self.can_sign_in("admin", "Factory-2026"))
 
     def test_coming_back_to_the_page_lets_the_form_be_sent_again(self):
         """Back from the reply, Chrome can show the page as it was left, button locked.
