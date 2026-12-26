@@ -3,9 +3,12 @@ guesses at the old password; once the Admin sets a new one, or a reset certifica
 does, the new password works at once. Wrong passwords still make an account wait."""
 
 import base64
+import contextlib
 import datetime
 import http.client
+import io
 import json
+import shutil
 import sys
 import unittest
 import uuid
@@ -15,8 +18,9 @@ from unittest import mock
 from cryptography.hazmat.primitives import serialization as s
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from spm_report import auth, login_guard, web
 from spm_report import license as lic
-from spm_report import login_guard, web
+from tests.access_support import Isolated, tmp
 from tests.live_app import PASSWORD, LiveApp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
@@ -137,6 +141,32 @@ class NewPasswordEndsWait(LiveApp):
         status, _ = self.reset_with_certificate("weak")
         self.assertEqual(status, 400)
         self.assertEqual(self.guess("admin", PASSWORD).status, 429)
+
+
+class CommandLinePasswdEndsWait(Isolated):
+    """`python -m spm_report.auth passwd NAME` is the third way to a new password."""
+
+    def setUp(self):
+        super().setUp()
+        folder = tmp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        p = mock.patch.object(auth, "USERS_PATH", folder / "users.json")
+        p.start()
+        self.addCleanup(p.stop)
+        auth.set_password("op", PASSWORD, role="operator")
+
+    def test_a_new_password_set_at_the_command_line_works_at_once(self):
+        for i in range(login_guard.LIMIT):
+            with self.assertRaises(login_guard.WrongPassword):
+                login_guard.verify("op", f"wrong{i}", T0)
+        with self.assertRaises(login_guard.MustWait):
+            login_guard.verify("op", PASSWORD, T0)
+        with (
+            mock.patch.object(auth.getpass, "getpass", return_value=NEW),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            auth.main(["passwd", "op"])
+        self.assertEqual(login_guard.verify("op", NEW, T0), "operator")
 
 
 if __name__ == "__main__":

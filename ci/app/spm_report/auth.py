@@ -323,7 +323,10 @@ def main(argv=None):
             else f"已建管理员 admin，初始密码：{pw}（只在这里显示一次）"
         )
     elif argv[:1] == ["passwd"] and len(argv) == 2:
-        set_password(argv[1], _new_password("新密码："))
+        # login_guard imports this module; the new password must end a wait (issue #97)
+        from spm_report import login_guard
+
+        login_guard.set_password(argv[1], _new_password("新密码："))
         say("已改")
     elif argv[:1] == ["trial"] and len(argv) == 3:
         add_trial(argv[1], _new_password("试用账号的密码："), int(argv[2]))
