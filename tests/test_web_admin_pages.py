@@ -10,7 +10,6 @@ import urllib.request
 
 from spm_report import (
     auth,
-    render_report,
     web,
     web_admin,
     web_dbchoice,
@@ -391,33 +390,21 @@ class SmallHelpers(Web):
         self.assertTrue(web_dbchoice._has_machine(self.src, "M-9", "db2"))
         self.assertEqual(self.src.asked, ["db2"])
 
-    def test_technique_names_are_not_asked_for_without_a_database(self):
-        asked = []
-
-        class S:
-            def techniques(self, db):
-                asked.append(db)
-                return {"a": "b"}
-
-        self.assertEqual(web_dbchoice.technique_names(S(), ""), {})
-        self.assertEqual(asked, [])
-        self.assertEqual(web_dbchoice.technique_names(S(), "db1"), {"a": "b"})
-
     def test_the_page_estimate_uses_the_report_settings_and_the_chosen_limits(
         self,
     ):
         save_admin_limits()
         seen = []
         with mock.patch.object(
-            render_report,
-            "estimate_report_pages",
-            lambda *a: seen.append(a) or [("M-1", 1)],
+            web_form,
+            "plan_report",
+            lambda sel, cfg: seen.append((sel, cfg)) or [],
         ):
-            web_form.estimate_text(F())
-        devices, cfg, items, decimals, thresholds, every = seen[0]
+            web_form.estimate_text(web_form.read_request(F()))
+        sel, cfg = seen[0]
         self.assertEqual(cfg.picture_dir, self.tmp / "pics")
-        self.assertEqual(items, ["速度 RMS"])
-        self.assertEqual(thresholds("M-1")["速度 RMS"]["停机"], 7.2)
+        self.assertEqual(sel.items, ["速度 RMS"])
+        self.assertEqual(sel.alarm_values("M-1")["速度 RMS"]["停机"], 7.2)
 
     def test_no_licence_stops_the_program_with_code_2_and_keeps_the_reason(
         self,

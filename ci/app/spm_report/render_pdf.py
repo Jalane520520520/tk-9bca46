@@ -12,6 +12,7 @@ from reportlab.pdfgen import canvas
 
 from spm_report import render_layout as rl
 from spm_report import render_report as rr
+from spm_report.page_plan import COLS, WARN, Selection, plan_report
 from spm_report.render_word import find_picture, picture_for_report
 
 CM = 72 / 2.54
@@ -47,15 +48,11 @@ def title_fitted(line, font, size):
 
 
 def build_pdf(  # noqa: PLR0913
-    devices,
+    sel: Selection,
     cfg,
     out_path,
-    items=tuple(rr.DEFAULT_ITEMS),
     now=None,
-    decimals=2,
     title=None,
-    thresholds=None,
-    shows_every_reading=False,
     trial=False,
 ):
     font = register_font()
@@ -92,31 +89,23 @@ def build_pdf(  # noqa: PLR0913
             text(25.95 + 0.76 * i, 1.8, line, 10.5)
 
     try:  # noqa: PLR1702
-        for di, (machine, readings) in enumerate(devices):
-            th = rr.th_of(thresholds, machine.no)
-            limits = (
-                rr.limit_lines(th, decimals) if th is not None else cfg.limits  # pyright: ignore[reportArgumentType]
+        plans = plan_report(sel, cfg)
+        for di, plan in enumerate(plans):
+            rows, limits, hs, dense = (
+                plan.rows,
+                plan.alarm_lines,
+                plan.heights,
+                plan.is_dense,
             )
-            rows = rr.table_rows(
-                readings, items, decimals, shows_every_reading, th
-            )
-            hs = rl.row_heights(rows)
-            counts, alone = rl.paginate_device(
-                len(rows), len(limits), di == len(devices) - 1, heights=hs
-            )
-            dense = rl.is_dense(len(rows))
+            counts, alone = plan.rows_per_page, plan.has_lone_end_page
             pitch, _, next_y, _ = rl.GEOM[dense]
-            shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
+            shown = plan.shown
             k = 0
             for pi, count in enumerate(counts):
                 header()
                 y = next_y
                 if pi == 0:
-                    one = rl.page_one(
-                        cfg.title if title is None else title,
-                        machine,
-                        rl.PageShape(len(limits), dense),
-                    )
+                    one = plan.first_page(cfg.title if title is None else title)
                     for top, line in zip(one.title_tops, one.title_lines):
                         text(
                             top,
@@ -137,7 +126,7 @@ def build_pdf(  # noqa: PLR0913
                         box_h * CM,
                     )
                     picture = find_picture(
-                        cfg.picture_dir, machine.no, machine.db
+                        cfg.picture_dir, plan.machine.no, plan.machine.db
                     )
                     if picture:
                         try:
@@ -176,7 +165,7 @@ def build_pdf(  # noqa: PLR0913
                     for off, line in zip(one.limit_offsets, limits):
                         text(rl.BOX_TOP + off, 10.5, line, 11, True)
                     y = one.first_row
-                    for j, col in enumerate(rr.COLS):
+                    for j, col in enumerate(COLS):
                         text(
                             one.head_top,
                             1.8 + 0.19 + sum(rl.WIDTHS[:j]),
@@ -198,8 +187,8 @@ def build_pdf(  # noqa: PLR0913
                         )
                         for top, line in placed:
                             left = 1.8 + 0.19 + sum(rl.WIDTHS[:j])
-                            if rr.WARN in line:
-                                normal = line.replace(rr.WARN, "").rstrip()
+                            if WARN in line:
+                                normal = line.replace(WARN, "").rstrip()
                                 text(top, left, normal, size)
                                 x = (
                                     left * CM
@@ -218,18 +207,14 @@ def build_pdf(  # noqa: PLR0913
                                 text(top, left, line, size)
                     y += h
                 k += count
-                if (
-                    di == len(devices) - 1
-                    and pi == len(counts) - 1
-                    and not alone
-                ):
+                if di == len(plans) - 1 and pi == len(counts) - 1 and not alone:
                     ending()
                 c.showPage()
             if alone:
                 header()
                 ending()
                 c.showPage()
-        if not devices:
+        if not plans:
             header()
             ending()
             c.showPage()

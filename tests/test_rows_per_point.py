@@ -11,14 +11,11 @@ from docx import Document
 
 from spm_report import decode, quick, web_dbchoice, web_form, web_state
 from spm_report.config import load_report
+from spm_report.page_plan import WARN, table_rows
 from spm_report.render_pdf import build_pdf
-from spm_report.render_report import (
-    WARN,
-    build_report,
-    estimate_report_pages,
-    table_rows,
-)
+from spm_report.render_report import build_report
 from spm_report.sources import sql
+from tests.report_support import plan_pages
 from tests.rows_per_point_support import (
     ENVELOPE,
     ITEMS,
@@ -56,36 +53,26 @@ class RowsPerPointTest(unittest.TestCase):
     def report(self, f, src=None):
         src = src or source()
         with patch.dict(web_state.STATE, {"source": src}):
-            picked, problem = web_form.selection(f)
+            picked, problem = web_form.select(web_form.read_request(f))
             self.assertEqual(problem, "")
             page = preview_data(f)
-            estimate = web_form.estimate_text(f)["total"]
+            estimate = web_form.estimate_text(web_form.read_request(f))["total"]
         devices, items, decimals, every, th = (
-            picked.devices,
+            picked.machines,
             picked.items,
             picked.decimals,
             picked.shows_every_reading,
-            picked.thresholds,
+            picked.alarm_values,
         )
         with tempfile.TemporaryDirectory() as tmp:
-            kw = dict(
-                items=items,
-                decimals=decimals,
-                shows_every_reading=every,
-                thresholds=th,
-            )
-            word = build_report(
-                devices, load_report(), Path(tmp) / "a.docx", **kw
-            )
+            word = build_report(picked, load_report(), Path(tmp) / "a.docx")
             doc = Document(str(word))
             self.assertIn(
                 devices[0][0].name, "".join(doc.element.body.itertext())
             )
             rows = [[c.text for c in r.cells] for r in doc.tables[1].rows][1:]
             pdf = pypdf.PdfReader(
-                str(
-                    build_pdf(devices, load_report(), Path(tmp) / "a.pdf", **kw)
-                )
+                str(build_pdf(picked, load_report(), Path(tmp) / "a.pdf"))
             )
             pdf_text = "\n".join(p.extract_text() for p in pdf.pages)
         machine = devices[0][0]
@@ -103,7 +90,7 @@ class RowsPerPointTest(unittest.TestCase):
                 estimate,
                 sum(
                     n
-                    for _, n in estimate_report_pages(
+                    for _, n in plan_pages(
                         devices, load_report(), items, decimals, th, every
                     )
                 ),
@@ -466,11 +453,13 @@ class RowsPerPointTest(unittest.TestCase):
         )
         request = quick.card_request(card, today=datetime.date(2024, 7, 25))
         with patch.dict(web_state.STATE, {"source": source()}):
-            from_card, _ = web_form.selection({"th_all": ['{"": {}}']}, request)
-            from_page, _ = web_form.selection(
-                dict(form(day_from="2024/07/20", day_to="2024/07/25"))
+            from_card, _ = web_form.select(request)
+            from_page, _ = web_form.select(
+                web_form.read_request(
+                    dict(form(day_from="2024/07/20", day_to="2024/07/25"))
+                )
             )
-        self.assertEqual(from_card.devices, from_page.devices)
+        self.assertEqual(from_card.machines, from_page.machines)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ from pathlib import Path
 from spm_report import web_form, web_main_page, web_state
 from spm_report.render_word import find_picture
 from spm_report.report_request import Period
+from tests.report_support import selection_of
 from tests.skeleton_support import tiny_png
 
 
@@ -100,7 +101,7 @@ class Oct10EveningTest(unittest.TestCase):
                     doc = Document(
                         str(
                             build_report(
-                                [(m, s.readings("BONM", m))],
+                                selection_of([(m, s.readings("BONM", m))]),
                                 cfg,
                                 folder / "r.docx",
                             )
@@ -171,21 +172,29 @@ class Oct11DesignsTest(unittest.TestCase):
             "time_from": ["09:49"],
             "time_to": ["09:49"],
         }
-        off, _ = web_form.selection(form)
-        on, _ = web_form.selection(dict(form, with_time=["1"]))
-        self.assertEqual(times(off.devices[0][1]), whole)
-        self.assertEqual(times(on.devices[0][1]), part)
-        bad, why = web_form.selection(
-            dict(form, with_time=["1"], time_from=["10:00"])
+        off, _ = web_form.select(web_form.read_request(form))
+        on, _ = web_form.select(
+            web_form.read_request(dict(form, with_time=["1"]))
+        )
+        self.assertEqual(times(off.machines[0][1]), whole)
+        self.assertEqual(times(on.machines[0][1]), part)
+        bad, why = web_form.select(
+            web_form.read_request(
+                dict(form, with_time=["1"], time_from=["10:00"])
+            )
         )
         self.assertIsNone(bad)
         self.assertIn("开始时间", why)
-        same, _ = web_form.selection(
-            dict(form, with_time=["1"], time_from=["949"], time_to=["9:49"])
+        same, _ = web_form.select(
+            web_form.read_request(
+                dict(form, with_time=["1"], time_from=["949"], time_to=["9:49"])
+            )
         )
-        self.assertEqual(times(same.devices[0][1]), part)
-        bad, why = web_form.selection(
-            dict(form, with_time=["1"], time_to=["25:61"])
+        self.assertEqual(times(same.machines[0][1]), part)
+        bad, why = web_form.select(
+            web_form.read_request(
+                dict(form, with_time=["1"], time_to=["25:61"])
+            )
         )
         self.assertIsNone(bad)
         self.assertIn("24 小时制", why)

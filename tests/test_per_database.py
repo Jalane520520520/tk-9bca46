@@ -12,6 +12,7 @@ from spm_report import ui_settings, web_form, web_state
 from spm_report.config import ReportConfig
 from spm_report.model import Machine
 from spm_report.render_word import find_picture, save_picture
+from tests.report_support import selection_of
 from tests.rows_per_point_support import form, source
 
 TODAY = {"速度 RMS": {"预警": 4.0}}
@@ -66,7 +67,9 @@ class LimitsPerDatabaseTest(unittest.TestCase):
     def edit(self, db, no, value):
         got = {"": {}, no: {"速度 RMS": {"预警": value}}}
         web_form.save_admin_settings(
-            {"title": ["T"], "db": [db], "th_all": [json.dumps(got)]}
+            web_form.read_request(
+                {"title": ["T"], "db": [db], "th_all": [json.dumps(got)]}
+            )
         )
 
     def test_first_start_with_an_old_file_every_database_starts_with_todays_limits(
@@ -116,7 +119,7 @@ class LimitsPerDatabaseTest(unittest.TestCase):
         self.edit("A", "M1", 5.5)
         src = source()
         with patch.dict(web_state.STATE, {"source": src}):
-            devices = web_form.selection(form())[0].devices
+            devices = web_form.select(web_form.read_request(form()))[0].machines
         self.assertEqual(
             {m.db for m, _ in devices}, {"SITEDB"}
         )  # every machine knows its database
@@ -208,12 +211,14 @@ class PicturesPerDatabaseTest(unittest.TestCase):
         for db, shapes in (("A", 1), ("B", 1)):
             out = Path(self.tmp.name) / f"{db}.docx"
             build_report(
-                [
-                    (
-                        Machine("M1", "M1", "x", db=db),
-                        [Reading("01", "p", "HDm", 1.0, "HDn", None)],
-                    )
-                ],
+                selection_of(
+                    [
+                        (
+                            Machine("M1", "M1", "x", db=db),
+                            [Reading("01", "p", "HDm", 1.0, "HDn", None)],
+                        )
+                    ]
+                ),
                 cfg,
                 out,
             )
@@ -225,12 +230,14 @@ class PicturesPerDatabaseTest(unittest.TestCase):
         for db in ("A", "B"):
             out = Path(self.tmp.name) / f"{db}2.docx"
             build_report(
-                [
-                    (
-                        Machine("M1", "M1", "x", db=db),
-                        [Reading("01", "p", "HDm", 1.0, "HDn", None)],
-                    )
-                ],
+                selection_of(
+                    [
+                        (
+                            Machine("M1", "M1", "x", db=db),
+                            [Reading("01", "p", "HDm", 1.0, "HDn", None)],
+                        )
+                    ]
+                ),
                 cfg,
                 out,
             )

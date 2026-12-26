@@ -9,7 +9,7 @@ from spm_report import decode, web_dbchoice, web_form, web_state
 from spm_report import measurement_catalog as catalog
 from spm_report.config import load_settings
 from spm_report.model import Machine, Reading
-from spm_report.render_report import table_rows
+from spm_report.page_plan import table_rows
 from spm_report.sources.csvdump import CsvSource
 from tests import real_export
 from tests.measurement_catalog_support import SHOCK
@@ -440,13 +440,15 @@ class DatabaseChoicesTest(unittest.TestCase):
     def test_manually_submitted_unverified_or_stale_field_is_rejected(self):
         web_state.STATE["source"] = self.Source()
         for db, label in [("LR", "LR"), ("LR", "HDm"), ("EMPTY", "HDrp")]:
-            result, why = web_form.selection(
-                {
-                    "db": [db],
-                    "machine": ["M"],
-                    "item": [label],
-                    "period": ["latest"],
-                }
+            result, why = web_form.select(
+                web_form.read_request(
+                    {
+                        "db": [db],
+                        "machine": ["M"],
+                        "item": [label],
+                        "period": ["latest"],
+                    }
+                )
             )
             self.assertIsNone(result)
             self.assertIn("无数据", why)
@@ -461,7 +463,7 @@ class DatabaseChoicesTest(unittest.TestCase):
             def techniques(self, db):
                 return {}
 
-        self.assertEqual(web_dbchoice.measurement_catalog(Empty(), "x"), [])
+        self.assertEqual(catalog.catalog_for(Empty(), "x"), [])
 
 
 if __name__ == "__main__":

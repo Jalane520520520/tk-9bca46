@@ -7,6 +7,7 @@ from pathlib import Path
 
 from docx import Document
 
+from spm_report import page_plan as pp
 from spm_report import (
     render_layout,
     web_form,
@@ -15,8 +16,9 @@ from spm_report import (
     web_report,
 )
 from spm_report import render_report as rr
-from spm_report.config import load_report
+from spm_report.config import ReportConfig, load_report
 from spm_report.model import Machine, Reading
+from tests.report_support import plan_pages, selection_of
 from tests.web_support import make_report, preview_data
 
 LONG = "主齿轮箱输入轴远电机端轴承座水平方向（MP：A1）补充说明测点名称很长"
@@ -60,7 +62,9 @@ class WrapTest(unittest.TestCase):
             m = Machine("M1", "M1", "设备")
             out = Path(d) / "r.docx"
             rr.build_report(
-                [(m, readings(1, LONG))], load_report(), out, items=["HDm"]
+                selection_of([(m, readings(1, LONG))], items=["HDm"]),
+                load_report(),
+                out,
             )
             row = Document(str(out)).tables[-1].rows[1]
             h = row._tr.trPr.find(
@@ -86,27 +90,33 @@ class WrapTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "r.docx"
             rr.build_report(
-                [(Machine("M1", "M1", "设备"), readings(1, LONG))],
+                selection_of(
+                    [(Machine("M1", "M1", "设备"), readings(1, LONG))],
+                    items=["HDm"],
+                ),
                 load_report(),
                 out,
-                items=["HDm"],
             )
             table = Document(str(out)).tables[-1]
             for column, expected in zip(table.columns, render_layout.WIDTHS):
                 self.assertAlmostEqual(column.width.cm, expected, places=2)
 
     def test_long_names_take_more_pages(self):
-        short = rr.estimate_device_pages(
-            24,
-            1,
-            heights=render_layout.row_heights(
-                rr.table_rows(readings(24), ["HDm"])
-            ),
-        )
-        long_rows = rr.table_rows(readings(24, LONG), ["HDm"])
-        long = rr.estimate_device_pages(
-            len(long_rows), 1, heights=render_layout.row_heights(long_rows)
-        )
+        def pages(rows_of_first):
+            # Two Machines, so the first is not the last; one Alarm-value line, no warning.
+            machines = [
+                (Machine("1", "A", "甲"), rows_of_first),
+                (Machine("2", "B", "乙"), []),
+            ]
+            first = plan_pages(
+                machines,
+                ReportConfig(),
+                ["HDm"],
+                alarm_values={"HDm": {"预警": 100.0}},
+            )[0]
+            return first[1]
+
+        short, long = pages(readings(24)), pages(readings(24, LONG))
         self.assertEqual(short, 1)
         self.assertGreater(long, short)
 
@@ -150,14 +160,18 @@ class FeedbackWebTest(unittest.TestCase):
             self.assertNotIn(old, page)
 
     def test_blank_title_saved_warned_and_generated(self):
-        web_form.save_admin_settings(dict(self.form, title=[""]))
+        web_form.save_admin_settings(
+            web_form.read_request(dict(self.form, title=[""]))
+        )
         self.assertEqual(self.ui.load()["title"], "")
         page = web_main_page.main_page(("admin", "admin")).decode("utf-8")
         self.assertIn("id=titlewarn>", page)
         self.assertIn("表头为空", page)
         d = preview_data(dict(self.form, title=[""]))
         self.assertNotIn("旋转机械振动测量报告", d["html"])
-        web_form.save_admin_settings(dict(self.form, title=["我的表头"]))
+        web_form.save_admin_settings(
+            web_form.read_request(dict(self.form, title=["我的表头"]))
+        )
         self.assertIn(
             "id=titlewarn hidden>",
             web_main_page.main_page(("admin", "admin")).decode("utf-8"),
@@ -165,7 +179,7 @@ class FeedbackWebTest(unittest.TestCase):
 
     def test_integer_rounds_every_value(self):
         t = datetime.datetime(2026, 8, 11)
-        rows = rr.table_rows(
+        rows = pp.table_rows(
             [
                 Reading("P", "n", "速度 RMS", 0.02, "mm/sec", t),
                 Reading("P", "n", "HDm", -18.7, "HDn", t),

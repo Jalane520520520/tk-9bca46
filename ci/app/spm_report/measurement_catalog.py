@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from typing import List, NamedTuple, Optional
 
 from spm_report.decode import (
     ENVELOPE,
@@ -41,6 +42,39 @@ SHOCK_PULSE = ("HDm", "HDc", "LR", "HR", "dBm", "dBc")
 NEED_SAMPLE = "不支持"
 NO_RECORDS = "无记录"
 KIND_NAMES = {1: "冲击脉冲", 2: "振动速度", 3: "振动加速度", 4: "高清包络"}
+ALARM_KINDS = (
+    1,
+    2,
+    4,
+)  # 振动加速度 Items can be ticked but take no Alarm value
+DEFAULT_ITEMS = ("HDm", "HDc", "速度 RMS", "HDrp")
+
+
+class Item(NamedTuple):
+    """One kind of Reading that can be ticked (GLOSSARY: Item)."""
+
+    label: str
+    unit: str
+    technique: str  # its Measuring technique, as the page names it
+    can_have_alarm_values: (
+        bool  # an Admin can set Alarm values on it, so it gets Warning marks
+    )
+
+
+_ITEMS = {
+    label: Item(label, unit, KIND_NAMES[kind], kind in ALARM_KINDS)
+    for kind, fields in VERIFIED.items()
+    for _, label, unit in fields
+}
+
+
+def item(label: str) -> Optional[Item]:
+    return _ITEMS.get(label)
+
+
+def alarm_items() -> List[Item]:
+    """The Items that take Alarm values, in the order the Reports list them."""
+    return [i for i in _ITEMS.values() if i.can_have_alarm_values]
 
 
 def category(assignment, title=""):
@@ -288,3 +322,37 @@ def _group(a, title, kind, readable, missing):  # noqa: PLR0913
         "values": values,
         "reason": "" if values else missing,
     }
+
+
+def catalog_for(src, db):
+    """The tick list's groups for one Database: what the Source reads, or, from a Source
+    that only names its techniques, the groups those names stand for."""
+    get = getattr(src, "measurement_catalog", None)
+    if get:
+        return get(db)
+    return build_catalog(
+        [
+            {"assignment": a, "tech_name": name}
+            for a, name in _named_techniques(src, db).items()
+        ],
+        [],
+    )
+
+
+def _named_techniques(src, db) -> dict:
+    get = getattr(src, "techniques", None)
+    try:
+        return get(db) if get and db else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def tickable_items(src, db):
+    """(label, unit) of every Item the Database can give, in the order of its groups;
+    where two Assignments give one label, the first unit wins."""
+    result = {}
+    for group in catalog_for(src, db):
+        for value in group["values"]:
+            if value["supported"]:
+                result.setdefault(value["label"], value["unit"])
+    return list(result.items())

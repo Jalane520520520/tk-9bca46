@@ -7,8 +7,10 @@ import urllib.parse
 from typing import NamedTuple, Optional
 
 from spm_report import config, ui_settings, web_state
-from spm_report.render_report import (
+from spm_report.measurement_catalog import (
     DEFAULT_ITEMS,
+    catalog_for,
+    display_groups,
 )
 from spm_report.render_word import (
     find_picture,
@@ -92,18 +94,6 @@ def picture_of(src, folder, no: str, database: str = ""):  # noqa: PLR0913
 SHOWABLE = (".png", ".jpg", ".jpeg", ".bmp", ".gif")
 
 
-FALLBACK_TECH = {1: "HDm/HDc", 2: "振动速度", 4: "高清包络值"}
-
-
-def technique_names(src, db) -> dict:
-    get = getattr(src, "techniques", None)
-    try:
-        names = get(db) if get and db else {}
-    except Exception:  # noqa: BLE001
-        names = {}
-    return names
-
-
 def _echoes_group(name: str, tech: str, labels) -> bool:
     n, t = (name or "").strip(), (tech or "").strip()
     if not n:
@@ -126,30 +116,6 @@ def _echoes_group(name: str, tech: str, labels) -> bool:
         if p.strip()
     ]
     return bool(parts) and all(p in labels for p in parts)
-
-
-def measurement_catalog(src, db):
-    get = getattr(src, "measurement_catalog", None)
-    if get:
-        return get(db)
-    from spm_report.measurement_catalog import build_catalog
-
-    return build_catalog(
-        [
-            {"assignment": a, "tech_name": name}
-            for a, name in technique_names(src, db).items()
-        ],
-        [],
-    )
-
-
-def measurement_items(src, db):
-    result = {}
-    for group in measurement_catalog(src, db):
-        for value in group["values"]:
-            if value["supported"]:
-                result.setdefault(value["label"], value["unit"])
-    return list(result.items())
 
 
 def has_data(src, db, m) -> bool:
@@ -208,9 +174,7 @@ def db_section(src, db, form, role):  # noqa: PLR0913
             or f"<div class=cap>{empty}</div>"
         )
     irows = ""
-    from spm_report.measurement_catalog import display_groups
-
-    for group in display_groups(measurement_catalog(src, db)):
+    for group in display_groups(catalog_for(src, db)):
         tech, values = group["name"], group["values"]
         count = f"（{len(values)} 项）" if values else f"（{group['reason']}）"
         setups = "、".join(

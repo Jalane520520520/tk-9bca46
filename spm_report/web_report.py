@@ -6,21 +6,18 @@ import os
 import subprocess
 import threading
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, Optional, Tuple
 
 from spm_report import (
     config,
     output,
     render_report,
-    ui_settings,
     web_state,
 )
 from spm_report.host import is_mac, is_windows
-from spm_report.web_form import (
-    page_counts,
-    save_admin_settings,
-    selection,
-)
+from spm_report.page_plan import Selection
+from spm_report.report_request import ReportRequest
+from spm_report.web_form import page_counts, report_title, select
 
 MAX_LINKS = 500  # the newest download links kept; an older link stops working
 
@@ -40,51 +37,68 @@ class NewReport(NamedTuple):
     key: str  # the name its download link carries
 
 
-def make_report(user, f, now, request=None):  # noqa: PLR0913
-    sel, problem = selection(f, request)
+class ReadyReport(NamedTuple):
+    """A Report that can be drawn: what it shows and the file it goes to."""
+
+    request: ReportRequest
+    sel: Selection
+    path: Path
+    folder: Path
+
+
+def ready_report(
+    request: ReportRequest, now
+) -> Tuple[Optional[ReadyReport], str]:
+    """Check a request and pick its file; None and why when it cannot be made."""
+    sel, problem = select(request)
     if sel is None:
         return None, problem
-    devices, items, decimals = sel.devices, sel.items, sel.decimals
-    pdf = f.get("fmt", [""])[0] == "pdf"
     folder, problem = output.out_folder(
-        f.get("outdir", [""])[0], web_state.STATE["settings"].output_dir
+        request.file.folder, web_state.STATE["settings"].output_dir
     )
     if folder is None:
         return None, problem
-    out = output.target_path(
-        folder, f.get("fname", [""])[0], ".pdf" if pdf else ".docx", now
-    )
-    word = out
-    ui = save_admin_settings(f) if "title" in f else ui_settings.load()
+    suffix = ".pdf" if request.file.is_pdf else ".docx"
+    path = output.target_path(folder, request.file.name, suffix, now)
+    return ReadyReport(request, sel, path, folder), ""
+
+
+def draw_report(user, ready: ReadyReport, now):
+    """Draw a ready Report for this account; returns the new Report, or None and why."""
     try:
         from spm_report.render_pdf import build_pdf
 
-        renderer = build_pdf if pdf else render_report.build_report
+        renderer = (
+            build_pdf
+            if ready.request.file.is_pdf
+            else render_report.build_report
+        )
+        is_demo = getattr(web_state.STATE["source"], "is_mock", False)
         renderer(
-            devices,
+            ready.sel,
             config.load_report(),
-            word,
-            items=items,
+            ready.path,
             now=now,
-            decimals=decimals,
-            title=(
-                "【演示数据】"
-                if getattr(web_state.STATE["source"], "is_mock", False)
-                else ""
-            )
-            + ui["title"],
-            thresholds=sel.thresholds,
-            shows_every_reading=sel.shows_every_reading,
+            title=("【演示数据】" if is_demo else "")
+            + report_title(ready.request),
             trial=web_state.is_trial(user),
         )
     except PermissionError:
         return (
             None,
-            f"无法保存到「{folder}」：同名文件已打开，或文件夹无写入权限",
+            f"无法保存到「{ready.folder}」：同名文件已打开，或文件夹无写入权限",
         )
-    key = register_made(out, user[0])
-    pages = sum(n for _, n in page_counts(sel))
-    return NewReport(out, len(devices), pages, decimals, key), ""
+    key = register_made(ready.path, user[0])
+    pages = sum(n for _, n in page_counts(ready.sel))
+    machines = len(ready.sel.machines)
+    return NewReport(ready.path, machines, pages, ready.sel.decimals, key), ""
+
+
+def make_report(user, request: ReportRequest, now):
+    """Make the Report a request asks for: ready it, then draw it. A route that also
+    saves the Admin's settings does the two steps itself, saving in between."""
+    ready, problem = ready_report(request, now)
+    return draw_report(user, ready, now) if ready else (None, problem)
 
 
 def register_made(path: Path, owner: str) -> str:

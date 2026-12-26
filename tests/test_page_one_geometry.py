@@ -11,7 +11,7 @@ from unittest import mock
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
-from spm_report import render_layout
+from spm_report import page_plan, render_layout
 from spm_report.model import Machine
 from tests.real_export import MACHINE
 from tests.test_renderer_parity import (
@@ -97,7 +97,7 @@ class PageOneGeometry(Parity):
         f = form(SHORT_TITLE, limits=TWO)
         src = machine_with(2)
         before_preview, before_pdf = self.report(src, f)
-        with mock.patch.object(render_layout, "page_one", taller):
+        with mock.patch.object(page_plan, "page_one", taller):
             after_preview, after_pdf = self.report(src, f)
         self.assertAlmostEqual(
             preview_box_height(after_preview)

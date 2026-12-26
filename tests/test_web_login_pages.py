@@ -293,7 +293,9 @@ class AdminSettings(Web):
             }
         )
         ui = web_form.save_admin_settings(
-            {"title": ["\x01我的 表头 "], "th_all": [got]}
+            web_form.read_request(
+                {"title": ["\x01我的 表头 "], "th_all": [got]}
+            )
         )
         self.assertEqual(ui["title"], "我的 表头")
         saved = json.loads((self.tmp / "ui.json").read_text("utf-8"))
@@ -307,9 +309,9 @@ class AdminSettings(Web):
         self.assertEqual(ui_settings.load()["title"], "我的 表头")
 
     def test_a_blank_title_is_saved_blank(self):
-        web_form.save_admin_settings({"title": [""]})
+        web_form.save_admin_settings(web_form.read_request({"title": [""]}))
         self.assertEqual(ui_settings.load()["title"], "")
-        web_form.save_admin_settings({})
+        web_form.save_admin_settings(web_form.read_request({}))
         self.assertEqual(ui_settings.load()["title"], "")
 
 

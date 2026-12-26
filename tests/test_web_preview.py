@@ -6,6 +6,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import (
+    page_plan,
     render_layout,
     render_report,
     ui_settings,
@@ -77,7 +78,7 @@ class Preview(Web):
         h = self.pv()["html"]
         self.assertIn(">设备编号：M-1\u3000\u3000设备名称：泵一<", h)
         self.assertIn(">设备编号：M-2\u3000\u3000设备名称：泵二<", h)
-        for col in render_report.COLS:
+        for col in page_plan.COLS:
             self.assertEqual(h.count(f">{col}<") >= 2, True)
         self.assertIn(">4.00<", h)
         self.assertNotIn(">3.50<", h)
@@ -142,7 +143,7 @@ class Preview(Web):
         self.assertIn(">7.50 <span", h)
         self.src.by_no["M-1"] = [vel(0.5, D(2026, 11, 25, 9, 30))]
         self.assertNotIn(web_preview.WARN_HTML, self.pv(F())["html"])
-        self.assertNotIn(render_report.WARN, self.pv(F())["html"])
+        self.assertNotIn(page_plan.WARN, self.pv(F())["html"])
 
     def test_title_from_the_form_is_cleaned_and_escaped(self):
         h = self.pv(F(title="A\x01<报告> "))["html"]

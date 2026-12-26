@@ -22,11 +22,20 @@ from pathlib import Path
 from unittest import mock
 
 import pypdfium2 as pdfium
+from docx import Document
 from PIL import ImageOps
 
-from spm_report import config, ui_settings, web_state
+from spm_report import (
+    config,
+    page_plan,
+    ui_settings,
+    web_form,
+    web_preview,
+    web_state,
+)
 from spm_report.config import Settings, load_report
-from spm_report.render_report import ITEMS, WARN
+from spm_report.measurement_catalog import alarm_items
+from spm_report.page_plan import WARN
 from spm_report.render_word import picture_folder
 from tests import real_export
 from tests.real_export import DATABASE, MACHINE
@@ -41,7 +50,7 @@ WRAPPING_POINT = (
     "二号生产线结晶器液压振动台主驱动电机联轴器端水平方向测点（大修后新增）"
 )
 DAMAGED = f"［测点图 {MACHINE}.png 无法读取，请重新上传］"
-LABELS = [label for label, _ in ITEMS]
+LABELS = [i.label for i in alarm_items()]
 
 
 def machine_with(points, point_name=None, machine_name=None):
@@ -226,3 +235,45 @@ class DamagedPicture(Parity):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OnePlanForEveryDrawing(Parity):
+    """Word, the PDF, the preview and the page estimate all draw the one Report page
+    plan, on the Client's recorded real export (ticket 71)."""
+
+    def test_pages_alarm_lines_and_warning_marks_agree(self):
+        src = real_export.real_source(tempfile.mkdtemp())
+        # An HDm Alarm value under every Reading: every row gets a Warning mark.
+        f = form(limits='{"HDm": {"预警": -1000, "停机": -999}}')
+        with mock.patch.dict(web_state.STATE, {"source": src}):
+            request = web_form.read_request(f)
+            sel, problem = web_form.select(request)
+            self.assertEqual(problem, "")
+            plans = page_plan.plan_report(sel, config.load_report())
+            estimate = web_form.estimate_text(request)["total"]
+        preview, pdf = self.report(src, f, "pdf")
+        _, docx = self.report(src, f, "docx")
+
+        pages = sum(p.page_count for p in plans)
+        self.assertEqual(
+            [estimate, preview["total"], len(pdfium.PdfDocument(str(pdf)))],
+            [pages] * 3,
+        )
+        lines = [line for p in plans for line in p.alarm_lines]
+        marks = sum(
+            cell.count(WARN) for p in plans for r in p.rows for cell in r
+        )
+        self.assertTrue(lines and marks, "the case must have both")
+        doc = Document(str(docx))
+        word = "".join(doc.element.body.itertext())
+        word_cells = [
+            c.text for t in doc.tables[1:] for r in t.rows[1:] for c in r.cells
+        ]
+        printed = pdf_text(pdf)
+        shown = html.unescape(preview["html"])
+        for line in lines:
+            self.assertIn(line, word)
+            self.assertIn(line, printed)
+            self.assertIn(line, shown)
+        self.assertEqual(sum(c.count(WARN) for c in word_cells), marks)
+        self.assertEqual(preview["html"].count(web_preview.WARN_HTML), marks)

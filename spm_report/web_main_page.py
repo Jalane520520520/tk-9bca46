@@ -8,10 +8,7 @@ import urllib.parse
 
 from spm_report import output, quick, ui_settings, web_dbchoice, web_state
 from spm_report.imask_js import IMASK_JS
-from spm_report.render_report import (
-    DEFAULT_ITEMS,
-    ITEMS,
-)
+from spm_report.measurement_catalog import DEFAULT_ITEMS, alarm_items
 from spm_report.report_request import PERIOD_LATEST, PERIOD_RANGE
 from spm_report.roles import ADMIN
 from spm_report.sortable_js import SORTABLE_JS
@@ -80,7 +77,7 @@ def main_page(  # noqa: PLR0913
     mrows, irows = web_dbchoice.db_section(src, db, form, role)
     ui = ui_settings.load()
     th_rows = ""
-    for label, unit in ITEMS:
+    for label in (i.label for i in alarm_items()):
         th = ui["thresholds"].get(label, {})
         cells = "".join(
             f"<td><input type=text name='th|{html.escape(label)}|{lv}' "

@@ -2,17 +2,9 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import (
-    Callable,
-    Dict,
-    Iterable,
-    List,
     Optional,
-    Sequence,
-    Tuple,
-    Union,
 )
 
 from docx import Document
@@ -23,7 +15,13 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 from spm_report.config import ReportConfig
-from spm_report.model import Machine, Reading
+from spm_report.page_plan import (
+    COLS,
+    WARN,
+    MachinePlan,
+    Selection,
+    plan_report,
+)
 from spm_report.render_layout import (
     BOTTOM_MARGIN,
     BOX_H,
@@ -35,10 +33,7 @@ from spm_report.render_layout import (
     WIDTHS,
     info_lines,
     info_text,
-    is_dense,
-    paginate_device,
     picture_unreadable,
-    row_heights,
     row_twips,
     title_size,
 )
@@ -53,47 +48,7 @@ from spm_report.render_word import (
     word_picture,
 )
 
-ITEMS: List[Tuple[str, str]] = [
-    ("HDm", "HDn"),
-    ("HDc", "HDn"),
-    ("位移 Rms", "µm"),
-    ("速度 RMS", "mm/sec"),
-    ("加速度 Rms", "m/s²"),
-    ("速度峰值", "mm/sec"),
-    ("速度峰峰值", "mm/sec"),
-    ("HDrp", "dB"),
-]
-TECH_ITEMS: Dict[int, List[str]] = {
-    1: ["HDm", "HDc"],
-    2: ["位移 Rms", "速度 RMS", "加速度 Rms", "速度峰值", "速度峰峰值"],
-    4: ["HDrp"],
-}
-DEFAULT_ITEMS = ["HDm", "HDc", "速度 RMS", "HDrp"]
-NO_DATA = "..."
-ABNORMAL = "..."
-WHOLE_UNITS = ("HDn", "dB")
-COLS = ["测点", "测点名称", "测量技术", "单位", "测量值", "测量时间"]
-WARN = "\u26a0"
-ALARM_TITLE, ALARM_WORD = "报警统计", "故障"
 WARN_COLOR = RGBColor(0xF5, 0xA6, 0x00)
-
-
-def over_limit(label: str, value: Optional[float], thresholds) -> bool:
-    th = (thresholds or {}).get(label) or {}
-    limits = [th[k] for k in ("预警", "停机") if th.get(k) is not None]
-    return value is not None and bool(limits) and value >= min(limits)
-
-
-def fmt2(v: Optional[float], decimals: int = 2) -> str:
-    if v is None:
-        return "—"
-    q = Decimal(1).scaleb(-decimals)
-    got = Decimal(repr(v)).quantize(q, rounding=ROUND_HALF_UP)
-    return str(abs(got) if got == 0 else got)
-
-
-def fmt_time(t) -> str:
-    return "—" if t is None else t.strftime("%Y-%m-%d %H:%M")
 
 
 def _no_borders(table):
@@ -122,109 +77,13 @@ def _cell_border(cell, side, sz="8"):
     borders.append(b)
 
 
-def _value_text(r, decimals, over_limit_at) -> Tuple[str, bool]:
-    """What a row shows in the value column, and whether it is over a limit."""
-    if r is None:
-        return NO_DATA, False
-    if r.value is None:
-        return ABNORMAL, False
-    value = fmt2(r.value, decimals)
-    # Compare the two-decimal value (0.0299 prints 0.03 and alarms at 0.03), also
-    # in 整数 mode: the whole number would miss 4.4 over 4.2 and invent 4.5 over 4.6 (P-12).
-    if over_limit_at(float(fmt2(r.value, 2))):
-        return value + " " + WARN, True
-    return value, False
-
-
-def table_rows(  # noqa: PLR0913
-    readings: Iterable[Reading],
-    items: Sequence[str],
-    decimals: int = 2,
-    shows_every_reading: bool = False,
-    thresholds=None,
-) -> List[List[str]]:
-    names: Dict[str, str] = {}
-    by_point: Dict[str, Dict[str, List[Reading]]] = {}
-    units = dict(ITEMS)
-    for r in readings:
-        names.setdefault(r.point_no, r.point_name)
-        slot = by_point.setdefault(r.point_no, {})
-        label = r.technique or r.outside
-        if label:
-            units[label] = r.unit
-            found = slot.setdefault(label, [])
-            if r.technique:
-                found.append(r)
-    rows = []
-    alarms: List[Tuple[str, str, str, str]] = []
-    listed: set = set()  # (point, label) pairs already in the alarm summary
-    for point in sorted(by_point):  # noqa: PLR1702
-        first = True
-        for label in [
-            i for i in dict.fromkeys(items) if i in by_point[point]
-        ] or [""]:
-            unit = units.get(label, "")
-            found = sorted(
-                by_point[point].get(label, []),
-                key=lambda r: r.measured_at or datetime.datetime.min,
-                reverse=True,
-            )
-            setups = list(dict.fromkeys(r.setup for r in found))
-            groups = (
-                [[r for r in found if r.setup == s] for s in setups]
-                if len(setups) > 1
-                else [found]
-            )
-            for r in [
-                r for g in groups for r in (g if shows_every_reading else g[:1])
-            ] or [None]:
-                shown_label = (
-                    f"{label}（{r.setup}）"
-                    if r and r.setup and len(setups) > 1
-                    else label
-                )
-                value, over = _value_text(
-                    r,
-                    decimals,
-                    lambda v, label=label: over_limit(label, v, thresholds),
-                )
-                rows.append(
-                    [
-                        point if first else "",
-                        names[point] if first else "",
-                        shown_label,
-                        unit,
-                        value,
-                        fmt_time(r.measured_at if r else None),
-                    ]
-                )
-                first = False
-                if over and (point, shown_label) not in listed:
-                    listed.add((point, shown_label))
-                    alarms.append((point, shown_label, unit, value))
-    if alarms:
-        rows.append([""] * len(COLS))
-        rows.append([ALARM_TITLE, f"共 {len(alarms)} 项", "", "", "", ""])
-        rows += [
-            [point, names[point], label, unit, value, ALARM_WORD]
-            for point, label, unit, value in alarms
-        ]
-    return rows
-
-
 def _cant_split(row):
     trPr = row._tr.get_or_add_trPr()
     trPr.append(OxmlElement("w:cantSplit"))
 
 
-def _device_page(  # noqa: PLR0913
-    doc,
-    machine: Machine,
-    rows: List[List[str]],
-    cfg: ReportConfig,
-    now,
-    first: bool,
-):
+def _device_page(doc, plan: MachinePlan, cfg: ReportConfig, first: bool):  # noqa: PLR0913
+    machine, rows = plan.machine, plan.rows
     t = doc.add_paragraph()
     # 另起一页用“段前分页”，不用单独的分页符：上一台刚好排满一页时，分页符会掉到下一页，多出一张白页
     t.paragraph_format.page_break_before = not first
@@ -294,7 +153,7 @@ def _device_page(  # noqa: PLR0913
         _cell_border(hc, "bottom")
     for row in rows:
         new = tb.add_row()
-        dense = is_dense(len(rows))
+        dense = plan.is_dense
         row_height(new, row_twips(row, dense), exact=True)
         _cant_split(new)
         for j, v in enumerate(row):
@@ -353,39 +212,6 @@ def _end_block(doc, alone: bool = False):
         ea(lr, "宋体")
 
 
-UNITS = dict(ITEMS)
-
-
-# One set of limits for every device, or a callable giving each device its own.
-ThresholdsArg = Union[
-    Dict[str, Dict[str, float]],
-    Callable[[str], Dict[str, Dict[str, float]]],
-    None,
-]
-
-
-def th_of(thresholds, no: str):
-    return thresholds(no) if callable(thresholds) else thresholds
-
-
-def limit_lines(
-    thresholds: Dict[str, Dict[str, float]], decimals: Optional[int] = None
-) -> List[str]:
-    lines = []
-    for label, _ in ITEMS:
-        th = thresholds.get(label) or {}
-        parts = [
-            f"{lv} {th[lv]:g}"
-            if decimals is None
-            else f"{lv} {fmt2(th[lv], 2)}"  # limits: two decimals in every mode (Jalane 12-18)
-            for lv in ("正常", "预警", "停机")
-            if th.get(lv) is not None
-        ]
-        if parts:
-            lines.append(f"{label}（{UNITS[label]}）：" + "　".join(parts))
-    return lines
-
-
 TRIAL_MARK = "\u3000（试用版）"
 
 
@@ -404,47 +230,6 @@ def _page_header(sec, now, trial: bool = False):
         p = hd.add_paragraph()
         p.paragraph_format.space_after = Pt(0)
         small(p, line)
-
-
-def estimate_device_pages(  # noqa: PLR0913
-    n_rows: int,
-    n_limit_lines: int,
-    last: bool = False,
-    box: bool = True,
-    heights: Optional[Sequence[float]] = None,
-) -> int:
-    counts, tail_alone = paginate_device(
-        n_rows, n_limit_lines, last, box, heights
-    )
-    return len(counts) + (1 if tail_alone else 0)
-
-
-def estimate_report_pages(  # noqa: PLR0913
-    devices: List[Tuple[Machine, List[Reading]]],
-    cfg: ReportConfig,
-    items: Sequence[str] = tuple(DEFAULT_ITEMS),
-    decimals: int = 2,
-    thresholds: ThresholdsArg = None,
-    shows_every_reading: bool = False,
-) -> List[Tuple[str, int]]:
-    out = []
-    for i, (m, readings) in enumerate(devices):
-        th = th_of(thresholds, m.no)
-        n_limits = len(limit_lines(th)) if th is not None else len(cfg.limits)
-        rows = table_rows(readings, items, decimals, shows_every_reading, th)
-        out.append(
-            (
-                m.no,
-                estimate_device_pages(
-                    len(rows),
-                    n_limits,
-                    last=(i == len(devices) - 1),
-                    box=True,
-                    heights=row_heights(rows),
-                ),
-            )
-        )
-    return out
 
 
 def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
@@ -468,43 +253,26 @@ def new_document(now: Optional[datetime.datetime] = None, trial: bool = False):
 
 
 def build_report(  # noqa: PLR0913
-    devices: List[Tuple[Machine, List[Reading]]],
+    sel: Selection,
     cfg: ReportConfig,
     out_path: Path,
-    items: Sequence[str] = tuple(DEFAULT_ITEMS),
     now: Optional[datetime.datetime] = None,
-    decimals: int = 2,
     title: Optional[str] = None,
-    thresholds: ThresholdsArg = None,
-    shows_every_reading: bool = False,
     trial: bool = False,
 ) -> Path:
     now = now or datetime.datetime.now()  # noqa: TID251
     doc = new_document(now, trial)
     if title is not None:
         cfg = dataclasses.replace(cfg, title=title)
-    base = cfg
-    for i, (m, readings) in enumerate(devices):
-        th = th_of(thresholds, m.no)
-        cfg = (
-            dataclasses.replace(base, limits=limit_lines(th, decimals))
-            if th is not None
-            else base
+    plans = plan_report(sel, cfg)
+    for i, plan in enumerate(plans):
+        _device_page(
+            doc,
+            plan,
+            dataclasses.replace(cfg, limits=plan.alarm_lines),
+            first=(i == 0),
         )
-        rows = table_rows(readings, items, decimals, shows_every_reading, th)
-        _device_page(doc, m, rows, cfg, now, first=(i == 0))
-    alone = (
-        paginate_device(
-            len(rows),
-            len(cfg.limits),
-            last=True,
-            box=True,
-            heights=row_heights(rows),
-        )[1]
-        if devices
-        else False
-    )
-    _end_block(doc, alone)
+    _end_block(doc, plans[-1].has_lone_end_page if plans else False)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out_path))

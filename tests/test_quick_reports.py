@@ -11,14 +11,15 @@ from pathlib import Path
 
 from spm_report import (
     auth,
+    page_plan,
     quick,
     ui_settings,
     web,
-    web_form,
     web_post_report,
     web_state,
 )
-from spm_report.render_report import build_report, estimate_report_pages
+from spm_report.render_report import build_report
+from tests.report_support import plan_pages, selection_of
 
 
 class CardRequestTest(unittest.TestCase):
@@ -124,13 +125,15 @@ class PerDeviceThresholdTest(unittest.TestCase):
             m for m in src.list_machines(db) if m.no in ("YM-7001", "PG-7006")
         ]
         devices = [(m, src.readings(db, m)) for m in ms]
-        th = web_form.Thresholds(
+        th = page_plan.AlarmValues(
             {"速度 RMS": {"停机": 7.2}},
             {"PG-7006": {"速度 RMS": {"停机": 11.0}}},
         )
         with tempfile.TemporaryDirectory() as d:
             out = build_report(
-                devices, load_report(), Path(d) / "r.docx", thresholds=th
+                selection_of(devices, alarm_values=th),
+                load_report(),
+                Path(d) / "r.docx",
             )
             text = "\n".join(
                 p.text
@@ -143,7 +146,7 @@ class PerDeviceThresholdTest(unittest.TestCase):
         self.assertIn("停机 7.2", text)
         self.assertIn("停机 11", text)
         self.assertEqual(
-            len(estimate_report_pages(devices, load_report(), thresholds=th)), 2
+            len(plan_pages(devices, load_report(), alarm_values=th)), 2
         )
 
 

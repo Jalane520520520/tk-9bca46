@@ -6,6 +6,7 @@ include_external_packages = True
 name = Renderers do not import I/O, the web layer or the data sources
 type = forbidden
 source_modules =
+    spm_report.page_plan
     spm_report.render_report
     spm_report.render_word
     spm_report.render_pdf
@@ -67,6 +68,7 @@ forbidden_modules =
     spm_report.render_word
     spm_report.render_pdf
     spm_report.render_layout
+    spm_report.page_plan
 
 [importlinter:contract:web-has-no-driver]
 name = The web layer never imports the database driver
@@ -128,3 +130,14 @@ forbidden_modules =
     spm_report.sources.csvdump
     spm_report.sources.mock
 allow_indirect_imports = true
+
+[importlinter:contract:decoder-inside-the-catalog]
+name = Only the Item catalog reads Condmaster records
+type = protected
+protected_modules =
+    spm_report.decode
+allowed_importers =
+    spm_report.measurement_catalog
+broken_contract_guidance =
+    Ask the Item catalog (spm_report.measurement_catalog: read_record, catalog_for,
+    tickable_items, item) instead of decoding records yourself (ticket 70).

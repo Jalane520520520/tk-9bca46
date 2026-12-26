@@ -12,6 +12,7 @@ from spm_report import (
     config,
     quick,
     ui_settings,
+    web_form,
     web_preview,
     web_report,
     web_state,
@@ -29,11 +30,17 @@ def clock():
 
 
 def make_report(user, f, now=None):
-    return web_report.make_report(user, f, now or clock())
+    """Make the Report a form asks for, as the page's 生成 button does (without saving
+    the Admin's settings; that is the route's own step)."""
+    return web_report.make_report(
+        user, web_form.read_request(f), now or clock()
+    )
 
 
 def preview_data(f, now=None, trial=False):
-    return web_preview.preview_data(f, now or clock(), trial=trial)
+    return web_preview.preview_data(
+        web_form.read_request(f), now or clock(), trial=trial
+    )
 
 
 def png(w, h):

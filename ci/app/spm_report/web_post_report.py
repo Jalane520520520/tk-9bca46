@@ -8,7 +8,7 @@ import os
 import threading
 
 from spm_report import output, quick, ui_settings, web_dbchoice, web_state
-from spm_report.report_request import PERIOD_RANGE
+from spm_report.report_request import PERIOD_RANGE, ReportFile
 from spm_report.roles import is_admin
 from spm_report.sources import DbError
 from spm_report.web_dbchoice import (
@@ -17,16 +17,19 @@ from spm_report.web_dbchoice import (
 )
 from spm_report.web_form import (
     estimate_text,
+    read_request,
     save_admin_settings,
 )
 from spm_report.web_handler import HandlerBase
 from spm_report.web_main_page import main_page
 from spm_report.web_preview import preview_data
 from spm_report.web_report import (
+    draw_report,
     made_file,
     make_report,
     open_file,
     print_file,
+    ready_report,
 )
 
 _SAVE_ORDER = threading.Lock()
@@ -47,16 +50,27 @@ def _is_newest(user: str, seq: str) -> bool:
     return True
 
 
-def _save_choices(user, f) -> None:
+def _save_choices(user, f, request) -> None:
     """What a preview remembers: the chosen database, the last selection and, for
     the admin, the title and limits. Only the newest preview saves."""
     with _SAVE_ORDER:
         if not _is_newest(user[0], f.get("seq", [""])[0]):
             return
-        choose_operators_db(user, f.get("db", [""])[0])
+        choose_operators_db(user, request.db)
         quick.remember(user[0], f)
-        if is_admin(user) and "title" in f:
-            save_admin_settings(f)
+        if is_admin(user) and request.has_admin_settings:
+            save_admin_settings(request)
+
+
+def _make_saving_settings(user, request, now):
+    """Make the Report; the Admin's settings sent with it are saved once it is ready
+    to draw (request checked, folder there), before the drawing, as always."""
+    ready, problem = ready_report(request, now)
+    if ready is None:
+        return None, problem
+    if is_admin(user) and request.has_admin_settings:
+        save_admin_settings(request)
+    return draw_report(user, ready, now)
 
 
 def _shown_range(period) -> dict:
@@ -117,18 +131,22 @@ class PostReportMixin(HandlerBase):
         return self._json(out)
 
     def _post_preview(self, u, f, user):
+        request = read_request(f)
         data = (
-            estimate_text(f)
+            estimate_text(request)
             if u.path == "/estimate"
-            else preview_data(f, self.clock(), trial=web_state.is_trial(user))
+            else preview_data(
+                request, self.clock(), trial=web_state.is_trial(user)
+            )
         )
         if u.path == "/preview":
-            _save_choices(user, f)
+            _save_choices(user, f, request)
         return self._json(data)
 
     def _post_generate(self, u, f, user):
-        choose_operators_db(user, f.get("db", [""])[0])
-        got, problem = make_report(user, f, self.clock())
+        request = read_request(f)
+        choose_operators_db(user, request.db)
+        got, problem = _make_saving_settings(user, request, self.clock())
         if got is None:
             return self._send(main_page(user, problem, form=f))
         out = got.path
@@ -203,9 +221,7 @@ class PostReportMixin(HandlerBase):
             if card["period"] == PERIOD_RANGE
             else {}
         )
-        got, problem = make_report(
-            user, {"fmt": ["pdf"]}, self.clock(), request
-        )
+        got, problem = make_report(user, request, self.clock())
         if got is None:
             return self._json(
                 {
@@ -237,10 +253,11 @@ class PostReportMixin(HandlerBase):
         )
 
     def _post_print(self, u, f, user):
-        choose_operators_db(user, f.get("db", [""])[0])
-        pf = {k: v for k, v in f.items() if k not in ("fmt", "fname", "outdir")}
-        pf["fmt"] = ["pdf"]
-        got, problem = make_report(user, pf, self.clock())
+        request = dataclasses.replace(
+            read_request(f), file=ReportFile(is_pdf=True)
+        )
+        choose_operators_db(user, request.db)
+        got, problem = _make_saving_settings(user, request, self.clock())
         if got is None:
             return self._json({"ok": False, "text": f"没打印：{problem}"})
         pages = got.pages

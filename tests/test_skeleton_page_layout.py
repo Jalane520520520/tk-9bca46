@@ -2,53 +2,28 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from spm_report import measurement_catalog as catalog
+from tests.report_support import selection_of
+
 
 class PageEstimateTest(unittest.TestCase):
-    def test_matches_word_measurements(self):
-        from spm_report.render_report import estimate_device_pages
-
-        measured = [
-            (150, 0, 3),
-            (150, 2, 3),
-            (30, 1, 1),
-            (24, 0, 1),
-            (42, 1, 2),
-            (48, 1, 2),
-            (10, 1, 1),
-            (37, 0, 1),
-            (38, 0, 2),
-            (36, 1, 1),
-            (37, 1, 2),
-            (29, 2, 1),
-            (30, 2, 2),
-        ]
-        for n, limits, pages in measured:
-            self.assertEqual(
-                estimate_device_pages(n, limits, last=True), pages, (n, limits)
-            )
-        self.assertEqual(estimate_device_pages(38, 0), 1)
-        self.assertEqual(estimate_device_pages(0, 0, last=True), 1)
-
     def test_real_reports_match_word(self):
         import dataclasses
         import datetime as dt
 
         from spm_report.config import load_report
-        from spm_report.render_report import (
-            DEFAULT_ITEMS,
-            ITEMS,
-            estimate_report_pages,
-        )
+        from spm_report.measurement_catalog import DEFAULT_ITEMS, alarm_items
         from spm_report.report_request import Period
         from spm_report.sources.csvdump import CsvSource
         from spm_report.web_form import in_period
+        from tests.report_support import plan_pages
 
         s = CsvSource()
         ms = {m.no: m for m in s.list_machines("BONM")}
         cfg = dataclasses.replace(
             load_report(), picture_dir=Path("/nonexistent")
         )
-        every_item = [lb for lb, _ in ITEMS]
+        every_item = [i.label for i in alarm_items()]
         th1 = {"速度 RMS": {"正常": 2.8, "预警": 4.5, "停机": 7.2}}
         th2 = dict(th1, HDm={"正常": -30, "预警": -25, "停机": -20})
         three = ["YM-7001", "YM-7001A", "PG-7006"]
@@ -66,7 +41,7 @@ class PageEstimateTest(unittest.TestCase):
             ]
             return sum(
                 n
-                for _, n in estimate_report_pages(
+                for _, n in plan_pages(
                     devs, cfg, items, 2, th, period is not None
                 )
             )
@@ -98,19 +73,21 @@ class PageEstimateTest(unittest.TestCase):
             "machine": ["YM-7001", "YM-7001A", "PG-7006"],
             "item": ["HDm", "HDc", "速度 RMS", "HDrp"],
         }
-        got = web_form.estimate_text(form)
+        got = web_form.estimate_text(web_form.read_request(form))
         self.assertEqual(got["total"], 4)
         self.assertIn("预计 4 页", got["text"])
         self.assertIn("YM-7001A 2 页", got["text"])
         self.assertFalse(got["warn"])
         self.assertEqual(
-            web_form.estimate_text({"db": ["BONM"]})["text"],
+            web_form.estimate_text(web_form.read_request({"db": ["BONM"]}))[
+                "text"
+            ],
             "预计页数：请至少选择一台设备和一个测量值",
         )
         old = render_layout.PAGE_WARN
         try:
             render_layout.PAGE_WARN = 2
-            got = web_form.estimate_text(form)
+            got = web_form.estimate_text(web_form.read_request(form))
             self.assertTrue(got["warn"])
             self.assertIn("超过 2 页", got["text"])
         finally:
@@ -134,7 +111,7 @@ class EndBlockAtBottomTest(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as d:
             out = render_report.build_report(
-                [(m, s.readings("BONM", m)) for m in ms],
+                selection_of([(m, s.readings("BONM", m)) for m in ms]),
                 load_report(),
                 Path(d) / "r.docx",
             )
@@ -173,63 +150,64 @@ class WarnTriangleTest(unittest.TestCase):
     def test_mark_only_when_value_reaches_the_entered_limit(self):
         from docx import Document
 
+        from spm_report import page_plan as pp
         from spm_report import render_report as rr
         from spm_report.config import load_report
         from spm_report.sources.csvdump import CsvSource
 
         self.assertTrue(
-            rr.over_limit(
+            pp.over_limit(
                 "速度 RMS", 4.5, {"速度 RMS": {"预警": 4.5, "停机": 7.2}}
             )
         )
         self.assertFalse(
-            rr.over_limit(
+            pp.over_limit(
                 "速度 RMS", 4.49, {"速度 RMS": {"预警": 4.5, "停机": 7.2}}
             )
         )
-        self.assertTrue(rr.over_limit("HDm", -18.7, {"HDm": {"停机": -20}}))
-        self.assertFalse(rr.over_limit("HDm", 99, {"HDm": {"正常": 1}}))
-        self.assertFalse(rr.over_limit("HDm", 99, {}))
-        self.assertFalse(rr.over_limit("HDm", None, {"HDm": {"预警": 1}}))
+        self.assertTrue(pp.over_limit("HDm", -18.7, {"HDm": {"停机": -20}}))
+        self.assertFalse(pp.over_limit("HDm", 99, {"HDm": {"正常": 1}}))
+        self.assertFalse(pp.over_limit("HDm", 99, {}))
+        self.assertFalse(pp.over_limit("HDm", None, {"HDm": {"预警": 1}}))
         s = CsvSource()
         m = [x for x in s.list_machines("BONM") if x.no == "PG-7006"][0]
         rd = s.readings("BONM", m)
         th = {"速度 RMS": {"预警": 0.03}}
-        plain = rr.table_rows(rd, ["HDm", "速度 RMS"])
-        marked = rr.table_rows(rd, ["HDm", "速度 RMS"], thresholds=th)
-        self.assertFalse(any(rr.WARN in r[4] for r in plain))
+        plain = pp.table_rows(rd, ["HDm", "速度 RMS"])
+        marked = pp.table_rows(rd, ["HDm", "速度 RMS"], thresholds=th)
+        self.assertFalse(any(pp.WARN in r[4] for r in plain))
         data, tail = marked[: len(plain)], marked[len(plain) :]
-        got = sorted(r[4] for r in data if rr.WARN in r[4])
-        self.assertEqual(got, ["0.03 " + rr.WARN, "0.04 " + rr.WARN])
-        self.assertFalse(any(rr.WARN in r[4] for r in data if r[2] == "HDm"))
+        got = sorted(r[4] for r in data if pp.WARN in r[4])
+        self.assertEqual(got, ["0.03 " + pp.WARN, "0.04 " + pp.WARN])
+        self.assertFalse(any(pp.WARN in r[4] for r in data if r[2] == "HDm"))
         self.assertEqual(tail[0], [""] * 6)
         self.assertEqual(tail[1][:2], ["报警统计", "共 2 项"])
         self.assertEqual(
             [(r[0], r[2], r[4]) for r in tail[2:]],
             [
-                ("PG-7006-02", "速度 RMS", "0.03 " + rr.WARN),
-                ("PG-7006-03", "速度 RMS", "0.04 " + rr.WARN),
+                ("PG-7006-02", "速度 RMS", "0.03 " + pp.WARN),
+                ("PG-7006-03", "速度 RMS", "0.04 " + pp.WARN),
             ],
         )
         self.assertTrue(
             all(r[3] == "mm/sec" and r[5] == "故障" for r in tail[2:])
         )
         self.assertTrue(all(r[1] for r in tail[2:]))
-        every = rr.table_rows(
+        every = pp.table_rows(
             rd + rd, ["速度 RMS"], shows_every_reading=True, thresholds=th
         )
         listed = [(r[0], r[2]) for r in every if r[5] == "故障"]
         self.assertEqual(len(listed), len(set(listed)))
         self.assertGreater(
-            sum(1 for r in every if rr.WARN in r[4]) - len(listed), len(listed)
+            sum(1 for r in every if pp.WARN in r[4]) - len(listed), len(listed)
         )
         with tempfile.TemporaryDirectory() as d:
             out = rr.build_report(
-                [(m, rd)],
+                selection_of(
+                    [(m, rd)], items=["HDm", "速度 RMS"], alarm_values=th
+                ),
                 load_report(),
                 Path(d) / "r.docx",
-                items=["HDm", "速度 RMS"],
-                thresholds=th,
             )
             runs = [
                 r
@@ -238,7 +216,7 @@ class WarnTriangleTest(unittest.TestCase):
                 for c in row.cells
                 for p in c.paragraphs
                 for r in p.runs
-                if rr.WARN in r.text
+                if pp.WARN in r.text
             ]
             self.assertEqual(len(runs), 4)
             self.assertTrue(
@@ -296,7 +274,7 @@ class PictureOnFirstPageOnlyTest(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as d:
             out = rr.build_report(
-                [(m, s.readings("BONM", m)) for m in ms],
+                selection_of([(m, s.readings("BONM", m)) for m in ms]),
                 load_report(),
                 Path(d) / "r.docx",
             )
@@ -318,7 +296,7 @@ class PictureOnFirstPageOnlyTest(unittest.TestCase):
             {
                 "db": ["BONM"],
                 "machine": [m.no for m in ms],
-                "item": list(rr.DEFAULT_ITEMS),
+                "item": list(catalog.DEFAULT_ITEMS),
                 "period": ["latest"],
             }
         )["html"]

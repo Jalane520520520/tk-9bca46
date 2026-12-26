@@ -4,22 +4,24 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from typing import NamedTuple, Optional
+from typing import Optional
 
 from spm_report import (
     config,
     render_layout,
-    render_report,
     ui_settings,
     web_state,
 )
 from spm_report.dates import parse_day
-from spm_report.render_report import (
-    ITEMS,
+from spm_report.measurement_catalog import alarm_items, tickable_items
+from spm_report.page_plan import AlarmValues, Selection, plan_report
+from spm_report.report_request import (
+    Period,
+    RawPeriod,
+    ReportFile,
+    ReportRequest,
 )
-from spm_report.report_request import Period, RawPeriod, ReportRequest
 from spm_report.web_dbchoice import (
-    measurement_items,
     stored_readings,
 )
 
@@ -52,16 +54,6 @@ def in_period(readings, period: Period):
     return out
 
 
-class Selection(NamedTuple):
-    """What a request picked: the machines with their readings, and how to print."""
-
-    devices: list
-    items: list
-    decimals: int
-    shows_every_reading: bool
-    thresholds: "Thresholds"
-
-
 def read_request(f) -> ReportRequest:
     """The form of the page, read once."""
     period, problem = RawPeriod(
@@ -72,15 +64,45 @@ def read_request(f) -> ReportRequest:
         time_from=f.get("time_from", [""])[0],
         time_to=f.get("time_to", [""])[0],
     ).read()
+    db = f.get("db", [""])[0]
+    # Only the Admin's page sends a title; operator_form drops it.
+    is_admin_form = "title" in f
+    typed = is_admin_form or "th_all" in f
     return ReportRequest(
-        db=f.get("db", [""])[0],
+        db=db,
         machines=tuple(f.get("machine", [])),
         items=tuple(f.get("item", [])),
         period=period,
         decimals=form_decimals(f),
         db_problem=f.get("db_problem", [""])[0],
         period_problem=problem,
+        file=ReportFile(
+            is_pdf=f.get("fmt", [""])[0] == "pdf",
+            folder=f.get("outdir", [""])[0],
+            name=f.get("fname", [""])[0],
+        ),
+        title=ui_settings.clean_title(f["title"][0]) if is_admin_form else None,
+        alarm_values=form_thresholds(f, db) if typed else None,
+        has_admin_settings=is_admin_form,
+        # The Alarm table may still show the Database chosen before (switching
+        # Databases); its per-Machine values belong to that one.
+        settings_db=f.get("selection_db", f.get("db", [""]))[0],
     )
+
+
+def report_title(request: ReportRequest) -> str:
+    """The title a Report is printed with: the one typed this time, else the saved one."""
+    return (
+        request.title
+        if request.title is not None
+        else ui_settings.load()["title"]
+    )
+
+
+def alarm_values(request: ReportRequest) -> AlarmValues:
+    """The Alarm values a Report is printed with: the ones typed this time, else the saved
+    ones for its Database."""
+    return request.alarm_values or form_thresholds({}, request.db)
 
 
 PERIOD_EVERY, PERIOD_NEWEST = "时间段内每一次", "只一条最新值"
@@ -94,10 +116,8 @@ def period_label(request: ReportRequest) -> str:
     return PERIOD_EVERY if request.period.shows_every_reading else PERIOD_NEWEST
 
 
-def selection(f, request: Optional[ReportRequest] = None):
-    """The devices and readings the form (or an already read request) asks for,
-    or None and what is wrong."""
-    request = request or read_request(f)
+def select(request: ReportRequest):
+    """The Machines and Readings a request asks for, or None and what is wrong."""
     src = web_state.STATE["source"]
     db = request.db
     if db not in src.list_databases():
@@ -108,7 +128,7 @@ def selection(f, request: Optional[ReportRequest] = None):
         )
     if not request.machines or not request.items:
         return None, "请至少选择一台设备和一个测量值"
-    available = dict(measurement_items(src, db))
+    available = dict(tickable_items(src, db))
     unsupported = [label for label in request.items if label not in available]
     if unsupported:
         return None, "以下测量值无数据：" + "、".join(
@@ -134,7 +154,7 @@ def selection(f, request: Optional[ReportRequest] = None):
         list(request.items),
         request.decimals,
         request.period.shows_every_reading,
-        form_thresholds(f, db),
+        alarm_values(request),
     ), ""
 
 
@@ -145,15 +165,7 @@ def form_decimals(f, chosen=None) -> int:
     return 0 if (f or {}).get("decimals", ["2"])[0] == "0" else 2
 
 
-class Thresholds:
-    def __init__(self, glob, per):
-        self.glob, self.per = glob, per
-
-    def __call__(self, no):
-        return self.per.get(no, self.glob)
-
-
-def form_thresholds(f, db: Optional[str] = None) -> Thresholds:
+def form_thresholds(f, db: Optional[str] = None) -> AlarmValues:
     ui = ui_settings.load()
     glob, per = (
         ui["thresholds"],
@@ -177,25 +189,21 @@ def form_thresholds(f, db: Optional[str] = None) -> Thresholds:
             }
     elif "title" in f:
         glob = ui_settings.thresholds_from_form(
-            f, [lb for lb, _ in ITEMS], glob
+            f, [i.label for i in alarm_items()], glob
         )
-    return Thresholds(glob, per)
+    return AlarmValues(glob, per)
 
 
 def page_counts(sel: Selection):
     """(machine number, pages) for each machine of a selection."""
-    return render_report.estimate_report_pages(
-        sel.devices,
-        config.load_report(),
-        sel.items,
-        sel.decimals,
-        sel.thresholds,
-        sel.shows_every_reading,
-    )
+    return [
+        (plan.machine.no, plan.page_count)
+        for plan in plan_report(sel, config.load_report())
+    ]
 
 
-def estimate_text(f):
-    sel, problem = selection(f)
+def estimate_text(request: ReportRequest):
+    sel, problem = select(request)
     if sel is None:
         return {"text": "预计页数：" + problem, "warn": False, "total": 0}
     per = page_counts(sel)
@@ -212,16 +220,15 @@ def estimate_text(f):
 ACCEPT = "image/*"
 
 
-def save_admin_settings(f) -> dict:
+def save_admin_settings(request: ReportRequest) -> dict:
+    """Save the title and Alarm values an Admin's page sent, as read into the request;
+    the per-Machine values go under the Database the Alarm table showed."""
     ui = ui_settings.load()
-    th = form_thresholds(f)
-    ui["title"] = ui_settings.clean_title(f.get("title", [""])[0])
-    ui["thresholds"] = th.glob
-    shown = f.get("selection_db", f.get("db", [""]))[
-        0
-    ]  # 换库时表里还是上一个库的限值，存回那个库
-    ui["db_device_thresholds"][shown] = (
-        th.per
+    values = alarm_values(request)
+    ui["title"] = report_title(request)
+    ui["thresholds"] = values.glob
+    ui["db_device_thresholds"][request.settings_db] = (
+        values.per
     )  # device_thresholds 不动：旧版还读它
     ui_settings.save(ui)
     return ui

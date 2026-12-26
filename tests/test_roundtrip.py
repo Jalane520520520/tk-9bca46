@@ -34,7 +34,8 @@ from spm_report.config import ReportConfig
 from spm_report.config import load_report as read_report_file
 from spm_report.config import load_settings as read_settings_file
 from spm_report.config import save_db_settings as write_db_settings
-from spm_report.render_report import ITEMS, WARN
+from spm_report.measurement_catalog import alarm_items
+from spm_report.page_plan import WARN
 from spm_report.sources import sql
 from tests import real_export
 from tests.real_export import DATABASE, DAY_1, DAY_2, MACHINE
@@ -216,7 +217,7 @@ class AlarmValues(RoundTrip):
 
     def shown_limits(self, page):
         out = {}
-        for label, _ in ITEMS:
+        for label in (i.label for i in alarm_items()):
             for lv in ui_settings.LEVELS:
                 text = self.field(page, f"th|{label}|{lv}")
                 if text:
@@ -255,7 +256,7 @@ class AlarmValues(RoundTrip):
         self.assertEqual(self.shown_limits(page), typed)
         resent = {
             f"th|{label}|{lv}": self.field(page, f"th|{label}|{lv}")
-            for label, _ in ITEMS
+            for label in (i.label for i in alarm_items())
             for lv in ui_settings.LEVELS
         }
         self.preview(title="表头", **resent)

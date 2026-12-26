@@ -15,12 +15,15 @@ import pypdfium2 as pdfium
 from docx import Document
 from PIL import ImageOps
 
+from spm_report import page_plan as pp
 from spm_report import render_layout
 from spm_report import render_report as rr
 from spm_report.config import load_report
+from spm_report.measurement_catalog import alarm_items
 from spm_report.render_pdf import build_pdf
 from tests import real_export
 from tests.real_export import DATABASE
+from tests.report_support import selection_of
 
 TITLE = "华北某某钢铁集团有限公司第二炼钢厂连铸车间二号生产线旋转机械设备振动测量与状态监测月度分析报告"
 MACHINE = "第二炼钢厂连铸车间二号生产线结晶器液压振动台主驱动电机与减速箱联轴器总成（备用）二〇二六年大修后"
@@ -37,7 +40,7 @@ def _real():
 
 
 REAL_MACHINE, REAL_READINGS = _real()
-ITEMS = [label for label, _ in rr.ITEMS]
+ITEMS = [i.label for i in alarm_items()]
 
 
 def machine(name=None):
@@ -67,10 +70,11 @@ class PdfTextStaysInsidePage(unittest.TestCase):
     def make(self, machine_name, title):
         with tempfile.TemporaryDirectory() as d:
             out = build_pdf(
-                [(machine(machine_name), readings())],
+                selection_of(
+                    [(machine(machine_name), readings())], items=ITEMS
+                ),
                 load_report(),
                 Path(d) / "r.pdf",
-                items=ITEMS,
                 title=title,
             )
             return ink_span(out)
@@ -112,10 +116,9 @@ class InfoLine(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "r.docx"
             rr.build_report(
-                [(machine(MACHINE), readings())],
+                selection_of([(machine(MACHINE), readings())], items=ITEMS),
                 load_report(),
                 out,
-                items=ITEMS,
             )
             run = Document(str(out)).paragraphs[1].runs[0]
             self.assertEqual(
@@ -134,10 +137,9 @@ class WordSignaturePageMatchesPdf(unittest.TestCase):
                 for n in range(1, len(REAL_READINGS) + 1, 4):
                     devices = [(machine(), readings(n, name))]
                     docx = rr.build_report(
-                        devices,
+                        selection_of(devices, items=ITEMS),
                         load_report(),
                         Path(d) / "r.docx",
-                        items=ITEMS,
                     )
                     xml = (
                         zipfile.ZipFile(docx).read("word/document.xml").decode()
@@ -145,7 +147,7 @@ class WordSignaturePageMatchesPdf(unittest.TestCase):
                     forced = bool(
                         re.search(r"<w:pageBreakBefore/><w:framePr", xml)
                     )
-                    rows = rr.table_rows(devices[0][1], ITEMS)
+                    rows = pp.table_rows(devices[0][1], ITEMS)
                     counts, alone = render_layout.paginate_device(
                         len(rows),
                         len(load_report().limits),
@@ -156,10 +158,9 @@ class WordSignaturePageMatchesPdf(unittest.TestCase):
                         pdfium.PdfDocument(
                             str(
                                 build_pdf(
-                                    devices,
+                                    selection_of(devices, items=ITEMS),
                                     load_report(),
                                     Path(d) / "r.pdf",
-                                    items=ITEMS,
                                 )
                             )
                         )

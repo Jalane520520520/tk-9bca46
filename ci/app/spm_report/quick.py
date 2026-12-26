@@ -13,6 +13,7 @@ from spm_report.report_request import (
     PERIOD_LATEST,
     PERIOD_RANGE,
     RawPeriod,
+    ReportFile,
     ReportRequest,
 )
 
@@ -124,6 +125,7 @@ def card_request(
         period=period,
         decimals=0 if card.get("decimals") == "0" else 2,
         period_problem=problem,
+        file=ReportFile(is_pdf=True),
     )
 
 

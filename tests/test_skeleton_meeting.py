@@ -4,12 +4,13 @@ from pathlib import Path
 
 from spm_report.render_word import find_picture
 from tests import real_export
+from tests.report_support import selection_of
 from tests.skeleton_support import tiny_png
 
 
 class DemoFeaturesTest(unittest.TestCase):
     def test_decimals(self):
-        from spm_report.render_report import fmt2
+        from spm_report.page_plan import fmt2
 
         self.assertEqual(fmt2(-18.7, 2), "-18.70")
         self.assertEqual(fmt2(-18.7, 0), "-19")
@@ -162,11 +163,14 @@ class MeetingChangesTest(unittest.TestCase):
 
         s = CsvSource()
         m = [x for x in s.list_machines("BONM") if x.no == "YM-7001"][0]
+        drawing = {k: kw.pop(k) for k in ("now", "title", "trial") if k in kw}
+        if "thresholds" in kw:
+            kw["alarm_values"] = kw.pop("thresholds")
         out = build_report(
-            [(m, s.readings("BONM", m))],
+            selection_of([(m, s.readings("BONM", m))], **kw),
             load_report(),
             Path(d) / "r.docx",
-            **kw,
+            **drawing,
         )
         return Document(str(out))
 
@@ -226,7 +230,9 @@ class MeetingChangesTest(unittest.TestCase):
                 (Path(d) / "YM-7001.png").write_bytes(tiny_png(w, h))
                 cfg = dataclasses.replace(load_report(), picture_dir=Path(d))
                 out = render_report.build_report(
-                    [(m, s.readings("BONM", m))], cfg, Path(d) / "r.docx"
+                    selection_of([(m, s.readings("BONM", m))]),
+                    cfg,
+                    Path(d) / "r.docx",
                 )
                 shape = Document(str(out)).inline_shapes[0]
                 if check == "wide":
