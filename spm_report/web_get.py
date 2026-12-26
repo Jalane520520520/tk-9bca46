@@ -16,13 +16,6 @@ from spm_report.web_main_page import main_page
 from spm_report.web_report import made_file, make_demo
 from spm_report.web_server import PING
 
-PICTURE_KINDS = {
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".bmp": "image/bmp",
-    ".gif": "image/gif",
-}
 WORD_KIND = (
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 )

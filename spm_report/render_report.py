@@ -69,15 +69,9 @@ ITEMS: List[Tuple[str, str]] = [
     ("速度峰峰值", "mm/sec"),
     ("HDrp", "dB"),
 ]
-TECH_ITEMS: Dict[int, List[str]] = {
-    1: ["HDm", "HDc"],
-    2: ["位移 Rms", "速度 RMS", "加速度 Rms", "速度峰值", "速度峰峰值"],
-    4: ["HDrp"],
-}
 DEFAULT_ITEMS = ["HDm", "HDc", "速度 RMS", "HDrp"]
 NO_DATA = "..."
 ABNORMAL = "..."
-WHOLE_UNITS = ("HDn", "dB")
 COLS = ["测点", "测点名称", "测量技术", "单位", "测量值", "测量时间"]
 WARN = "\u26a0"
 ALARM_TITLE, ALARM_WORD = "报警统计", "故障"
@@ -503,7 +497,7 @@ def build_report(
     doc = new_document(now, trial)
     if title is not None:
         cfg = dataclasses.replace(cfg, title=title)
-    base = cfg
+    base, rows = cfg, []
     for i, (m, readings) in enumerate(devices):
         th = th_of(thresholds, m.no)
         cfg = (

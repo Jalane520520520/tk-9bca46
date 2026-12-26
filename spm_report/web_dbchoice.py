@@ -108,9 +108,6 @@ def operators_picture(src, folder, no: str, database: str):
 SHOWABLE = (".png", ".jpg", ".jpeg", ".bmp", ".gif")
 
 
-FALLBACK_TECH = {1: "HDm/HDc", 2: "振动速度", 4: "高清包络值"}
-
-
 def technique_names(src, db) -> dict:
     get = getattr(src, "techniques", None)
     try:

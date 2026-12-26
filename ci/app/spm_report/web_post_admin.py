@@ -20,6 +20,7 @@ from spm_report.render_word import (
     PICTURE_EXTS,
     save_picture,
 )
+from spm_report.roles import OPERATOR
 from spm_report.sources import check_connection, make_source
 from spm_report.web_admin import (
     BAD_NAME,
@@ -250,6 +251,6 @@ class PostAdminMixin(HandlerBase):
                 return done(
                     msg=f"已添加试用账号 {name}（有效期 {days} 天，自首次登录起计算）"
                 )
-            auth.set_password(name, pw, role="operator")
+            auth.set_password(name, pw, role=OPERATOR)
             return done(msg=f"已添加操作员 {name}")
         return self._send(page("页面不存在"), 404)

@@ -322,7 +322,7 @@ def run_window(gui, source="", debug=False, folder=None):
     folder = Path(folder or profile_dir())
     here = {"folder": folder}  # where its log lines go
     instance = Instance(folder)
-    server = thread = None
+    server = thread = activation_thread = None
     stopped, activity = threading.Event(), Activity()
     old_activity = getattr(web.Handler, "activity", None)
     old_picker = output.FOLDER_PICKER
@@ -455,7 +455,7 @@ def run_window(gui, source="", debug=False, folder=None):
         finally:
             web.Handler.activity = old_activity
             output.FOLDER_PICKER = old_picker
-            if "activation_thread" in locals():
+            if activation_thread is not None:
                 activation_thread.join(1)
             instance.close()
 

@@ -6,7 +6,6 @@ from typing import Dict, List
 
 from spm_report.config import ROOT
 from spm_report.measurement_catalog import (
-    VERIFIED,
     build_catalog,
     read_record,
     technique_names,
@@ -15,8 +14,6 @@ from spm_report.model import Machine, Reading, setup_name
 
 NOTES = ROOT / "notes"
 csv.field_size_limit(10**9)
-
-WANTED = VERIFIED
 
 
 def clean_no(s: str) -> str:

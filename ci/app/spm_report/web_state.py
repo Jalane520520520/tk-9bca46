@@ -28,8 +28,6 @@ TRIAL_CHOICES = (3, 7)
 PREVIEW_MAX_PAGES = 30
 STATE: Dict[str, Any] = {"source": None, "settings": None}
 
-FAULT = "程序出错了，这次操作没有完成。请重试；仍然出错，请将本机 desktop.log 交给供应商检查。"
-
 
 def is_trial(user) -> bool:
     return (

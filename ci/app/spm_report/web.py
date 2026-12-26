@@ -42,7 +42,7 @@ class Handler(
     )
     clock = staticmethod(clock.now)
 
-    def log_message(self, *args):
+    def log_message(self, format, *args):  # quiet: no request log
         pass
 
     def do_GET(self):

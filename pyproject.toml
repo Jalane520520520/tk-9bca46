@@ -105,6 +105,16 @@ known-first-party = ["spm_report", "tools"]
 include = ["spm_report"]
 pythonVersion = "3.12"
 pythonPlatform = "Windows"
-typeCheckingMode = "basic"
+# Pyright's own defaults (ticket 58), with one exception: missing imports stay
+# off. CI's pyright step (.github/workflows/checks.yml) runs the checking
+# tools' pyright without the app's packages, so every `import docx` would be
+# an error there; turning it on needs that step to pass --pythonpath "$PYTHON".
+# With the app's packages present, standard mode finds no missing import.
+typeCheckingMode = "standard"
 reportMissingImports = "none"
 reportMissingModuleSource = "none"
+
+# Vulture at its default, min confidence 0 (ticket 58). What it cannot see used
+# is in scripts/vulture_whitelist.py, one name per line with its reason.
+[tool.vulture]
+paths = ["spm_report", "scripts/vulture_whitelist.py"]

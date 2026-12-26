@@ -19,7 +19,6 @@ class App:
         self.settings = load_settings()
         self.source = make_source(self.settings)
         self.machines = []
-        self.last_file = None
 
         root.title("振动测试报告")
         root.resizable(False, False)
@@ -90,7 +89,6 @@ class App:
         ) as e:  # the database, the folder, or the data
             self.say(f"生成失败：{e}")
             return
-        self.last_file = path
         self.say(f"已生成：{path.name}")
 
     def open_folder(self):
