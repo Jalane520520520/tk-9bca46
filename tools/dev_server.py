@@ -4,8 +4,9 @@ tests/live_app.py) and the licence check open, as scripts/run-suite.sh opens it.
 
     python tools/dev_server.py
 
-It prints the address on its first line, then serves until it is stopped. Every file
-the app writes goes to a new temporary folder, removed when it stops.
+It prints the address on a line that starts with http://, then serves until it is
+stopped. Every file the app writes goes to a new temporary folder, removed when it
+stops.
 """
 
 import sys
