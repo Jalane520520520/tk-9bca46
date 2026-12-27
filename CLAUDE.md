@@ -2,7 +2,7 @@
 
 Do these checks in this order before you report a change to `spm_report/` as complete:
 
-1. `bash scripts/check-commit.sh`: format, lint, sizes, suppressions, Semgrep, vulture and the 5,000-token file check
+1. `bash scripts/check-commit.sh`: format, lint, sizes, suppressions, the requirements trace, Semgrep, vulture, the style-lint and package-contents tests and the 5,000-token file check
 2. `bash scripts/check-push.sh`: pyright, import-linter and the full suite
 
 Set `TOOLS_BIN` to the folder with the tools of `requirements-check.txt`, and `PYTHON` to the app's Python. To run only some tests: `bash scripts/run-suite.sh tests/test_x.py`.
