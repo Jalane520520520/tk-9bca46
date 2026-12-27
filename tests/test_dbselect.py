@@ -10,7 +10,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, web, web_form, web_state
 
 
-class DbSelectTest(unittest.TestCase):
+class DbSelectSetup(unittest.TestCase):
+    """Shared setup for the DbSelectTest classes; it holds no tests, so each test runs once."""
+
     def setUp(self):
         d = Path(tempfile.mkdtemp())
         auth.USERS_PATH = d / "users.json"
@@ -44,6 +46,8 @@ class DbSelectTest(unittest.TestCase):
             r.read().decode("utf-8"),
         )
 
+
+class DbSelectTest(DbSelectSetup):
     def test_refresh_keeps_chosen_db(self):
         web_state.STATE.pop("last_db", None)
         self.req("POST", "/devices", {"db": "BONM"}, self.ck)
@@ -176,7 +180,7 @@ class SelectionDbGuardTest(unittest.TestCase):
         self.assertEqual(len(sel.devices), len(chosen))
 
 
-class GenerateGuardHttpTest(DbSelectTest):
+class GenerateGuardHttpTest(DbSelectSetup):
     def _docx(self):
         return list(web_state.STATE["settings"].output_dir.glob("*.docx"))
 
@@ -264,7 +268,7 @@ class DemoDataTest(unittest.TestCase):
                 self.assertFalse([r for r in rows if "..." in r], m.no)
 
 
-class DemoLabelAndDateTest(DbSelectTest):
+class DemoLabelAndDateTest(DbSelectSetup):
     def _gen(self, **kw):
         form = {
             "db": "CNTV",
@@ -341,7 +345,7 @@ class ImportThenOpenTest(unittest.TestCase):
                 web.main([])
 
 
-class AccountNameTest(DbSelectTest):
+class AccountNameTest(DbSelectSetup):
     def _add(self, name):
         form = {
             "name": name,

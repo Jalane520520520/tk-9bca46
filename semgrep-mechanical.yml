@@ -140,3 +140,60 @@ rules:
           - metavariable-regex:
               metavariable: $F
               regex: "^_[A-Za-z]"
+
+  - id: test-class-inherits-tests
+    languages: [python]
+    severity: ERROR
+    message: >-
+      This test class inherits a class that has tests of its own, so those tests run
+      again under this class. Put the shared setup in a base class with no tests and
+      inherit that, as ChecklistPage does.
+    paths:
+      include:
+        - /tests/
+    # $BASE has a parent: a bare mixin of tests (report_support.py WordPictureBox, "part
+    # of WordDocument") is never collected on its own, so its tests run once, in the child.
+    patterns:
+      - pattern-inside: |
+          class $BASE($PARENT, ...):
+            ...
+            def $T(...):
+              ...
+            ...
+          ...
+      - pattern: |
+          class $CHILD(..., $BASE, ...):
+            ...
+      - metavariable-regex:
+          metavariable: $T
+          regex: "^test"
+
+  - id: test-starts-its-own-server
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A test starts the app's web server and runs it. Use tests/live_app.py LiveApp, which
+      starts it on loopback with an admin account and cleans up after.
+    paths:
+      include:
+        - /tests/
+      exclude:
+        - /tests/live_app.py
+        - /tests/__init__.py
+    # Only a server that is also run (serve_forever) rebuilds LiveApp. A test of serve
+    # itself (a busy port, no launcher file) builds the server and never runs it; LiveApp
+    # cannot ask for those, and no comment can silence this rule.
+    pattern-either:
+      - pattern: |
+          $H = web.serve(...)
+          ...
+          <... $H.serve_forever ...>
+      - pattern: |
+          $H = $PKG.web.serve(...)
+          ...
+          <... $H.serve_forever ...>
+      # web.serve.real is the same serve without the test wrapper of tests/__init__.py.
+      - pattern: |
+          $H = web.serve.real(...)
+          ...
+          <... $H.serve_forever ...>
