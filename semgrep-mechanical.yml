@@ -192,3 +192,8 @@ rules:
           $H = $PKG.web.serve(...)
           ...
           <... $H.serve_forever ...>
+      # web.serve.real is the same serve without the test wrapper of tests/__init__.py.
+      - pattern: |
+          $H = web.serve.real(...)
+          ...
+          <... $H.serve_forever ...>

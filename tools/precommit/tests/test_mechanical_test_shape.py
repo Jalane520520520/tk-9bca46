@@ -84,6 +84,20 @@ class OwnServer(unittest.TestCase):
             reported(source, "tests/test_dbselect.py"), {SERVER_RULE}
         )
 
+    def test_a_test_that_starts_the_unwrapped_server_is_reported(self):
+        # DamagedStateFile.start in tests/test_state_files.py: serve.real skips the test wrapper.
+        source = (
+            "import threading\nimport unittest\n\n"
+            "from spm_report import web\n\n\n"
+            "class DamagedStateFile(unittest.TestCase):\n"
+            "    def start(self):\n"
+            '        self.httpd = web.serve.real("mock", port=0, open_browser=False)\n'
+            "        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()\n"
+        )
+        self.assertEqual(
+            reported(source, "tests/test_state_files.py"), {SERVER_RULE}
+        )
+
     def test_a_test_of_serve_itself_that_never_runs_the_server_is_clean(self):
         # test_busy_port_falls_back in tests/test_dbselect.py: LiveApp cannot pick the port.
         source = (
