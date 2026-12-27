@@ -13,21 +13,14 @@ import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[1] / "scripts/pytest_plugins")
+)
+
+from nolic import gate_opened
 
 from spm_report import license as lic
 from tests.live_app import PASSWORD, LiveApp
-
-
-def open_licence_gate():
-    """The no-argument licence check passes; every other call goes to the real code."""
-    real = lic.check
-
-    def check(folder=None, *a, **k):
-        if folder is None and not a and not k:
-            return True, "dev server: licence check open"
-        return real(folder, *a, **k)
-
-    lic.check = check
 
 
 class DevServer(LiveApp):
@@ -36,7 +29,7 @@ class DevServer(LiveApp):
 
 
 def main():
-    open_licence_gate()
+    lic.check = gate_opened(lic.check)
     app = DevServer()
     app.setUp()
     sys.stdout.write(
