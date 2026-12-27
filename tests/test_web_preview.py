@@ -113,7 +113,7 @@ class Preview(Web):
 
     def test_the_limit_numbers_keep_two_decimals_in_whole_number_mode(self):
         save_admin_limits()
-        h = self.pv(F(decimals="0"))["html"]  # Jalane 12-18, was 11-26
+        h = self.pv(F(decimals="0"))["html"]
         self.assertIn(
             ">速度 RMS（mm/sec）：正常 2.80　预警 4.50　停机 7.20<", h
         )

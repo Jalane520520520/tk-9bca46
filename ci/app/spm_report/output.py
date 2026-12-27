@@ -131,7 +131,7 @@ def printers(max_age: float = 60) -> List[str]:
         AttributeError,
         TypeError,
     ):
-        names = []  # no PowerShell, a timeout, or an answer that is not a printer list
+        names = []
     _PRINTERS.update(at=time.monotonic(), list=names)
     return names
 
@@ -245,7 +245,7 @@ def pick_folder(initial: str = "") -> Tuple[Optional[str], str]:
                 )
             )
             root.destroy()
-        except tk.TclError as e:  # Tk cannot start on this screen
+        except tk.TclError as e:
             err.append(e)
 
     th = threading.Thread(target=run, daemon=True)

@@ -64,7 +64,6 @@ class OnlyTouchesSpm(unittest.TestCase):
         self.assertIn("$PSScriptRoot", clean_text())
 
     def test_moves_to_a_backup_folder_never_deletes(self):
-        # 11-03 真机：SSH（Session 0）里 SendToRecycleBin 报成功、实际永久删除，回收站靠不住
         self.assertIn("C:\\SPM_已清除", clean_text())
         self.assertIn("Move-Item", clean_text())
         self.assertIn("原位置.txt", clean_text())

@@ -1,9 +1,3 @@
-"""Rules about how modules use each other that ruff does not enforce here.
-
-PLC2701 does not see an import from another module of the same package, and the
-clock ban (TID251) matches a call by the name it was imported under, so both
-need a test."""
-
 import ast
 import configparser
 import unittest
@@ -28,7 +22,6 @@ def module_names():
 
 
 def chain(node):
-    """['web', 'datetime', 'datetime', 'now'] for web.datetime.datetime.now."""
     names = []
     while isinstance(node, ast.Attribute):
         names.append(node.attr)

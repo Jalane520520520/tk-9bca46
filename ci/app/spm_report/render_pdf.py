@@ -17,7 +17,7 @@ from spm_report.faultlog import logger
 from spm_report.picture_read import picture_for_report
 from spm_report.render_word import find_picture
 
-GREY = (0.65, 0.65, 0.65)  # the words in an empty picture box
+GREY = (0.65, 0.65, 0.65)
 CM = 72 / 2.54
 FONT = "SPM-CJK"
 
@@ -37,7 +37,7 @@ def register_font():
             try:
                 pdfmetrics.registerFont(TTFont(FONT, str(path), subfontIndex=0))
                 return FONT
-            except (TTFError, OSError):  # a damaged font file: try the next
+            except (TTFError, OSError):
                 continue
     raise RuntimeError("找不到可用的中文字体")
 
@@ -71,7 +71,7 @@ def build_pdf(
     page_no = 0
 
     def text(at, value, size: float = 9, center=False, color=None):
-        top, left = at  # cm from the page's top-left corner
+        top, left = at
         c.setFont(font, size)
         c.setFillColorRGB(*(color or (0, 0, 0)))
         draw = c.drawCentredString if center else c.drawString
@@ -97,7 +97,7 @@ def build_pdf(
                 height=h * CM,
                 mask="auto",
             )
-        except Exception:  # a picture file can be broken any way
+        except Exception:
             logger.exception("picture_unreadable %s", picture.name)
             text(note, rl.picture_unreadable(picture.name), 10, True, GREY)
 

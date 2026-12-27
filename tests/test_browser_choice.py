@@ -1,11 +1,3 @@
-"""Which browser the page checks open (ticket 52, 12-18 change).
-
-The client's app window is Microsoft Edge WebView2, so on Windows the page checks
-run in Edge, which every Windows machine and the Windows CI runner already have:
-no Chrome set-up. Other machines (a developer's Mac) keep Google Chrome.
-SPM_BROWSER names another installed browser channel for a one-off run.
-"""
-
 import sys
 import unittest
 from pathlib import Path

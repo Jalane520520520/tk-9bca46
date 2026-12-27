@@ -1,5 +1,3 @@
-"""Which database the page reads, and the device and item lists of one database."""
-
 from __future__ import annotations
 
 import html
@@ -25,8 +23,8 @@ def stored_readings(src, db, m, lo=None, hi=None):
 class OperatorDb(NamedTuple):
     """The Database Operators read (GLOSSARY: Operators' Database)."""
 
-    name: str  # "" when no Database can be shown
-    problem: str  # why, in words for the Operator, when name is "" and there is something to say
+    name: str
+    problem: str
 
 
 def operator_db() -> OperatorDb:
@@ -35,7 +33,7 @@ def operator_db() -> OperatorDb:
     dbs = web_state.STATE["source"].list_databases()
     chosen = ui_settings.operators_db_choice()
     if not dbs:
-        return OperatorDb("", "")  # 没连上数据库：页面已有提示，这里不再加一条
+        return OperatorDb("", "")
     if chosen in dbs:
         return OperatorDb(chosen, "")
     if chosen:
@@ -67,8 +65,6 @@ def choose_operators_db(user, db):
 
 def machine_db(src, no: str, database: str = "") -> Optional[str]:
     """设备在哪个库：先问页面上的库，没有再问其余各库；读不了的库跳过。找不到是 None。"""
-    # A real machine number may hold / : and the like (P-1/2, P-22): picture files are
-    # named by render_word._safe, so only "is it a machine in the database" decides.
     if not no:
         return None
     first = [database] if database else []
@@ -79,7 +75,6 @@ def machine_db(src, no: str, database: str = "") -> Optional[str]:
 
 
 def _in_database(src, no: str, database: str) -> bool:
-    """Is the machine in that Database; a Database that cannot be read holds none."""
     try:
         return no in {m.no for m in src.list_machines(database)}
     except DbError:
@@ -115,7 +110,7 @@ def technique_names(src, db) -> dict:
     get = getattr(src, "techniques", None)
     try:
         names = get(db) if get and db else {}
-    except DbError:  # the names are a help, not needed to choose
+    except DbError:
         names = {}
     return names
 

@@ -1,9 +1,3 @@
-"""TEST-ONLY plugin (load with -p netguard). Not part of the app.
-
-Refuses every non-loopback socket connection and makes pyodbc.connect fail, so a
-test run can never reach the factory server or any database.
-"""
-
 import socket
 
 _real_connect = socket.socket.connect

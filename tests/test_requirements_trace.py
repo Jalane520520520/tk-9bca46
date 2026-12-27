@@ -1,8 +1,3 @@
-"""Every requirement marked done in 需求.json has a check recorded (standards row 7.1).
-
-Old faults live in scripts/requirements_trace_baseline.json, which can only shrink.
-"""
-
 import json
 import pathlib
 import subprocess
@@ -13,7 +8,6 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "check_requirements_trace.py"
 BASELINE = ROOT / "scripts" / "requirements_trace_baseline.json"
-# The done items with no check on 2026-12-18. Tickets 41-43 empty the list.
 TODAY = {"26", "27", "28", "29", "30", "31", "32", "33", "35", "36", "41"}
 
 CHECK = [{"layer": "程序", "do": "出一份报告", "expect": "报告出来"}]
@@ -88,8 +82,6 @@ class RequirementsTraceTest(unittest.TestCase):
 
 
 class CommittedBaselineTest(unittest.TestCase):
-    """The script itself refuses a baseline entry the committed baseline lacks."""
-
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

@@ -43,7 +43,7 @@ def notify(message):
             root.withdraw()
             messagebox.showerror(TITLE, message, parent=root)
             root.destroy()
-        except tk.TclError:  # no screen to show it on
+        except tk.TclError:
             say_error(message)
 
 
@@ -296,7 +296,7 @@ class CloseController:
                 self.status(
                     "当前操作尚未结束，窗口未关闭。请检查打印或保存状态后重试。"
                 )
-        except Exception:  # pywebview can fail any way here: keep the window
+        except Exception:
             logger.exception("close_failed shell=1")
             self.activity.cancel_close()
 
@@ -320,7 +320,7 @@ def run_window(gui, source="", debug=False, folder=None):
     from spm_report import output, web, web_state
 
     folder = Path(folder or profile_dir())
-    here = {"folder": folder}  # where its log lines go
+    here = {"folder": folder}
     instance = Instance(folder)
     server = thread = None
     stopped, activity = threading.Event(), Activity()
@@ -372,9 +372,7 @@ def run_window(gui, source="", debug=False, folder=None):
         def check_renderer(renderer):
             if sys.platform == "win32" and renderer != "edgechromium":
                 renderer_failed.set()
-                return (
-                    False  # Explicitly forbid pywebview's legacy IE fallback.
-                )
+                return False
             return True
 
         window.events.initialized += check_renderer
@@ -385,7 +383,7 @@ def run_window(gui, source="", debug=False, folder=None):
                     gui.FileDialog.FOLDER, directory=initial or ""
                 )
                 return (str(chosen[0]), "") if chosen else (None, "")
-            except Exception:  # the window can fail any way
+            except Exception:
                 logger.exception("folder_dialog_failed shell=1", extra=here)
                 return None, "无法打开文件夹选择窗口，请直接输入保存路径"
 
@@ -399,7 +397,7 @@ def run_window(gui, source="", debug=False, folder=None):
                     log_event(folder, "page_load_timeout")
                     try:
                         window.destroy()
-                    except Exception:  # the window can fail any way
+                    except Exception:
                         logger.exception("cleanup_failed shell=1", extra=here)
                     return
                 if instance.wait_activation(0.25):
@@ -408,7 +406,7 @@ def run_window(gui, source="", debug=False, folder=None):
                         window.restore()
                         window.show()
                         log_event(folder, "window_restored")
-                    except Exception:  # the window can fail any way
+                    except Exception:
                         logger.exception("activate_failed shell=1", extra=here)
 
         activation_thread = threading.Thread(
@@ -485,7 +483,7 @@ def main(argv=None):
             debug=args.debug and not getattr(sys, "frozen", False),
             folder=folder,
         )
-    except Exception:  # the window can fail any way
+    except Exception:
         logger.exception("startup_failed shell=1", extra=here)
         notify(
             "软件窗口未能打开。请重新打开程序；仍失败时请将本机 desktop.log 交给供应商检查。"

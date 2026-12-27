@@ -1,9 +1,3 @@
-"""Ticket 46: what the lint settings and the CI workflow promise.
-
-Read from the files themselves, so the Windows job (which has no checking
-tools) runs them too.
-"""
-
 import ast
 import pathlib
 import re
@@ -22,7 +16,6 @@ def ruff_select() -> list[str]:
 
 
 def jobs() -> dict[str, str]:
-    """Job name -> its text, cut at the two-space-indented names under jobs:."""
     text = WORKFLOW.read_text("utf-8")
     body = text.split("\njobs:\n", 1)[1]
     parts = re.split(r"(?m)^  ([a-z][\w-]*):\s*$", body)
@@ -30,14 +23,10 @@ def jobs() -> dict[str, str]:
 
 
 def runner(job_text: str) -> str:
-    """The job's `runs-on:` value, e.g. `ubuntu-24.04`."""
     return re.search(r"^\s+runs-on:\s*(.+)", job_text, flags=re.M).group(1)
 
 
 def runs_whole_suite(job_text: str) -> bool:
-    """True when a step starts the full suite: run-suite.sh with no file
-    names after it (options such as -vv or --timeout=300 are fine), or pytest
-    pointed at the tests folder or nothing."""
     for line in job_text.splitlines():
         code = line.split("#", 1)[0].strip()
         if re.search(RUN_SUITE_OPTIONS_ONLY, code):
@@ -66,8 +55,6 @@ def test_the_full_suite_runs_on_no_linux_job():
         for name, text in jobs().items()
         if "ubuntu-24.04" in runner(text)
     }
-    # Ticket 52 moved the browser checks into the Windows job (Edge), so the
-    # only Linux job left is "linux".
     assert "linux" in linux_jobs
     for name, text in linux_jobs.items():
         assert not runs_whole_suite(text), f"job {name} runs the full suite"
@@ -90,15 +77,12 @@ SHIP_MAC_TESTS = "tests/test_ship_mac.py"
 
 
 def linux_job_commands() -> list[str]:
-    """The command lines of the Linux job, comments cut off."""
     return [
         line.split("#", 1)[0].strip() for line in jobs()["linux"].splitlines()
     ]
 
 
 def test_the_linux_job_runs_the_ship_mac_tests():
-    # ship_mac.py is a Mac-only tool, so its tests are skipped on Windows (see below);
-    # Linux has the commands they start (sleep, true, ps) and process groups.
     runs = [
         c
         for c in linux_job_commands()
@@ -125,13 +109,11 @@ def test_the_ship_mac_tests_are_kept_off_windows_by_one_file_level_mark():
 
 
 def test_the_server_tests_do_not_depend_on_the_mac_tool():
-    # They run on Windows, where the mark above keeps tools/ship_mac.py's tests out.
     text = (ROOT / "tests/test_ship_to_server.py").read_text("utf-8")
     assert "ship_mac" not in text
 
 
 def test_the_windows_parts_are_all_run():
-    # Ticket 61: the suite runs as N parallel parts (--shard=I/N); each part 1..N is a job.
     job = jobs()["windows"]
     assert '--shard="$SHARD"' in job
     count = int(re.search(r"SHARD: \$\{\{ matrix\.shard \}\}/(\d+)", job)[1])

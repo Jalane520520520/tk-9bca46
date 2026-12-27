@@ -1,7 +1,3 @@
-r"""在测试 Windows 机上把 admin 设成统一测试密码（值在 Galaxy .env 的 SPM_TEST_ADMIN_PW）。
-先把 spm_report 拷到 C:\spm_1128\src；不带 --set 只列账号；带 --set 先备份三份账号文件再改，逐份核对。
-用法：python set_test_password.py <密码> [--set]   只用于测试机，绝不用于客户电脑。"""
-
 import os
 import shutil
 import sys

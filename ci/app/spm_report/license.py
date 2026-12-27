@@ -28,9 +28,7 @@ from spm_report.sealed import (
 LICENSE_NAME = "license.lic"
 CODE_NAME = "机器码.txt"
 STATE_NAME = "last_seen.json"
-OLD_STATE_NAME = (
-    "license_state.json"  # written by older versions; read once, then moved
-)
+OLD_STATE_NAME = "license_state.json"
 PUBLIC_KEY_B64 = "cEOPnXLXPwZn44+/rUA4MVAK/27FrBn5QotEYdvJtdw="
 
 M_NO = "未找到安装证书。请将以下机器码发送给供应商："
@@ -41,7 +39,6 @@ M_EXPIRED = "安装证书已过期（到期日 {exp}），请联系供应商续�
 M_CLOCK_BACK = "系统日期早于本机已记录的日期（{seen}），无法验证证书。请将系统日期改为当前日期，然后重新启动软件。"
 LAST_SEEN = Slot("spm-last-seen|", "last_seen")
 OLD_LAST_SEEN = Slot("spmstate|", "last_seen", OLD_SEAL_FIELD)
-# A saved "latest date seen" more than this past the certificate's end date is a wrong clock, not a real expiry
 MAX_PAST_END = datetime.timedelta(days=366)
 
 
@@ -92,14 +89,14 @@ def _reg_read() -> Optional[str]:
             winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\SPMReport"),
             "state",
         )[0]
-    except (ImportError, OSError):  # no registry here, or no value yet
+    except (ImportError, OSError):
         return None
 
 
 def _reg_write(text: str) -> None:
     if sys.platform != "win32":
         return
-    with contextlib.suppress(ImportError, OSError):  # the files keep the copy
+    with contextlib.suppress(ImportError, OSError):
         import winreg
 
         winreg.SetValueEx(
@@ -112,7 +109,6 @@ def _reg_write(text: str) -> None:
 
 
 def _end_date(expires) -> Optional[datetime.date]:
-    """The certificate's end date; None when it has none (permanent). ValueError if it is not YYYY-MM-DD."""
     if not expires:
         return None
     if not (
@@ -126,8 +122,6 @@ def _end_date(expires) -> Optional[datetime.date]:
 
 
 def _latest_known_day(end: datetime.date) -> datetime.date:
-    """Today, or a later day the event log or the files prove: a clock set back does
-    not make an expired certificate good again (the licence's own defence)."""
     proven = clock_floor.known_floor(_state_limit(end))
     return max(d for d in (clock.today(), proven) if d)
 
@@ -137,15 +131,13 @@ def _state_limit(end: Optional[datetime.date]) -> Optional[datetime.date]:
         return None
     try:
         return end + MAX_PAST_END
-    except OverflowError:  # an end date in the last year the calendar has
+    except OverflowError:
         return datetime.date.max
 
 
 def _saved_dates(
     folder: Path, machine: str, old_kind: bool
 ) -> list[datetime.date]:
-    """Every date a copy of this kind holds that is sealed for this PC (the registry copy is read as both kinds:
-    it keeps its name, only what is inside changed)."""
     slot = OLD_LAST_SEEN if old_kind else LAST_SEEN
     texts = read_texts(
         _state_paths(folder, OLD_STATE_NAME if old_kind else STATE_NAME)
@@ -159,7 +151,7 @@ def _saved_dates(
             dates.append(
                 datetime.date.fromisoformat(unseal(text, slot, machine))
             )
-        except (ValueError, TypeError):  # NotSealed is a ValueError
+        except (ValueError, TypeError):
             continue
     return dates
 
@@ -195,21 +187,15 @@ def write_last_seen(
 
 
 def _write_code_file(folder: Path, text: str) -> None:
-    with contextlib.suppress(
-        OSError
-    ):  # a read-only folder: the popup still shows the code
+    with contextlib.suppress(OSError):
         write_atomic(folder / CODE_NAME, text + "\n")
 
 
 class Verdict(NamedTuple):
     ok: bool
     why: str
-    data: Optional[
-        dict
-    ]  # the certificate; None when refused before its dates were looked at
-    save_as: Optional[
-        datetime.date
-    ]  # the latest date to save for this start; None = do not save
+    data: Optional[dict]
+    save_as: Optional[datetime.date]
 
 
 def check(
@@ -257,7 +243,7 @@ def _judge(
         KeyError,
         TypeError,
         AttributeError,
-    ):  # not a certificate
+    ):
         return Verdict(False, M_BAD, None, None)
     if not valid:
         return Verdict(False, M_BAD, None, None)
@@ -273,11 +259,9 @@ def _judge(
     limit = _state_limit(end)
     last = read_last_seen(folder, machine, limit)
     proven = clock_floor.known_floor(limit)
-    # the PC is at least as late as anything it remembers or proves; a small difference is Windows' time sync
-    if proven and proven - today <= clock_floor.TOLERANCE:
+    if proven and proven - today <= clock_floor.CLOCK_SYNC_ALLOWANCE:
         proven = None
     seen = max(d for d in (today, last, proven) if d)
-    # a far-off date is not saved: it would expire the certificate for good; a permanent one needs no date
     save_as = seen if limit is not None and seen <= limit else None
     if end is not None and seen > end and today <= end:
         return Verdict(False, M_CLOCK_BACK.format(seen=seen), data, save_as)
@@ -334,7 +318,7 @@ def import_license(
             except (
                 ValueError,
                 AttributeError,
-            ):  # the old file is not readable JSON
+            ):
                 serial = "未知"
             write_atomic(folder / f"license_旧_{serial}.lic", old)
         write_atomic(target, raw)
@@ -360,9 +344,7 @@ def _build_popup(root, why: str) -> dict:
 
     root.title("振动测量报告 · 安装证书")
     root.resizable(False, False)
-    with contextlib.suppress(
-        tk.TclError
-    ):  # an icon Tk cannot read: keep its own
+    with contextlib.suppress(tk.TclError):
         from spm_report.config import ROOT
 
         if (ROOT / "spm.ico").exists():
@@ -447,19 +429,16 @@ def notify(why: str, folder: Optional[Path] = None) -> bool:
             raise
         root.mainloop()
         return ui["state"]["imported"]
-    except (tk.TclError, OSError) as e:  # no screen, or Tk cannot start
+    except (tk.TclError, OSError) as e:
         return _console_notice(why, folder, e)
 
 
 def _console_notice(why: str, folder: Optional[Path], error: Exception) -> bool:
-    """The popup could not open: leave the reason in a file and say it on the console."""
     text = f"无法打开安装证书窗口：{type(error).__name__}: {error}\n{why}\n"
     with contextlib.suppress(OSError):
         write_atomic(Path(folder or ROOT) / "弹窗错误.txt", text)
     say(text)
-    with contextlib.suppress(
-        EOFError, RuntimeError, OSError
-    ):  # no console to wait on
+    with contextlib.suppress(EOFError, RuntimeError, OSError):
         input("请将上方机器码发送给供应商，按回车键关闭")
     return False
 
@@ -477,13 +456,11 @@ def check_reset(
         KeyError,
         TypeError,
         AttributeError,
-    ):  # not a certificate
+    ):
         raise ValueError("证书无效（已被修改或非供应商签发）") from None
     if not good:
         raise ValueError("证书无效（已被修改或非供应商签发）")
-    machine = (
-        machine or machine_code()
-    )  # PcCodeUnreadable is a ValueError with M_UNREADABLE
+    machine = machine or machine_code()
     if data.get("machine") != machine:
         raise ValueError("该证书与本机不匹配，请将机器码发送给供应商重新签发")
     if not data.get("reset_admin"):
@@ -492,8 +469,6 @@ def check_reset(
         end = _end_date(data.get("expires"))
     except ValueError:
         raise ValueError("证书无效（已被修改或非供应商签发）") from None
-    if (
-        end is not None and _latest_known_day(end) > end
-    ):  # good through its last day
+    if end is not None and _latest_known_day(end) > end:
         raise ValueError("该重设证书已过期，请联系供应商重新签发")
     return data

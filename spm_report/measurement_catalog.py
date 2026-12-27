@@ -27,12 +27,10 @@ VERIFIED = {
         ("位移Rms", "位移 Rms（加速度）", "µm"),
         ("速度Rms", "速度 RMS（加速度）", "mm/sec"),
         ("加速度Rms", "加速度 Rms（加速度）", "m/s²"),
-        # 加速度记录里这两个位存的是加速度的峰值：FSTG 819 条，峰值 ÷ 加速度 Rms 的倍数都对得上 m/s²（12-15）
         ("速度峰值", "峰值（加速度）", "m/s²"),
         ("速度峰峰值", "峰峰值（加速度）", "m/s²"),
     ],
     4: [("HDrp", "HDrp", "dB")],
-    # 单位：项目资料里没有写 LR、HR 的单位，和 dBm、dBc 一样空着，不猜
     5: [("LR", "LR", ""), ("HR", "HR", "")],
 }
 VALUE_NAMES = re.compile(
@@ -118,7 +116,7 @@ def _rank(value):
 
 
 def kind_of(title="", family=None):
-    if family == LR_HR:  # 类别 5 已用真实记录核对，标题里有 LR/HR 也照读
+    if family == LR_HR:
         return 5
     title = title or ""
     tokens = {CANONICAL[m.lower()] for m in VALUE_NAMES.findall(title)}
@@ -174,7 +172,6 @@ def untitled_records(rows):
     return out
 
 
-# 手持读数（MEASRES.dBm_dBc）：单位项目资料里没写，空着，不猜
 HANDHELD = [("dBm", "dBm", ""), ("dBc", "dBc", "")]
 
 

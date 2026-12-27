@@ -1,8 +1,3 @@
-"""Wrong passwords for one account are limited (ticket 73, red team ticket 60:
-"No limit on login guesses"). After LIMIT wrong passwords in a row the account must
-wait; the right password is refused until the wait ends, on the login page and in the
-Admin's password dialog alike, and a restart of the app does not reset the count."""
-
 import concurrent.futures
 import datetime
 import unittest
@@ -125,7 +120,7 @@ class GuessLimit(LiveApp):
         )
         self.assertEqual(got.status, 403)
         self.assertIn(LOCKED, got.text)
-        self.assertNotIn("请输入您的密码", got.text)  # one line: the wait only
+        self.assertNotIn("请输入您的密码", got.text)
         self.assertNotIn("已保存", got.text)
 
     def test_the_admin_password_dialog_works_again_after_the_wait(self):

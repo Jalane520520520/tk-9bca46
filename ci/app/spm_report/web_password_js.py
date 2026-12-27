@@ -1,7 +1,3 @@
-"""The live checklist under a new-password box (issue #41): the 5 lines of the classic
-rule, each green once the typed password meets it, and the form's button usable only
-when all 5 are. Built from password_rule.RULES, the list the server refuses by."""
-
 from __future__ import annotations
 
 import html

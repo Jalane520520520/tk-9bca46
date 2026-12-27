@@ -35,8 +35,6 @@ def table_texts(table):
 
 
 class WordPictureBox:
-    """Part of WordDocument (see there for setUp and build)."""
-
     def test_the_picture_box_says_where_the_picture_goes_or_that_it_cannot_be_read(
         self,
     ):
@@ -159,8 +157,6 @@ class WordPictureBox:
 
 
 class WordSignOff:
-    """Part of WordDocument (see there for setUp and build)."""
-
     def test_the_sign_off_is_written_once_at_the_end_in_a_frame_stuck_to_the_bottom_margin(
         self,
     ):
@@ -208,7 +204,7 @@ class WordSignOff:
         pPr = end[0]._p.pPr
         self.assertEqual(
             [c.tag for c in pPr][:2], [qn("w:pageBreakBefore"), qn("w:framePr")]
-        )  # Word wants this order
+        )
         few, _ = self.build(
             [(Machine("1", "YM-7001", "x"), rows[:3])], items=["HDm"]
         )
@@ -291,7 +287,7 @@ class WordSignOff:
         box = [t for t in doc.tables if len(t.columns) == 1][0]
         self.assertEqual(
             box.rows[0].cells[0].paragraphs[1].text,
-            "HDm（HDn）：预警 7.60",  # Jalane 12-18, was 11-26
+            "HDm（HDn）：预警 7.60",
         )
         table = [t for t in doc.tables if len(t.columns) == 6][0]
         self.assertEqual(table.rows[1].cells[4].text, "30 " + rr.WARN)

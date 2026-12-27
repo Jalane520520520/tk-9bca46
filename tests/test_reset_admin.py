@@ -63,7 +63,7 @@ class ResetAdmin(unittest.TestCase):
 
     def test_a_weak_new_password_is_refused_and_the_certificate_stays_unused(
         self,
-    ):  # issue #41: the classic rule
+    ):
         with self.assertRaisesRegex(
             ValueError, "密码不符合要求：含大写字母、符号（如 \\? 或 !）"
         ):
@@ -72,12 +72,12 @@ class ResetAdmin(unittest.TestCase):
 
     def test_one_certificate_sent_twice_at_the_same_moment_resets_once(
         self,
-    ):  # ticket 82 / issue #45, from the red team's test (verify run 50785950986)
+    ):
         raw, real = self.cert(), auth.save
         both_checked = threading.Barrier(2, timeout=1)
 
         def save_once_both_have_checked(*a, **k):
-            try:  # holds each request at the gap between "unused?" and "used"
+            try:
                 both_checked.wait()
             except threading.BrokenBarrierError:
                 pass
@@ -111,7 +111,7 @@ class ResetAdmin(unittest.TestCase):
     def test_a_stop_while_saving_never_leaves_a_used_certificate_unmarked(self):
         raw, real, saves = self.cert(), auth.save, []
 
-        def stop_on_second_save(*a, **k):  # the program stops after one write
+        def stop_on_second_save(*a, **k):
             saves.append(1)
             if len(saves) > 1:
                 raise OSError("the program was stopped")
@@ -122,15 +122,13 @@ class ResetAdmin(unittest.TestCase):
                 self.go(raw)
             except OSError:
                 pass
-        if auth.verify("admin", "New-123456") == "admin":  # the reset happened
+        if auth.verify("admin", "New-123456") == "admin":
             with self.assertRaisesRegex(ValueError, "已使用"):
                 self.go(raw, "Again-123456")
 
     def test_a_clock_set_back_does_not_bring_an_expired_certificate_back(self):
         ended = datetime.date(2026, 11, 21)
-        real_day = datetime.date(
-            2026, 12, 21
-        )  # what the event log and files prove
+        real_day = datetime.date(2026, 12, 21)
         with (
             mock.patch.object(
                 clock, "today", lambda: datetime.date(2026, 11, 1)
@@ -207,9 +205,7 @@ class ResetAdmin(unittest.TestCase):
         self.assertIn(
             "选择供应商提供的证书", body
         )  # 自己的中文按钮：浏览器自带按钮随系统语言变英文
-        self.assertIn(
-            "placeholder=新密码 autocomplete", body
-        )  # rules: the checklist
+        self.assertIn("placeholder=新密码 autocomplete", body)
         route = web_routes.GET_ROUTES["/forgot"]
         self.assertEqual(route.handler, "_get_forgot")
         self.assertIs(route.access, web_routes.Access.SIGNED_OUT)

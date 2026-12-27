@@ -15,10 +15,10 @@ MIN_LENGTH = 8
 
 
 class Rule(NamedTuple):
-    label: str  # a line of the checklist under the box
-    short: str  # its words in a refusal
-    pattern: str  # Python, searched with re.S
-    page_pattern: str  # the page's script, flags "su"
+    label: str
+    short: str
+    pattern: str
+    page_pattern: str
 
 
 RULES = (
@@ -31,8 +31,6 @@ RULES = (
     Rule("一个大写字母", "大写字母", r"[A-Z]", r"[A-Z]"),
     Rule("一个小写字母", "小写字母", r"[a-z]", r"[a-z]"),
     Rule("一个数字", "数字", r"[0-9]", r"[0-9]"),
-    # A symbol is neither a letter of any language, nor a digit, nor a space: ! ? - _
-    # and the full-width ！？ count, 中 and é do not.
     Rule(
         "一个符号，如 ? 或 !",
         "符号（如 ? 或 !）",

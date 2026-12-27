@@ -1,9 +1,3 @@
-"""Fail a pull request whose description shows no evidence (retro 12-22, finding 2).
-
-Passes on a picture, or on a ``` block with the command and its output.
-Usage: python3 scripts/check_pr_evidence.py BODY_FILE   (exit 0 = pass, 1 = fail)
-"""
-
 import re
 import sys
 

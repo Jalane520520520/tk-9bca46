@@ -1,7 +1,3 @@
-"""scripts/pr-ready.sh says READY only when nothing is waiting for an answer, the agent:review
-verdict is current and clean, and CI passed. It runs against a stand-in gh
-(tests/fixtures/pr_ready_gh/gh) that answers from the files each test writes."""
-
 import json
 import os
 import shutil

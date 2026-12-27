@@ -1,9 +1,3 @@
-"""Ticket 59 item 3: the saved files got honest names; a PC that saved them under the old names keeps its certificate.
-
-The old files below are written by hand, the way the version on client PCs wrote them (file name, "mac" key,
-"spmid|" / "spmstate|" key labels). Windows is simulated as in test_pc_code_stable.py; every id is made up.
-"""
-
 import datetime
 import hashlib
 import hmac
@@ -83,9 +77,7 @@ class UpgradedPcKeepsWhatItSaved(unittest.TestCase):
             self.assertEqual(body["uuid"], UUID_A)
             self.assertEqual(sorted(body), ["seal", "uuid"])
             self.assertFalse((new.parent / "machine_id.json").exists())
-        ok, why = self.pc.check(
-            "timeout", self.key, self.pub
-        )  # and the next start reads the new files
+        ok, why = self.pc.check("timeout", self.key, self.pub)
         self.assertTrue(ok, why)
 
     def test_a_start_with_powershell_answering_also_moves_it(self):
@@ -120,7 +112,7 @@ class UpgradedPcKeepsWhatItSaved(unittest.TestCase):
         self.assertEqual(
             sorted(json.loads(self.pc.registry["state"])), ["last_seen", "seal"]
         )
-        self.assertFalse(  # still refused on the next start, reading only the new files
+        self.assertFalse(
             self.pc.check(UUID_A, self.key, self.pub, today=D(2026, 5, 2))[0]
         )
 

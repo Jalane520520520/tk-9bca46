@@ -1,10 +1,3 @@
-"""Property tests (Hypothesis): inputs nobody wrote by hand.
-
-The profile is chosen with HYPOTHESIS_PROFILE: "dev" (default, 50 examples) or
-"ci" (500 examples). A failing example is saved under .hypothesis/ (git-ignored)
-and replayed first on the next run.
-"""
-
 import datetime
 import math
 import os

@@ -1,10 +1,3 @@
-"""Ticket 59 item 1: the licence notices a clock turned back, on one PC and offline.
-
-The Windows event log is behind the seam clock_floor.read_clock_log; it is fed with the recorded layout in
-tests/fixtures/clock_changes_2026-12-19 and with entries written in that same layout. File dates are real files
-in a temp folder. Machine codes, keys and certificates are made up.
-"""
-
 import datetime
 import json
 import os
@@ -22,16 +15,13 @@ from spm_report import clock_floor
 from spm_report import license as lic
 
 D = datetime.date
-REAL_READ_CLOCK_LOG = (
-    clock_floor.read_clock_log
-)  # each test gets an empty log in its place (machine_state.py)
+REAL_READ_CLOCK_LOG = clock_floor.read_clock_log
 A = "AAAA-1111-BBBB-2222"
 FIXTURE = Path(__file__).parent / "fixtures" / "clock_changes_2026-12-19"
 NS = "xmlns='http://schemas.microsoft.com/win/2004/08/events/event'"
 
 
 def change_event(old: str, new: str) -> str:
-    """One Kernel-General event 1, in the layout wevtutil prints."""
     return (
         f"<Event {NS}><System><Provider Name='Microsoft-Windows-Kernel-General'/><EventID>1</EventID>"
         f"<TimeCreated SystemTime='{new}'/><Channel>System</Channel></System>"
@@ -41,7 +31,6 @@ def change_event(old: str, new: str) -> str:
 
 
 def cleared_event(when: str) -> str:
-    """System event 104: the log was cleared."""
     return (
         f"<Event {NS}><System><Provider Name='Microsoft-Windows-Eventlog'/><EventID>104</EventID>"
         f"<TimeCreated SystemTime='{when}'/><Channel>System</Channel></System>"
@@ -58,9 +47,7 @@ class TheLog(unittest.TestCase):
         newest = log.changes[0]
         self.assertEqual(newest.old, datetime.datetime(2026, 12, 8, 0, 22, 56))
         self.assertEqual(newest.new, datetime.datetime(2026, 12, 8, 0, 22, 56))
-        third = log.changes[
-            2
-        ]  # Windows time sync: the clock put back by two seconds
+        third = log.changes[2]
         self.assertEqual(third.old, datetime.datetime(2026, 12, 8, 0, 22, 58))
         self.assertEqual(third.new, datetime.datetime(2026, 12, 8, 0, 22, 56))
 
@@ -69,7 +56,6 @@ class TheLog(unittest.TestCase):
             "utf-8"
         )
         self.assertEqual(clock_floor.parse_events(other), ([], []))
-        # the same layout, from another provider, carrying times that would read as a jump back of 200 days
         lookalike = change_event(
             "2026-12-10T08:00:00.0Z", "2026-05-24T08:00:00.0Z"
         ).replace("Microsoft-Windows-Kernel-General", "Some-Other-Provider")
@@ -140,10 +126,7 @@ class TheLog(unittest.TestCase):
             ) as ran,
         ):
             log = REAL_READ_CLOCK_LOG()
-        self.assertEqual(
-            len(log.changes), 20
-        )  # the provider is told apart here, not in the query
-        # the query shape that worked on the client PC; one with Provider[@Name='...'] in it did not (quoting)
+        self.assertEqual(len(log.changes), 20)
         self.assertEqual(
             [c.args[0][:4] for c in ran.call_args_list],
             [
@@ -249,9 +232,7 @@ class ThePcClockIsTurnedBack(unittest.TestCase):
     def test_the_same_pc_works_again_once_the_clock_is_right(self):
         self.jump_back("2026-07-10T08:00:00", "2026-05-01T08:00:00")
         self.assertFalse(self.chk(D(2026, 5, 2))[0])
-        ok, why = self.chk(
-            D(2026, 7, 11)
-        )  # real time has caught up: this is simply expired
+        ok, why = self.chk(D(2026, 7, 11))
         self.assertFalse(ok)
         self.assertIn("已过期", why)
 

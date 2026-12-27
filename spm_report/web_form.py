@@ -1,5 +1,3 @@
-"""Reading the report form: days, periods, thresholds and the selection."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -64,7 +62,6 @@ class Selection(NamedTuple):
 
 
 def read_request(f) -> ReportRequest:
-    """The form of the page, read once."""
     period, problem = RawPeriod(
         name=f.get("period", [""])[0],
         date_from=f.get("date_from", [""])[0],
@@ -220,11 +217,7 @@ def save_admin_settings(f) -> dict:
     th = form_thresholds(f)
     ui["title"] = ui_settings.clean_title(f.get("title", [""])[0])
     ui["thresholds"] = th.glob
-    shown = f.get("selection_db", f.get("db", [""]))[
-        0
-    ]  # 换库时表里还是上一个库的限值，存回那个库
-    ui["db_device_thresholds"][shown] = (
-        th.per
-    )  # device_thresholds 不动：旧版还读它
+    selection_database = f.get("selection_db", f.get("db", [""]))[0]
+    ui["db_device_thresholds"][selection_database] = th.per
     ui_settings.save(ui)
     return ui

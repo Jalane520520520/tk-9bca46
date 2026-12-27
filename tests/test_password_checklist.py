@@ -1,7 +1,3 @@
-"""While a new password is typed, the 5 rules of the classic rule sit under the box:
-each turns green when met, and the save button works only when all 5 are (issue #41).
-Typed into the real pages, the way the Admin does it."""
-
 import unittest
 
 from playwright.sync_api import sync_playwright
@@ -14,8 +10,6 @@ RULES = len(password_rule.RULES)
 
 
 class ChecklistPage(LiveApp):
-    """A browser on the running app; no tests of its own."""
-
     @classmethod
     def setUpClass(cls):
         cls.pw = sync_playwright().start()
@@ -30,10 +24,7 @@ class ChecklistPage(LiveApp):
         self.addCleanup(context.close)
         page = context.new_page()
         base = f"http://127.0.0.1:{self.port}"
-        if (
-            who
-        ):  # logged in already (LiveApp): no main page, so no preview still
-            # writing to the test's folder when it is removed (Windows refused, CI)
+        if who:
             name, value = self.cookie[who].split("=", 1)
             context.add_cookies([{"name": name, "value": value, "url": base}])
         page.goto(base + path)
@@ -45,10 +36,10 @@ class ChecklistPage(LiveApp):
     def check_box(self, page, box, button):
         self.assertEqual(page.locator(".pwr li").count(), RULES)
         page.fill(box, "abc")
-        self.assertEqual(self.met(page), 1)  # a lowercase letter
+        self.assertEqual(self.met(page), 1)
         self.assertTrue(page.locator(button).is_disabled())
         page.fill(box, "abc123456")
-        self.assertEqual(self.met(page), 3)  # 8 long, lowercase, number
+        self.assertEqual(self.met(page), 3)
         self.assertTrue(page.locator(button).is_disabled())
         page.fill(box, "Factory-2026")
         self.assertEqual(self.met(page), RULES)
@@ -67,7 +58,7 @@ class AdminChecklist(ChecklistPage):
     def test_the_list_counts_like_the_program_does(self):
         page = self.open("/admin?edit=%2B", who="admin")
         box, go = "input[name=password]", ".ar.ed button.go"
-        for typed in ("Ab1!😀😀", "Abcdefg1中"):  # 6 long; 中 is no symbol
+        for typed in ("Ab1!😀😀", "Abcdefg1中"):
             page.fill(box, typed)
             self.assertEqual(self.met(page), RULES - 1, typed)
             self.assertTrue(page.locator(go).is_disabled(), typed)

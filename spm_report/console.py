@@ -14,7 +14,6 @@ def say(text: str) -> None:
 
 
 def say_error(text: str) -> None:
-    """A line on standard error."""
     _write(sys.stderr, text)
 
 

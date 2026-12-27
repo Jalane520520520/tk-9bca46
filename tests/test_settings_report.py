@@ -134,7 +134,7 @@ class WindowReportSettings(unittest.TestCase):
 
     def test_without_a_file_the_title_is_the_report_title_and_there_are_no_alarm_values(
         self,
-    ):  # Jalane 12-18 (ticket 48): a fresh install has no Alarm values
+    ):
         ui = ui_settings.load(self.path())
         self.assertEqual(ui["title"], "默认表头")
         self.assertEqual(
@@ -230,19 +230,19 @@ class WindowReportSettings(unittest.TestCase):
             ("+5", 5.0),
             (".5", 0.5),
             ("5.", 5.0),
-            ("1e3", None),  # code, not a number a person types (S2, ticket 11)
+            ("1e3", None),
             ("1E-3", None),
             ("0x10", None),
             ("0b11", None),
             ("0o7", None),
             ("1_000", None),
-            ("٣", None),  # an Arabic-Indic digit is not a digit of a limit
+            ("٣", None),
             ("", None),
             (None, None),
             ("  ", None),
             ("abc", None),
-            ("4,5", 4.5),  # a decimal comma, as the page reads it (P-20, PR 2)
-            ("1,000", None),  # one thousand or one: not guessed
+            ("4,5", 4.5),
+            ("1,000", None),
             ("nan", None),
             ("inf", None),
             ("-inf", None),

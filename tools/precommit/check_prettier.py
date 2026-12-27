@@ -1,11 +1,3 @@
-"""Check that staged files Prettier supports are already formatted.
-
-Check only: the staged blob goes to Prettier on stdin and the output is
-compared with it. Nothing in the working tree or the index is touched.
-Python is left to `ruff format`, because the app's JS/CSS/HTML live inside
-Python strings.
-"""
-
 import json
 import posixpath
 import shlex

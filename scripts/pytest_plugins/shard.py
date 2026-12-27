@@ -1,17 +1,3 @@
-"""TEST-ONLY plugin (load with -p shard). Not part of the app.
-
-CI runs the Windows suite as N parallel jobs (ticket 61). `--shard=I/N` keeps the tests
-of job I and deselects the rest; every job collects the same tests, so each test lands
-in exactly one job and none drops out. A test class moves as one, so its set-up (a
-browser, a server) runs once, as in a serial run; plain test functions move with their
-file.
-
-Groups are dealt out by measured seconds (scripts/test_seconds.json, from a real CI run,
-keyed "file::Class" or "file"): slowest first, each to the job with the least time so
-far. A group missing from the table counts as NEW_GROUP_SECONDS; `--durations=20` in CI
-shows when a new test is slow.
-"""
-
 import json
 from pathlib import Path
 
@@ -46,7 +32,6 @@ def _group(item):
 
 
 def deal(seconds_by_group, count):
-    """Each group to one of `count` jobs, slowest first, to the least loaded job."""
     loads = [0.0] * count
     job_of = {}
     for group in sorted(

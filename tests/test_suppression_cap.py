@@ -1,5 +1,3 @@
-"""The count of suppression comments may fall but never rise."""
-
 import json
 import subprocess
 import sys

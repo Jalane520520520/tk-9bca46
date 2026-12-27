@@ -1,5 +1,3 @@
-"""The Mac half of ship_to_server.py: build, pack, tunnel to the relay and ask the factory server to swap."""
-
 import ast
 import base64
 import contextlib
@@ -70,9 +68,6 @@ class Clock:
         self.last = now
 
 
-# ---- Mac ----
-
-
 def sync(source):
     def run(*a):
         return subprocess.run(
@@ -99,7 +94,6 @@ def sync(source):
 
 
 def import_signature():
-    """Changes when the list of modules PyInstaller has to find could change."""
     files = sorted([*(APP / "spm_report").rglob("*.py"), APP / "run_web.py"])
     found = set()
     for f in files:

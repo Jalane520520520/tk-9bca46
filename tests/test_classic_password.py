@@ -1,7 +1,3 @@
-"""A new password follows the classic rule: at least 8 characters, an uppercase letter,
-a lowercase letter, a number and a symbol (issue #41). It is checked wherever a new
-password is chosen; a password set before the rule still logs in."""
-
 import re
 import tempfile
 import unittest
@@ -11,7 +7,7 @@ from unittest import mock
 from spm_report import auth, password_rule
 from tests.live_app import PASSWORD, LiveApp
 
-WEAK = "abc123456"  # no uppercase letter, no symbol
+WEAK = "abc123456"
 STRONG = "Factory-2026"
 MISSING = "密码不符合要求：含大写字母、符号（如 ? 或 !）"
 
@@ -112,7 +108,7 @@ class OutsideTheWindow(unittest.TestCase):
         self.assertNotIn("t1", auth.load()["users"])
 
     def test_the_first_admin_password_made_by_the_program_meets_the_rule(self):
-        for _ in range(50):  # made at random: try it many times
+        for _ in range(50):
             with tempfile.TemporaryDirectory() as d:
                 made = auth.init_admin(Path(d) / "users.json")
                 self.assertEqual(password_rule.missing(made), [], made)

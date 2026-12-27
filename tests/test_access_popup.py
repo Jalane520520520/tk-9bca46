@@ -51,7 +51,7 @@ class PopupText(unittest.TestCase):
 
 
 class TclError(Exception):
-    """tkinter.TclError of the fake module: what a real Tk raises when it cannot start."""
+    pass
 
 
 def fake_tkinter():

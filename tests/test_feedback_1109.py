@@ -86,7 +86,6 @@ class WrapTest(unittest.TestCase):
             self.assertIn(LONG, row.cells[1].text)
 
     def test_word_grid_matches_wrap_widths(self):
-        """Windows WPS uses tblGrid: cell widths alone left names in equal narrow columns."""
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "r.docx"
             rr.build_report(
@@ -298,12 +297,12 @@ class OutputChoicesTest(unittest.TestCase):
         self.assertIn("未找到打印机", why)
 
     def test_printto_missing_falls_back_to_office_print(self):
-        """11-11 无影：WPS 的 .docx 没有「打印到」，要改用 WPS 自己打到选的那台。"""
         import ctypes
         from unittest.mock import MagicMock, patch
 
         dll = MagicMock()
-        dll.shell32.ShellExecuteW.return_value = 31  # SE_ERR_NOASSOC
+        SE_ERR_NOASSOC = 31
+        dll.shell32.ShellExecuteW.return_value = SE_ERR_NOASSOC
         with (
             patch.object(
                 self.output, "printers", return_value=["Microsoft Print to PDF"]

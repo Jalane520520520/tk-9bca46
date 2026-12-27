@@ -64,7 +64,7 @@ def connection_string(s: Settings, database: str, driver: str) -> str:
     """What the ODBC driver is given; ; { } and edge spaces in a value are braced, so no
     name (driver, server, database) nor login can add settings of its own."""
     parts = [
-        "DRIVER={" + driver.replace("}", "}}") + "}",  # always braced
+        "DRIVER={" + driver.replace("}", "}}") + "}",
         f"SERVER={_odbc_value(s.server)}",
         f"DATABASE={_odbc_value(database)}",
         "ApplicationIntent=ReadOnly",
@@ -103,7 +103,7 @@ class SqlSource:
                 autocommit=True,
                 timeout=10,
             )
-        except Exception as e:  # any driver error becomes a DbError
+        except Exception as e:
             remote = (
                 s.mode == "远端"
                 or "," in s.server
@@ -153,7 +153,7 @@ class SqlSource:
         )
 
     def _keep(self, key: tuple, value):
-        now = time.monotonic()  # an age, not a time of day
+        now = time.monotonic()
         for old in [
             k
             for k, v in list(self._cache.items())
@@ -166,7 +166,6 @@ class SqlSource:
     def _run_locked(
         self, database: str, sql: str, params: tuple, is_enough=None
     ) -> List[dict]:
-        """is_enough：一批一批读，够了就停，返回空。"""
         conn = self._connect(database)
         try:
             cur = conn.cursor()
@@ -185,11 +184,11 @@ class SqlSource:
                 cur.close()
         except DbError:
             raise
-        except Exception as e:  # any driver error becomes a DbError
+        except Exception as e:
             self._conns.pop(database, None)
             try:
                 conn.close()
-            except Exception:  # a broken connection may not close cleanly
+            except Exception:
                 logger.exception("db_close_failed")
             self._cache.clear()
             raise DbError.from_driver(
@@ -226,7 +225,6 @@ class SqlSource:
         return self._keep(key, found)
 
     def _older_records(self, database: str, records: List[dict]) -> List[dict]:
-        """最新的记录里缺的值，以前的记录里可能有：只有缺的那几项技术才往前找，找齐就停。"""
         groups: Dict[tuple, list] = {}
         for r in records:
             if r.get("symcache"):
@@ -425,9 +423,7 @@ class SqlSource:
                     "master" if name == "databases" else database, name
                 )
                 lines.append(f"{name}：{len(rows)} 行")
-            except (
-                DbError
-            ) as e:  # _run turns every driver failure into a DbError
+            except DbError as e:
                 lines.append(f"{name}：出错 {e}")
         return lines
 
@@ -436,14 +432,14 @@ class SqlSource:
             for c in self._conns.values():
                 try:
                     c.close()
-                except Exception:  # a broken connection may not close cleanly
+                except Exception:
                     logger.exception("db_close_failed")
             self._conns.clear()
 
 
 def test_connection(settings: Settings) -> List[str]:
     try:
-        importlib.import_module("pyodbc")  # is the driver there at all
+        importlib.import_module("pyodbc")
     except ImportError:
         raise RuntimeError(
             "本机缺少数据库组件（pyodbc），请重新安装软件"

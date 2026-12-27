@@ -62,7 +62,6 @@ def ps(cmd, timeout=900):
 
 
 def result(work_root=r"C:\spm\W"):
-    """Read this workspace's result as raw bytes (the SSH console is GBK)."""
     code, out = ps(
         f"[Convert]::ToBase64String([IO.File]::ReadAllBytes('{work_root}\\out\\build_result.json'))",
         120,

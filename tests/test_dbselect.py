@@ -197,9 +197,7 @@ class GenerateGuardHttpTest(DbSelectTest):
         self.assertEqual(self._docx(), [])
 
     def test_operator_generate_still_works(self):
-        self.req(
-            "POST", "/devices", {"db": "CNTV"}, self.ck
-        )  # the admin has chosen the report database
+        self.req("POST", "/devices", {"db": "CNTV"}, self.ck)
         auth.set_password("op", "Pw-123456", role="operator")
         ck = self.req(
             "POST", "/login", {"user": "op", "password": "Pw-123456"}
@@ -226,9 +224,7 @@ class GenerateGuardHttpTest(DbSelectTest):
         self.assertNotIn("<option value='CNTV' selected>", body)
 
     def test_operator_uses_current_db_not_stale_page(self):
-        self.req(
-            "POST", "/devices", {"db": "CNTV"}, self.ck
-        )  # the admin has chosen the report database
+        self.req("POST", "/devices", {"db": "CNTV"}, self.ck)
         auth.set_password("op", "Pw-123456", role="operator")
         ck = self.req(
             "POST", "/login", {"user": "op", "password": "Pw-123456"}
@@ -313,8 +309,6 @@ class ImportThenOpenTest(unittest.TestCase):
 
         httpd = mock.Mock()
         httpd.serve_forever.side_effect = KeyboardInterrupt
-        # running_url reads the port file in the app folder, which a server started by
-        # another test in a parallel CI worker can hold; this test is about the import.
         with (
             mock.patch.object(web, "running_url", return_value=None),
             mock.patch.object(
@@ -399,9 +393,7 @@ class InstallerChinese(unittest.TestCase):
 class ResultVisible(unittest.TestCase):
     def test_result_scrolls_into_view(self):
         pkg = Path(__file__).resolve().parents[1] / "spm_report"
-        src = "".join(  # web.py is split into web_*.py pieces
-            p.read_text("utf-8") for p in sorted(pkg.glob("web*.py"))
-        )
+        src = "".join(p.read_text("utf-8") for p in sorted(pkg.glob("web*.py")))
         self.assertIn("getElementById('done').scrollIntoView", src)
 
 
@@ -449,7 +441,5 @@ class AppIcon(unittest.TestCase):
 class StaleAutofillHint(unittest.TestCase):
     def test_wrong_login_mentions_browser_autofill(self):
         pkg = Path(__file__).resolve().parents[1] / "spm_report"
-        src = "".join(  # web.py is split into web_*.py pieces
-            p.read_text("utf-8") for p in sorted(pkg.glob("web*.py"))
-        )
+        src = "".join(p.read_text("utf-8") for p in sorted(pkg.glob("web*.py")))
         self.assertIn("如浏览器自动填入了旧密码", src)

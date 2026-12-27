@@ -1,14 +1,9 @@
 #!/bin/sh
-# Installs .git/hooks/pre-commit as a small stub that runs the tracked script in
-# this folder, so the hook follows the branch. Refuses to overwrite another hook;
-# running it again is harmless. There is no pre-push hook: CI runs the full suite on
-# every pull request and every push to main, so a local copy only made each push wait.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 top=$(git -C "$here" rev-parse --show-toplevel)
 hooks=$(git -C "$here" rev-parse --path-format=absolute --git-path hooks)
 rel=${here#"$top"/}
-# Where the checks' tools live (ruff, pyright, lint-imports...); a caller may override.
 tools=$HOME/.local/share/spm-precommit-tools/venv/bin
 if [ "$rel" = "$here" ]; then
     echo "install: $here is not inside $top" >&2
@@ -35,7 +30,6 @@ exec "\$script" "\$@"
 STUB
 chmod +x "$target"
 echo "installed $target -> $rel/pre-commit"
-# A clone set up before the pre-push hook was removed still has its stub: remove it.
 old="$hooks/pre-push"
 if [ -e "$old" ] && grep -q "^# spm-prepush-stub\$" "$old"; then
     rm "$old"

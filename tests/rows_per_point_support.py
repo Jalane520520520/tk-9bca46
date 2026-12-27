@@ -48,7 +48,6 @@ ITEMS = [
 ]
 
 
-# 和现场 A-0001 一样：每个测点测的东西不同，05 只有包络，06 什么都没有
 SITE = {
     1: [(SHOCK, OLD), (SHOCK, NEW)],
     2: [(SPEED, NEW), (ENVELOPE, OLD)],

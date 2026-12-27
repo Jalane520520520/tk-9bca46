@@ -1,10 +1,3 @@
-"""The full suite runs every test, and every package the tests import is pinned.
-
-Two guards against a test file that quietly never runs: a skip list in
-scripts/run-suite.sh, and a test import that no requirements file pins (the
-36 tests of three files that CI could not load because pypdf was missing).
-"""
-
 import ast
 import re
 import sys
@@ -14,9 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKIP_FLAGS = ("--ignore", "--deselect", "--ignore-glob", "-k ", "--lf")
 
-# Import name -> name on PyPI, where they differ.
 DIST = {"docx": "python-docx", "PIL": "pillow", "yaml": "pyyaml"}
-# Windows-only or not on PyPI: imported inside Windows-only code.
 WINDOWS_ONLY = {
     "win32api",
     "win32com",

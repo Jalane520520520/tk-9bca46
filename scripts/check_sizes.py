@@ -1,8 +1,3 @@
-"""Usage:
-python check_sizes.py <package-dir> --baseline sizes_baseline.json
-python check_sizes.py <package-dir> --write-baseline sizes_baseline.json
-"""
-
 import argparse
 import ast
 import json

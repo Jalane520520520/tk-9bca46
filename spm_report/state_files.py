@@ -1,10 +1,3 @@
-"""A saved-state file that cannot be read (garbage, GBK text) never stops the app (ticket 50).
-
-The file is renamed to <name>.bad so nothing is lost, defaults are used, and every
-page says which file it was until the next start. A UTF-8 BOM (Notepad) is not
-damage: the file is read as it is.
-"""
-
 from __future__ import annotations
 
 import json
@@ -14,7 +7,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
 
 _LOCK = threading.Lock()
-DAMAGED: Dict[str, str] = {}  # file name -> what the page says
+DAMAGED: Dict[str, str] = {}
 
 
 def set_aside(path: Union[str, Path], raw: Optional[bytes] = None) -> None:
@@ -75,7 +68,7 @@ def read_json(path: Union[str, Path], default, want: type = object):
         return default
     try:
         data = json.loads(raw.decode("utf-8-sig"))
-    except ValueError:  # UnicodeDecodeError is one
+    except ValueError:
         set_aside(path, raw)
         return default
     if not isinstance(data, want):

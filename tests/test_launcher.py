@@ -36,9 +36,6 @@ class LauncherDirsTest(unittest.TestCase):
     def test_off_windows_returns_empty(self):
         import unittest.mock as mock
 
-        # The platform is asked through spm_report.host (sys.platform), so that is
-        # what is stood in. Faking only os.name left a real Windows runner on Windows
-        # and it built a PosixPath for the Desktop.
         with mock.patch("sys.platform", "linux"):
             self.assertEqual(web.launcher_dirs(), [])
 

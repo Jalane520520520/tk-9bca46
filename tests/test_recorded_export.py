@@ -1,11 +1,3 @@
-"""The csv source in every test reads the recorded copy of the real export.
-
-CI has no notes/*.csv: that folder is git-ignored (the Client's Database export is
-never committed there and never ships). The recorded copy in tests/fixtures is the
-whole export (4 Machines, 24 points, 140 Readings rows and the history file's 12 more) minus
-the picture blobs.
-"""
-
 from spm_report.config import ROOT
 from spm_report.sources import csvdump
 

@@ -1,7 +1,3 @@
-"""A request body over its route's limit is refused (413) before it is read, with nobody
-logged in too: a 40 MB login form used to be read into memory in full (ticket 78,
-issue #83). A picture upload keeps its own, larger limit."""
-
 import http.client
 import json
 import socket
@@ -15,8 +11,6 @@ from tests.web_support import png
 
 class BodyLimit(LiveApp):
     def declare(self, path, length, sent=b"user=x&password="):
-        """Send the headers of a body of `length` bytes but only the first few:
-        a server that reads before refusing waits for the rest and never answers."""
         with socket.create_connection(("127.0.0.1", self.port), timeout=5) as s:
             s.sendall(
                 f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\n"
@@ -34,7 +28,6 @@ class BodyLimit(LiveApp):
         self.assertIn(" 413 ", self.declare("/login", 40 * 1024 * 1024))
 
     def test_a_40_mb_login_form_sent_in_full_gets_the_refusal(self):
-        """The red team's test (run 50636669643): the client sends all 40 MB, then reads."""
         reply = self.req(
             "POST",
             "/login",
@@ -51,7 +44,6 @@ class BodyLimit(LiveApp):
         self.assertIn(" 400 ", self.declare("/login", "lots"))
 
     def send(self, path, body, inline=False):
-        """The whole body, as a browser sends it; the reply's status and text."""
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
         headers = {"Content-Type": "application/x-www-form-urlencoded"}
         if inline:
@@ -80,8 +72,6 @@ class BodyLimit(LiveApp):
         )
 
     def test_a_picture_of_the_largest_allowed_size_is_stored(self):
-        """A real PNG padded after its end to exactly 15 MB: with its form the body is over
-        15 MB, and the upload must still take it."""
         picture = png(2, 2)
         picture += b"\0" * (PICTURE_LIMIT - len(picture))
         b = "----spmlimit"

@@ -1,8 +1,3 @@
-"""Ticket 31: on Windows the machine code must not change when PowerShell is slow, blocked or missing.
-
-Windows is simulated: sys.platform, winreg and subprocess.run are replaced. All ids below are made up.
-"""
-
 import hashlib
 import json
 import os
@@ -73,7 +68,6 @@ def fake_winreg(guid, store=None):
 
 
 def powershell(answer):
-    """answer: a uuid string, "timeout", "missing" (powershell.exe not found / blocked), or any other text."""
 
     def run(cmd, **kw):
         if answer == "timeout":
@@ -86,13 +80,11 @@ def powershell(answer):
 
 
 class Pc:
-    """One simulated Windows PC: its own MachineGuid, its own install folder and ProgramData."""
-
     def __init__(self, guid, folder=None, program_data=None):
         self.guid = guid
         self.folder = Path(folder or tempfile.mkdtemp())
         self.program_data = program_data or tempfile.mkdtemp()
-        self.registry = {}  # HKCU\\Software\\SPMReport as it stands between starts
+        self.registry = {}
 
     @contextmanager
     def run(self, ps):
@@ -126,7 +118,6 @@ class MachineCodeStableTest(unittest.TestCase):
         self.pub = pub_b64(self.key)
 
     def licensed_pc(self, guid=GUID_A, uuid=UUID_A):
-        """A PC that was licensed while healthy: certificate in its folder, code read with PowerShell answering."""
         pc = Pc(guid)
         healthy = pc.code(uuid)
         (pc.folder / lic.LICENSE_NAME).write_text(
@@ -136,7 +127,6 @@ class MachineCodeStableTest(unittest.TestCase):
         return pc, healthy
 
     def test_healthy_pc_code_is_the_same_as_before(self):
-        # the code is still the hash of "MachineGuid|UUID" (lower case), so certificates already issued stay valid
         self.assertEqual(
             Pc(GUID_A).code(UUID_A), expected_code(GUID_A + "|" + UUID_A)
         )
@@ -168,10 +158,10 @@ class MachineCodeStableTest(unittest.TestCase):
     def test_other_pc_is_still_refused_while_powershell_is_down(self):
         pc_a, code_a = self.licensed_pc()
         pc_b = Pc(GUID_B)
-        pc_b.code(UUID_B)  # B was healthy once too
+        pc_b.code(UUID_B)
         (pc_b.folder / lic.LICENSE_NAME).write_bytes(
             (pc_a.folder / lic.LICENSE_NAME).read_bytes()
-        )  # A's certificate copied to B
+        )
         for ps in ("timeout", "missing", UUID_B):
             ok, why = pc_b.check(ps, self.key, self.pub)
             self.assertFalse(ok, ps)
@@ -179,7 +169,6 @@ class MachineCodeStableTest(unittest.TestCase):
 
     def test_saved_value_copied_to_another_pc_gives_no_way_in(self):
         pc_a, code_a = self.licensed_pc()
-        # an attacker copies everything A saved (install folder and ProgramData) and A's certificate onto B
         pc_b = Pc(GUID_B)
         for src, dst in (
             (pc_a.folder, pc_b.folder),
@@ -197,16 +186,13 @@ class MachineCodeStableTest(unittest.TestCase):
 
     def test_edited_saved_value_gives_no_way_in(self):
         pc_a, code_a = self.licensed_pc()
-        pc_b = Pc(
-            GUID_B
-        )  # B has no saved value of its own; the attacker writes one that says "A's uuid"
+        pc_b = Pc(GUID_B)
         for root in (pc_b.folder, Path(pc_b.program_data) / "SPMReport"):
             root.mkdir(parents=True, exist_ok=True)
             (root / "pc_hardware_uuid.json").write_text(
                 json.dumps({"uuid": UUID_A, "seal": "0" * 64}), "utf-8"
             )
         self.assertNotEqual(pc_b.code("timeout"), code_a)
-        # and on A itself an edited value is not used: the code falls back to the guid-only form, not the edited one
         for root in (pc_a.folder, Path(pc_a.program_data) / "SPMReport"):
             p = root / "pc_hardware_uuid.json"
             if p.exists():
@@ -219,7 +205,6 @@ class MachineCodeStableTest(unittest.TestCase):
         )
 
     def test_live_hardware_id_always_wins_over_the_saved_one(self):
-        # same MachineGuid (a cloned disk) but another motherboard answering: refused, the saved value is not used
         pc, code = self.licensed_pc()
         ok, why = pc.check(UUID_B, self.key, self.pub)
         self.assertFalse(ok)
@@ -245,8 +230,6 @@ class MachineCodeStableTest(unittest.TestCase):
     def test_known_trade_full_copy_of_the_windows_install_with_powershell_down_is_accepted(
         self,
     ):
-        # THE TRADE (owner decides): a disk image / VM copy keeps MachineGuid and the saved UUID. On other hardware
-        # with PowerShell answering it is refused (test above); with PowerShell down it is accepted, like the original PC.
         pc_a, code_a = self.licensed_pc()
         clone = Pc(
             pc_a.guid,
@@ -263,19 +246,13 @@ class MachineCodeStableTest(unittest.TestCase):
                     t.parent.mkdir(parents=True, exist_ok=True)
                     t.write_bytes(f.read_bytes())
         self.assertTrue(clone.check("timeout", self.key, self.pub)[0])
-        self.assertFalse(
-            clone.check(UUID_B, self.key, self.pub)[0]
-        )  # other hardware, PowerShell working: refused
+        self.assertFalse(clone.check(UUID_B, self.key, self.pub)[0])
 
     def test_known_limit_first_start_needs_one_good_powershell_answer(self):
-        # nothing was saved yet (older version, never started healthy): with PowerShell down the code is the guid-only form
         pc = Pc(GUID_A)
         self.assertEqual(pc.code("timeout"), expected_code(GUID_A))
 
     def test_known_limit_unreadable_machine_guid_changes_the_code(self):
-        # Decided 2026-12-19 (ticket 59 item 2): kept as it is. The saved UUID is sealed with the MachineGuid, so when
-        # the registry read fails but PowerShell answers, the code is the hardware-only form, not the issued one.
-        # Refusing instead would lock out a PC that was issued that hardware-only code.
         healthy = Pc(GUID_A).code(UUID_A)
         broken = Pc(None).code(UUID_A)
         self.assertEqual(broken, expected_code(UUID_A))
@@ -315,9 +292,7 @@ class MachineCodeStableTest(unittest.TestCase):
             )
 
     def test_two_pcs_with_nothing_readable_do_not_share_a_code(self):
-        for _ in range(
-            2
-        ):  # no code at all, so no code that two PCs could share
+        for _ in range(2):
             with (
                 Pc(None).run("missing"),
                 self.assertRaises(lic.PcCodeUnreadable),

@@ -1,5 +1,3 @@
-"""POST routes: devices, preview, generate, quick reports, print, open."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -33,14 +31,9 @@ _SAVE_ORDER = threading.Lock()
 
 
 def _is_newest(user: str, seq: str) -> bool:
-    """The page numbers its previews, counting up; the server is threaded, so a slow
-    older one can finish after a newer one. Only the newest number saves. A request
-    without a number (no script) always saves. Call with _SAVE_ORDER held."""
     if not seq.isdigit():
         return True
-    newest = web_state.STATE.setdefault(
-        "newest_preview", {}
-    )  # user name -> number
+    newest = web_state.STATE.setdefault("newest_preview", {})
     if int(seq) <= newest.get(user, -1):
         return False
     newest[user] = int(seq)
@@ -48,8 +41,6 @@ def _is_newest(user: str, seq: str) -> bool:
 
 
 def _save_choices(user, f) -> None:
-    """What a preview remembers: the chosen database, the last selection and, for
-    the admin, the title and limits. Only the newest preview saves."""
     with _SAVE_ORDER:
         if not _is_newest(user[0], f.get("seq", [""])[0]):
             return
@@ -60,9 +51,6 @@ def _save_choices(user, f) -> None:
 
 
 def _shown_range(period) -> dict:
-    """The days and times the page shows for a printed period (the screen is set to
-    the same boxes after the click)."""
-
     def day(d):
         return d.strftime("%Y/%m/%d") if d else ""
 
@@ -103,9 +91,7 @@ class PostReportMixin(HandlerBase):
                     "text": f"无法读取设备列表：{e}",
                 }
             )
-        if (
-            "peek" not in f
-        ):  # the page only looked at this Database; 选定 chooses it
+        if "peek" not in f:
             choose_operators_db(user, db)
         out = {"devices": devices, "items": items}
         if is_admin(user):
@@ -152,7 +138,7 @@ class PostReportMixin(HandlerBase):
         if not isinstance(cards, list):
             return self._json({"ok": False, "text": "保存失败，请重试"})
         if len([c for c in cards if quick.clean_card(c)]) > quick.MAX_CARDS:
-            return self._json(  # cutting the list would drop a report and still say ok (S-48)
+            return self._json(
                 {
                     "ok": False,
                     "text": f"常用报告最多保存 {quick.MAX_CARDS} 个，请先删除不再使用的常用报告，然后重新保存。",

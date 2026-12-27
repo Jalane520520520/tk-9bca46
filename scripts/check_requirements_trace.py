@@ -1,14 +1,3 @@
-"""Every requirement marked done in 需求.json has a check recorded in its `checks`.
-
-Usage:
-python check_requirements_trace.py 需求.json --baseline requirements_trace_baseline.json
-
-The baseline lists the numbers (`n`) of done items that had no check when this
-check was added. It can only shrink: an entry whose item now has a check, or is
-no longer done, must be removed. An entry the committed baseline (git HEAD, which in
-CI is the PR's base) does not have is refused: add a check instead.
-"""
-
 import argparse
 import json
 import os
@@ -27,13 +16,11 @@ def missing(path: pathlib.Path) -> list:
 
 
 def no_hook_git_env() -> dict:
-    """A git hook hands over GIT_DIR, which makes ./name resolve from the wrong folder."""
     drop = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
     return {k: v for k, v in os.environ.items() if k not in drop}
 
 
 def committed(baseline: pathlib.Path):
-    """The baseline as committed at HEAD, or None when git has none (first add)."""
     r = subprocess.run(
         ["git", "show", f"HEAD:./{baseline.name}"],
         cwd=baseline.resolve().parent,

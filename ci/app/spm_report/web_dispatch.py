@@ -1,5 +1,3 @@
-"""Answering a request from the route table in web_routes."""
-
 from __future__ import annotations
 
 import urllib.parse
@@ -22,7 +20,6 @@ from spm_report.web_routes import (
 
 class RouteMixin(HandlerBase):
     def _admits_get(self, route: Route, user) -> bool:
-        """True when the request may go on; otherwise the reply is already sent."""
         if route.access is Access.ALWAYS:
             return True
         if auth.needs_setup():
@@ -33,8 +30,6 @@ class RouteMixin(HandlerBase):
         return self._admits(route, user)
 
     def _admits_body(self, route: Route) -> bool:
-        """A body over the route's size, or with no number for its length, is refused
-        before it is kept, login or not; the connection is then closed."""
         try:
             size = self._body_size()
         except BadLength:
@@ -54,7 +49,6 @@ class RouteMixin(HandlerBase):
         return False
 
     def _admits(self, route: Route, user, login=("", 200)) -> bool:
-        """`login` is the (note, status) of the login page shown to nobody."""
         if not user:
             self._send(login_page(login[0]), login[1])
             return False

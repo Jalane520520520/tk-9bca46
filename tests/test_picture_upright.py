@@ -1,7 +1,3 @@
-"""A picture file is upright, as it is, or unreadable, and the caller can tell which
-(standards H9, J14, J15; spec S8; ticket 18). Photos are made with Pillow; the
-Machine is the real YM-7001A of the Client's export (tests/real_export.py)."""
-
 import dataclasses
 import http.client
 import io
@@ -101,8 +97,6 @@ class PictureRoute(RoundTrip):
 
 
 class CommandLineWord(unittest.TestCase):
-    """spm_report/cli.py builds Word through render_word.build (S8)."""
-
     def build(self, photo):
         d = Path(tempfile.mkdtemp())
         pics = d / "pics"

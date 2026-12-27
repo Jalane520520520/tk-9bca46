@@ -1,12 +1,3 @@
-"""The commit hook and CI run ruff format, ruff check, vulture and Semgrep's
-no-in-place-writes rule with the same settings.
-
-The hook's commands live in tools/precommit/package.json, CI's in
-scripts/check-commit.sh. When one changes and the other does not, a commit can pass
-the hook and fail CI, or the other way round (vulture stayed at --min-confidence 80
-in the hook after CI changed it).
-"""
-
 import json
 import re
 import shlex
@@ -17,17 +8,12 @@ PROJECT = Path(__file__).resolve().parents[3]
 HOOK = PROJECT / "tools" / "precommit" / "package.json"
 CI = PROJECT / "scripts" / "check-commit.sh"
 
-# Only the hook needs these: it checks the staged files it is handed, and must skip
-# the ones the tool's own config excludes.
 HOOK_ONLY = {"{files}", "--force-exclude"}
-# Each tool is told apart by its name and, for ruff, its subcommand.
 TOOLS = (("ruff", "format"), ("ruff", "check"), ("vulture",), ("semgrep",))
-# What CI scans where the hook scans the staged files ({files}).
 CI_SCANS = {("semgrep",): "spm_report"}
 
 
 def options(words, tool):
-    """The words after the tool's name (and subcommand), minus file lists."""
     at = next(
         i
         for i in range(len(words))

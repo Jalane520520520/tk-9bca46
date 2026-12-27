@@ -263,7 +263,6 @@ class PrintTo(unittest.TestCase):
         self.assertEqual(FakeThread.instances[0].joined, 10)
 
     def test_when_windows_cannot_print_to_word_or_wps_does_it_itself(self):
-        # ShellExecute returns a number up to 32 for an error; 11-11 WPS only registers "print", not "printto".
         for code in (32, 31, 2, 0):
             with self.subTest(code=code):
                 result, _, com = self.run_it(code)
@@ -283,7 +282,7 @@ class PrintTo(unittest.TestCase):
 
 
 class TclError(Exception):
-    """The fake tkinter's TclError: what a real Tk raises when it cannot open a window."""
+    pass
 
 
 class FakeTk:

@@ -22,12 +22,11 @@ from typing import Dict, NamedTuple, Optional, Union
 SHOCK, VIBRATION, ENVELOPE, LR_HR = 4, 0, 7, 5
 AFTER_POINT = {7: b"\x01\x3b", 8: b"\x01\x40"}
 DATE_AFTER_TITLE = {7: 106, 8: 115}
-# 类别 5 只见过版本 08 的记录（时间也在名称后 115 字节）；版本 07 的样子不知道，不读，不猜。
 ONLY_VERSIONS = {LR_HR: {8}}
-RPM_AFTER_DATE = 13  # 8 字节时间 + 5 字节标记
+TIME_BYTES = 8
+MARKER_BYTES = 5
+RPM_AFTER_DATE = TIME_BYTES + MARKER_BYTES
 
-# RPM 前的标记是一张清单：00 + 4 字节（小端），每个置 1 的位表示后面存了一个 float32，
-# 按位号从小到大连续排。所以一个数的位置 = 它前面有几个位是 1。
 BITS = {
     SHOCK: {"RPM": 0, "HDm": 19, "HDc": 20},
     VIBRATION: {
@@ -39,21 +38,14 @@ BITS = {
         "速度峰峰值": 13,
     },
     ENVELOPE: {"RPM": 0, "HDrp": 24},
-    # 两条真实记录（tests/fixtures/lr_hr_samples）和采集单元日志对过：RPM、LR、HR 都一样。
-    # 14、15 位是日志里的 SC_LR、SC_HR，不是 dBm、dBc，不读。
     LR_HR: {"RPM": 0, "LR": 17, "HR": 18},
 }
-# 现场记录里见过的位。出现没见过的位时，不能保证它也只占 4 字节，整条不读，不猜。
 SEEN = {
     SHOCK: {0, 8, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 27, 31},
     VIBRATION: {0, *range(2, 14), 25, 30},
     ENVELOPE: {0, 8, 12, 13, 16, 24, 25},
     LR_HR: {0, 8, 12, 13, 14, 15, 17, 18, 25},
 }
-# 冲击脉冲（类别 4）的 14、15、17、18 位：测点设置里的值名代码减 98，LR(115)=17、HR(116)=18。
-# 类别 5 里 17、18 已证明是 LR、HR，14、15 是 SC_LR、SC_HR（不是 dBm、dBc）；
-# 类别 4 里这四位是什么还没有一条真实读数核对过。
-# 读出来只按位号给我们看，名字不带 LR/HR/dBm/dBc，报告里不出现。
 UNCONFIRMED = {SHOCK: (14, 15, 17, 18)}
 
 
@@ -125,16 +117,14 @@ def _f32(b: bytes, offset: int):
     return struct.unpack_from("<f", b, offset)[0]
 
 
-def _as_typed(v: float) -> float:
-    """The shortest decimal that is this float32 (4.4 stays 4.4, not 4.400000095).
-    Not rounded to fewer digits: rounding happens once, when printed (S-45)."""
+def _shortest_decimal_of_float32(v: float) -> float:
     packed = struct.pack("<f", v)
     for digits in range(1, 10):
         short = float(f"{v:.{digits}g}")
         try:
             if struct.pack("<f", short) == packed:
                 return short
-        except OverflowError:  # rounded past the largest float32
+        except OverflowError:
             continue
     return v
 
@@ -156,7 +146,7 @@ def decode_symcache(
     for name, offset in offsets(rec.family, rec.marker).items():
         v = _f32(data, rec.rpm_at + offset)
         if v is not None and math.isfinite(v):
-            out[name] = _as_typed(v)
+            out[name] = _shortest_decimal_of_float32(v)
     return out
 
 

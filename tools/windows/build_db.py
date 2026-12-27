@@ -10,6 +10,7 @@ import pyodbc
 
 NOTES = Path(sys.argv[1])
 INSTANCE = sys.argv[2] if len(sys.argv) > 2 else "SQLEXPRESS"
+SQL_AND_WINDOWS_LOGIN = 2
 SERVER = ".\\" + INSTANCE
 READER, READER_PW = "spm_reader", "Spm#Read2026"
 csv.field_size_limit(10**9)
@@ -58,8 +59,8 @@ def enable_mixed_and_tcp():
         winreg.KEY_SET_VALUE,
     )
     winreg.SetValueEx(
-        k, "LoginMode", 0, winreg.REG_DWORD, 2
-    )  # 2 = SQL + Windows 登录
+        k, "LoginMode", 0, winreg.REG_DWORD, SQL_AND_WINDOWS_LOGIN
+    )
     if INSTANCE == "SQLEXPRESS":
         tcp = f"{base}\\{inst}\\MSSQLServer\\SuperSocketNetLib\\Tcp"
         winreg.SetValueEx(

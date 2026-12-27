@@ -15,7 +15,6 @@ from spm_report.config import ROOT, load_report
 PATH = ROOT / "ui_settings.json"
 _FILE_LOCK = threading.Lock()
 LEVELS = ("正常", "预警", "停机")
-# 新装好的软件没有报警值，管理员一个个填（Jalane 12-18，ticket 48）
 DEFAULT_THRESHOLDS = {
     "HDm": {},
     "HDc": {},
@@ -29,7 +28,7 @@ def load(path: Optional[Path] = None) -> dict:
         "title": load_report().title,
         "thresholds": json.loads(json.dumps(DEFAULT_THRESHOLDS)),
     }
-    with _FILE_LOCK:  # a damaged file is set aside as <name>.bad (ticket 50)
+    with _FILE_LOCK:
         saved = state_files.read_json(path, None, dict)
     if saved is not None:
         if "title" in saved:
@@ -114,9 +113,6 @@ def save(data: dict, path: Optional[Path] = None) -> None:
         write_atomic(path, text)
 
 
-# What a typed limit may look like. The page's script is built from these two
-# patterns (web_quick_js.py), so page and server cannot read a text differently.
-# Plain decimal digits only: 0x10, 1e3 and 0b11 are code, not a limit.
 LIMIT_SHAPE = r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)"
 LIMIT_THOUSANDS = r"[+-]?[1-9][0-9]{0,2},[0-9]{3}"
 

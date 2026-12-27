@@ -1,7 +1,3 @@
-"""Page layout numbers and the text-fitting and page-count arithmetic of the Word
-report (moved out of render_report.py unchanged; render_report.py imports and
-re-exports every name)."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -14,7 +10,7 @@ BOX_W, BOX_H = 8.0, 5.0
 TEXT_LINE = 0.463
 TOP_MARGIN, BOTTOM_MARGIN = 2.3, 1.8
 WIDTHS = [2.3, 6.0, 2.3, 1.5, 2.0, 3.3]
-CELL_PAD = 0.38  # 单元格左右边距合计，cm（Word 默认 0.19 × 2）
+CELL_PAD = 0.38
 ROW_TW = {True: 225, False: 270}
 ROW_SIZE = {True: 8.5, False: 9}
 
@@ -116,7 +112,6 @@ def row_lines(row: Sequence[str], dense: bool) -> int:
 
 def row_twips(row: Sequence[str], dense: bool) -> int:
     size = ROW_SIZE[dense]
-    # 测量技术列用正文字号，行距比名称列大；折到三行以上，只按名称列的行距算会让文字压到下一行（两行还放得下）
     n = max(
         [0]
         + [
@@ -131,13 +126,6 @@ def row_twips(row: Sequence[str], dense: bool) -> int:
     )
 
 
-# 下面的数是 2026-10-10 晚用 Word 实际排出来量的（calibrate_pages.py，19 份校准文档，单位 cm，从纸的上边算起）：
-#   行距：紧凑（一台设备超过 30 行）0.3962，普通 0.4756；一行的下边不能超过 27.9（= 29.7 − 下边距 1.8）
-#   第一页第一行的中心 = 起点 + 0.504 × 限值文字行数。测点图框固定 8 × 5 cm，所以有图没图起点一样
-#   续页第一行中心：紧凑 2.501（一页 64 行），普通 2.541
-#   工况、结论、签字贴在最后一页的最底部（10/11 改，Word 实测三行在 25.95–27.84）；最后一行中心 + 2.979（紧凑）/ 3.021（普通）
-#   超过下边界时算“放不下”，整块到下一页的底部（留出的空比文本框本身大，表格不会和它挤在一起）
-# 标题、设备名这些段落的高度会随电脑上的字体差一两毫米，所以这是“预计”，贴着边界时多算不少算。
 PAGE_WARN = 10
 PAGE_BOTTOM = 27.9
 SAFETY = 0.05
@@ -184,7 +172,7 @@ def paginate_device(
 
 
 TWIPS_PER_CM = 567
-DENSE_AFTER = 30  # more rows than this on one machine: the smaller row size
+DENSE_AFTER = 30
 
 
 def is_dense(n_rows: int) -> bool:
@@ -192,7 +180,6 @@ def is_dense(n_rows: int) -> bool:
 
 
 def line_step_cm(size: float) -> float:
-    """Distance between two wrapped lines of this font size."""
     return line_tw(size) / TWIPS_PER_CM
 
 
@@ -233,17 +220,15 @@ def picture_unreadable(file_name: str) -> str:
     return f"［测点图 {file_name} 无法读取，请重新上传］"
 
 
-BOX_TOP = 4.1  # the frame of the measuring-point picture, from the paper's top
-BOX_PICTURE_NOTE = 2.33  # the "no picture" text, from the frame's top
-_BOX_LIMITS_AT = 5.07  # the first limit line, from the frame's top
+BOX_TOP = 4.1
+BOX_PICTURE_NOTE = 2.33
+_BOX_LIMITS_AT = 5.07
 _BOX_PLAIN_H, _BOX_EMPTY_H = 5.5, 5.02
 TITLE_TOP, INFO_TOP = 2.5, 3.53
 
 
 @dataclasses.dataclass(frozen=True)
 class PageShape:
-    """What decides page one's numbers besides the texts."""
-
     n_limits: int
     dense: bool
 
@@ -260,10 +245,8 @@ class PageOne:
     info_lines: List[str]
     info_tops: List[float]
     box_h: float
-    limit_offsets: List[float]  # from the frame's top
-    first_row: (
-        float  # the middle line of the first row's slot is first_row - pitch/2
-    )
+    limit_offsets: List[float]
+    first_row: float
     head_top: float
     rule_top: float
 

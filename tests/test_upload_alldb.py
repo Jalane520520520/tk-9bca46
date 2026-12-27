@@ -73,8 +73,6 @@ class HasMachineTest(unittest.TestCase):
 
 
 def damaged_jpeg() -> bytes:
-    """A real phone-style JPEG (with a turn flag) cut short, as a broken copy arrives:
-    its header reads fine, its picture does not."""
     import io
 
     from PIL import Image

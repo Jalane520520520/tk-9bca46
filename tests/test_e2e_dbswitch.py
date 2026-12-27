@@ -55,8 +55,6 @@ class DbSwitchE2E(unittest.TestCase):
         self.p.fill("input[name=user]", "admin")
         self.p.fill("input[name=password]", "pw-123456")
         self.p.keyboard.press("Enter")
-        # A worker's first page in a fresh browser can take over 8 s while the other
-        # parts run (17 s seen in CI); the steps of each test keep the 8 s limit.
         self.p.wait_for_selector("#gobtn", timeout=FIRST_PAGE_MS)
         self.p.wait_for_function(
             "document.getElementById('pages').textContent.includes('共 2 页')",

@@ -1,10 +1,3 @@
-"""Read-only access to the files git is about to commit.
-
-The hook runs with GIT_INDEX_FILE pointing at a temporary index during
-`git commit -- <paths>`, so everything here goes through git plumbing and
-never looks at the working tree for file content.
-"""
-
 import os
 import subprocess
 import sys
@@ -59,14 +52,12 @@ def repo_top():
 
 
 def project_prefix(top):
-    """Project folder relative to the repo top; "" when it IS the top (GitHub)."""
     project = SCRIPT_DIR.parent.parent
     rel = project.relative_to(top).as_posix()
     return "" if rel == "." else rel
 
 
 def in_project(path, prefix):
-    """A repo-top path as a project path; None when it is outside the project."""
     if not prefix:
         return path
     cut = prefix + "/"
@@ -74,11 +65,6 @@ def in_project(path, prefix):
 
 
 def staged_files(top, prefix, tracked=False):
-    """Added, copied, modified or type-changed files under prefix.
-
-    prefix is relative to the repo top, so git runs from the top: the answer
-    must not depend on the folder the script was started from.
-    """
     if tracked:
         raw = _git("ls-files", "-s", "-z", "--", prefix or ".", cwd=top)
         found = []

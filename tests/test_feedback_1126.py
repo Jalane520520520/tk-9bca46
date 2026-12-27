@@ -53,7 +53,7 @@ class WrapWordsTest(unittest.TestCase):
 class LimitDecimalsTest(unittest.TestCase):
     def test_limit_line_has_two_decimals_in_every_mode(
         self,
-    ):  # Jalane 12-18, was 11-26
+    ):
         th = {"HDm": {"正常": 20, "预警": 35.5, "停机": 40.256}}
         self.assertEqual(
             rr.limit_lines(th, 0),

@@ -1,4 +1,3 @@
-# 第 18 条 杀毒（底子同第 16 条打包）：打包成 exe，在干净 Windows 上试三种情况：没证书 / 改过的证书 / 正确证书。
 name: av-test
 on: push
 jobs:

@@ -1,5 +1,3 @@
-"""POST routes: set up, forgotten password, log in."""
-
 from __future__ import annotations
 
 from spm_report import auth, login_guard, password_rule, web_state
@@ -42,9 +40,9 @@ class PostLoginMixin(HandlerBase):
             )
         try:
             name = auth.reset_with_certificate(cert, new)
-        except password_rule.WeakPassword as e:  # fixable here: the form again
+        except password_rule.WeakPassword as e:
             return self._send(forgot_page(str(e)), 400)
-        except ValueError as e:  # the certificate itself: nothing to type here
+        except ValueError as e:
             return self._send(certificate_refused_page(str(e)), 403)
         return self._send(
             login_page(ok=f"密码已重设，请使用 {name} 和新密码登录")
@@ -55,9 +53,7 @@ class PostLoginMixin(HandlerBase):
             f.get("user", [""])[0].strip(),
             f.get("password", [""])[0],
         )
-        password_hash = web_state.password_hash(
-            name
-        )  # before the check: see Login
+        password_hash = web_state.password_hash(name)
         try:
             role = login_guard.verify(name, pw, self.clock())
         except login_guard.MustWait as e:

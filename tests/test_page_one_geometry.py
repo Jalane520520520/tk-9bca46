@@ -1,8 +1,3 @@
-"""The PDF and the preview draw page one from one set of numbers (standards H8,
-ticket 17, App 2). Each case goes through what the Operator uses: the preview
-(`web_preview.preview_data`) and the Generate button (`web_report.make_report`), on the Client's
-real export (tests/real_export.py)."""
-
 import dataclasses
 import re
 import unittest
@@ -27,8 +22,6 @@ PAGE_H = 29.7 * CM
 
 
 def frame_bottom_cm(pdf_path):
-    """The bottom of the picture frame (the one rectangle 17.4 cm wide), in cm from
-    the paper's top."""
     page = pdfium.PdfDocument(str(pdf_path))[0]
     for obj in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_PATH]):
         left, bottom, right, _ = obj.get_bounds()

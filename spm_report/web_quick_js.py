@@ -1,5 +1,3 @@
-"""The script of the quick-report cards."""
-
 from __future__ import annotations
 
 import json
@@ -189,9 +187,7 @@ _SCRIPT = r"""
 })();
 """
 QUICK_JS = (
-    _SCRIPT.replace(
-        "MAX_CARDS", str(MAX_CARDS)
-    )  # the server refuses at the same number
+    _SCRIPT.replace("MAX_CARDS", str(MAX_CARDS))
     .replace("PERIOD_RANGE_JS", json.dumps(PERIOD_RANGE))
     .replace("PERIOD_LATEST_JS", json.dumps(PERIOD_LATEST))
     .replace("DAY_COMPACT_PATTERN", json.dumps(DAY_COMPACT))

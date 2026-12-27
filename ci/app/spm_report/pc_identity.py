@@ -1,9 +1,3 @@
-"""Which computer this is: the PC code (机器码) the Provider issues a certificate for.
-
-Reading is separate from remembering. `read_identity` only reads (and, when PowerShell does not answer on
-Windows, falls back to the hardware UUID saved earlier); `machine_code` is the one place that saves a fresh one.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -32,11 +26,10 @@ M_UNREADABLE = (
 )
 SAVED_UUID_NAME = "pc_hardware_uuid.json"
 SAVED_UUID = Slot("spm-hardware-uuid|", "uuid")
-# What older versions wrote on client PCs. Read once on the first start after the update, then moved.
 OLD_SAVED_UUID_NAME = "machine_id.json"
 OLD_SAVED_UUID = Slot("spmid|", "uuid", OLD_SEAL_FIELD)
 UUID_SHAPE = r"[0-9A-Fa-f-]{32,36}"
-SAVED_UUID_SHAPE = r"[0-9a-f-]{32,36}"  # what is saved is already lower case
+SAVED_UUID_SHAPE = r"[0-9a-f-]{32,36}"
 
 
 class PcCodeUnreadable(ValueError):
@@ -44,11 +37,9 @@ class PcCodeUnreadable(ValueError):
 
 
 class Identity(NamedTuple):
-    raw: str  # what the PC code is made from; "" when nothing could be read
-    guid: str  # Windows MachineGuid ("" elsewhere or when unreadable)
-    live_uuid: (
-        str  # hardware UUID PowerShell answered just now ("" when it did not)
-    )
+    raw: str
+    guid: str
+    live_uuid: str
 
 
 def _fmt(h: str, groups: int = 4) -> str:
@@ -125,14 +116,12 @@ def _windows_guid() -> str:
             winreg.KEY_READ | winreg.KEY_WOW64_64KEY,
         )
         return str(winreg.QueryValueEx(key, "MachineGuid")[0]).lower()
-    except (ImportError, OSError):  # no registry, or no value
+    except (ImportError, OSError):
         return ""
 
 
 def _windows_hardware_uuid() -> str:
-    with contextlib.suppress(
-        OSError, subprocess.SubprocessError
-    ):  # no PowerShell, or timed out
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
         out = subprocess.run(
             [
                 "powershell",
@@ -155,9 +144,7 @@ def _windows_hardware_uuid() -> str:
 def _windows_identity() -> Identity:
     guid, live_uuid = _windows_guid(), _windows_hardware_uuid()
     hardware_uuid = live_uuid
-    if (
-        guid and not live_uuid
-    ):  # PowerShell slow, blocked or empty: use the UUID this PC gave last time
+    if guid and not live_uuid:
         hardware_uuid = recall_hardware_uuid(guid) or ""
     raw = "|".join(part for part in (guid, hardware_uuid) if part)
     return Identity(raw, guid, live_uuid)
@@ -166,9 +153,7 @@ def _windows_identity() -> Identity:
 def _mac_os_identity() -> Identity:
     """Development Mac: the hardware UUID. uuid.getnode() is a private network-card address that changes
     (10-31: three different codes in three days)."""
-    with contextlib.suppress(
-        OSError, subprocess.SubprocessError
-    ):  # no ioreg, or timed out
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
         out = subprocess.run(
             ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
             capture_output=True,
@@ -183,9 +168,7 @@ def _mac_os_identity() -> Identity:
 
 def _linux_identity() -> Identity:
     for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
-        with contextlib.suppress(
-            OSError
-        ):  # not there on this system: try the next
+        with contextlib.suppress(OSError):
             return Identity(Path(path).read_text().strip(), "", "")
     import uuid
 
@@ -205,7 +188,7 @@ def raw_machine_id() -> str:
 
 
 _CODE: Optional[str] = None
-_UNREADABLE = False  # remembered too: asking again would wait for PowerShell's 20 seconds again
+_UNREADABLE = False
 
 
 def machine_code() -> str:

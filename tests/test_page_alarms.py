@@ -1,6 +1,3 @@
-"""The page says a wrong entry when it happens, at the box: the box turns red and one
-red line sits under its group (the limit table, the date boxes, a device's picture)."""
-
 import unittest
 
 from spm_report import quick
@@ -8,7 +5,6 @@ from tests.test_page_script import WARN, PageScript
 
 
 def alarmed(box) -> bool:
-    """The box is drawn red, the way every wrong entry on the page is."""
     return box.evaluate(
         "e => e.classList.contains('bad') && getComputedStyle(e).boxShadow.includes('rgb(215, 0, 21)')"
     )
@@ -16,7 +12,6 @@ def alarmed(box) -> bool:
 
 class TypedLimits(PageScript):
     def message(self):
-        """The line under the limits table, '' when there is none."""
         el = self.p.locator("table.th + .fieldmsg")
         return el.inner_text() if el.count() else ""
 
@@ -93,8 +88,6 @@ class TypedLimits(PageScript):
 
 
 class DateAlarm(PageScript):
-    """A wrong period shows at the date boxes when the box is left, not when printing."""
-
     FROM, TO = "[name=date_from]", "[name=date_to]"
 
     def setUp(self):
@@ -102,8 +95,6 @@ class DateAlarm(PageScript):
         self.previewed(lambda: self.p.check("input[name=period][value=range]"))
 
     def enter(self, box, text):
-        """Type a day and leave the box, then wait for the preview that leaving sends:
-        the server's answer to the new days is what the alarm shows."""
         self.previewed(lambda: self.p.fill(box, text))
         self.previewed(lambda: self.p.locator(box).blur())
 
@@ -186,8 +177,6 @@ class DateAlarm(PageScript):
 
 
 class PictureAlarm(PageScript):
-    """A damaged photo is refused when it is picked, at its device's row."""
-
     def pick(self, data: bytes):
         self.p.click("em.thumb[data-no='M-1']")
         with self.p.expect_response("**/pictures/upload"):
@@ -210,7 +199,7 @@ class PictureAlarm(PageScript):
             self.p.inner_text("#devbox + .fieldmsg"),
             "M-1 的测点图未保存：该图片已损坏，请重新选择",
         )
-        self.assertEqual(self.p.evaluate(rows), before)  # no device row moved
+        self.assertEqual(self.p.evaluate(rows), before)
         self.assertEqual(self.p.inner_text("#warn"), "")
         self.assertEqual(list((self.d / "pics").rglob("*.*")), [])
 

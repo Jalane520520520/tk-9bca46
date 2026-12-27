@@ -1,13 +1,9 @@
-"""Reading a day a person typed. The page's script is built from the same two
-patterns (web_quick_js.py), so page and server cannot read a day differently."""
-
 from __future__ import annotations
 
 import datetime
 import re
 from typing import Optional
 
-# yyyymmdd, or yyyy and a month and a day split by / - or .
 DAY_COMPACT = r"([0-9]{4})([0-9]{2})([0-9]{2})"
 DAY_SPLIT = r"([0-9]{4})[/.-]([0-9]{1,2})[/.-]([0-9]{1,2})"
 

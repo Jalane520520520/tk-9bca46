@@ -1,5 +1,3 @@
-"""The page frame, the login, set-up and forgotten-password pages."""
-
 from __future__ import annotations
 
 import html
@@ -69,9 +67,7 @@ def _forgot_tip() -> str:
     try:
         code = _machine()
     except PcCodeUnreadable:
-        return html.escape(
-            M_UNREADABLE
-        )  # no code to send, so no empty "机器码："
+        return html.escape(M_UNREADABLE)
     return f"请将本机机器码发送给供应商，以获取「重设管理员.lic」证书。<br>机器码：<b>{html.escape(code)}</b>"
 
 

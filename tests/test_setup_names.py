@@ -1,8 +1,3 @@
-"""The name of a measuring setup and the placeholder of a point with no readings are
-made in one place, for the SQL source and the export alike (standards H10, ticket 15,
-App 3). A requirement is one name per setup number, so a setup with no name of its
-own is called by its number."""
-
 import inspect
 import unittest
 
@@ -30,9 +25,6 @@ class SetupName(unittest.TestCase):
 
 
 class NoSilentDatabase(unittest.TestCase):
-    """A forgotten database must not fall back to the shared folder or limits
-    (Rule 7, R92: the 'limits shared between databases' fault of ticket 16)."""
-
     def test_the_database_is_asked_for_by_name(self):
         for fn in (find_picture, ui_settings.for_device):
             with self.subTest(fn.__name__):

@@ -7,7 +7,6 @@ from support import PRECOMMIT, PROJ_REL, HookCase
 
 
 def configure(repo, scripts, globs=None):
-    """Replace the checks of the scratch repo with simple shell commands."""
     data = {
         "name": "t",
         "scripts": {f"check:{k}": v for k, v in scripts.items()},
@@ -175,13 +174,6 @@ class RealPackageJson(unittest.TestCase):
 
 
 class AppInterpreterTest(HookCase):
-    """The checks that import the app run on the app's Python, not the tools' Python.
-
-    CI has two virtual environments (workflow checks.yml): the app's, named by
-    PYTHON, and the checking tools', first on PATH. Only the app's has the app's
-    dependencies (docx, ...). Under that PATH a bare python3 is the tools one.
-    """
-
     def stub(self, name, exit_code, say):
         path = self.bin / name
         path.write_text(f"#!/bin/sh\necho {say}\nexit {exit_code}\n")
@@ -204,7 +196,6 @@ class AppInterpreterTest(HookCase):
         self.bin.mkdir()
         self.stub("python3", 1, "TOOLS-PYTHON-no-app-dependencies")
         app = self.stub("app-python", 0, "APP-PYTHON")
-        # run.py puts TOOLS_BIN first on PATH, as CI does with its tools venv
         self.repo.env["TOOLS_BIN"] = str(self.bin)
         self.repo.env["PYTHON"] = app
         self.repo.env["SPM_HOOK_PYTHON"] = sys.executable
