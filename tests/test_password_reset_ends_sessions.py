@@ -51,7 +51,7 @@ class LoginsEnd(LiveApp):
 
     def test_a_password_set_outside_the_web_page_ends_the_login(self):
         self.assertTrue(self.opens_main_page("op"))
-        auth.set_password("op", "set-from-the-command-line")
+        auth.set_password("op", "Set-outside-the-page-1")
         self.assertFalse(self.opens_main_page("op"))
 
     def test_a_clock_set_back_does_not_stretch_a_login(self):

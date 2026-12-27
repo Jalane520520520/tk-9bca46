@@ -83,8 +83,7 @@ class WriteAtomic(unittest.TestCase):
         self.assertEqual((self.dir / "a.txt").read_text(), "A")
 
     def test_two_saves_of_one_file_at_once_never_share_a_temp_file(self):
-        """The accounts file is also saved by the command line while the server runs (another process
-        has another pid; here the other save has another thread)."""
+        """Two requests can save the accounts file at once, each on its own server thread."""
         stuck, release = threading.Event(), threading.Event()
         calls = []
 

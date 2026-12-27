@@ -1,9 +1,6 @@
-import contextlib
-import io
 import json
 import os
 import shutil
-import sys
 import unittest
 from unittest import mock
 
@@ -201,83 +198,6 @@ class ResetCertificate(Isolated):
                 b"junk", "New-pass-1", self.p, A, self.pub
             )
         self.assertEqual(auth.verify("boss", "Pw-boss-123", self.p), "admin")
-
-
-class CommandLine(unittest.TestCase):
-    def run_main(self, argv, **patches):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            auth.main(argv)
-        return out.getvalue().strip()
-
-    def test_init_prints_the_new_password_once_or_says_there_are_accounts(self):
-        with mock.patch.object(auth, "init_admin", return_value="Pw123456"):
-            self.assertEqual(
-                self.run_main(["init"]),
-                "已建管理员 admin，初始密码：Pw123456（只在这里显示一次）",
-            )
-        with mock.patch.object(auth, "init_admin", return_value=None):
-            self.assertEqual(self.run_main(["init"]), "已有账号，没有新建")
-        with mock.patch.object(auth, "init_admin", return_value="Pw123456"):
-            self.assertEqual(
-                self.run_main(["init", "extra"]),
-                "已建管理员 admin，初始密码：Pw123456（只在这里显示一次）",
-            )
-
-    def test_passwd_asks_for_the_password_and_sets_it(self):
-        with (
-            mock.patch.object(auth, "set_password") as sp,
-            mock.patch.object(
-                auth.getpass, "getpass", return_value="Secret-1"
-            ) as gp,
-        ):
-            self.assertEqual(self.run_main(["passwd", "小王"]), "已改")
-        sp.assert_called_once_with("小王", "Secret-1")
-        gp.assert_called_once_with("新密码：")
-
-    def test_trial_makes_a_trial_account_of_the_given_days(self):
-        with (
-            mock.patch.object(auth, "add_trial") as at,
-            mock.patch.object(
-                auth.getpass, "getpass", return_value="Secret-2"
-            ) as gp,
-        ):
-            self.assertEqual(
-                self.run_main(["trial", "试用1", "3"]),
-                "已建试用账号 试用1，3 天，从第一次登录开始算",
-            )
-        at.assert_called_once_with("试用1", "Secret-2", 3)
-        gp.assert_called_once_with("试用账号的密码：")
-
-    def test_anything_else_prints_the_help_text(self):
-        for argv in (
-            [],
-            ["passwd"],
-            ["passwd", "a", "b"],
-            ["trial", "a"],
-            ["trial", "a", "1", "2"],
-            ["whatever"],
-        ):
-            with (
-                self.subTest(argv=argv),
-                mock.patch.object(auth, "set_password") as sp,
-                mock.patch.object(auth, "add_trial") as at,
-                mock.patch.object(auth, "init_admin") as ia,
-            ):
-                self.assertEqual(self.run_main(argv), auth.__doc__.strip())
-                sp.assert_not_called()
-                at.assert_not_called()
-                ia.assert_not_called()
-
-    def test_the_arguments_default_to_the_process_arguments(self):
-        with (
-            mock.patch.object(sys, "argv", ["auth", "init"]),
-            mock.patch.object(auth, "init_admin", return_value=None),
-        ):
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                auth.main()
-        self.assertEqual(out.getvalue().strip(), "已有账号，没有新建")
 
 
 if __name__ == "__main__":

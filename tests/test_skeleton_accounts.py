@@ -11,7 +11,7 @@ class TrialAccountTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "users.json"
-            self.assertTrue(auth.init_admin(path=p))
+            self.assertTrue(auth.setup_admin("Admin-12345", path=p))
             auth.add_trial("试用", "Try-123456", 3, path=p)
             u = auth.load(p)["users"]["试用"]
             self.assertEqual(auth.trial_left(u), dt.timedelta(days=3))
@@ -38,7 +38,7 @@ class TrialAccountTest(unittest.TestCase):
                 auth.check_access("admin", t0 + dt.timedelta(days=4), p), ""
             )
             p.unlink()
-            self.assertIsNone(auth.init_admin(path=p))
+            self.assertFalse(auth.setup_admin("Admin-12345", path=p))
             self.assertEqual(auth.load(p)["users"], {})
 
     def test_trial_flow_in_window_and_report(self):

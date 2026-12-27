@@ -3,22 +3,16 @@
 - 密码用 PBKDF2-SHA256 加盐存（Python 自带 hashlib），文件里没有明文。
 - 角色：admin（可改密码、加减账号）/ operator（只能出报告）。
 - 账号文件 users.json 放在程序目录，内容加密（Windows DPAPI），安装目录外另存副本。
-
-命令行：
-    python -m spm_report.auth init            # 没有账号时，建一个管理员，打印初始密码
-    python -m spm_report.auth passwd 用户名    # 改密码
 """
 
 from __future__ import annotations
 
 import datetime
-import getpass
 import hashlib
 import hmac
 import json
 import os
 import secrets
-import sys
 import threading
 from pathlib import Path
 from typing import Optional
@@ -26,7 +20,6 @@ from typing import Optional
 from spm_report import clock, password_rule, secret, state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT
-from spm_report.console import say
 
 USERS_PATH = ROOT / "users.json"
 ITERATIONS = 200_000
@@ -185,19 +178,6 @@ def setup_admin(password: str, path: Optional[Path] = None) -> bool:
     return True
 
 
-def init_admin(path: Optional[Path] = None) -> Optional[str]:
-    if load(path)["users"] or _mark(path).exists():
-        return None
-    password = secrets.token_urlsafe(9)
-    while password_rule.missing(
-        password
-    ):  # a made password follows the rule too
-        password = secrets.token_urlsafe(9)
-    set_password("admin", password, role="admin", path=path)
-    write_atomic(_mark(path), "1")
-    return password
-
-
 CLOCK_SLACK = datetime.timedelta(minutes=10)
 
 
@@ -301,36 +281,3 @@ def _reset_once(serial, password: str, path: Optional[Path]) -> str:
         data, path
     )  # the new password and "used" in one write: a stop leaves neither
     return name
-
-
-def _new_password(prompt: str) -> str:
-    """A new password typed at the command line; stops, saying why, if it is weak."""
-    password = getpass.getpass(prompt)
-    try:
-        password_rule.check(password)
-    except password_rule.WeakPassword as e:
-        raise SystemExit(str(e)) from None
-    return password
-
-
-def main(argv=None):
-    argv = sys.argv[1:] if argv is None else argv
-    if argv[:1] == ["init"]:
-        pw = init_admin()
-        say(
-            "已有账号，没有新建"
-            if pw is None
-            else f"已建管理员 admin，初始密码：{pw}（只在这里显示一次）"
-        )
-    elif argv[:1] == ["passwd"] and len(argv) == 2:
-        set_password(argv[1], _new_password("新密码："))
-        say("已改")
-    elif argv[:1] == ["trial"] and len(argv) == 3:
-        add_trial(argv[1], _new_password("试用账号的密码："), int(argv[2]))
-        say(f"已建试用账号 {argv[1]}，{argv[2]} 天，从第一次登录开始算")
-    else:
-        say(__doc__ or "")
-
-
-if __name__ == "__main__":
-    main()

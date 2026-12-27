@@ -2,13 +2,9 @@
 a lowercase letter, a number and a symbol (issue #41). It is checked wherever a new
 password is chosen; a password set before the rule still logs in."""
 
-import re
-import tempfile
 import unittest
-from pathlib import Path
-from unittest import mock
 
-from spm_report import auth, password_rule
+from spm_report import auth
 from tests.live_app import PASSWORD, LiveApp
 
 WEAK = "abc123456"  # no uppercase letter, no symbol
@@ -88,34 +84,6 @@ class AdminSetsPasswords(LiveApp):
         return self.req(
             "POST", "/login", {"user": name, "password": password}
         ).status
-
-
-class OutsideTheWindow(unittest.TestCase):
-    def setUp(self):
-        d = tempfile.TemporaryDirectory()
-        self.addCleanup(d.cleanup)
-        p = mock.patch.object(auth, "USERS_PATH", Path(d.name) / "users.json")
-        p.start()
-        self.addCleanup(p.stop)
-
-    def test_the_command_line_passwd_refuses_a_weak_password(self):
-        auth.set_password("op", PASSWORD, role="operator")
-        with mock.patch("getpass.getpass", return_value=WEAK):
-            with self.assertRaisesRegex(SystemExit, re.escape(MISSING)):
-                auth.main(["passwd", "op"])
-        self.assertEqual(auth.verify("op", PASSWORD), "operator")
-
-    def test_the_command_line_trial_refuses_a_weak_password(self):
-        with mock.patch("getpass.getpass", return_value=WEAK):
-            with self.assertRaisesRegex(SystemExit, re.escape(MISSING)):
-                auth.main(["trial", "t1", "3"])
-        self.assertNotIn("t1", auth.load()["users"])
-
-    def test_the_first_admin_password_made_by_the_program_meets_the_rule(self):
-        for _ in range(50):  # made at random: try it many times
-            with tempfile.TemporaryDirectory() as d:
-                made = auth.init_admin(Path(d) / "users.json")
-                self.assertEqual(password_rule.missing(made), [], made)
 
 
 class FirstUse(LiveApp):
