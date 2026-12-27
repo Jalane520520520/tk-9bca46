@@ -48,8 +48,11 @@ def hook_command(tool):
 
 
 def ci_lines(text):
-    """The script's lines, with a line ending in a backslash joined to the next, as bash reads them."""
-    return text.replace("\\\n", " ").splitlines()
+    """The script's lines, with a line ending in a backslash joined to the next, as bash reads them.
+
+    Bash drops the backslash and the newline and adds no space: `80\\<newline>0` is `800`.
+    """
+    return text.replace("\\\n", "").splitlines()
 
 
 def ci_command(tool, text):
@@ -91,6 +94,12 @@ class HookMatchesCi(unittest.TestCase):
         self.assertEqual(
             ci_command(("vulture",), script),
             ["spm_report", "--min-confidence", "80"],
+        )
+
+    def test_a_continued_line_joins_with_no_space_like_bash(self):
+        script = 'run "${B}vulture" --min-confidence 8\\\n0\n'
+        self.assertEqual(
+            ci_command(("vulture",), script), ["--min-confidence", "80"]
         )
 
     def test_a_comment_after_a_command_is_not_an_option(self):
