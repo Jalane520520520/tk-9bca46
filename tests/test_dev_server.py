@@ -50,14 +50,16 @@ class DevServer(unittest.TestCase):
     def test_the_login_page_answers_at_the_printed_address(self):
         self.assertEqual(self.request("GET", "/").status, 200)
 
-    def test_the_admin_it_names_can_log_in(self):
+    def test_both_accounts_it_names_can_log_in(self):
         from tests.live_app import PASSWORD
 
-        reply = self.request(
-            "POST", "/login", {"user": "admin", "password": PASSWORD}
-        )
-        self.assertIn(reply.status, (200, 302, 303))
-        self.assertTrue(reply.getheader("Set-Cookie"))
+        for user in ("admin", "op"):
+            with self.subTest(user=user):
+                reply = self.request(
+                    "POST", "/login", {"user": user, "password": PASSWORD}
+                )
+                self.assertIn(reply.status, (200, 302, 303))
+                self.assertTrue(reply.getheader("Set-Cookie"))
 
 
 if __name__ == "__main__":
