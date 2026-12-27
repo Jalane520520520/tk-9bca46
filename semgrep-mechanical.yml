@@ -151,9 +151,11 @@ rules:
     paths:
       include:
         - /tests/
+    # $BASE has a parent: a bare mixin of tests (report_support.py WordPictureBox, "part
+    # of WordDocument") is never collected on its own, so its tests run once, in the child.
     patterns:
       - pattern-inside: |
-          class $BASE(...):
+          class $BASE($PARENT, ...):
             ...
             def $T(...):
               ...

@@ -52,6 +52,20 @@ class InheritedTests(unittest.TestCase):
             reported(source, "tests/test_reset_cert_page.py"), set()
         )
 
+    def test_a_test_case_built_from_a_mixin_of_tests_is_clean(self):
+        # tests/report_support.py WordPictureBox, "Part of WordDocument", in one file.
+        source = (
+            "import unittest\n\n\n"
+            "class WordPictureBox:\n"
+            '    """Part of WordDocument (see there for setUp and build)."""\n\n'
+            "    def test_the_picture_box_says_where_the_picture_goes(self):\n"
+            "        assert self.dir\n\n\n"
+            "class WordDocument(WordPictureBox, unittest.TestCase):\n"
+            "    def setUp(self):\n"
+            "        self.dir = 1\n"
+        )
+        self.assertEqual(reported(source, "tests/test_report_word.py"), set())
+
 
 class OwnServer(unittest.TestCase):
     def test_a_test_that_starts_and_runs_the_server_is_reported(self):
