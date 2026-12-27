@@ -47,22 +47,67 @@ def hook_command(tool):
     raise AssertionError(f"the hook never runs {' '.join(tool)}")
 
 
-def ci_lines(text):
-    """The script's lines, with a line ending in a backslash joined to the next, as bash reads them.
+# One piece of a bash word: a quoted string, an escaped character or a plain one.
+WORD_PIECE = re.compile(r"""'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s'"\\]""", re.S)
 
-    Bash drops the backslash and the newline and adds no space: `80\\<newline>0` is `800`.
+
+def unquote(piece):
+    """The text a piece of a word stands for once bash removes its quotes."""
+    if piece.startswith("'"):
+        return piece[1:-1]
+    if piece.startswith('"'):
+        # In double quotes a backslash escapes only these; before others it stays.
+        return re.sub(
+            r'\\([$`"\\\n])',
+            lambda m: "" if m[1] == "\n" else m[1],
+            piece[1:-1],
+        )
+    if piece.startswith("\\"):
+        return piece[1]
+    return piece
+
+
+def bash_commands(text):
+    """Each command line of the script as the list of words bash splits it into.
+
+    A backslash before a newline joins the lines and adds no space: `8\\<newline>0`
+    is `80`; in single quotes or a comment it joins nothing. A `#` that starts a
+    word starts a comment that runs to the end of the line; inside a word (`a#b`)
+    it is part of the word.
     """
-    return text.replace("\\\n", "").splitlines()
+    commands, words, word, at = [], [], None, 0
+    while at < len(text):
+        char = text[at]
+        if char == "#" and word is None:
+            end = text.find("\n", at)
+            at = len(text) if end < 0 else end
+        elif char in " \t\n":
+            if word is not None:
+                words.append(word)
+                word = None
+            if char == "\n" and words:
+                commands.append(words)
+                words = []
+            at += 1
+        else:
+            piece = WORD_PIECE.match(text, at)
+            if piece is None:
+                raise ValueError(
+                    f"a quote opened at character {at} never closes"
+                )
+            at = piece.end()
+            if piece[0] != "\\\n":
+                word = (word or "") + unquote(piece[0])
+    if word is not None:
+        words.append(word)
+    return commands + [words] if words else commands
 
 
 def ci_command(tool, text):
-    for line in ci_lines(text):
-        if not line.startswith("run "):
+    for words in bash_commands(text):
+        if words[0] != "run":
             continue
-        words = [
-            re.sub(r'^"?\$\{B\}', "", w).strip('"')
-            for w in shlex.split(line, comments=True)
-        ]
+        words = [w.removeprefix("${B}") for w in words]
         try:
             found = options(words, tool)
         except StopIteration:
@@ -105,6 +150,29 @@ class HookMatchesCi(unittest.TestCase):
     def test_a_comment_after_a_command_is_not_an_option(self):
         script = 'run "${B}vulture"  # paths and settings: pyproject.toml\n'
         self.assertEqual(ci_command(("vulture",), script), [])
+
+    def test_a_comment_ending_in_a_backslash_does_not_swallow_the_next_line(
+        self,
+    ):
+        script = (
+            "# the next command is not part of this comment \\\n"
+            'run "${B}vulture" --min-confidence 80\n'
+        )
+        self.assertEqual(
+            ci_command(("vulture",), script), ["--min-confidence", "80"]
+        )
+
+    def test_a_hash_inside_a_word_is_part_of_the_word(self):
+        script = 'run "${B}semgrep" --config rules.yml#strict spm_report\n'
+        self.assertEqual(
+            ci_command(("semgrep",), script), ["--config", "rules.yml#strict"]
+        )
+
+    def test_a_backslash_newline_in_single_quotes_is_kept(self):
+        script = "run \"${B}vulture\" --ignore-names 'a\\\nb'\n"
+        self.assertEqual(
+            ci_command(("vulture",), script), ["--ignore-names", "a\\\nb"]
+        )
 
 
 if __name__ == "__main__":
