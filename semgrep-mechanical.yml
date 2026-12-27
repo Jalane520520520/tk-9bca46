@@ -20,8 +20,7 @@ rules:
         - /.claude/
         - /.sandcastle/
     patterns:
-      - pattern-regex: '(?m)(?:^|(?<=\s))#.*$'
-      - pattern-not-regex: "(?m)^#!.*$"
+      - pattern-regex: '(?m)(?:^|(?<=\s))#+(?:[ \t].*)?$'
       - pattern-not-regex: '#\s*(?:noqa|type:\s*ignore|pyright:\s*ignore|pragma|nosemgrep|fmt:\s*(?:off|on))\b.*'
       - pattern-not-regex: '(?m)^[ \t]*#\s*https?://\S+[ \t]*$'
 

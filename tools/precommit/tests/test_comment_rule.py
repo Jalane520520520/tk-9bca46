@@ -79,6 +79,12 @@ class NewComments(unittest.TestCase):
             is_reported('RED = "#ff0000"\n', "spm_report/render_layout.py")
         )
 
+    def test_a_css_id_or_colour_after_a_space_in_a_string_is_clean(self):
+        source = (
+            'CSS = """\n#damaged{color:red}\na{border:1px solid #bb2227}\n"""\n'
+        )
+        self.assertFalse(is_reported(source, "spm_report/web_css.py"))
+
     def test_copied_files_are_not_scanned(self):
         source = f"{HASH} narration\nx = 1\n"
         for name in (
