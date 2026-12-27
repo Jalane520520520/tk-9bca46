@@ -1,9 +1,6 @@
-import { AXES, type Axis, type ReviewComment } from "./review-schema";
+import type { ReviewComment } from "./review-schema";
 
-const HEADINGS: Record<Axis, string> = {
-  standards: "## Standards",
-  spec: "## Spec",
-};
+const HEADINGS = { standards: "## Standards", spec: "## Spec" } as const;
 
 const indent = (text: string): string =>
   text
@@ -36,7 +33,7 @@ export const addLeftFindings = (
 ): string => {
   const sections = verdict.split(/^(?=## )/m);
 
-  for (const axis of AXES) {
+  for (const axis of ["standards", "spec"] as const) {
     const ofAxis = (comment: ReviewComment) => comment.axis === axis;
     if (![...posted, ...dropped].some(ofAxis)) continue;
     const list = leftList(posted.filter(ofAxis), dropped.filter(ofAxis));

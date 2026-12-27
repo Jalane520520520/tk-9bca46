@@ -125,7 +125,7 @@ rules:
                       ...
                   - metavariable-regex:
                       metavariable: $M
-                      regex: "^(app_shot|build_on_mac|build_on_wuying|build_sample_v2|calibrate_pages|capture_feedback_1109|capture_theme_review|check_measurement_truth|design_options|example_steps|runner|shrink|license_tool|make_demo|make_demo_report|make_license|check_mechanical|check_prettier|check_size|run|staged|ship_mac|ship_to_server|site_replay|build_db|flow|set_test_password)$"
+                      regex: "^(app_shot|build_on_mac|build_on_wuying|build_sample_v2|calibrate_pages|capture_feedback_1109|capture_theme_review|check_measurement_truth|design_options|dev_server|example_steps|runner|shrink|license_tool|make_demo|make_demo_report|make_license|check_mechanical|check_prettier|check_size|run|staged|ship_mac|ship_to_server|site_replay|build_db|flow|set_test_password)$"
           - pattern: $M.$F
           - metavariable-regex:
               metavariable: $F
