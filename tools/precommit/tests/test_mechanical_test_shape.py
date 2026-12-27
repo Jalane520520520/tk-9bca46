@@ -1,5 +1,5 @@
 """The two rules in semgrep-mechanical.yml about how a test is built: a test class that
-inherits another class's tests, and a test that starts the web server itself.
+inherits another class's tests, and a test that starts and runs the web server itself.
 
 Each reported case is the shape a reviewer caught by hand (PR 134 ran two tests twice,
 PR 132 rebuilt LiveApp); each clean case is the accepted way, copied from the project.
@@ -54,22 +54,43 @@ class InheritedTests(unittest.TestCase):
 
 
 class OwnServer(unittest.TestCase):
-    def test_a_test_calling_web_serve_is_reported(self):
+    def test_a_test_that_starts_and_runs_the_server_is_reported(self):
+        # DbSelectSetup.setUp in tests/test_dbselect.py, the shape LiveApp replaces.
         source = (
+            "import threading\nimport unittest\n\n"
             "from spm_report import web\n\n\n"
-            "def test_login():\n"
-            '    web.serve("mock", port=0, open_browser=False)\n'
+            "class DbSelectSetup(unittest.TestCase):\n"
+            "    def setUp(self):\n"
+            '        self.httpd = web.serve("mock", port=0, open_browser=False)\n'
+            "        self.port = self.httpd.server_address[1]\n"
+            "        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()\n"
+            "        self.addCleanup(self.httpd.shutdown)\n"
         )
         self.assertEqual(
-            reported(source, "tests/test_web_login_pages.py"), {SERVER_RULE}
+            reported(source, "tests/test_dbselect.py"), {SERVER_RULE}
         )
+
+    def test_a_test_of_serve_itself_that_never_runs_the_server_is_clean(self):
+        # test_busy_port_falls_back in tests/test_dbselect.py: LiveApp cannot pick the port.
+        source = (
+            "import unittest\n\n"
+            "from spm_report import web\n\n\n"
+            "class DbSelectTest(unittest.TestCase):\n"
+            "    def test_busy_port_falls_back(self):\n"
+            "        taken = 8765\n"
+            '        httpd = web.serve("mock", port=taken, open_browser=False)\n'
+            "        self.addCleanup(httpd.server_close)\n"
+            "        self.assertNotEqual(httpd.server_address[1], taken)\n"
+        )
+        self.assertEqual(reported(source, "tests/test_dbselect.py"), set())
 
     def test_live_app_itself_may_start_the_server(self):
         source = (
             "from spm_report import web\n\n\n"
             "class LiveApp:\n"
             "    def start(self):\n"
-            '        web.serve("mock", port=0, open_browser=False)\n'
+            '        self.httpd = web.serve("mock", port=0, open_browser=False)\n'
+            "        self.httpd.serve_forever()\n"
         )
         self.assertEqual(reported(source, "tests/live_app.py"), set())
 
@@ -77,7 +98,8 @@ class OwnServer(unittest.TestCase):
         source = (
             "from spm_report import web\n\n\n"
             "def main():\n"
-            '    web.serve("mock", port=0, open_browser=True)\n'
+            '    httpd = web.serve("mock", port=0, open_browser=True)\n'
+            "    httpd.serve_forever()\n"
         )
         self.assertEqual(reported(source, "spm_report/launcher.py"), set())
 
