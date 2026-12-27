@@ -1,6 +1,3 @@
-"""The read-only guard and the query file reader of the SQL source (moved out of
-sql.py unchanged; sql.py re-exports every name)."""
-
 from __future__ import annotations
 
 import re

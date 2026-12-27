@@ -1,5 +1,3 @@
-"""The data of the page preview."""
-
 from __future__ import annotations
 
 import html
@@ -43,7 +41,7 @@ _COL_X = [1.8 + 0.19 + sum(WIDTHS[:i]) for i in range(len(WIDTHS))]
 
 
 def _at(at, text, cls="", size=None, extra=""):
-    top, left = at  # cm from the page's top-left corner
+    top, left = at
     style = (
         f"top:{top:.3f}cm;left:{left:.3f}cm;"
         + (f"font-size:{size}pt;" if size else "")

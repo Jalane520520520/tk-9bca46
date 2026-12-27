@@ -17,13 +17,16 @@ RULES = "semgrep-mechanical.yml"
 PATHS = (
     "spm_report",
     "tests",
-    "tools/precommit/tests",
+    "tools",
+    "scripts",
+    "semgrep-mechanical.yml",
+    "semgrep-rules.yml",
+    "ci/.github",
     "report.ini",
     "settings.example.ini",
     "ci/app/report.ini",
     "ci/app/settings.example.ini",
 )
-# --disable-nosem: no comment can silence these rules.
 FLAGS = (
     "--disable-nosem",
     "--metrics=off",
@@ -62,7 +65,7 @@ def command(files):
         RULES,
         *baseline,
         *FLAGS,
-        *(files or PATHS),
+        *(files or [path for path in PATHS if os.path.exists(path)]),
     ]
 
 

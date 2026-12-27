@@ -1,11 +1,3 @@
-"""A failed ship must leave no process behind on the Mac (the Mac half of tests/test_ship_to_server.py).
-
-tools/ship_mac.py is a Mac-only tool, so Windows leaves this file out (the one mark below). It runs on the Mac (push hook,
-scripts/run-suite.sh) and in the Linux job of .github/workflows/checks.yml.
-Nothing here reaches the relay, Aliyun or the factory server: every outside call is replaced, and the two
-tunnel processes are harmless `sleep` children.
-"""
-
 import json
 import os
 import signal
@@ -30,8 +22,6 @@ SQL = "queries.sql"
 
 
 class Mac:
-    """A warm build folder with nothing to build, and stand-ins for every outside command."""
-
     def __init__(self, tmp_path, monkeypatch):
         app, out = tmp_path / "app", tmp_path / "out"
         dist = app / "dist" / ship.NAME

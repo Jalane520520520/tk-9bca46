@@ -308,9 +308,7 @@ class DesktopServerTest(unittest.TestCase):
         handler.log_folder = tempfile.mkdtemp()
         handler._send = mock.Mock()
         web_state.STATE["source"] = mock.Mock()
-        handler.guard(
-            mock.Mock(side_effect=ValueError("failed"))
-        )  # answered and logged, not raised (ticket 33)
+        handler.guard(mock.Mock(side_effect=ValueError("failed")))
         self.assertEqual(handler._send.call_args.args[1], 500)
         self.assertEqual(gate.active, 0)
         gate.begin_close()

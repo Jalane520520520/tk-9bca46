@@ -101,7 +101,6 @@ class Thresholds(Web):
         }
         saved = ui_settings.load()["thresholds"]["速度 RMS"].get("停机")
         th = web_form.form_thresholds(f)
-        # empty removes the limit; "abc" keeps the saved one (P-20, ticket 49)
         want = {"正常": 5.0, **({} if saved is None else {"停机": saved})}
         self.assertEqual(th.glob["速度 RMS"], want)
         self.assertEqual(th.per, {})
@@ -202,8 +201,6 @@ class HasMachine(Web):
     def test_names_with_path_characters_are_refused_unless_the_database_has_them(
         self,
     ):
-        # Picture files are named by render_word._safe, so `/ : ..` cannot leave the folder;
-        # a machine numbered P-1/2 is a real machine (P-22, ticket 49).
         for no in (
             "",
             "a/b",

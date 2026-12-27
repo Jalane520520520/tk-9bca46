@@ -18,14 +18,11 @@ ROOT = (
 
 
 class CaseKeptParser(configparser.ConfigParser):
-    """settings.ini keys are Chinese words and kept as written (the standard parser lowercases them)."""
-
     def optionxform(self, optionstr: str) -> str:
         return optionstr
 
 
 def _read(path: Path) -> Optional[configparser.ConfigParser]:
-    """None when the file is missing, or damaged and set aside as <name>.bad (ticket 50)."""
     from spm_report import state_files
 
     got = state_files.read_raw(path)
@@ -36,7 +33,7 @@ def _read(path: Path) -> Optional[configparser.ConfigParser]:
     try:
         cp.read_string(text, str(path))
     except configparser.Error:
-        state_files.set_aside(path, raw)  # the bytes as read: a BOM stays in
+        state_files.set_aside(path, raw)
         return None
     return cp
 
@@ -163,7 +160,7 @@ def load_settings(path: Optional[Path] = None) -> Settings:
         except (
             ValueError,
             OSError,
-        ):  # sealed on another PC, or damaged: ask again
+        ):
             s.password = ""
     s.mode = sec.get("模式", "").strip()
     s.host = sec.get("主机", "").strip()

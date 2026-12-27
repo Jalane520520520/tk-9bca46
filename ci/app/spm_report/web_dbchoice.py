@@ -1,5 +1,3 @@
-"""Which database the page reads, and the device and item lists of one database."""
-
 from __future__ import annotations
 
 import html
@@ -23,19 +21,15 @@ def stored_readings(src, db, m, lo=None, hi=None):
 
 
 class OperatorDb(NamedTuple):
-    """The Database Operators read (GLOSSARY: Operators' Database)."""
-
-    name: str  # "" when no Database can be shown
-    problem: str  # why, in words for the Operator, when name is "" and there is something to say
+    name: str
+    problem: str
 
 
 def operator_db() -> OperatorDb:
-    """操作员用哪个库，只在这里定：管理员最后选定的那个（存在 report_db.json，重启后还在）。
-    从没选过：库只有一个就用它，有几个就不替他挑（没有库名，有原因）。选定的库已不存在：同样不换别的库。"""
     dbs = web_state.STATE["source"].list_databases()
     chosen = ui_settings.operators_db_choice()
     if not dbs:
-        return OperatorDb("", "")  # 没连上数据库：页面已有提示，这里不再加一条
+        return OperatorDb("", "")
     if chosen in dbs:
         return OperatorDb(chosen, "")
     if chosen:
@@ -48,7 +42,6 @@ def operator_db() -> OperatorDb:
 
 
 def admin_page_db(dbs, last: str) -> str:
-    """管理员的页面打开在哪个库：先是他选定的（操作员正在用的），没选过就是他上次表单里的，再没有就是第一个。"""
     for db in (ui_settings.operators_db_choice(), last):
         if db in dbs:
             return db
@@ -56,7 +49,6 @@ def admin_page_db(dbs, last: str) -> str:
 
 
 def choose_operators_db(user, db):
-    """管理员在哪个库里做事，就记下哪个库给操作员用。操作员和不存在的库不记。"""
     if (
         is_admin(user)
         and db
@@ -66,9 +58,6 @@ def choose_operators_db(user, db):
 
 
 def machine_db(src, no: str, database: str = "") -> Optional[str]:
-    """设备在哪个库：先问页面上的库，没有再问其余各库；读不了的库跳过。找不到是 None。"""
-    # A real machine number may hold / : and the like (P-1/2, P-22): picture files are
-    # named by render_word._safe, so only "is it a machine in the database" decides.
     if not no:
         return None
     first = [database] if database else []
@@ -79,7 +68,6 @@ def machine_db(src, no: str, database: str = "") -> Optional[str]:
 
 
 def _in_database(src, no: str, database: str) -> bool:
-    """Is the machine in that Database; a Database that cannot be read holds none."""
     try:
         return no in {m.no for m in src.list_machines(database)}
     except DbError:
@@ -91,15 +79,11 @@ def _has_machine(src, no: str, database: str = "") -> bool:
 
 
 def picture_of(src, folder, no: str, database: str = ""):
-    """设备的测点图：在设备所在的库里找（上传时存在那里）；页面没带库也一样。"""
     found = machine_db(src, no, database)
     return find_picture(folder, no, found) if found is not None else None
 
 
 def operators_picture(src, folder, no: str, database: str):
-    """The machine's picture from the Operators' Database only: a machine that is not
-    in it has no picture for them, wherever else it is (ticket 80). picture_of, the
-    Admin's, searches every Database."""
     if not _in_database(src, no, database):
         return None
     return find_picture(folder, no, database)
@@ -115,7 +99,7 @@ def technique_names(src, db) -> dict:
     get = getattr(src, "techniques", None)
     try:
         names = get(db) if get and db else {}
-    except DbError:  # the names are a help, not needed to choose
+    except DbError:
         names = {}
     return names
 

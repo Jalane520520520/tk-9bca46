@@ -1,39 +1,21 @@
 #!/usr/bin/env bash
-# Is this pull request ready to ask Jalane to merge? (retro 12-22, finding 3)
-# Run it before asking. It prints three things and exits 0 only when all three are clean:
-#   1. Comments from people with no answer: any comment newer than the PR's last commit that is not
-#      the review agent's and not a reply, and any person's review with text or asking for changes.
-#      A reply starts with what was done, from the list in $reply, and the commit, e.g. "Fixed in
-#      7e6e5e2. ...". "Introduced in 7e6e5e2" is not a reply. Older comments count as answered by
-#      the push.
-#   2. The agent:review verdict: the review agent's comment, which starts "## Standards:" (a person
-#      quoting one is still a person), must be newer than the last commit, with no CHANGES REQUESTED.
-#   3. CI: there are checks, and every one passed or was skipped.
-# The review agent, Jalane and the session agents all post as one GitHub login (FACTORY_PAT), so
-# the script tells them apart by what the comment says, not by who posted it.
 # Usage: bash scripts/pr-ready.sh PR_NUMBER
 set -uo pipefail
 pr="${1:?usage: bash scripts/pr-ready.sh PR_NUMBER}"
 repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)" || exit 2
 last="$(gh pr view "$pr" --json commits -q '.commits[-1].committedDate')" || exit 2
 bot_review='The findings this review left for you'
-# What was done, then the commit. A list, because "Introduced in 7e6e5e2" also ends in "ed".
 reply='^\s*(Fixed|Done|Changed|Removed|Added|Answered|Addressed|Reverted|Updated|Moved|Renamed|Replaced) in [0-9a-f]{7,40}\b'
 status=0
 
 echo "PR $pr, last commit $last"
 echo "== 1. Comments with no answer since the last commit"
-# Page by page with --paginate, then one filter over both lists: the conversation comments
-# without the review agent's verdict, and the inline comments without the review agent's own review.
 unanswered="$(
-  # Each read checked by hand: set -e is ignored in a $( ) that sits left of ||, and jq turns a
-  # failed read's empty output into [], which would print "none".
   talk="$(gh api --paginate "repos/$repo/issues/$pr/comments" | jq -sc '
     add // [] | map(select(.body | startswith("## Standards:") or contains("factory:status") | not))')" || exit 1
   reviews="$(gh api --paginate "repos/$repo/pulls/$pr/reviews" | jq -sc 'add // []')" || exit 1
   bot_ids="$(jq -c --arg bot "$bot_review" 'map(select((.body // "") | startswith($bot)) | .id)' \
     <<<"$reviews")" || exit 1
-  # A person's review counts by its own text, or as "changes requested" when it has none.
   said="$(jq -c --arg bot "$bot_review" '
     map(select((.body // "" | startswith($bot) | not)
       and ((.body // "") != "" or .state == "CHANGES_REQUESTED"))

@@ -1,8 +1,3 @@
-"""A photo with an EXIF rotation flag prints upright; an unreadable one prints a message
-(PR 11, ticket 18). Read with pypdfium2 (pinned), so the suite runs this file. Data: the
-real Machine YM-7001A and its real Readings (tests/real_export.py).
-"""
-
 import dataclasses
 import io
 import re
@@ -40,7 +35,6 @@ def one_device():
 
 
 def pdf_images(pdf):
-    """(left, bottom, right, top, pixel width, pixel height) of each picture on page 1."""
     page = pdfium.PdfDocument(str(pdf))[0]
     return [
         (*obj.get_bounds(), *obj.get_px_size())

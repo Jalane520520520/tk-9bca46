@@ -1,5 +1,3 @@
-"""The parts of the request handler that every route uses."""
-
 from __future__ import annotations
 
 import datetime
@@ -49,7 +47,7 @@ FAULT_MESSAGE = "程序发生错误，本次操作未完成。请重试；如问
 
 
 class BadLength(ValueError):
-    """A request's Content-Length is not a number of bytes."""
+    pass
 
 
 # A refused body is read and dropped for at most this long: the client sends the whole body
@@ -114,7 +112,6 @@ class HandlerBase(BaseHTTPRequestHandler):
         return self._send(pictures_page(user, msg=msg, error=error))
 
     def _body_size(self) -> int:
-        """The body's declared length; BadLength when it is not a number."""
         try:
             size = int(self.headers.get("Content-Length", 0))
         except ValueError:
@@ -124,8 +121,6 @@ class HandlerBase(BaseHTTPRequestHandler):
         return size
 
     def _drop_body(self, size: int) -> None:
-        """Read a refused body, after its answer is sent, and keep none of it, so a browser that
-        is still sending gets the answer; one that takes longer than DRAIN_SECONDS is cut off."""
         self.close_connection = True
         deadline = time.monotonic() + DRAIN_SECONDS
         try:
@@ -183,12 +178,11 @@ class HandlerBase(BaseHTTPRequestHandler):
         )
 
     def _route(self) -> str:
-        """'METHOD /path', without the query string (it can hold what was typed)."""
         return f"{self.command} {urllib.parse.urlparse(self.path).path}"
 
     def _fault(self, number):
         if self.has_reply_started:
-            return  # the reply has begun; a second one would only corrupt it
+            return
         self._drop_queued_headers()
         text = FAULT_MESSAGE + f"（错误编号：{number}）"
         try:
@@ -217,7 +211,7 @@ class HandlerBase(BaseHTTPRequestHandler):
         activity = self.activity
         self.has_reply_started = False
         if activity is not None and not activity.enter():
-            self.close_connection = True  # a body is not read while closing
+            self.close_connection = True
             return self._send(page("程序正在关闭，请稍候再打开。"), 503)
         try:
             return fn()
@@ -228,10 +222,8 @@ class HandlerBase(BaseHTTPRequestHandler):
                 )
             return self._send(db_down_page(self._user(), str(e)), 503)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            return  # the browser closed the connection: nothing to answer, not a fault of the app
-        except (
-            Exception
-        ):  # nobody planned for it: logged with a number the page shows
+            return
+        except Exception:
             number = faultlog.new_fault_number()
             logger.exception(
                 "fault %s %s",

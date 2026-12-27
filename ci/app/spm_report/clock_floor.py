@@ -1,11 +1,3 @@
-"""The earliest date this PC can really be at, found without trusting its clock.
-
-A PC that is offline cannot ask anyone the time. It can still remember it: Windows keeps a record of every clock
-change, and files keep the date they were last written. A clock turned back to get more time on a dated
-certificate cannot undo those. `known_floor` gives the latest date any of them proves; the licence refuses when
-the PC's clock is earlier (license.py).
-"""
-
 from __future__ import annotations
 
 import datetime
@@ -20,24 +12,19 @@ from typing import Iterable, NamedTuple, Optional
 from spm_report import faultlog
 from spm_report.config import ROOT
 
-# A clock put back by up to this much is Windows' time sync, or daylight saving: not a person turning it back.
 TOLERANCE = datetime.timedelta(days=1)
-LOOK_BACK = 500  # how many entries of the Windows log are read: far more than a PC makes in years
+LOOK_BACK = 500
 EVENT_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d")
 
 
 class ClockChange(NamedTuple):
-    old: datetime.datetime  # what the clock said before the change (UTC)
-    new: datetime.datetime  # what it said after
+    old: datetime.datetime
+    new: datetime.datetime
 
 
 class ClockLog(NamedTuple):
-    changes: list[
-        ClockChange
-    ]  # Kernel-General event 1, the record of every change of the PC clock
-    cleared: list[
-        datetime.datetime
-    ]  # System event 104: somebody cleared the log (when)
+    changes: list[ClockChange]
+    cleared: list[datetime.datetime]
 
 
 def _time(text: Optional[str]) -> Optional[datetime.datetime]:
@@ -112,7 +99,6 @@ def _wevtutil(event_id: int, count: int) -> str:
 
 
 def read_clock_log() -> ClockLog:
-    """The seam to the Windows System log. Off Windows, or when it cannot be read, nothing is known."""
     if sys.platform != "win32":
         return ClockLog([], [])
     try:
@@ -122,8 +108,6 @@ def read_clock_log() -> ClockLog:
 
 
 def floor_from_log(log: ClockLog) -> Optional[datetime.date]:
-    """The latest date the log proves the clock had reached: where a jump back of more than a day started, or
-    when the log was cleared (a cleared log hides older jumps, so the moment of clearing is all it still says)."""
     dates = [
         change.old.date()
         for change in log.changes
@@ -134,7 +118,6 @@ def floor_from_log(log: ClockLog) -> Optional[datetime.date]:
 
 
 def watched_folders() -> list[Path]:
-    """Where files are written all the time: Windows' own logs and the app's own folders (not looked into)."""
     folders = [Path(ROOT), faultlog.profile_dir()]
     windows = os.environ.get("SystemRoot")
     if windows:
@@ -169,8 +152,6 @@ def newest_file_date(folders: Iterable[Path]) -> Optional[datetime.date]:
 
 
 def known_floor(limit: Optional[datetime.date]) -> Optional[datetime.date]:
-    """The latest date the event log or the files prove. A date past `limit` is not believed: it is a clock that
-    was once wrong the other way, and believing it would lock an honest PC out for good."""
     dates = [
         d
         for d in (

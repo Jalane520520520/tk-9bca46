@@ -25,7 +25,6 @@ CODES = re.compile(r"[A-Z]+[0-9]+")
 
 
 def kinds(comment: str):
-    """The names of the checks one comment switches off."""
     found = []
     for m in re.finditer(r"noqa(?::\s*([A-Z0-9, ]+))?", comment):
         codes = CODES.findall(m.group(1) or "")
@@ -52,7 +51,6 @@ def count(root: pathlib.Path) -> Counter:
 
 
 def committed(baseline: pathlib.Path):
-    """The baseline as committed at git HEAD, or None when git has none."""
     drop = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
     r = subprocess.run(
         ["git", "show", f"HEAD:./{baseline.name}"],

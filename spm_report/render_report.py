@@ -129,14 +129,11 @@ def _cell_border(cell, side, sz="8"):
 
 
 def _value_text(r, decimals, over_limit_at) -> Tuple[str, bool]:
-    """What a row shows in the value column, and whether it is over a limit."""
     if r is None:
         return NO_DATA, False
     if r.value is None:
         return ABNORMAL, False
     value = fmt2(r.value, decimals)
-    # Compare the two-decimal value (0.0299 prints 0.03 and alarms at 0.03), also
-    # in 整数 mode: the whole number would miss 4.4 over 4.2 and invent 4.5 over 4.6.
     if over_limit_at(float(fmt2(r.value, 2))):
         return value + " " + WARN, True
     return value, False
@@ -163,7 +160,7 @@ def table_rows(
                 found.append(r)
     rows = []
     alarms: List[Tuple[str, str, str, str]] = []
-    listed: set = set()  # (point, label) pairs already in the alarm summary
+    listed: set = set()
     for point in sorted(by_point):
         first = True
         for label in [
@@ -265,7 +262,7 @@ def _device_page(
                 shape.width = int(shape.width * Cm(BOX_H) / shape.height)
                 shape.height = Cm(BOX_H)
             height = shape.height / Cm(1)
-        except Exception:  # a picture file can be broken any way
+        except Exception:
             logger.exception("picture_unreadable %s", pic.name)
             small(p, picture_unreadable(pic.name), size=10, color=LIGHT)
     else:
@@ -285,7 +282,6 @@ def _device_page(
 
 
 def _readings_table(doc, rows: List[List[str]]) -> None:
-    """The table of readings under the picture box."""
     tb = doc.add_table(rows=1, cols=len(COLS))
     _no_borders(tb)
     tb.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -363,15 +359,12 @@ def _end_block(doc, alone: bool = False):
 UNITS = dict(ITEMS)
 
 
-# One set of limits for every device, or a callable giving each device its own.
-Thresholds = Dict[str, Dict[str, float]]  # measurement → level → limit
+Thresholds = Dict[str, Dict[str, float]]
 ThresholdsArg = Union[Thresholds, Callable[[str], Thresholds], None]
 
 
 @dataclasses.dataclass(frozen=True)
 class ReportOptions:
-    """What the user chose for a Report besides the devices: the same for Word, PDF and the page count."""
-
     items: Sequence[str] = tuple(DEFAULT_ITEMS)
     decimals: int = 2
     thresholds: ThresholdsArg = None
@@ -393,7 +386,7 @@ def limit_lines(
         parts = [
             f"{lv} {th[lv]:g}"
             if decimals is None
-            else f"{lv} {fmt2(th[lv], 2)}"  # limits: two decimals in every mode (Jalane 12-18)
+            else f"{lv} {fmt2(th[lv], 2)}"
             for lv in ("正常", "预警", "停机")
             if th.get(lv) is not None
         ]

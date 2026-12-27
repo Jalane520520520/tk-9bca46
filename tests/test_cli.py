@@ -1,10 +1,3 @@
-"""The command line: `--check` is for the SQL source only (ticket 23, item 2).
-
-The CSV source is the Client's real export (tests/conftest.py points it at the recorded copy).
-The SQL source is the app's own class; only its one call to the server is replaced, because a
-real login needs the factory server.
-"""
-
 import io
 import sys
 import unittest

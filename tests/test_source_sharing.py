@@ -1,5 +1,3 @@
-"""What the two data sources share instead of each keeping a copy."""
-
 import unittest
 
 from spm_report.measurement_catalog import technique_names

@@ -24,7 +24,7 @@ def print_pdf(path, printer="", output_file=None):
         started = True
         with pdfium.PdfDocument(str(path)) as pdf:
             for page in pdf:
-                bitmap = page.render(scale=3)  # 216 dpi
+                bitmap = page.render(scale=3)
                 try:
                     image = bitmap.to_pil().convert("RGB")
                     try:
@@ -45,12 +45,12 @@ def print_pdf(path, printer="", output_file=None):
         dc.EndDoc()
         started = False
         return True, ""
-    except Exception:  # win32 printing and PDFium can fail any way
+    except Exception:
         logger.exception("print_failed")
         if dc and started:
             try:
                 dc.AbortDoc()
-            except Exception:  # the half-made job may be gone already
+            except Exception:
                 logger.exception("print_abort_failed")
         return False, "打印未完成，请检查打印机"
     finally:

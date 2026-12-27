@@ -1,6 +1,3 @@
-"""Reading a measuring-point picture: upright, the way every output draws it, or
-PictureUnreadable when the file cannot be read all the way."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -11,7 +8,7 @@ from typing import Optional
 
 
 class PictureUnreadable(Exception):
-    """The file is not a picture Pillow can read (damaged, missing, wrong kind)."""
+    pass
 
 
 @dataclasses.dataclass(frozen=True)
@@ -21,8 +18,6 @@ class Picture:
 
 
 def upright_picture(path: Path) -> Optional[bytes]:
-    """The photo turned upright as PNG/JPEG bytes; None only when it is already
-    upright (nothing to do). A file that cannot be read is PictureUnreadable."""
     from PIL import Image, ImageOps
 
     try:
@@ -45,9 +40,6 @@ def upright_picture(path: Path) -> Optional[bytes]:
 
 
 def check_picture(data: bytes) -> None:
-    """Read the whole picture once, turned upright the way a Report draws it. A file
-    whose header reads but whose picture does not (a photo cut short) is
-    PictureUnreadable, so it is refused when it is uploaded, not when it is printed."""
     from PIL import Image, ImageOps
 
     try:
@@ -70,8 +62,6 @@ def _media_type(data: bytes) -> str:
 
 
 def picture_for_report(path: Path) -> Picture:
-    """What every output draws for a measuring-point picture: the bytes, upright,
-    and their kind read from the bytes themselves (not from the file name)."""
     data = upright_picture(path)
     if data is None:
         try:
@@ -101,8 +91,6 @@ def _top_down_bmp_fixed(data: bytes) -> bytes:
 
 
 def word_picture(path: Path) -> io.BytesIO:
-    """The picture for Word's add_picture, upright; a damaged one is PictureUnreadable.
-    The file on disk is never touched."""
     data = picture_for_report(path).data
     if path.suffix.lower() == ".bmp":
         data = _top_down_bmp_fixed(data)

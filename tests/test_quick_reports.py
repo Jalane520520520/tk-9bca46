@@ -182,9 +182,7 @@ class QuickRoutesTest(unittest.TestCase):
         web.Handler.open_after = False
         self.httpd = web.serve("csv", port=0, open_browser=False)
         web_state.STATE["settings"].output_dir = self.d
-        web_state.STATE.pop(
-            "made", None
-        )  # 同一秒里上一个测试的报告会让这里的文件名多出 ~2
+        web_state.STATE.pop("made", None)
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 

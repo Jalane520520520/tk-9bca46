@@ -1,5 +1,6 @@
 import sys
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -161,7 +162,6 @@ class LoginWhenDbDownTest(unittest.TestCase):
 
 class SharedConnectionTest(unittest.TestCase):
     def test_simultaneous_queries_take_turns(self):
-        import threading
         import time
 
         class BusyConn:
@@ -200,27 +200,14 @@ class SharedConnectionTest(unittest.TestCase):
         src = SqlSource(S(), {"q": "SELECT name FROM t"})
         conn = BusyConn()
         src._connect = lambda database: conn
-        out, errs = [], []
-
-        def go():
-            try:
-                out.append(src._run("BONM", "q"))
-            except Exception as e:  # noqa: BLE001
-                errs.append(str(e))
-
-        ts = [threading.Thread(target=go) for _ in range(4)]
-        for t in ts:
-            t.start()
-        for t in ts:
-            t.join()
-        self.assertEqual(errs, [])
+        with ThreadPoolExecutor(4) as pool:
+            runs = [pool.submit(src._run, "BONM", "q") for _ in range(4)]
+        out = [run.result() for run in runs]
         self.assertEqual(len(out), 4)
         self.assertFalse(conn.closed)
 
 
 class ConnectionQuotingTest(unittest.TestCase):
-    """Ticket 20: a login with ; { } = or edge spaces reaches the driver as it was typed."""
-
     def text(self, user, password):
         settings = Settings(
             server="localhost,1433", auth="sql", user=user, password=password
@@ -248,7 +235,6 @@ class ConnectionQuotingTest(unittest.TestCase):
                 )
 
     def test_a_database_or_server_name_cannot_add_settings(self):
-        # a database named x;SERVER=evil.example sent the SQL login to that server
         for server, database in (
             ("localhost,1433", "x;SERVER=evil.example"),
             ("localhost,1433", "a}b;UID=sa"),
@@ -272,7 +258,7 @@ class ConnectionQuotingTest(unittest.TestCase):
 
     def test_a_driver_name_cannot_add_settings(
         self,
-    ):  # it comes from settings.ini
+    ):
         settings = Settings(server="srv", auth="sql", user="u", password="p")
         got = odbc_fields(
             connection_string(settings, "BONM", "x};SERVER=evil.example")
@@ -286,7 +272,6 @@ class ConnectionQuotingTest(unittest.TestCase):
         self.assertIn(";UID=sa;PWD=Plain-pass_1.2;", text + ";")
 
     def test_the_driver_is_given_exactly_that_text(self):
-        # No public call opens a connection without a server; _connect is the one that hands the text over.
         settings = Settings(
             server="localhost,1433",
             auth="sql",

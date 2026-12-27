@@ -16,7 +16,7 @@ def _fresh_serve(real):
             p.unlink(missing_ok=True)
         return real(*a, **k)
 
-    serve.real = real  # a restart in a test must not wipe the saved choice
+    serve.real = real
     return serve
 
 

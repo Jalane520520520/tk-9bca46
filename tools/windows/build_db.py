@@ -57,9 +57,7 @@ def enable_mixed_and_tcp():
         0,
         winreg.KEY_SET_VALUE,
     )
-    winreg.SetValueEx(
-        k, "LoginMode", 0, winreg.REG_DWORD, 2
-    )  # 2 = SQL + Windows 登录
+    winreg.SetValueEx(k, "LoginMode", 0, winreg.REG_DWORD, 2)
     if INSTANCE == "SQLEXPRESS":
         tcp = f"{base}\\{inst}\\MSSQLServer\\SuperSocketNetLib\\Tcp"
         winreg.SetValueEx(

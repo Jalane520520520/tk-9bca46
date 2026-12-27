@@ -1,15 +1,5 @@
 """Runs every pre-commit check in parallel and blocks the commit if one fails.
 
-Same shape as the course repo (scripts/pre-commit.sh): each check is named in
-package.json "scripts"; failing checks print their log, passing checks print
-nothing; any failure blocks. New compared with the course: after every run one
-line per check with its seconds and the total, and "OVER 3 s" on anything slower
-than 3.0 s. That mark is only a warning; only a failed check blocks.
-
-Check only: nothing here writes, stashes or re-stages. It looks only at files
-staged under the project folder, so a commit that touches nothing there ends at
-once without printing anything.
-
 package.json:
   "scripts"       "check:<name>": the command, run from the project folder.
                   {files} becomes the matching staged files, quoted.

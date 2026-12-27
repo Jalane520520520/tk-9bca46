@@ -1,10 +1,3 @@
-"""The no-in-place-writes rule (ticket 51) is one Semgrep rule, semgrep-rules.yml.
-
-Each test writes a small Python file, runs Semgrep on it exactly as the hook and CI
-do (same rule file, --disable-nosem), and reads the exit code and the rule id.
-Run: python3 -m unittest discover -s tools/precommit/tests -p "test_state_writes_rule.py"
-"""
-
 import subprocess
 import unittest
 
@@ -14,7 +7,6 @@ RULE_ID = "state-file-written-in-place"
 
 
 def run(source, name="x.py"):
-    """(exit code, output) of the rule on one file named `name` inside a scratch folder."""
     return semgrep_on(source, name, PROJECT / "semgrep-rules.yml")
 
 
@@ -83,7 +75,6 @@ class RuleTest(unittest.TestCase):
         self.assertReported("tmp.write_bytes(b'x')\n")
 
     def test_a_mode_that_is_not_written_out_is_reported(self):
-        # a mode can only be judged when it is a literal; a name may hold "w"
         for source in (
             "open(p, mode)\n",
             "open(p, mode=m)\n",
@@ -142,8 +133,6 @@ class RuleTest(unittest.TestCase):
 
 
 class OneCheckTest(unittest.TestCase):
-    """One check, and it is Semgrep: no hand-built script beside the rule file."""
-
     def test_the_hand_built_script_and_its_tests_are_gone(self):
         self.assertFalse(
             (PROJECT / "scripts" / "check_state_writes.py").exists()

@@ -37,7 +37,6 @@ KEYS = (
 
 
 def _read(path: Path, default):
-    """A damaged file is set aside as <name>.bad and the default used (ticket 50)."""
     return state_files.read_json(path, default, type(default))
 
 
@@ -99,10 +98,6 @@ def save(cards, path: Optional[Path] = None) -> List[dict]:
 def card_request(
     card: dict, today: Optional[datetime.date] = None
 ) -> ReportRequest:
-    """What printing the card asks for. A period of two days keeps its length and
-    ends today (a standing report wants the newest stretch); a blank or one-sided
-    period prints as saved, the same as the page does for those boxes; days that
-    cannot be read, or run backwards, are the problem the page words."""
     raw = RawPeriod(
         name=card.get("period", PERIOD_LATEST),
         date_from=card.get("from", ""),

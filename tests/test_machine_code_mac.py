@@ -1,5 +1,3 @@
-"""Mac 开发机的机器码不能跟着网卡地址变（10-31：私有 Wi-Fi 地址让开发证书三天换了 3 次码，11 个测试一直红）。"""
-
 import sys
 import unittest
 from pathlib import Path

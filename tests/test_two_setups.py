@@ -114,7 +114,6 @@ def screen_cells(page):
 
 class TwoSetupsTest(unittest.TestCase):
     def report(self, f, src):
-        """Rows of the table, after checking that the page, the Word file and the PDF carry the same text."""
         with patch.dict(web_state.STATE, {"source": src}):
             picked, problem = web_form.selection(f)
             self.assertEqual(problem, "")

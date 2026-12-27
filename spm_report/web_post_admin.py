@@ -1,5 +1,3 @@
-"""POST routes: picture upload, database test and save, account pages."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -69,7 +67,7 @@ class PostAdminMixin(HandlerBase):
             from docx.image.image import Image as DocxImage
 
             DocxImage.from_blob(data)
-        except Exception:  # an uploaded file can be broken any way
+        except Exception:
             logger.exception("picture_upload_unreadable")
             return self._pic_reply(user, error="该文件不是有效的图片")
         if len(data) > PICTURE_LIMIT:
@@ -79,9 +77,7 @@ class PostAdminMixin(HandlerBase):
         except PictureUnreadable:
             return self._pic_reply(user, error="该图片已损坏，请重新选择")
         folder = config.load_report().picture_dir
-        save_picture(
-            folder, db, no, ext, data
-        )  # 存进设备所在的库：报告按那个库找图
+        save_picture(folder, db, no, ext, data)
         return self._pic_reply(
             user, msg=f"{no} 的测点图已保存", show=ext in SHOWABLE
         )
@@ -144,15 +140,12 @@ class PostAdminMixin(HandlerBase):
         )
 
     def _open_account_changes(self, user, pw: str) -> None:
-        """The Admin's own password opens account changes for a while. Raises
-        MustWait or WrongPassword."""
         login_guard.verify(user[0], pw, self.clock())
         web_state.SUDO[self._tok()] = self.clock() + datetime.timedelta(
             seconds=web_state.SUDO_SECONDS
         )
 
     def _password_dialog(self, u, f, user, why: str):
-        """The Admin's password is asked again, with what they were changing kept."""
         one = functools.partial(_first, f)
         fields = {
             k: one(k)
@@ -171,7 +164,7 @@ class PostAdminMixin(HandlerBase):
     def _post_admin(self, u, f, user):
         try:
             return self._admin_change(u, f, user)
-        except password_rule.WeakPassword as e:  # the form again, as typed
+        except password_rule.WeakPassword as e:
             one = functools.partial(_first, f)
             adding = u.path == "/admin/adduser"
             return self._admin_done(
@@ -186,7 +179,7 @@ class PostAdminMixin(HandlerBase):
         if u.path not in ("/admin/save", "/admin/delete", "/admin/adduser"):
             return self._send(page("页面不存在"), 404)
         if not self._sudo():
-            if not one("confirm_pw"):  # the dialog opens empty
+            if not one("confirm_pw"):
                 return self._password_dialog(u, f, user, "")
             try:
                 self._open_account_changes(user, one("confirm_pw"))
@@ -205,7 +198,7 @@ class PostAdminMixin(HandlerBase):
             if name == user[0]:
                 newname = ""
             if new:
-                password_rule.check(new)  # WeakPassword: see _post_admin
+                password_rule.check(new)
             if newname and bad_name(newname):
                 return done(edit=name, error=BAD_NAME)
             if newname and newname != name and newname in users:
@@ -243,7 +236,7 @@ class PostAdminMixin(HandlerBase):
                 return done(edit="+", error=BAD_NAME)
             if name in users:
                 return done(edit="+", error="该账号已存在")
-            login_guard.forget(name)  # guesses made before it was an account
+            login_guard.forget(name)
             days = one("trial")
             if days.isdigit() and int(days) in web_state.TRIAL_CHOICES:
                 auth.add_trial(name, pw, int(days))

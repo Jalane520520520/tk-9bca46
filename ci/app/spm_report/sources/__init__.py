@@ -24,14 +24,12 @@ def make_source(settings: Settings, kind: str = ""):
 
 
 def check_connection(settings: Settings):
-    """The database names found by connecting with these settings; RuntimeError says why not."""
     from spm_report.sources import sql
 
     return sql.test_connection(settings)
 
 
 def scan_local():
-    """The SQL Server instances installed on this computer."""
     from spm_report.sources import sql
 
     return sql.scan_local()

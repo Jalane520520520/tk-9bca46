@@ -1,5 +1,3 @@
-"""The page server: the request handler and how it is started."""
-
 from __future__ import annotations
 
 import argparse
@@ -37,9 +35,7 @@ class Handler(
     activity: Any = None
     open_after = True
     print_after = True
-    log_folder = (
-        None  # where desktop.log goes; None = the desktop window's folder
-    )
+    log_folder = None
     clock = staticmethod(clock.now)
 
     def log_message(self, *args):
@@ -87,14 +83,10 @@ def serve(source_kind: str = "", port: int = 8765, open_browser: bool = True):
     port = httpd.server_address[1]
     url = f"http://127.0.0.1:{port}/"
     say("打开浏览器：" + url)
-    with contextlib.suppress(
-        OSError
-    ):  # a read-only folder: a second start opens a new port
+    with contextlib.suppress(OSError):
         write_atomic(ROOT / PORT_FILE, str(port))
     for d in launcher_dirs():
-        with contextlib.suppress(
-            OSError
-        ):  # an old shortcut that cannot be removed
+        with contextlib.suppress(OSError):
             (Path(d) / LAUNCHER_NAME).unlink(missing_ok=True)
     if open_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()

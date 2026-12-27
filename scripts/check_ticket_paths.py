@@ -23,7 +23,6 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def candidate_paths(text):
-    """The red-team paths the ticket names, in order, once each."""
     seen = []
     for word in BACKTICKED.findall(text):
         path = word.split(":", 1)[0].rstrip(".,;")

@@ -1,8 +1,3 @@
-"""Ticket 19, spec story 49: a download or open link gives only the Report it was made for, to the account that made it.
-
-Data: the Client's real Database export (tests/real_export.py); the Reports are made by the app's own renderer.
-"""
-
 import json
 import unittest
 import urllib.parse
@@ -14,16 +9,13 @@ from tests import real_export
 from tests.live_app import LiveApp
 from tests.real_export import DATABASE, MACHINE
 
-POINT = (
-    f"{MACHINE}-10"  # real Readings on both days: 0.0236 (08-11), 0.029 (08-12)
-)
+POINT = f"{MACHINE}-10"
 
 
 class ReportLinks(LiveApp):
     accounts = (("admin", "admin"), ("op", "operator"), ("op2", "operator"))
 
     def make(self, who, fname="日报", outdir=None):
-        """The account makes a Word Report; returns the link on the page it gets back."""
         folder = Path(outdir or self.d / "out")
         folder.mkdir(exist_ok=True)
         out = self.req(
@@ -43,10 +35,9 @@ class ReportLinks(LiveApp):
         return self.download_link(out.text)
 
     def test_each_link_gives_the_file_it_was_made_for(self):
-        """The same file name in two folders: each link gives its own folder's Report."""
         links = {}
         for folder in ("a", "b"):
-            if folder == "b":  # the second Report reads a different value
+            if folder == "b":
                 real_export.one_value_changed(
                     self.src, MACHINE, POINT, "速度 RMS", 4.8
                 )
@@ -101,7 +92,6 @@ class ReportLinks(LiveApp):
                 self.assertIs(got["ok"], ok)
 
     def test_a_file_in_the_report_folder_nobody_made_gives_nothing(self):
-        """No fallback to the folder: a name the app has no record of is not a link (story 49)."""
         (self.d / "out" / "stray.docx").write_bytes(b"x")
         for who in ("op", "admin"):
             with self.subTest(who):

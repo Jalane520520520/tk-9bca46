@@ -94,9 +94,7 @@ class Pages(unittest.TestCase):
     def test_setup_page(self):
         got = web_login.setup_page().decode("utf-8")
         self.assertIn("<h1>设置管理员密码</h1>", got)
-        self.assertNotIn(
-            "class=tip", got
-        )  # the heading says it; the list says the rules
+        self.assertNotIn("class=tip", got)
         self.assertIn("placeholder=管理员密码 autocomplete", got)
         self.assertIn("action=/setup", got)
         self.assertNotIn("class=err", got)

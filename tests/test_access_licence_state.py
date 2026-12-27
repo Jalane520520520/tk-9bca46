@@ -76,7 +76,6 @@ class MachineCode(unittest.TestCase):
     def test_on_a_mac_without_a_uuid_or_with_a_failing_tool_there_is_no_id(
         self,
     ):
-        # ticket 31: no shared "unknown" id any more; an empty id means no machine code
         with mock.patch.object(sys, "platform", "darwin"):
             with mock.patch.object(
                 identity.subprocess,
@@ -101,9 +100,7 @@ class MachineCode(unittest.TestCase):
         seen = []
 
         def read(self, *a, **k):
-            seen.append(
-                self.as_posix()
-            )  # a Windows Path spells it with backslashes
+            seen.append(self.as_posix())
             if self.as_posix() == "/etc/machine-id":
                 raise OSError
             return "  dbus-id-1\n"
@@ -330,9 +327,7 @@ class LastSeenState(Isolated):
         )
         self.assertIsNone(lic.read_last_seen(self.folder, B, None))
 
-    @mock.patch.object(
-        sys, "platform", "linux"
-    )  # the two files only; the registry copy has its own tests below
+    @mock.patch.object(sys, "platform", "linux")
     def test_the_latest_good_date_wins_and_edited_or_broken_records_are_ignored(
         self,
     ):

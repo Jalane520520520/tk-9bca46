@@ -1,18 +1,3 @@
-"""The Database a test reads (spec, Testing Decisions, seam 1; ticket 34).
-
-open_database() gives the Client's real Condmaster Database on the factory
-server DESKTOP-EJ87NUK, read only, over the channel
-(Mac -> Aliyun -> Guangzhou server -> tunnel -> factory server -> SQL Server).
-When the factory server cannot be reached it gives the real Database copy on
-this computer instead (tests/fixtures). SPM_TEST_DATABASE=local forces the copy.
-Every run prints which of the two it used.
-
-Read only, three ways, shown in the run: every query passes the app's own
-check_read_only on this Mac; the connection says ApplicationIntent=ReadOnly;
-the query runs inside a transaction that is always rolled back. The login is
-Windows authentication on the factory server itself: no password anywhere.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -25,7 +10,7 @@ import subprocess
 import sys
 import zlib
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple, Union
 
 from spm_report.sources.sql_queries import check_read_only
 
@@ -69,7 +54,6 @@ SAID: List[str] = []
 
 
 def say(line: str) -> None:
-    """Print it now; tests/conftest.py prints SAID again in pytest's summary."""
     SAID.append(line)
     print(line, file=sys.__stderr__, flush=True)
 
@@ -102,7 +86,6 @@ class FactoryDatabase:
         self.shown = False
 
     def query(self, database: str, sql: str, params=()) -> List[dict]:
-        """Run one SELECT on the factory server; rows as {column: value}."""
         check_read_only(sql)
         pieces = sql.split("?")
         if len(pieces) - 1 != len(params):
@@ -164,11 +147,9 @@ class FactoryDatabase:
         ]
 
     def records(self, database: str, keys: Iterable[Key]) -> Dict[Key, str]:
-        """SymCache hex of the records at (point id, 'YYYY-MM-DD hh:mm:ss')."""
         keys = list(keys)
         points = sorted({int(p) for p, _ in keys})
         times = sorted({t for _, t in keys})
-        # Only ? placeholders are joined into the SQL text.
         sql = (
             "SELECT MpktInt AS point, DateTime AS measured_at, "  # noqa: S608
             "SymCache AS symcache FROM measva WHERE MpktInt IN ("
@@ -202,10 +183,8 @@ class LocalCopy:
 
 
 class ChosenDatabase:
-    """The factory Database, or the local copy when it cannot be reached."""
-
     def __init__(self) -> None:
-        self.source: Optional[object] = None
+        self.source: Optional[Union[FactoryDatabase, LocalCopy]] = None
 
     def _use(self, source, why: str = "") -> None:
         self.source = source
@@ -224,12 +203,13 @@ class ChosenDatabase:
             else:
                 self._use(factory)
                 return got
-        return self.source.records(database, keys)  # type: ignore[union-attr]
+        if self.source is None:
+            raise RuntimeError("no database chosen")
+        return self.source.records(database, keys)
 
 
 _CHOSEN = ChosenDatabase()
 
 
 def open_database() -> ChosenDatabase:
-    """The one Database every test in this run reads."""
     return _CHOSEN

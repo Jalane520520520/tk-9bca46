@@ -1,5 +1,3 @@
-"""Never infer a field from a plausible number; the XLS file is actually OOXML."""
-
 import csv
 import datetime as dt
 import struct

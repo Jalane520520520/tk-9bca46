@@ -1,6 +1,3 @@
-"""tools/dev_server.py, the app agent-browser drives: it prints an address, the
-login page answers there, and the accounts it names can log in."""
-
 import http.client
 import subprocess
 import sys

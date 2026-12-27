@@ -1,10 +1,3 @@
-"""spm_report.atomic.write_atomic: the one safe write of a state file (ticket 22), tested at the function itself.
-
-A save writes a temp file and replaces the real file; a failure at any point leaves the old file
-and no temp file. The saves of the settings, accounts and licence state through this function are
-in tests/test_atomic_save.py.
-"""
-
 import os
 import tempfile
 import threading
@@ -55,7 +48,6 @@ class WriteAtomic(unittest.TestCase):
         self.assertEqual(self.leftovers(), [])
 
     def test_a_save_that_is_stuck_does_not_hold_up_another_save(self):
-        """The wait for a locked file (a virus scanner, an open Word) is that file's own."""
         stuck, release = threading.Event(), threading.Event()
 
         def replace(src, dst):
@@ -83,8 +75,6 @@ class WriteAtomic(unittest.TestCase):
         self.assertEqual((self.dir / "a.txt").read_text(), "A")
 
     def test_two_saves_of_one_file_at_once_never_share_a_temp_file(self):
-        """The accounts file is also saved by the command line while the server runs (another process
-        has another pid; here the other save has another thread)."""
         stuck, release = threading.Event(), threading.Event()
         calls = []
 

@@ -1,5 +1,3 @@
-"""The page frame, the login, set-up and forgotten-password pages."""
-
 from __future__ import annotations
 
 import html
@@ -18,7 +16,6 @@ from spm_report.web_password_js import checklist
 
 
 def damaged_bar() -> str:
-    """Names each state file found damaged since the start (ticket 50)."""
     found = state_files.notices()
     if not found:
         return ""
@@ -69,9 +66,7 @@ def _forgot_tip() -> str:
     try:
         code = _machine()
     except PcCodeUnreadable:
-        return html.escape(
-            M_UNREADABLE
-        )  # no code to send, so no empty "机器码："
+        return html.escape(M_UNREADABLE)
     return f"请将本机机器码发送给供应商，以获取「重设管理员.lic」证书。<br>机器码：<b>{html.escape(code)}</b>"
 
 
@@ -89,8 +84,6 @@ def forgot_page(error: str = "") -> bytes:
 
 
 def certificate_refused_page(why: str) -> bytes:
-    """The certificate cannot reset (expired, used, not for this PC): nothing is left to
-    type here, so only why, the machine code to send for a new one, and the way back."""
     from spm_report.pc_identity import M_UNREADABLE, PcCodeUnreadable
 
     try:

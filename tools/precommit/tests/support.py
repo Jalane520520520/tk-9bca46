@@ -19,15 +19,13 @@ PROJECT = PRECOMMIT.parent.parent
 sys.path.insert(0, str(PRECOMMIT))
 
 import check_mechanical  # noqa: E402
-import run as run  # noqa: E402  (the tests take it from here)
+import run as run  # noqa: E402
 
 SEMGREP = check_mechanical.FLAGS
 semgrep_exe = check_mechanical.semgrep_exe
 
 
 def semgrep_on(source, name, config, *extra):
-    """(exit code, output) of Semgrep with `config` on `source`, saved as `name` in a
-    scratch folder, with the flags the hook and CI use."""
     with tempfile.TemporaryDirectory() as scratch:
         path = Path(scratch) / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -84,7 +82,6 @@ def sized_python(n_funcs, body_repeat):
 
 
 def test_package(keep=("check:size", "check:prettier")):
-    """The real package.json cut down to the checks whose tools every machine has."""
     data = json.loads((PRECOMMIT / "package.json").read_text(encoding="utf-8"))
     data["scripts"] = {k: v for k, v in data["scripts"].items() if k in keep}
     globs = data["spm-precommit"]["globs"]
@@ -96,14 +93,11 @@ def test_package(keep=("check:size", "check:prettier")):
 
 class Repo:
     def __init__(self, base, with_prettier=True, proj_rel=PROJ_REL):
-        """proj_rel "" puts the project at the repo top, as in the GitHub repo."""
         self.top = Path(base) / "repo"
         self.top.mkdir()
         self.proj_rel = proj_rel
         self.proj = self.top / proj_rel
         self.env = dict(os.environ)
-        # A developer's shell may set this and hide a hook that writes __pycache__
-        # into the working tree; a CI runner does not set it. Test as CI runs.
         self.env.pop("PYTHONDONTWRITEBYTECODE", None)
         self.env.update(
             GIT_CONFIG_GLOBAL="/dev/null",

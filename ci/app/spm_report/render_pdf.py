@@ -17,7 +17,7 @@ from spm_report.faultlog import logger
 from spm_report.picture_read import picture_for_report
 from spm_report.render_word import find_picture
 
-GREY = (0.65, 0.65, 0.65)  # the words in an empty picture box
+GREY = (0.65, 0.65, 0.65)
 CM = 72 / 2.54
 FONT = "SPM-CJK"
 
@@ -37,14 +37,12 @@ def register_font():
             try:
                 pdfmetrics.registerFont(TTFont(FONT, str(path), subfontIndex=0))
                 return FONT
-            except (TTFError, OSError):  # a damaged font file: try the next
+            except (TTFError, OSError):
                 continue
     raise RuntimeError("找不到可用的中文字体")
 
 
 def title_fitted(line, font, size):
-    """The layout counts a Latin letter as half a Chinese one, which is true of
-    宋体 only; with another font a title line can be wider, so shrink it."""
     wide = pdfmetrics.stringWidth(line, font, size)
     room = rl.TITLE_FIT_W * CM
     return size if wide <= room else size * room / wide
@@ -71,14 +69,13 @@ def build_pdf(
     page_no = 0
 
     def text(at, value, size: float = 9, center=False, color=None):
-        top, left = at  # cm from the page's top-left corner
+        top, left = at
         c.setFont(font, size)
         c.setFillColorRGB(*(color or (0, 0, 0)))
         draw = c.drawCentredString if center else c.drawString
         draw(left * CM, (29.7 - top) * CM - size * 0.82, value)
 
     def draw_picture(machine):
-        """The measuring-point picture in its box, or the words that stand in for it."""
         note = (rl.BOX_TOP + rl.BOX_PICTURE_NOTE, 10.5)
         picture = find_picture(cfg.picture_dir, machine.no, machine.db)
         if not picture:
@@ -97,12 +94,11 @@ def build_pdf(
                 height=h * CM,
                 mask="auto",
             )
-        except Exception:  # a picture file can be broken any way
+        except Exception:
             logger.exception("picture_unreadable %s", picture.name)
             text(note, rl.picture_unreadable(picture.name), 10, True, GREY)
 
     def draw_cell(value, j, mid, dense, wrap):
-        """One table cell's text; a warning sign drawn as an orange triangle."""
         size, placed = rl.cell_text(value, j, rl.RowSlot(mid, dense, wrap=wrap))
         left = 1.8 + 0.19 + sum(rl.WIDTHS[:j])
         for top, line in placed:

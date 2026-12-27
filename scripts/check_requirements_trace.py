@@ -27,13 +27,11 @@ def missing(path: pathlib.Path) -> list:
 
 
 def no_hook_git_env() -> dict:
-    """A git hook hands over GIT_DIR, which makes ./name resolve from the wrong folder."""
     drop = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
     return {k: v for k, v in os.environ.items() if k not in drop}
 
 
 def committed(baseline: pathlib.Path):
-    """The baseline as committed at HEAD, or None when git has none (first add)."""
     r = subprocess.run(
         ["git", "show", f"HEAD:./{baseline.name}"],
         cwd=baseline.resolve().parent,

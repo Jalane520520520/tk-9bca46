@@ -1,7 +1,3 @@
-"""How the web layer is put together: one route table with one permission
-column, the time given to the handler, JSON replies through one helper, the
-form read once into a ReportRequest, the platform asked in one place."""
-
 import datetime
 import http.client
 import http.server
@@ -47,8 +43,6 @@ ADMIN_ONLY_POST = {
 
 
 class LiveHandler(Web):
-    """A real local server; who is signed in is set by the test."""
-
     def setUp(self):
         super().setUp()
         self.user = ("admin", "admin")

@@ -4,15 +4,10 @@ rules:
     severity: ERROR
     message: >-
       Save through spm_report.atomic.write_atomic. A crash mid-write must not leave a half file.
-    # The one place that may write a file: the atomic save helper (temp file, fsync, os.replace).
     paths:
       exclude:
         - /spm_report/atomic.py
     pattern-either:
-      # open, io.open, codecs.open, and X.open(mode=...): reported unless the mode is a
-      # literal that cannot write: only r, b, t, or any mode with an "a" (appending adds
-      # to the end and never truncates). A mode that is not written out (a name, an
-      # f-string) may hold "w", so it is reported.
       - patterns:
           - pattern-either:
               - pattern: open($F, $MODE, ...)
@@ -25,14 +20,11 @@ rules:
           - metavariable-regex:
               metavariable: $MODE
               regex: ^(?!["'](?:[rbt]*|[^"']*a[^"']*)["']$)
-      # Path.open("w"): the first argument is the mode, but X.open(path) of a picture or a
-      # web page has a path first, so here only a literal mode that writes is reported.
       - patterns:
           - pattern: $P.open($MODE, ...)
           - metavariable-regex:
               metavariable: $MODE
               regex: ^["'][rbtwx+]*[wx+][rbtwx+]*["']$
-      # os.open: reported when a flag writes, or when the flags are not plain O_ names.
       - patterns:
           - pattern-either:
               - pattern: os.open($F, $FLAGS, ...)

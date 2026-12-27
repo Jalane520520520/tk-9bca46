@@ -1,7 +1,3 @@
-"""A saved quick report prints the period it was saved with, the same one the page
-shows for those choices (story 48, ticket 27, spec S1). Every case goes through the
-running web app, on the Client's real export (tests/real_export.py)."""
-
 import datetime
 import json
 import unittest
@@ -78,9 +74,6 @@ class SavedPeriod(RoundTrip):
 
 
 class PeriodLabel(RoundTrip):
-    """The label above the period boxes comes from the server, which also decides
-    which rows print (standards H7, ticket 14)."""
-
     EVERY, NEWEST = "时间段内每一次", "只一条最新值"
 
     def label(self, **form):
@@ -113,9 +106,6 @@ class PeriodLabel(RoundTrip):
 
 
 class OlderPreviewComesLast(RoundTrip):
-    """A slow older preview must not overwrite what a newer one saved (spec S3,
-    ticket 12): the page numbers its requests and the server keeps the newest."""
-
     def setUp(self):
         super().setUp()
         web_state.STATE.pop("newest_preview", None)

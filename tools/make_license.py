@@ -55,10 +55,7 @@ def new_key(path: Path) -> str:
             serialization.NoEncryption(),
         )
     )
-    try:
-        path.chmod(0o600)
-    except Exception:  # noqa: BLE001, S110
-        pass
+    path.chmod(0o600)
     return pub_b64(priv)
 
 

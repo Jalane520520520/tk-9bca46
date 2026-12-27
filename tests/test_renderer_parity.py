@@ -1,16 +1,3 @@
-"""Word, PDF and the preview agree (ticket 53, standards row 9.1).
-
-Each case goes through what the Operator uses: the preview
-(`preview_data`) and the Generate button (`make_report`), then reads
-the PDF with pypdfium2, which is pinned in uv.lock, so this file runs in the
-suite. PR 10 (ticket 17) and PR 11 (ticket 18) wrote the first versions of
-these checks with pymupdf (test_long_text_layout.py, test_photo_orientation.py); they
-now read the PDF with pypdfium2 too and run in the suite.
-
-Data: the Client's real export (tests/real_export.py), cut to the first n real points;
-a long title, Machine name or point name changes only that name.
-"""
-
 import csv
 import dataclasses
 import html
@@ -45,8 +32,6 @@ LABELS = [label for label, _ in ITEMS]
 
 
 def machine_with(points, point_name=None, machine_name=None):
-    """The real export with YM-7001A cut to its first `points` real points; a long name
-    replaces only the point or Machine name under test."""
 
     def edit(name, text):
         if name == "设备表.csv" and machine_name:
@@ -79,7 +64,6 @@ def form(title=SHORT_TITLE, limits="{}", machines=(MACHINE,), items=1):
 
 
 def ink_box(pdf_path, page=0):
-    """Left, top, right, bottom of everything printed on a page, in points."""
     bitmap = pdfium.PdfDocument(str(pdf_path))[page].render(scale=1)
     dark = ImageOps.invert(bitmap.to_pil().convert("L")).point(
         lambda v: 255 if v > 55 else 0
@@ -122,7 +106,6 @@ class Parity(unittest.TestCase):
         self.n = 0
 
     def report(self, src, f, fmt="pdf"):
-        """Preview and the generated file for the same form."""
         self.n += 1
         with mock.patch.dict(web_state.STATE, {"source": src}):
             preview = preview_data(f)
@@ -150,7 +133,6 @@ class PageCount(Parity):
         return out
 
     def test_short_and_long_reports_from_1_to_105_rows(self):
-        """The first n of YM-7001A's 14 real points, with 1, 2, 4 or all 8 items."""
         bad = []
         for label, point, machine, title in [
             ("short", None, None, SHORT_TITLE),
@@ -166,9 +148,7 @@ class PageCount(Parity):
 
     def test_report_with_alarm_values_and_warning_marks(self):
         src = machine_with(14)
-        f = form(
-            limits='{"HDm": {"预警": 9}}', items=8
-        )  # real HDm: 1.8 to 15.5
+        f = form(limits='{"HDm": {"预警": 9}}', items=8)
         shown, printed = self.pages(src, f)
         self.assertIn(WARN, self.report(src, f)[0]["html"])
         self.assertEqual(shown, printed)

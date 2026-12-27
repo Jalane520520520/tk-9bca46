@@ -1,11 +1,3 @@
-"""Ticket 30: every operator route works in the database an admin chose, never the first one by name.
-
-Data: the Client's real Database export (tests/real_export.py). The server has two Databases:
-BONM (the real export) and SITEDB (the same rows with one Machine renamed and one Reading changed
-to 4.80), so a Report shows at once which one it was read from. Reports are made by the app's own
-renderer and read back as text.
-"""
-
 import json
 import urllib.parse
 
@@ -20,9 +12,7 @@ from tests.real_export import (
 )
 from tests.web_support import png
 
-SHOWN = (
-    f"{CHANGED:.2f}"  # what a Report of SECOND prints for the changed Reading
-)
+SHOWN = f"{CHANGED:.2f}"
 
 
 class OperatorDbTest(LiveApp):
@@ -33,7 +23,6 @@ class OperatorDbTest(LiveApp):
         self.req("POST", "/devices", {"db": db}, "admin")
 
     def form(self, db=DATABASE, **kw):
-        """What an operator's browser sends. The db is deliberately the wrong one."""
         return {
             "db": db,
             "machine": MACHINE,
@@ -61,8 +50,6 @@ class OperatorDbTest(LiveApp):
             {"cards": json.dumps([self.card()])},
             "op",
         )
-
-    # --- every route reads the database the admin chose ---
 
     def test_page_and_device_list_show_the_chosen_database(self):
         self.admin_picks(SECOND)
@@ -118,9 +105,7 @@ class OperatorDbTest(LiveApp):
 
     def test_an_old_remembered_form_does_not_pull_the_page_back(self):
         self.admin_picks(DATABASE)
-        self.req(
-            "POST", "/preview", self.form(), "op"
-        )  # the operator's last form now says DATABASE
+        self.req("POST", "/preview", self.form(), "op")
         self.admin_picks(SECOND)
         page = self.req("GET", "/", who="op").text
         self.assertIn(f"name=db value='{SECOND}'", page)
@@ -137,17 +122,15 @@ class OperatorDbTest(LiveApp):
 
     def test_operator_cannot_see_the_picture_of_a_machine_only_in_another_database(
         self,
-    ):  # ticket 80 / issue #43: the lookup fell through to every Database
+    ):
         from spm_report.render_word import save_picture
 
         save_picture(self.d / "pics", SECOND, RENAMED, ".png", png(1, 1))
-        self.admin_picks(DATABASE)  # RENAMED is only in SECOND
+        self.admin_picks(DATABASE)
         picture = f"/picture?m={RENAMED}"
         self.assertEqual(self.req("GET", picture, who="op").status, 404)
         admin = f"/picture?m={RENAMED}&db={SECOND}"
         self.assertEqual(self.req("GET", admin, who="admin").status, 200)
-
-    # --- the choice belongs to the admin and survives a restart ---
 
     def test_an_operator_cannot_change_the_choice(self):
         self.admin_picks(SECOND)
@@ -183,8 +166,6 @@ class OperatorDbTest(LiveApp):
         self.assertIn(
             f"name=db value='{SECOND}'", self.req("GET", "/", who="op").text
         )
-
-    # --- missing or never chosen: say so, never show another database ---
 
     def test_chosen_database_gone_gives_a_message_and_no_other_database(self):
         self.admin_picks(SECOND)
@@ -224,13 +205,9 @@ class OperatorDbTest(LiveApp):
         self.assertIn(f"<option value='{SECOND}' selected>", page)
         self.assertIn(f"<option value='{DATABASE}'>", page)
 
-    # --- what the admin's page opens on, and what only looks does not choose ---
-
     def test_the_admin_page_opens_on_the_database_the_admin_chose_last(self):
         self.req("POST", "/preview", self.form(DATABASE), "admin")
-        self.admin_picks(
-            SECOND
-        )  # 选定, without a preview: the last form still says DATABASE
+        self.admin_picks(SECOND)
         page = self.req("GET", "/", who="admin").text
         self.assertIn(f"<option value='{SECOND}' selected>", page)
         self.assertIn(RENAMED, page)

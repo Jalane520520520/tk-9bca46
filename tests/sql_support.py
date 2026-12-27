@@ -80,7 +80,6 @@ def use(fake):
 
 
 def _braced(text, i):
-    """The value in {...} that starts at text[i]; "}}" inside is one "}". Returns (value, next index)."""
     val = ""
     while not (text[i] == "}" and text[i + 1 : i + 2] != "}"):
         val += text[i]
@@ -89,7 +88,6 @@ def _braced(text, i):
 
 
 def odbc_fields(text):
-    """The ODBC reading of a connection string: {KEY: value}. The one reader the tests share."""
     out, i = {}, 0
     while i < len(text):
         j = text.index("=", i)

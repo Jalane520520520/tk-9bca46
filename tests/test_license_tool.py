@@ -232,8 +232,6 @@ class DateForms(unittest.TestCase):
 
 
 class EdgeDates(unittest.TestCase):
-    """Rank 3.7 / H21: the issuer and the app over boundary dates; a Chinese answer, never a crash."""
-
     DATES = {
         "2028-00-00": ("不是真实日期", "无效"),
         "2028-02-30": ("不是真实日期", "无效"),

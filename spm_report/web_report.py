@@ -1,5 +1,3 @@
-"""Making, printing and opening a report from the form."""
-
 from __future__ import annotations
 
 import contextlib
@@ -25,12 +23,10 @@ from spm_report.web_form import (
     selection,
 )
 
-MAX_LINKS = 500  # the newest download links kept; an older link stops working
+MAX_LINKS = 500
 
 
 class Made(NamedTuple):
-    """One Report the app made: where it is and which account made it. Only that account may fetch it."""
-
     path: Path
     owner: str
 
@@ -40,7 +36,7 @@ class NewReport(NamedTuple):
     devices: int
     pages: int
     decimals: int
-    key: str  # the name its download link carries
+    key: str
 
 
 def make_report(user, f, now, request=None):
@@ -93,10 +89,6 @@ def make_report(user, f, now, request=None):
 
 
 def register_made(path: Path, owner: str) -> str:
-    """Remember a Report for its owner; returns the name its download link carries.
-
-    Two Reports with one file name (two folders) must not share a link, so the second gets
-    `name~2.docx`, the third `name~3.docx` and so on."""
     made = web_state.STATE.setdefault("made", {})
     key, k = path.name, 2
     entry = Made(path, owner)
@@ -110,7 +102,6 @@ def register_made(path: Path, owner: str) -> str:
 
 
 def make_demo(user, now: datetime.datetime) -> str:
-    """Build the demo Report; returns its link name. Only the account that asked may fetch it."""
     from spm_report.demo import build_demo
 
     out = web_state.STATE["settings"].output_dir / (
@@ -121,10 +112,6 @@ def make_demo(user, now: datetime.datetime) -> str:
 
 
 def made_file(name: str, user):
-    """The Report that link `name` stands for, if `user` made it in this run; else None.
-
-    There is no look in the report folder: a file nobody registered (an old Report from before a
-    restart, another account's file, any other file in the folder) is not a link (spec story 49)."""
     if not name or name != os.path.basename(name):
         return None
     entry = web_state.STATE.get("made", {}).get(name)
@@ -152,7 +139,7 @@ def print_file(path: str, printer: str = ""):
     def run():
         try:
             start_in_windows(path, "print")
-        except OSError as e:  # no program for the file, or no default printer
+        except OSError as e:
             err.append(e)
 
     th = threading.Thread(target=run, daemon=True)
@@ -171,14 +158,10 @@ def open_file(path: str) -> None:
         threading.Thread(target=_startfile, args=(path,), daemon=True).start()
         return
     if is_mac():
-        with contextlib.suppress(
-            OSError
-        ):  # opening is a convenience; the page has the link
+        with contextlib.suppress(OSError):
             subprocess.Popen(["open", path])
 
 
 def _startfile(path: str) -> None:
-    with contextlib.suppress(
-        OSError
-    ):  # no program for the file: the page has the link
+    with contextlib.suppress(OSError):
         start_in_windows(path)

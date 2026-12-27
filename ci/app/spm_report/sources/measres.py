@@ -10,8 +10,6 @@ from spm_report.measurement_catalog import HANDHELD
 
 
 def measres_values(queries, run, user) -> Dict[int, List[tuple]]:
-    """每个测点的 (名称, 值, 单位, 时间)。run(查询名) 只查这一台设备。
-    user：这台设备的测点 → 用户自定义值的 (名称, 单位)。解不了的 dBm_dBc 整行跳过，不当作测过。"""
     out: Dict[int, List[tuple]] = {}
     if user:
         for r in run("user_values"):

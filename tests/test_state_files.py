@@ -1,13 +1,3 @@
-"""Ticket 50: a damaged saved-state file never stops the page from opening.
-
-Each of the 6 state files gets 3 kinds of damage (18 cases). The app is started
-for real, the admin logs in over HTTP and opens the main page:
-- garbage bytes and a GBK-encoded file: the page still opens (HTTP 200), names
-  the file, says defaults are in use, and keeps the damaged file as <name>.bad;
-- a UTF-8 BOM in front of good content (what Notepad saves): the file is read
-  as it is, its values show, and nothing is called damaged.
-"""
-
 import http.client
 import os
 import tempfile
@@ -27,7 +17,6 @@ BOM = b"\xef\xbb\xbf"
 
 
 def good_texts(d: Path) -> dict:
-    """Good content for each file. Each has Chinese text, so its GBK bytes are not UTF-8."""
     return {
         "ui_settings.json": '{"thresholds": {"速度 RMS": {"正常": 1.25}}}',
         "quick_reports.json": '[{"name": "卡片一号", "m": ["M-1"]}]',
@@ -40,14 +29,13 @@ def good_texts(d: Path) -> dict:
     }
 
 
-# What the page shows when the file was read (the BOM case).
 SHOWN = {
     "ui_settings.json": "value='1.25'",
     "quick_reports.json": "卡片一号",
     "last_selection.json": "value='07:41'",
     "settings.ini": "设置输出",
     "report.ini": "本厂报告表头",
-    "users.json": "<form class=side",  # logged in: the main page itself
+    "users.json": "<form class=side",
 }
 
 
@@ -59,7 +47,7 @@ class DamagedStateFile(unittest.TestCase):
         for obj, name, value in (
             (config, "ROOT", d),
             (config, "documents_dir", lambda: d / "docs"),
-            (web, "load_settings", config.load_settings),  # the real one
+            (web, "load_settings", config.load_settings),
             (auth, "USERS_PATH", d / "users.json"),
             (ui_settings, "PATH", d / "ui_settings.json"),
             (ui_settings, "REPORT_DB_PATH", d / "report_db.json"),
@@ -80,7 +68,7 @@ class DamagedStateFile(unittest.TestCase):
         for name, text in self.good.items():
             if name != "users.json":
                 (d / name).write_text(text, "utf-8")
-        auth.set_password("admin", PW, role="admin")  # users.json and its copy
+        auth.set_password("admin", PW, role="admin")
 
     def start(self):
         self.httpd = web.serve.real("mock", port=0, open_browser=False)
@@ -102,7 +90,6 @@ class DamagedStateFile(unittest.TestCase):
         return out
 
     def open_main_page(self):
-        """Start, show the login page, log in as admin, open the main page."""
         self.start()
         status, _, login = self.req("GET", "/")
         self.assertEqual(status, 200, login[:300])
@@ -135,7 +122,7 @@ class DamagedStateFile(unittest.TestCase):
         )
 
     def bom(self, name: str):
-        if name == "users.json":  # read it, not the copy elsewhere
+        if name == "users.json":
             for f in (self.d / "state").rglob("*"):
                 if f.is_file():
                     f.unlink()
@@ -170,8 +157,6 @@ for _name in good_texts(Path(".")):
 
 
 class SaysSavedOnlyWhenSaved(unittest.TestCase):
-    """「已保存为 .bad」 only after the rename happened (review of ticket 50)."""
-
     def setUp(self):
         self.d = Path(tempfile.mkdtemp())
         state_files.forget()
@@ -207,9 +192,6 @@ class SaysSavedOnlyWhenSaved(unittest.TestCase):
 
 
 class NoticesStayInTheirTest(unittest.TestCase):
-    """A damaged-file notice one test leaves must not show on a later test's pages:
-    CI runs tests in parallel parts, so their order changes (ticket 61)."""
-
     def test_1_a_test_leaves_a_notice_behind(self):
         state_files.DAMAGED["accounts.json"] = "accounts.json 已损坏"
 

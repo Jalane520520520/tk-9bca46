@@ -13,8 +13,10 @@ from tests.browser_support import browser_channel
 from tests.test_page_script import NO_CHROME
 
 try:
+    from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import sync_playwright
 except ImportError:
+    PlaywrightError = None
     sync_playwright = None
 
 
@@ -46,7 +48,7 @@ class DbSwitchE2E(unittest.TestCase):
             self.browser = self.pw.chromium.launch(
                 channel=browser_channel(), headless=True
             )
-        except Exception as e:  # noqa: BLE001
+        except PlaywrightError as e:
             self.skipTest(NO_CHROME.format(e))
         self.addCleanup(self.browser.close)
         self.p = self.browser.new_page()
@@ -55,8 +57,6 @@ class DbSwitchE2E(unittest.TestCase):
         self.p.fill("input[name=user]", "admin")
         self.p.fill("input[name=password]", "pw-123456")
         self.p.keyboard.press("Enter")
-        # A worker's first page in a fresh browser can take over 8 s while the other
-        # parts run (17 s seen in CI); the steps of each test keep the 8 s limit.
         self.p.wait_for_selector("#gobtn", timeout=FIRST_PAGE_MS)
         self.p.wait_for_function(
             "document.getElementById('pages').textContent.includes('共 2 页')",

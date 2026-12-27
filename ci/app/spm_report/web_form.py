@@ -1,5 +1,3 @@
-"""Reading the report form: days, periods, thresholds and the selection."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -54,8 +52,6 @@ def in_period(readings, period: Period):
 
 
 class Selection(NamedTuple):
-    """What a request picked: the machines with their readings, and how to print."""
-
     devices: list
     items: list
     decimals: int
@@ -64,7 +60,6 @@ class Selection(NamedTuple):
 
 
 def read_request(f) -> ReportRequest:
-    """The form of the page, read once."""
     period, problem = RawPeriod(
         name=f.get("period", [""])[0],
         date_from=f.get("date_from", [""])[0],
@@ -88,16 +83,12 @@ PERIOD_EVERY, PERIOD_NEWEST = "时间段内每一次", "只一条最新值"
 
 
 def period_label(request: ReportRequest) -> str:
-    """What the period boxes mean, in the page's words: every reading in the days,
-    or only the newest one. Nothing while the days cannot be read."""
     if request.period_problem:
         return ""
     return PERIOD_EVERY if request.period.shows_every_reading else PERIOD_NEWEST
 
 
 def selection(f, request: Optional[ReportRequest] = None):
-    """The devices and readings the form (or an already read request) asks for,
-    or None and what is wrong."""
     request = request or read_request(f)
     src = web_state.STATE["source"]
     db = request.db
@@ -140,7 +131,6 @@ def selection(f, request: Optional[ReportRequest] = None):
 
 
 def form_decimals(f, chosen=None) -> int:
-    """位数：给了就用；表单带了就用（0 是整数，其余两位小数）；都没有是两位小数。"""
     if chosen is not None:
         return chosen
     return 0 if (f or {}).get("decimals", ["2"])[0] == "0" else 2
@@ -184,7 +174,6 @@ def form_thresholds(f, db: Optional[str] = None) -> Thresholds:
 
 
 def page_counts(sel: Selection):
-    """(machine number, pages) for each machine of a selection."""
     return render_report.estimate_report_pages(
         sel.devices,
         config.load_report(),
@@ -220,11 +209,7 @@ def save_admin_settings(f) -> dict:
     th = form_thresholds(f)
     ui["title"] = ui_settings.clean_title(f.get("title", [""])[0])
     ui["thresholds"] = th.glob
-    shown = f.get("selection_db", f.get("db", [""]))[
-        0
-    ]  # 换库时表里还是上一个库的限值，存回那个库
-    ui["db_device_thresholds"][shown] = (
-        th.per
-    )  # device_thresholds 不动：旧版还读它
+    shown = f.get("selection_db", f.get("db", [""]))[0]
+    ui["db_device_thresholds"][shown] = th.per
     ui_settings.save(ui)
     return ui

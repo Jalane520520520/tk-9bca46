@@ -1,5 +1,3 @@
-"""12-15 抚顺现场：换数据库时预览还没做完，连接在读数途中被关，整个程序闪退（0xc0000005）。"""
-
 import threading
 import unittest
 

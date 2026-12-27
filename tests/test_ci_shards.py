@@ -1,10 +1,3 @@
-"""CI splits the suite into parallel jobs by measured seconds (ticket 61); no test drops out.
-
-The shard plugin (scripts/pytest_plugins/shard.py, `-p shard --shard=I/N`) keeps the test
-files of job I and deselects the rest. Run here through pytest itself, on a folder of
-small test files and a table of their seconds.
-"""
-
 import json
 import os
 import re
@@ -16,8 +9,6 @@ from pathlib import Path
 
 DEAL = Path(__file__).resolve().parents[1]
 
-# One slow file and four quick ones: the slow one fills a job by itself. A class is
-# timed on its own ("file::Class"), so two slow classes of one file can run side by side.
 SECONDS = {
     "test_slow.py": 90,
     "test_a.py": 20,
@@ -45,7 +36,7 @@ FILES = {
     "test_slow.py": 2,
     "test_a.py": 3,
     "test_b.py": 1,
-    "test_c.py": 2,  # not in the table: a new file still runs somewhere
+    "test_c.py": 2,
     "test_d.py": 1,
 }
 

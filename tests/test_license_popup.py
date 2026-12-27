@@ -11,11 +11,14 @@ from spm_report import license as lic
 
 try:
     import tkinter as tk
-
-    tk.Tk().destroy()
-    HAS_TK = True
-except Exception:  # noqa: BLE001
+except ImportError:
     HAS_TK = False
+else:
+    try:
+        tk.Tk().destroy()
+        HAS_TK = True
+    except tk.TclError:
+        HAS_TK = False
 
 
 @unittest.skipUnless(HAS_TK, "没有 tkinter：用 /usr/bin/python3 跑")

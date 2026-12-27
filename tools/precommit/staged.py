@@ -59,14 +59,12 @@ def repo_top():
 
 
 def project_prefix(top):
-    """Project folder relative to the repo top; "" when it IS the top (GitHub)."""
     project = SCRIPT_DIR.parent.parent
     rel = project.relative_to(top).as_posix()
     return "" if rel == "." else rel
 
 
 def in_project(path, prefix):
-    """A repo-top path as a project path; None when it is outside the project."""
     if not prefix:
         return path
     cut = prefix + "/"
@@ -74,11 +72,6 @@ def in_project(path, prefix):
 
 
 def staged_files(top, prefix, tracked=False):
-    """Added, copied, modified or type-changed files under prefix.
-
-    prefix is relative to the repo top, so git runs from the top: the answer
-    must not depend on the folder the script was started from.
-    """
     if tracked:
         raw = _git("ls-files", "-s", "-z", "--", prefix or ".", cwd=top)
         found = []

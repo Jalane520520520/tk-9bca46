@@ -1,5 +1,3 @@
-"""The script of the main page."""
-
 from __future__ import annotations
 
 import json

@@ -1,10 +1,3 @@
-"""Checking a password, with a limit on wrong ones in a row.
-
-After LIMIT wrong passwords in a row the account waits WAIT; during the wait no
-password is checked, so the right one is refused too and a guesser learns nothing.
-The count is kept in a file beside the accounts file, so restarting the program does
-not start it again."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -17,34 +10,29 @@ from typing import Dict, Optional
 from spm_report import auth, state_files
 from spm_report.atomic import write_atomic
 
-LIMIT = 5  # wrong passwords in a row
+LIMIT = 5
 WAIT = datetime.timedelta(minutes=5)
-# Names that are no account are remembered too (a guesser must not learn which names
-# exist), but only the newest this many: they must not grow the file without end, and
-# they never push out a real account's count.
 MAX_UNKNOWN_NAMES = 200
 LOCKED_MESSAGE = (
     f"密码错误次数过多，请 {int(WAIT.total_seconds() // 60)} 分钟后再试。"
 )
 WRONG_MESSAGE = "密码不对"
-# Checking, counting and saving happen as one step, so a burst of requests in
-# parallel cannot get more than LIMIT tries.
 _LOCK = threading.Lock()
 
 
 class MustWait(Exception):
-    """Too many wrong passwords in a row: the account waits."""
+    pass
 
 
 class WrongPassword(Exception):
-    """Not this account's password (or no such account)."""
+    pass
 
 
 @dataclasses.dataclass(frozen=True)
 class _Count:
-    fails: int = 0  # wrong passwords in a row since the last right one or wait
-    at: str = ""  # ISO time of the last wrong one: the newest are kept
-    until: Optional[datetime.datetime] = None  # the wait ends then
+    fails: int = 0
+    at: str = ""
+    until: Optional[datetime.datetime] = None
 
 
 def _path() -> Path:
@@ -52,7 +40,6 @@ def _path() -> Path:
 
 
 def _read() -> Dict[str, _Count]:
-    """The counts in the file; an entry that cannot be read is left out."""
     counts = {}
     for name, raw in state_files.read_json(_path(), {}, dict).items():
         try:
@@ -91,8 +78,6 @@ def _write(counts: Dict[str, _Count]) -> None:
 
 
 def verify(name: str, password: str, now: datetime.datetime) -> str:
-    """The account's role when the password is right. Raises MustWait while the account
-    waits, else WrongPassword, counting it; the LIMIT-th in a row starts the wait."""
     with _LOCK:
         counts = _read()
         count = counts.get(name, _Count())
@@ -114,7 +99,6 @@ def verify(name: str, password: str, now: datetime.datetime) -> str:
 
 
 def forget(name: str) -> None:
-    """The account was renamed or deleted: its count must not pass to a new account."""
     with _LOCK:
         counts = _read()
         if counts.pop(name, None):

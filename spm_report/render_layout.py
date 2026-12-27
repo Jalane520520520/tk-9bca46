@@ -1,7 +1,3 @@
-"""Page layout numbers and the text-fitting and page-count arithmetic of the Word
-report (moved out of render_report.py unchanged; render_report.py imports and
-re-exports every name)."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -116,7 +112,6 @@ def row_lines(row: Sequence[str], dense: bool) -> int:
 
 def row_twips(row: Sequence[str], dense: bool) -> int:
     size = ROW_SIZE[dense]
-    # 测量技术列用正文字号，行距比名称列大；折到三行以上，只按名称列的行距算会让文字压到下一行（两行还放得下）
     n = max(
         [0]
         + [
@@ -184,7 +179,7 @@ def paginate_device(
 
 
 TWIPS_PER_CM = 567
-DENSE_AFTER = 30  # more rows than this on one machine: the smaller row size
+DENSE_AFTER = 30
 
 
 def is_dense(n_rows: int) -> bool:
@@ -192,7 +187,6 @@ def is_dense(n_rows: int) -> bool:
 
 
 def line_step_cm(size: float) -> float:
-    """Distance between two wrapped lines of this font size."""
     return line_tw(size) / TWIPS_PER_CM
 
 
@@ -203,10 +197,6 @@ def row_heights(rows: Sequence[Sequence[str]]) -> List[float]:
 
 @dataclasses.dataclass(frozen=True)
 class RowSlot:
-    """One table row as drawn: its middle (cm from the paper's top), the dense
-    flag of its machine, and whether its text wraps (the "no results" line
-    does not)."""
-
     mid: float
     dense: bool
     wrap: bool = True
@@ -215,8 +205,6 @@ class RowSlot:
 def cell_text(
     value: str, col: int, slot: RowSlot
 ) -> Tuple[float, List[Tuple[float, str]]]:
-    """Font size and (top, line) pairs of one table cell: the one place the PDF
-    and the preview get the rows' text from."""
     size = ROW_SIZE[slot.dense] - (1 if col == 1 else 0)
     lines = wrap_text(value, WIDTHS[col], size) if slot.wrap else [value]
     step = line_step_cm(size)
@@ -233,26 +221,21 @@ def picture_unreadable(file_name: str) -> str:
     return f"［测点图 {file_name} 无法读取，请重新上传］"
 
 
-BOX_TOP = 4.1  # the frame of the measuring-point picture, from the paper's top
-BOX_PICTURE_NOTE = 2.33  # the "no picture" text, from the frame's top
-_BOX_LIMITS_AT = 5.07  # the first limit line, from the frame's top
+BOX_TOP = 4.1
+BOX_PICTURE_NOTE = 2.33
+_BOX_LIMITS_AT = 5.07
 _BOX_PLAIN_H, _BOX_EMPTY_H = 5.5, 5.02
 TITLE_TOP, INFO_TOP = 2.5, 3.53
 
 
 @dataclasses.dataclass(frozen=True)
 class PageShape:
-    """What decides page one's numbers besides the texts."""
-
     n_limits: int
     dense: bool
 
 
 @dataclasses.dataclass(frozen=True)
 class PageOne:
-    """Where everything on the first page of a machine goes (cm from the paper's
-    top): the PDF and the preview both draw from this."""
-
     title_size: float
     title_lines: List[str]
     title_tops: List[float]
@@ -260,10 +243,8 @@ class PageOne:
     info_lines: List[str]
     info_tops: List[float]
     box_h: float
-    limit_offsets: List[float]  # from the frame's top
-    first_row: (
-        float  # the middle line of the first row's slot is first_row - pitch/2
-    )
+    limit_offsets: List[float]
+    first_row: float
     head_top: float
     rule_top: float
 

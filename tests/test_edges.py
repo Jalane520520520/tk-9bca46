@@ -1,15 +1,3 @@
-"""Edge values and empty states (standards rank 3 and row 2.8, ticket 49).
-
-Each case feeds the app one odd input through its public form handling and
-expects a correct value or a Chinese message, never a crash or a wrong value.
-The page-script side of 2.8 and 3.3 is tested in the browser by
-tests/test_page_script.py (TypedLimits, PeriodLabel: PRs 2 and 5); those skip
-without Playwright, so the server side is checked here as well.
-
-Data: the Client's real Database export (tests/real_export.py) and the real Database records
-of ticket 34 (tests/real_database.py); a test changes only the one value under test.
-"""
-
 import dataclasses
 import html
 import http.client
@@ -41,9 +29,7 @@ from tests.real_export import DATABASE, MACHINE
 from tests.web_support import D, F, make_report, png, preview_data
 
 LIMIT = "th|速度 RMS|预警"
-POINT = (
-    f"{MACHINE}-10"  # real Readings on both days: 0.0236 (08-11), 0.029 (08-12)
-)
+POINT = f"{MACHINE}-10"
 
 
 def form(**extra):
@@ -51,7 +37,6 @@ def form(**extra):
 
 
 def real_velocity(value):
-    """The newest real 速度 RMS Reading at POINT, with only its value changed."""
     src = real_export.real_source(tempfile.mkdtemp())
     machine = next(m for m in src.list_machines(DATABASE) if m.no == MACHINE)
     rows = [
@@ -65,17 +50,12 @@ def real_velocity(value):
 
 
 def recorded_keys():
-    """(point, time) of every real record ticket 34 recorded from the SITEDB Database."""
     text = "".join(p.read_text() for p in sorted(SITEDB.glob("part_*.tsv")))
     keys = (tuple(ln.split("\t")[::2][:2]) for ln in text.splitlines())
-    return list(
-        dict.fromkeys(keys)
-    )  # one record per (point, time), as ticket 34 reads them
+    return list(dict.fromkeys(keys))
 
 
 class Server(unittest.TestCase):
-    """The real HTTP server on loopback, logged in as admin, over the real export."""
-
     edit = None
 
     def setUp(self):
@@ -138,8 +118,6 @@ class Server(unittest.TestCase):
 
 
 class MistypedLimit(Server):
-    """2.8 / P-20: a limit typed `4,5` is 4.5; text that is no number keeps the old limit."""
-
     def setUp(self):
         super().setUp()
         real_export.one_value_changed(
@@ -160,7 +138,7 @@ class MistypedLimit(Server):
             with self.subTest(text):
                 html = self.preview(text)
                 self.assertEqual(self.saved(), 4.5)
-                self.assertIn(WARN, html)  # 4.80 is over 4.5
+                self.assertIn(WARN, html)
 
     def test_text_that_is_no_number_keeps_the_saved_limit(self):
         for text in ("abc", "4.5 mm/s", "4.5.1", "1,000"):
@@ -176,9 +154,6 @@ class MistypedLimit(Server):
 
 
 class LimitsAlwaysTwoDecimals(Server):
-    """Jalane 12-18 (replaces 11-26): limits print with two decimals in every mode; the
-    Readings follow the decimals setting. Preview, PDF and Word agree."""
-
     def setUp(self):
         super().setUp()
         real_export.one_value_changed(
@@ -203,9 +178,7 @@ class LimitsAlwaysTwoDecimals(Server):
     def test_preview(self):
         h = html.unescape(preview_data(self.f)["html"])
         self.assertIn("预警 4.60", h)
-        self.assertIn(
-            ">5 <span", h
-        )  # the Reading 4.8 as a whole number, marked
+        self.assertIn(">5 <span", h)
 
     def test_pdf(self):
         doc = pdfium.PdfDocument(str(self.made("pdf")))
@@ -223,8 +196,6 @@ class LimitsAlwaysTwoDecimals(Server):
 
 
 class IntegerMode(unittest.TestCase):
-    """3.1 / P-12: in 整数 mode the alarm is decided on the two-decimal value."""
-
     def rows(self, value, limit):
         return table_rows(
             [real_velocity(value)],
@@ -248,12 +219,9 @@ class IntegerMode(unittest.TestCase):
 
 
 class RoundedOnce(unittest.TestCase):
-    """3.2 / S-45: a stored value is rounded once, when printed."""
-
-    KEY = ("11", "2024-07-22 17:10:55")  # a real record with 速度Rms 0.28
+    KEY = ("11", "2024-07-22 17:10:55")
 
     def stored(self, v):
-        """The real record with only its 速度Rms float32 changed to v, decoded."""
         data = bytearray.fromhex(
             open_database().records("SITEDB", [self.KEY])[self.KEY]
         )
@@ -271,16 +239,13 @@ class RoundedOnce(unittest.TestCase):
             self.assertEqual(self.stored(v), v)
 
     def test_every_real_record_decodes_to_the_same_number_and_print(self):
-        """decode.py now gives the shortest decimal of each float32 instead of round(v, 4):
-        on every recorded real record each value is still the stored float32 and prints the
-        same at 0 and 2 decimals as before."""
         keys = recorded_keys()
         records = open_database().records("SITEDB", keys)
         self.assertEqual(len(records), len(keys))
         for key, hexed in records.items():
             new = decode.decode_symcache(hexed)
             with mock.patch.object(decode, "_as_typed", lambda v: v):
-                raw = decode.decode_symcache(hexed)  # the float32 as stored
+                raw = decode.decode_symcache(hexed)
             self.assertEqual(new.keys(), raw.keys(), key)
             for name, v in raw.items():
                 self.same_number_and_print(key, name, new[name], v)
@@ -288,13 +253,11 @@ class RoundedOnce(unittest.TestCase):
     def same_number_and_print(self, key, name, new, stored):
         with self.subTest(key=key, value=name):
             self.assertEqual(struct.pack("<f", new), struct.pack("<f", stored))
-            for d in (0, 2):  # before: round(v, 4), then printed
+            for d in (0, 2):
                 self.assertEqual(fmt2(new, d), fmt2(round(stored, 4), d))
 
 
 class PeriodWithoutDates(Server):
-    """3.3 / P-16: 时间段 with both dates blank gives the newest value (what the page label says)."""
-
     def test_blank_dates_give_the_newest_value_not_nothing(self):
         real_export.one_value_changed(
             web_state.STATE["source"], MACHINE, POINT, "速度 RMS", 4.0
@@ -309,8 +272,6 @@ class PeriodWithoutDates(Server):
 
 
 class ThirtyFirstQuickReport(Server):
-    """3.4 / S-48: the 31st saved report is refused with a message; nothing is lost."""
-
     def save(self, n):
         cards = [
             {
@@ -340,16 +301,12 @@ class ThirtyFirstQuickReport(Server):
 
 
 class PrintersJustAfterBoot(unittest.TestCase):
-    """3.5 / S-52: one second after Windows starts, the printer list is asked for, not cached empty."""
-
     def test_the_first_call_asks_windows(self):
         spec = importlib.util.spec_from_file_location(
             "spm_output_fresh", output.__file__
         )
         fresh = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(
-            fresh
-        )  # the module as it is when the app starts
+        spec.loader.exec_module(fresh)
         ps = SimpleNamespace(
             stdout=json.dumps([{"Name": "HP", "Default": True}]).encode()
         )
@@ -362,10 +319,8 @@ class PrintersJustAfterBoot(unittest.TestCase):
 
 
 class SlashInMachineNumber(Server):
-    """3.6 / P-22: machine `P-1/2` can have a picture: stored and shown."""
-
     @staticmethod
-    def edit(name, text):  # the real Machine YM-7001 numbered P-1/2
+    def edit(name, text):
         return re.sub(r"YM-7001(?!A)", "P-1/2", text)
 
     def upload(self, machine):

@@ -1,15 +1,3 @@
-"""The parts of the computer a test must not share with the next test or with the person's own app.
-
-On Windows the app keeps state outside its folder: a copy of the accounts and of the licence's
-last-seen date under ProgramData and LOCALAPPDATA, and a third copy of the date in the registry
-(HKCU\\Software\\SPMReport). A test that saved a password or checked a licence left those copies on the
-machine: the next test (or the next run) found accounts and a date it never made, and on a person's own
-computer the test overwrote the real ones. Every test therefore gets its own folders and its own registry
-key, the way a freshly installed machine has them. The person's own folders are not a test's either: the
-web server deleted the real Desktop 打开报告.url and made Documents\\振动测量报告 when a test started it, so
-the home folder, Documents and the Desktop shortcut folder are the test's own as well.
-"""
-
 from __future__ import annotations
 
 import sys
@@ -34,9 +22,8 @@ class _Key:
 
 
 def registry_of_one_test() -> types.SimpleNamespace:
-    """A winreg whose HKCU\\Software\\SPMReport is kept in memory; every other key is the machine's, read only."""
     machine = sys.modules.get("winreg")
-    mine: dict = {}  # value name -> (value, type); absent until the app creates the key
+    mine: dict = {}
     state = {"made": False}
 
     def ours(root, sub) -> bool:
@@ -51,7 +38,6 @@ def registry_of_one_test() -> types.SimpleNamespace:
                 raise FileNotFoundError(2, "no such key")
             return _Key(mine)
         if machine is None or str(sub).lower().endswith(SHELL_FOLDERS):
-            # the person's real Documents and Desktop are not a test's to name: the app falls back to the home folder
             raise FileNotFoundError(2, "no such key")
         return machine.OpenKey(root, sub, *rest, **named)
 
@@ -95,20 +81,16 @@ def registry_of_one_test() -> types.SimpleNamespace:
 
 
 def use_own_state(monkeypatch, folder: Path) -> None:
-    """ProgramData, LOCALAPPDATA and the registry key of the licence date are this test's own."""
     for name in ("ProgramData", "LOCALAPPDATA"):
         own = folder / name
         own.mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv(name, str(own))
     monkeypatch.setitem(sys.modules, "winreg", registry_of_one_test())
-    # The machine's own clock-change log and file dates are not a test's: a test that wants either says so.
     monkeypatch.setattr(
         clock_floor, "read_clock_log", lambda: clock_floor.ClockLog([], [])
     )
     monkeypatch.setattr(clock_floor, "watched_folders", lambda: [])
-    home = (
-        folder / "home"
-    )  # Path.home(): Documents, the report folder, the Desktop
+    home = folder / "home"
     # Windows expands the user's AppData from USERPROFILE. Without AppData\Local the shell loses LocalAppData and
     # Edge, started by a browser test inside this env, refuses remote debugging (PR 24 run 50458474507).
     for sub in ("Desktop", "AppData/Local", "AppData/Roaming"):

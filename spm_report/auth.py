@@ -57,13 +57,13 @@ def _unseal(outer, folder: Path) -> Optional[dict]:
         data = json.loads(secret.unprotect(outer["sealed"], folder))
         return data if isinstance(data.get("users"), dict) else None
     except (KeyError, TypeError, AttributeError, ValueError, OSError):
-        return None  # not sealed by this PC, or not an accounts file
+        return None
 
 
 def _open(file: Path) -> Optional[dict]:
     try:
         outer = json.loads(file.read_text("utf-8-sig"))
-    except (OSError, ValueError):  # missing, unreadable, or not JSON
+    except (OSError, ValueError):
         return None
     return _unseal(outer, file.parent)
 
@@ -71,9 +71,7 @@ def _open(file: Path) -> Optional[dict]:
 def load(path: Optional[Path] = None) -> dict:
     path = path or USERS_PATH
     mirrors = _mirrors(path)
-    outer = state_files.read_json(
-        path, None, dict
-    )  # damaged: set aside (ticket 50)
+    outer = state_files.read_json(path, None, dict)
     data = _unseal(outer, path.parent) if outer is not None else None
     if data is None:
         for m in mirrors:
@@ -83,7 +81,7 @@ def load(path: Optional[Path] = None) -> dict:
     if data is not None:
         return data
     if outer is not None and not any(m.exists() for m in mirrors):
-        if isinstance(outer.get("users"), dict):  # the old, unsealed file
+        if isinstance(outer.get("users"), dict):
             return outer
     return {"users": {}}
 
@@ -120,7 +118,6 @@ def set_password(
 
 
 def _hashed(password: str) -> dict:
-    """What an account keeps of its password: a new salt and the hash."""
     salt = secrets.token_bytes(16)
     return {
         "salt": salt.hex(),
@@ -134,8 +131,6 @@ def verify(
 ) -> Optional[str]:
     user = load(path)["users"].get(name)
     if not user:
-        # Hash anyway, so an unknown name takes as long as a wrong password
-        # and the login time does not show which names exist.
         _hash(password, _UNKNOWN_NAME_SALT)
         return None
     got = _hash(
@@ -189,9 +184,7 @@ def init_admin(path: Optional[Path] = None) -> Optional[str]:
     if load(path)["users"] or _mark(path).exists():
         return None
     password = secrets.token_urlsafe(9)
-    while password_rule.missing(
-        password
-    ):  # a made password follows the rule too
+    while password_rule.missing(password):
         password = secrets.token_urlsafe(9)
     set_password("admin", password, role="admin", path=path)
     write_atomic(_mark(path), "1")
@@ -233,8 +226,6 @@ def check_access(
     first: bool = False,
     data: Optional[dict] = None,
 ) -> str:
-    """Why the account may not use the app now ("" when it may). `data` is the
-    accounts file when the caller has just read it, so it is read once."""
     now = now or clock.now()
     data = data or load(path)
     seen = data.get("last_seen")
@@ -264,7 +255,7 @@ def check_access(
     return ""
 
 
-_RESET_LOCK = threading.Lock()  # one reset by certificate at a time
+_RESET_LOCK = threading.Lock()
 
 
 def reset_with_certificate(
@@ -278,8 +269,6 @@ def reset_with_certificate(
 
     serial = lic.check_reset(raw, machine, public_key_b64).get("serial")
     password_rule.check(password)
-    # "unused?" and "now used" as one step: the same certificate sent twice at once
-    # resets once
     with _RESET_LOCK:
         return _reset_once(serial, password, path)
 
@@ -297,14 +286,11 @@ def _reset_once(serial, password: str, path: Optional[Path]) -> str:
         )
     data["users"][name].update(_hashed(password))
     data.setdefault("reset_used", []).append(serial)
-    save(
-        data, path
-    )  # the new password and "used" in one write: a stop leaves neither
+    save(data, path)
     return name
 
 
 def _new_password(prompt: str) -> str:
-    """A new password typed at the command line; stops, saying why, if it is weak."""
     password = getpass.getpass(prompt)
     try:
         password_rule.check(password)

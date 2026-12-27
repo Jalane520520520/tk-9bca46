@@ -1,8 +1,3 @@
-"""One safe write for every state file: write a temp file, then replace the real file (ticket 22).
-
-A failure at any point (disk full, power off, killed) leaves the old file as it was.
-"""
-
 import os
 import threading
 import time
@@ -17,8 +12,6 @@ REPLACE_WAIT = 0.1
 
 
 def _temp_path(path: Path) -> Path:
-    """A temp name no other save shares: the accounts file is also saved by the command line
-    while the server runs, and two saves of one file must not write into one temp file."""
     return path.with_name(
         f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
     )

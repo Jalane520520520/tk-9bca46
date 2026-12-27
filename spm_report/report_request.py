@@ -1,6 +1,3 @@
-"""What a report is asked for, read once: the form of the page and a quick-report card
-both end here, so the period and the problems are worded in one place."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -15,8 +12,6 @@ PERIODS = (PERIOD_LATEST, PERIOD_RANGE)
 
 @dataclasses.dataclass(frozen=True)
 class Period:
-    """The days (and clock times) of a report. No day at all is the newest reading."""
-
     d_from: Optional[datetime.date] = None
     d_to: Optional[datetime.date] = None
     t_from: Optional[datetime.time] = None
@@ -27,7 +22,6 @@ class Period:
         return bool(self.d_from or self.d_to)
 
     def limits(self):
-        """The first and last moment, or None for an open end."""
         lo = (
             datetime.datetime.combine(
                 self.d_from, self.t_from or datetime.time.min
@@ -50,8 +44,6 @@ class Period:
 
 @dataclasses.dataclass(frozen=True)
 class RawPeriod:
-    """The period as typed (or saved): text, not yet read."""
-
     name: str = PERIOD_LATEST
     date_from: str = ""
     date_to: str = ""
@@ -60,7 +52,6 @@ class RawPeriod:
     time_to: str = ""
 
     def read(self) -> Tuple[Period, str]:
-        """The period and the first thing wrong with it, in words ('' if fine)."""
         d_from, d_to = parse_day(self.date_from), parse_day(self.date_to)
         for raw, day in ((self.date_from, d_from), (self.date_to, d_to)):
             if raw.strip() and day is None:
@@ -87,10 +78,6 @@ class RawPeriod:
 
 @dataclasses.dataclass(frozen=True)
 class ReportRequest:
-    """Which machines and values, for which days, in how many decimals.
-    The two problems are what was already wrong when it was read: the database the
-    page named, and the period; select() says them after the choices are checked."""
-
     db: str
     machines: Tuple[str, ...]
     items: Tuple[str, ...]

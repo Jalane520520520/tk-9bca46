@@ -36,7 +36,6 @@ SHARED = (
 
 
 def shared_files(project):
-    """Tracked files of the project under SHARED, as posix paths relative to it."""
     out = subprocess.run(
         ["git", "ls-files", "-z", "--", *SHARED],
         cwd=project,

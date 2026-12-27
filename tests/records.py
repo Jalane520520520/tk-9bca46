@@ -10,7 +10,6 @@ LR_HR_SAMPLES = (
 
 
 def lr_hr_samples():
-    """工厂库同一个测点 12-16 的三条真实记录，依次是：类别 5（15:51:22）、类别 4（16:09:44）、类别 5（16:21:22）。"""
     return [
         bytes.fromhex(line)
         for line in LR_HR_SAMPLES.read_text(encoding="utf8").split()
@@ -81,9 +80,6 @@ def record(
 
 
 def add_handheld_column(db) -> None:
-    """The real MEASRES table has dBm_dBc (handheld dBm/dBc, NULL when none was
-    typed). The older tests' tables were made before the app read it: give them the
-    column, always empty (no handheld reading), which their inserts by position skip."""
     db.execute(
         "ALTER TABLE MEASRES ADD COLUMN dBm_dBc INT GENERATED ALWAYS AS (NULL) VIRTUAL"
     )

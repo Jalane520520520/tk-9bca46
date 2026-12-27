@@ -61,8 +61,22 @@ each type it takes. A state you did not see is a finding: name it.
 2. Parse at the edge, one parser per format; inside, trust the parsed value. A
    date, a limit or a connection string is read in one place, and the writer
    and reader share it.
-3. A comment says why, not what. A name says what the thing is or returns,
-   unabbreviated.
+3. No comment a reader does not need. A name says what the thing is or returns,
+   unabbreviated; a surprise in our own code is fixed in the code (a rename, an
+   extracted function, a test), not explained beside it. Only these survive, in
+   a comment or a docstring:
+   - licence headers;
+   - behaviour forced by something we cannot change (Windows, Word, Condmaster's
+     database, a library), proven true today;
+   - lint suppressions whose rule is wrong or style-only;
+   - docstrings that define a public entry point, and docstrings the program
+     prints (`__doc__` as usage text);
+   - links to an issue that explain a limit code cannot express.
+
+   The hook and CI reject a new `#` line in `.py`, `.sh` and `.yml` files
+   except tool pragmas and an issue link alone (`new-comment-line` in
+   `semgrep-mechanical.yml`); docstrings are the reviewer's to judge.
+
 4. A boolean reads as a question: `is_`, `has_`, `can_`.
 5. State lives once; derive the rest.
 6. Design **deep modules**: "a lot of behaviour behind a small interface,

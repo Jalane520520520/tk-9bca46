@@ -179,7 +179,7 @@ class MarkerShape(unittest.TestCase):
         )
 
 
-REAL_SHOCK_ROW = (  # the first line of the recorded SITEDB records
+REAL_SHOCK_ROW = (
     Path(__file__).parent
     / "fixtures"
     / "sitedb_samples_2026-12-14"
@@ -189,12 +189,6 @@ PLACED = {14: 111.5, 15: 222.5, 17: 333.5, 18: 444.5}
 
 
 def synthetic_with_markers_14_15_17_18(extra_bit=None):
-    """SYNTHETIC. No real shock pulse (category 4) record carries markers 14, 15,
-    17 or 18 yet (real category 5 records do, see LrHrRecords).
-    Built from the first real SITEDB shock pulse record (marker bits 0, 16, 19,
-    20, 27: RPM, one unread value, HDm, HDc, one unread value): bits 14, 15, 17
-    and 18 are switched on in its marker and one float32 is put in the value
-    list at each bit's place. Every real byte and value is kept."""
     real = bytes.fromhex(
         REAL_SHOCK_ROW.read_text(encoding="utf8")
         .splitlines()[0]
@@ -222,11 +216,6 @@ def synthetic_with_markers_14_15_17_18(extra_bit=None):
 
 
 class ShockMarkersNotYetConfirmed(unittest.TestCase):
-    """What markers 14, 15, 17, 18 hold in a shock pulse (category 4) record is not
-    proven. In real category 5 records 17, 18 are LR, HR and 14, 15 are the unit
-    log's SC_LR, SC_HR, not dBm, dBc. Such a category 4 record is kept, HDm and
-    HDc are read as before, and the four raw values are given only as unconfirmed."""
-
     def test_record_with_the_four_markers_still_gives_its_confirmed_values(
         self,
     ):
@@ -292,7 +281,6 @@ class LrHrRecords(unittest.TestCase):
                 self.assertEqual(values, expected)
 
     def test_version_7_category_5_is_not_read(self):
-        """No version 07 sample of category 5 exists; its layout is unknown."""
         from spm_report import measurement_catalog
 
         first, shock, second = lr_hr_samples()

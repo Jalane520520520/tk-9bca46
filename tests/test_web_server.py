@@ -67,8 +67,6 @@ class Threads(unittest.TestCase):
 
 
 class Handlers(Web):
-    """Handler 的几个小方法，不开网络。"""
-
     def handler(self, headers=None):
         h = object.__new__(web.Handler)
         h.sent = []
@@ -139,7 +137,7 @@ class Handlers(Web):
         t = datetime.datetime(2026, 11, 1, 12, 0, 0)
 
         self.addCleanup(web_state.SUDO.clear)
-        h.clock = lambda: t  # the handler is given the time, it never reads it
+        h.clock = lambda: t
         web_state.SUDO["tok"] = t
         self.assertFalse(h._sudo())
         web_state.SUDO["tok"] = t + datetime.timedelta(seconds=1)
@@ -151,8 +149,6 @@ class Handlers(Web):
 
 
 class Routes(Web):
-    """真的开一个本地服务，直接请求几个页面（账号用假的）。"""
-
     def setUp(self):
         super().setUp()
         self.user = ("admin", "admin")

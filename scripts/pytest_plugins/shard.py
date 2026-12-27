@@ -46,7 +46,6 @@ def _group(item):
 
 
 def deal(seconds_by_group, count):
-    """Each group to one of `count` jobs, slowest first, to the least loaded job."""
     loads = [0.0] * count
     job_of = {}
     for group in sorted(

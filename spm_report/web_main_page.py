@@ -1,5 +1,3 @@
-"""The main page."""
-
 from __future__ import annotations
 
 import html
@@ -53,7 +51,7 @@ def main_page(
         db = chosen.name
         msg = msg or chosen.problem
     if form.get("db", [""])[0] != db:
-        form = {}  # what was ticked belongs to another Database
+        form = {}
     opts = "".join(
         f"<option value='{html.escape(d)}'{' selected' if d == db else ''}>{html.escape(d)}</option>"
         for d in dbs

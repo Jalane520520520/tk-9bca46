@@ -53,7 +53,6 @@ SEEN = {
 # 冲击脉冲（类别 4）的 14、15、17、18 位：测点设置里的值名代码减 98，LR(115)=17、HR(116)=18。
 # 类别 5 里 17、18 已证明是 LR、HR，14、15 是 SC_LR、SC_HR（不是 dBm、dBc）；
 # 类别 4 里这四位是什么还没有一条真实读数核对过。
-# 读出来只按位号给我们看，名字不带 LR/HR/dBm/dBc，报告里不出现。
 UNCONFIRMED = {SHOCK: (14, 15, 17, 18)}
 
 
@@ -126,15 +125,13 @@ def _f32(b: bytes, offset: int):
 
 
 def _as_typed(v: float) -> float:
-    """The shortest decimal that is this float32 (4.4 stays 4.4, not 4.400000095).
-    Not rounded to fewer digits: rounding happens once, when printed (S-45)."""
     packed = struct.pack("<f", v)
     for digits in range(1, 10):
         short = float(f"{v:.{digits}g}")
         try:
             if struct.pack("<f", short) == packed:
                 return short
-        except OverflowError:  # rounded past the largest float32
+        except OverflowError:
             continue
     return v
 

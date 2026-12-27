@@ -1,10 +1,30 @@
-# Mechanical mistakes that people kept catching by hand in review.
-# Run with --baseline-commit, so only what a change ADDS is reported: what is already in
-# the project is not a pass, it is waiting to be cleaned (count: semgrep without the baseline).
-# Run with --disable-nosem: no comment can silence these rules.
 rules:
-  # A date or ticket number says when or why code was written: that is git history.
-  # In report.ini the comments are read by the client's staff.
+  - id: new-comment-line
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A new comment. Say it with a name, a function or a test, and put the why
+      in the commit message. Only a tool pragma (noqa, type: ignore, pyright:
+      ignore, pragma, nosemgrep, fmt: off/on) or a line holding only an issue
+      link may be added. The keep list for docstrings is in CODING_STANDARDS.md,
+      Reading and naming.
+    paths:
+      include:
+        - "*.py"
+        - "*.sh"
+        - "*.yml"
+      exclude:
+        - /ci/app/
+        - /.github/
+        - /.agents/
+        - /.claude/
+        - /.sandcastle/
+    patterns:
+      - pattern-regex: '(?m)(?:^|(?<=\s))#.*$'
+      - pattern-not-regex: "(?m)^#!.*$"
+      - pattern-not-regex: '#\s*(?:noqa|type:\s*ignore|pyright:\s*ignore|pragma|nosemgrep|fmt:\s*(?:off|on))\b.*'
+      - pattern-not-regex: '(?m)^[ \t]*#\s*https?://\S+[ \t]*$'
+
   - id: comment-with-date-or-ticket
     languages: [regex]
     severity: ERROR
@@ -18,13 +38,8 @@ rules:
         - /settings.example.ini
         - /ci/app/report.ini
         - /ci/app/settings.example.ini
-    # A date (2026-12-18, 12-18, 1-05), "ticket 51" or a requirement tag like P-12, after
-    # "#" in Python or a leading ";" in an .ini. Point names such as BT-12-02 are not dates.
     pattern-regex: '(?m)(?:#|^\s*;).*?(?:\b20\d\d-\d\d-\d\d\b|(?<![\w.\-])(?:1[0-2]|0?[1-9])-[0-3]\d(?![\w.\-])|\bticket\s*\d+|\bP-\d+\b)'
 
-  # A skip hides a test that never ran. The one accepted reason is a platform the test
-  # cannot run on, written as a condition on sys.platform / os.name / platform.system().
-  # A missing tool or file is a failure (REQUIRE_UI does this for browsers and tkinter).
   - id: skip-without-platform-reason
     languages: [python]
     severity: ERROR
@@ -57,8 +72,6 @@ rules:
                 - pattern-not-inside: <... platform.system() ...>
                 - pattern: $C
 
-  # Test data starts from the Client's recorded export (tests/real_export.py), never from
-  # rows, machines or a Database a test makes up.
   - id: test-makes-up-data
     languages: [python]
     severity: ERROR
@@ -82,13 +95,6 @@ rules:
               metavariable: $SQL
               regex: '(?i)^\s*(insert\s+into|create\s+table)\b'
 
-  # CODING_STANDARDS, Tests and commits 1: a test goes through the public module. This
-  # catches `module._name`, `module._NAME` and `from module import _name` on the app's own
-  # modules: spm_report and tools, whether imported by package, under an alias, or as a
-  # bare tool script once its folder is on sys.path (OWN_SCRIPTS below lists every one;
-  # test_mechanical_rules checks it against tools/). Ruff's PLC2701 is off for tests.
-  # Python's and other libraries' privates (os._exit) are not ours to open up, so they
-  # pass, and so do objects' own attributes (self._x) and dunders (module.__name__).
   - id: test-reaches-private-name
     languages: [python]
     severity: ERROR
@@ -118,7 +124,6 @@ rules:
                   - metavariable-regex:
                       metavariable: $P
                       regex: "^(spm_report|tools)(\\.|$)"
-              # OWN_SCRIPTS: every module under tools/, which tests import bare.
               - patterns:
                   - pattern-inside: |
                       import $M
