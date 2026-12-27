@@ -33,19 +33,19 @@ class DevServer(unittest.TestCase):
         self.fail("tools/dev_server.py printed no address")
 
     def request(self, method, path, form=None):
-        c = http.client.HTTPConnection(
+        connection = http.client.HTTPConnection(
             self.address.hostname, self.address.port, timeout=30
         )
-        c.request(
+        connection.request(
             method,
             path,
             urllib.parse.urlencode(form) if form else None,
             {"Content-Type": "application/x-www-form-urlencoded"},
         )
-        r = c.getresponse()
-        r.read()
-        c.close()
-        return r
+        reply = connection.getresponse()
+        reply.read()
+        connection.close()
+        return reply
 
     def test_the_login_page_answers_at_the_printed_address(self):
         self.assertEqual(self.request("GET", "/").status, 200)
@@ -53,11 +53,11 @@ class DevServer(unittest.TestCase):
     def test_the_admin_it_names_can_log_in(self):
         from tests.live_app import PASSWORD
 
-        r = self.request(
+        reply = self.request(
             "POST", "/login", {"user": "admin", "password": PASSWORD}
         )
-        self.assertIn(r.status, (200, 302, 303))
-        self.assertTrue(r.getheader("Set-Cookie"))
+        self.assertIn(reply.status, (200, 302, 303))
+        self.assertTrue(reply.getheader("Set-Cookie"))
 
 
 if __name__ == "__main__":
