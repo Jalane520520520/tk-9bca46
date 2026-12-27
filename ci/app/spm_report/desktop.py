@@ -370,6 +370,7 @@ def run_window(gui, source="", debug=False, folder=None):
         window.events.loaded += page_loaded.set
 
         def check_renderer(renderer):
+            """False refuses pywebview's legacy IE fallback on Windows."""
             if sys.platform == "win32" and renderer != "edgechromium":
                 renderer_failed.set()
                 return False

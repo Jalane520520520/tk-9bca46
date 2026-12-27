@@ -192,7 +192,10 @@ _UNREADABLE = False
 
 
 def machine_code() -> str:
-    """The PC code. Raises PcCodeUnreadable when nothing about this PC can be read."""
+    """The PC code. Raises PcCodeUnreadable when nothing about this PC can be read.
+
+    An unreadable PC is remembered too: asking again would wait for PowerShell's 20 seconds again.
+    """
     global _CODE, _UNREADABLE
     if _CODE is None and not _UNREADABLE:
         identity = read_identity()

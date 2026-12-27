@@ -1,3 +1,5 @@
+"""加速度记录（类别 3）里“速度峰值”“速度峰峰值”两个位存的是加速度的峰值：FSTG 819 条，峰值 ÷ 加速度 Rms 的倍数都对得上 m/s²（12-15）。"""
+
 from __future__ import annotations
 
 import re

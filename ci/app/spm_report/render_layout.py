@@ -1,3 +1,16 @@
+"""Page layout numbers of the Word report, measured in Word.
+
+CELL_PAD is the left and right cell margin together, in cm (Word's default, 0.19 × 2).
+
+下面的数是 2026-10-10 晚用 Word 实际排出来量的（calibrate_pages.py，19 份校准文档，单位 cm，从纸的上边算起）：
+  行距：紧凑（一台设备超过 30 行）0.3962，普通 0.4756；一行的下边不能超过 27.9（= 29.7 − 下边距 1.8）
+  第一页第一行的中心 = 起点 + 0.504 × 限值文字行数。测点图框固定 8 × 5 cm，所以有图没图起点一样
+  续页第一行中心：紧凑 2.501（一页 64 行），普通 2.541
+  工况、结论、签字贴在最后一页的最底部（10/11 改，Word 实测三行在 25.95–27.84）；最后一行中心 + 2.979（紧凑）/ 3.021（普通）
+  超过下边界时算“放不下”，整块到下一页的底部（留出的空比文本框本身大，表格不会和它挤在一起）
+标题、设备名这些段落的高度会随电脑上的字体差一两毫米，所以这是“预计”，贴着边界时多算不少算。
+"""
+
 from __future__ import annotations
 
 import dataclasses

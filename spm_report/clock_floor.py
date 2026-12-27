@@ -79,6 +79,8 @@ def parse_events(xml_text: str) -> ClockLog:
 
 
 def _wevtutil(event_id: int, count: int) -> str:
+    """The System log entries with this event id, newest first. Only a plain EventID query: that is the shape
+    that ran on the client PC."""
     return subprocess.run(
         [
             "wevtutil",
