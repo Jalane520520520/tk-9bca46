@@ -61,6 +61,18 @@ class NewComments(unittest.TestCase):
             with self.subTest(pragma):
                 self.assertFalse(is_reported(source, "spm_report/auth.py"))
 
+    def test_words_before_a_pragma_or_a_pragma_word_in_prose_are_reported(
+        self,
+    ):
+        for comment in (
+            f"the long reason we did this {HASH} noqa",
+            "pragma once I thought",
+            "noqa-ish words here",
+        ):
+            source = f"x = 1  {HASH} {comment}\n"
+            with self.subTest(comment):
+                self.assertTrue(is_reported(source, "spm_report/auth.py"))
+
     def test_a_line_holding_only_an_issue_link_is_clean(self):
         link = "https://github.com/owner/repo/issues/144"
         source = f"def f():\n    {HASH} {link}\n    return 1\n"

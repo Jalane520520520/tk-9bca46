@@ -20,8 +20,7 @@ rules:
         - /.claude/
         - /.sandcastle/
     patterns:
-      - pattern-regex: '(?m)(?:^|(?<=\s))#+(?:[ \t].*)?$'
-      - pattern-not-regex: '#\s*(?:noqa|type:\s*ignore|pyright:\s*ignore|pragma|nosemgrep|fmt:\s*(?:off|on))\b.*'
+      - pattern-regex: '(?m)(?:^|(?<=\s))#+(?![ \t]+(?:noqa|type:[ \t]*ignore|pyright:[ \t]*ignore|pragma:|nosemgrep|fmt:[ \t]*(?:off|on))(?:[:\[ \t]|$))(?:[ \t].*)?$'
       - pattern-not-regex: '(?m)^[ \t]*#\s*https?://\S+[ \t]*$'
 
   - id: comment-with-date-or-ticket
