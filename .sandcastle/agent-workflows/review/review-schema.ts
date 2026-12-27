@@ -1,10 +1,6 @@
 import { z } from "zod/v4";
 
-// The verdict's two sections, in the order they appear.
-export const AXES = ["standards", "spec"] as const;
-export type Axis = (typeof AXES)[number];
-
-// The findings the review left unfixed. The workflow posts each one as an
+// The findings that need a person to decide. The workflow posts each one as an
 // inline comment on the pull request, on its file and line, and lists it by
 // title in the verdict.
 export const reviewSchema = z
@@ -13,7 +9,7 @@ export const reviewSchema = z
       .array(
         z.strictObject({
           axis: z
-            .enum(AXES)
+            .enum(["standards", "spec"])
             .describe("The verdict section the finding belongs to."),
           title: z
             .string()
@@ -36,12 +32,12 @@ export const reviewSchema = z
             .string()
             .min(1)
             .describe(
-              "The finding, in Markdown: the rule or spec line it breaks, why it could not be fixed here, and what to do instead."
+              "The finding, in Markdown: the rule or spec line it concerns, the decision it needs, and the options."
             ),
         })
       )
       .describe(
-        "One entry per finding you left unfixed, on the first line it concerns. Empty is fine."
+        "One entry per finding that needs a person to decide, on the first line it concerns. Follow-ups stay in the verdict. Empty is fine."
       ),
   })
   .describe("The review's inline comments.");

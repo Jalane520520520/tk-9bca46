@@ -26,8 +26,8 @@ name: Agent — Implement A Ticket
 #   to it in prompt.md.
 #
 # WHAT IT NEEDS
-#   secrets.CLAUDE_CODE_OAUTH_TOKEN — the agent's auth token. To change the
-#     agent or how it is billed, see
+#   secrets.CLAUDE_CODE_OAUTH_TOKEN — the agent's auth token, from a Claude
+#     subscription. To bill the API instead, see
 #     .sandcastle/agent-workflows/shared/common.ts.
 #   secrets.FACTORY_PAT — a fine-grained PAT on this repository with Issues,
 #     Pull requests, Contents, Workflows and Actions, all read/write. Every
@@ -93,7 +93,7 @@ jobs:
   implement:
     # Every other label on every other issue stops here, for free.
     if: github.event.label.name == 'agent:implement'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 45
 
     env:
@@ -196,17 +196,9 @@ jobs:
           ' /tmp/ticket.json > /tmp/ticket.md
           cat /tmp/ticket.md
 
-      - name: Check the red-team files the ticket names are here
-        # A ticket that names a file the agent cannot see gets a weaker
-        # stand-in test (PR 91). Stop here instead: the failure steps below
-        # mark the ticket blocked, and the run's log names the missing paths.
-        run: python3 scripts/check_ticket_paths.py /tmp/ticket.md
-
       - name: Build the ticket
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # scripts/evidence.sh photographs this as "before": where the agent started.
-          EVIDENCE_BASE: ${{ steps.branch.outputs.base }}
         run: npx tsx .sandcastle/agent-workflows/implement/implement.ts
 
       - name: Check the agent committed

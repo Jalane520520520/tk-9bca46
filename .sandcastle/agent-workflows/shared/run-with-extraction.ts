@@ -33,9 +33,8 @@ export async function runWithExtraction<T>(
     ...produceOptions
   } = options;
 
-  // Agents that can't resume a session (a custom provider with no session
-  // storage; every built-in agent can) get no second pass and no retries, so
-  // they emit the structured output at the end of the work itself.
+  // Agents that can't resume a session (OpenCode) get no second pass and no
+  // retries, so they emit the structured output at the end of the work itself.
   if (!produceOptions.agent.sessionStorage) {
     return run({
       ...produceOptions,
