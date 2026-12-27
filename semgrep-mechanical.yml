@@ -167,4 +167,4 @@ rules:
         - /.github/workflows/agent-*.yml
         - /tools/precommit/node_modules/
         - /tools/precommit/tests/fixtures/
-    pattern-regex: '(?m)^(?:.*?[ \t])?#(?=[ \t]|$)(?![ \t]*(?:noqa(?::[ \t]*[A-Z]+[0-9]+(?:[ \t]*,[ \t]*[A-Z]+[0-9]+)*)?|type:[ \t]*ignore(?:\[[^\]\n]*\])?|pyright:[ \t]*ignore(?:\[[^\]\n]*\])?|pragma:[ \t]*no[ \t]+(?:cover|branch)|nosemgrep(?::[ \t]*[\w.\-]+(?:[ \t]*,[ \t]*[\w.\-]+)*)?|fmt:[ \t]*(?:off|on|skip)|shellcheck[ \t]+(?:disable|source|shell)=\S+)[ \t]*(?:#|$))(?![ \t]*https://github\.com/\S+/(?:issues|pull)/\d+[ \t]*$).*$'
+    pattern-regex: '(?m)^(?:(?:[^"''\n]|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*'')*?[ \t])?#(?=[ \t]|$)(?![ \t]*(?:noqa(?::[ \t]*[A-Z]+[0-9]+(?:[ \t]*,[ \t]*[A-Z]+[0-9]+)*)?|type:[ \t]*ignore(?:\[[^\]\n]*\])?|pyright:[ \t]*ignore(?:\[[^\]\n]*\])?|pragma:[ \t]*no[ \t]+(?:cover|branch)|nosemgrep(?::[ \t]*[\w.\-]+(?:[ \t]*,[ \t]*[\w.\-]+)*)?|fmt:[ \t]*(?:off|on|skip)|shellcheck[ \t]+(?:disable|source|shell)=\S+)[ \t]*(?:#|$))(?![ \t]*https://github\.com/\S+/(?:issues|pull)/\d+[ \t]*$).*$'

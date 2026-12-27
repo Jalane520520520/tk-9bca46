@@ -95,6 +95,23 @@ class CommentLines(unittest.TestCase):
             [],
         )
 
+    def test_a_hash_inside_a_string_is_clean(self):
+        source = (
+            'write(tmp, "import os  \x23 noqa: F401\\n")\n'
+            "assertReported('p.write_text(x)  \x23 nosemgrep\\n')\n"
+            'code = "x = 1  \x23 point BT-12-02\\n"\n'
+            'say("it\'s  \x23 1")\n'
+        )
+        self.assertEqual(reported_lines(source, "tests/test_x.py"), [])
+
+    def test_a_comment_after_a_string_is_reported(self):
+        source = (
+            'NAME = "a \\" b"  \x23 why\n'
+            "SHEET = 'x'  \x23 why\n"
+            "echo \"$#\" 'it' \x23 why\n"
+        )
+        self.assertEqual(reported_lines(source, "tests/test_x.py"), [1, 2, 3])
+
     def test_copied_files_and_fixtures_are_not_scanned(self):
         for name in (
             ".github/workflows/agent-implement.yml",
