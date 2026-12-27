@@ -1,8 +1,3 @@
-"""The new-comment rule of semgrep-mechanical.yml: a change adds no comment line.
-
-Run: python3 -m unittest discover -s tools/precommit/tests -p "test_comment_rule.py"
-"""
-
 import unittest
 
 from support import PROJECT, semgrep_on
