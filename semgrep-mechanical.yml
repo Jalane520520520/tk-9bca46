@@ -5,7 +5,7 @@ rules:
     message: >-
       A new comment. Say it with a name, a function or a test, and put the why
       in the commit message. Only a tool pragma (noqa, type: ignore, pyright:
-      ignore, pragma, nosemgrep, fmt: off/on) or a line holding only an issue
+      ignore, pragma:, nosemgrep, fmt: off/on) or a line holding only an issue
       link may be added. The keep list for docstrings is in CODING_STANDARDS.md,
       Reading and naming.
     paths:
@@ -21,7 +21,7 @@ rules:
         - /.sandcastle/
     patterns:
       - pattern-regex: '(?m)(?:^|(?<=\s))#+(?![ \t]+(?:noqa|type:[ \t]*ignore|pyright:[ \t]*ignore|pragma:|nosemgrep|fmt:[ \t]*(?:off|on))(?:[:\[ \t]|$))(?:[ \t].*)?$'
-      - pattern-not-regex: '(?m)^[ \t]*#\s*https?://\S+[ \t]*$'
+      - pattern-not-regex: '(?m)^[ \t]*#[ \t]+https?://\S+/issues/\d+[ \t]*$'
 
   - id: comment-with-date-or-ticket
     languages: [regex]

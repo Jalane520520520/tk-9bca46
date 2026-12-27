@@ -78,6 +78,17 @@ class NewComments(unittest.TestCase):
         source = f"def f():\n    {HASH} {link}\n    return 1\n"
         self.assertFalse(is_reported(source, "spm_report/auth.py"))
 
+    def test_a_line_holding_only_a_link_that_is_not_an_issue_is_reported(
+        self,
+    ):
+        for link in (
+            "https://example.com/anything",
+            "https://github.com/owner/repo/pull/5",
+        ):
+            source = f"{HASH} {link}\nx = 1\n"
+            with self.subTest(link):
+                self.assertTrue(is_reported(source, "spm_report/auth.py"))
+
     def test_an_issue_link_after_words_is_reported(self):
         link = "https://github.com/owner/repo/issues/144"
         source = f"{HASH} see {link}\nx = 1\n"
