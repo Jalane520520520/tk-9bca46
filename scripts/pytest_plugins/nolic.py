@@ -10,12 +10,13 @@ The app code is not changed. tools/dev_server.py opens the same gate with
 import pytest
 
 
-def gate_opened(real):
-    """`real` (license.check) with its no-argument call passing; every other call goes to `real`."""
+def gate_opened(real, message="test gate open"):
+    """`real` (license.check) with its no-argument call passing with `message`;
+    every other call goes to `real`. The server prints `message` at start-up."""
 
     def check(folder=None, *a, **k):
         if folder is None and not a and not k:
-            return True, "test gate open"
+            return True, message
         return real(folder, *a, **k)
 
     return check

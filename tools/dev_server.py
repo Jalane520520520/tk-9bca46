@@ -29,7 +29,7 @@ class DevServer(LiveApp):
 
 
 def main():
-    lic.check = gate_opened(lic.check)
+    lic.check = gate_opened(lic.check, "dev server: licence check open")
     app = DevServer()
     app.setUp()
     sys.stdout.write(
