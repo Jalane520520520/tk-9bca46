@@ -178,19 +178,6 @@ def setup_admin(password: str, path: Optional[Path] = None) -> bool:
     return True
 
 
-def init_admin(path: Optional[Path] = None) -> Optional[str]:
-    if load(path)["users"] or _mark(path).exists():
-        return None
-    password = secrets.token_urlsafe(9)
-    while password_rule.missing(
-        password
-    ):  # a made password follows the rule too
-        password = secrets.token_urlsafe(9)
-    set_password("admin", password, role="admin", path=path)
-    write_atomic(_mark(path), "1")
-    return password
-
-
 CLOCK_SLACK = datetime.timedelta(minutes=10)
 
 

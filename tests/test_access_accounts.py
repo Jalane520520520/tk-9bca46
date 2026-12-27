@@ -170,22 +170,6 @@ class FirstSetup(unittest.TestCase):
         auth.set_password("a", "pw-aaaaaa", path=self.p)
         self.assertFalse(auth.needs_setup(self.p))
 
-    def test_init_makes_an_admin_with_a_random_password_once(self):
-        pw = auth.init_admin(self.p)
-        self.assertRegex(pw, r"^[A-Za-z0-9_-]{12}$")
-        self.assertEqual(auth.verify("admin", pw, self.p), "admin")
-        self.assertEqual((self.p.parent / ".installed").read_text("utf-8"), "1")
-        self.assertIsNone(auth.init_admin(self.p))
-        self.assertNotEqual(pw, auth.init_admin(tmp() / "users.json"))
-
-    def test_init_does_nothing_when_there_are_accounts_or_the_mark_exists(self):
-        auth.set_password("a", "pw-aaaaaa", path=self.p)
-        self.assertIsNone(auth.init_admin(self.p))
-        q = tmp() / "users.json"
-        (q.parent / ".installed").write_text("1")
-        self.assertIsNone(auth.init_admin(q))
-        self.assertEqual(auth.load(q), {"users": {}})
-
 
 class SetupWithCopies(Isolated):
     def test_a_reinstall_that_finds_a_copy_does_not_offer_a_new_setup(self):

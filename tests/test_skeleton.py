@@ -200,7 +200,7 @@ class AuthTest(unittest.TestCase):
             )
             self.assertIsNone(auth.verify("admin", "wrong", path=p))
             self.assertIsNone(auth.verify("nobody", "s3cret-密码", path=p))
-            self.assertIsNone(auth.init_admin(path=p))
+            self.assertFalse(auth.needs_setup(path=p))
 
 
 class WebFlowTest(unittest.TestCase):
