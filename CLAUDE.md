@@ -27,12 +27,12 @@ agent-browser lets you drive the running app from the terminal: open a page, cli
 
 ### Issue tracker
 
-Issues and tickets live in this repo's GitHub Issues (`gh` CLI). See `docs/agents/issue-tracker.md`.
+Issues and tickets live in this repo's GitHub Issues (`gh` CLI).
 
 ### Triage labels
 
-The five default roles, each label named as its role (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+The five default roles, each label named as its role (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`).
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` at the repo root.
