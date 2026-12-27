@@ -33,6 +33,11 @@ class ToolTest(unittest.TestCase):
             ml.new_key(self.key)
             self.assertTrue(self._issue()["ok"])
 
+    def test_a_folder_that_refuses_permissions_still_gets_the_key(self):
+        with mock.patch.object(Path, "chmod", side_effect=PermissionError):
+            public = ml.new_key(self.key)
+        self.assertEqual(ml.pub_b64(ml.load_key(self.key)), public)
+
     def test_gui_does_not_freeze_key_path_at_startup(self):
         tree = ast.parse(
             (ROOT / "tools" / "license_tool.py").read_text("utf-8")

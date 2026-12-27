@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import datetime
 import os
 import secrets
@@ -55,7 +56,8 @@ def new_key(path: Path) -> str:
             serialization.NoEncryption(),
         )
     )
-    path.chmod(0o600)
+    with contextlib.suppress(OSError):
+        path.chmod(0o600)
     return pub_b64(priv)
 
 
