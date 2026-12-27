@@ -17,8 +17,8 @@ REPLACE_WAIT = 0.1
 
 
 def _temp_path(path: Path) -> Path:
-    """A temp name no other save shares: the accounts file is also saved by the command line
-    while the server runs, and two saves of one file must not write into one temp file."""
+    """A temp name no other save shares: the server answers each request on its own thread, so
+    two saves of one file can run at once, and they must not write into one temp file."""
     return path.with_name(
         f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
     )
