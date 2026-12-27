@@ -13,7 +13,8 @@ from spm_report import faultlog
 from spm_report.config import ROOT
 
 CLOCK_SYNC_ALLOWANCE = datetime.timedelta(days=1)
-LOOK_BACK = 500
+CLOCK_CHANGES_READ = 500
+LOG_CLEARINGS_READ = 50
 CLOCK_CHANGED_EVENT = 1
 LOG_CLEARED_EVENT = 104
 EVENT_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d")
@@ -104,8 +105,8 @@ def read_clock_log() -> ClockLog:
         return ClockLog([], [])
     try:
         return parse_events(
-            _wevtutil(CLOCK_CHANGED_EVENT, LOOK_BACK)
-            + _wevtutil(LOG_CLEARED_EVENT, 50)
+            _wevtutil(CLOCK_CHANGED_EVENT, CLOCK_CHANGES_READ)
+            + _wevtutil(LOG_CLEARED_EVENT, LOG_CLEARINGS_READ)
         )
     except (OSError, subprocess.SubprocessError):
         return ClockLog([], [])
