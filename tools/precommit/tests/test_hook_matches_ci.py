@@ -52,8 +52,8 @@ def ci_lines(text):
     return text.replace("\\\n", " ").splitlines()
 
 
-def ci_command(tool, text=None):
-    for line in ci_lines(CI.read_text("utf-8") if text is None else text):
+def ci_command(tool, text):
+    for line in ci_lines(text):
         if not line.startswith("run "):
             continue
         words = [
@@ -74,7 +74,9 @@ class HookMatchesCi(unittest.TestCase):
     ):
         for tool in TOOLS:
             with self.subTest(tool=" ".join(tool)):
-                self.assertEqual(hook_command(tool), ci_command(tool))
+                self.assertEqual(
+                    hook_command(tool), ci_command(tool, CI.read_text("utf-8"))
+                )
 
     def test_a_command_continued_on_the_next_line_is_read_whole(self):
         script = (
