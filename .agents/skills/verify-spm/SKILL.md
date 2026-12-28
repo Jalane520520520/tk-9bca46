@@ -56,9 +56,11 @@ agent-browser press Enter
 agent-browser get text '#s_m'          # 已选 3 台: signed in, main page loaded
 ```
 
-Stable handles on the main page: `input[name=machine]`, `input[name=period]`, `input[name=item]`, `input[name=fmt]` (`docx`/`pdf`), `#gobtn` (生成报告), `#prbtn` (打印), `#preview`, `.done` (the result line; class `done ok` or `done err`), `.done a[download]` (the report link; a bare `a[download]` matches 演示报告 first), `#printstatus` (打印's answer), `#qs` (常用报告 cards). Routes are in `spm_report/web_routes.py`. The feature map in `features/` has one recipe per feature.
+Stable handles on the main page: `input[name=machine]`, `input[name=period]`, `input[name=item]`, `input[name=fmt]` (`docx`/`pdf`), `#gobtn` (生成报告), `#prbtn` (打印), `#preview`, `#done` (the result line; class `done ok` or `done err`), `#done a[download]` (the report link; a bare `a[download]` matches 演示报告 first), `#printstatus` (打印's answer, also class `done`, so read both by id), `#qs` (常用报告 cards; their answers come as a toast in `.snack b`). Routes are in `spm_report/web_routes.py`. The feature map in `features/` has one recipe per feature.
 
-The preview and the 常用报告 answer late. Poll the element until it changes rather than sleeping a fixed time.
+The preview and the 常用报告 answer late. Poll the element until it changes rather than sleeping a fixed time. Click radios (`check` does not fire the page's handler), and do not use `button:has-text(...)`: agent-browser does not support it, and `is enabled` on it answers `true`. `features/README.md` lists these driving rules.
+
+Never press 保存 on `/db`. It writes the repo's real `settings.ini`, outside the run's data folder.
 
 ## Evidence
 
@@ -66,7 +68,7 @@ Everything for one run goes in `verify-evidence/$RUN/` (gitignored, kept by clea
 
 - `server.log`: the app's own output;
 - screenshots: `agent-browser screenshot "verify-evidence/$RUN/<feature>-<step>.png"`;
-- the DOM answers you relied on: `agent-browser get text '.done' | tee -a "verify-evidence/$RUN/<feature>.txt"`;
+- the DOM answers you relied on: `agent-browser get text '#done' | tee -a "verify-evidence/$RUN/<feature>.txt"`;
 - produced files: download them before cleanup with the browser's own session (`curl -s --noproxy '*' -b "$(agent-browser cookies | paste -sd';' -)" "$URL$href" -o "verify-evidence/$RUN/…"`) or copy them out of the output folder. The output folder is inside the app's temporary data folder, which cleanup deletes.
 
 Proof standards:
