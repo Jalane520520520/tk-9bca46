@@ -13,6 +13,7 @@ from tests.browser_support import browser_channel
 from tests.test_page_script import NO_CHROME
 
 try:
+    from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import sync_playwright
 except ImportError:
     sync_playwright = None
@@ -46,7 +47,7 @@ class DbSwitchE2E(unittest.TestCase):
             self.browser = self.pw.chromium.launch(
                 channel=browser_channel(), headless=True
             )
-        except Exception as e:  # noqa: BLE001
+        except PlaywrightError as e:
             self.skipTest(NO_CHROME.format(e))
         self.addCleanup(self.browser.close)
         self.p = self.browser.new_page()
