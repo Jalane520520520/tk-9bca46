@@ -113,7 +113,7 @@ def save(data: dict, path: Optional[Path] = None) -> None:
         write_atomic(path, text)
 
 
-LIMIT_SHAPE = r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)"
+LIMIT_SHAPE = r"[+-]?(?:[0-9]{1,25}(?:\.[0-9]*)?|\.[0-9]+)"
 LIMIT_THOUSANDS = r"[+-]?[1-9][0-9]{0,2},[0-9]{3}"
 
 

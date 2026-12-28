@@ -247,6 +247,8 @@ class WindowReportSettings(unittest.TestCase):
             ("inf", None),
             ("-inf", None),
             ("1e999", None),
+            ("9" * 25, 1e25),
+            ("9" * 26, None),
         ):
             with self.subTest(text=text):
                 self.assertEqual(pn(text), want)
