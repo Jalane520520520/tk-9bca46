@@ -36,3 +36,8 @@ Write your summary to /tmp/pr-body.md: what the ticket asked for, what you
 built, what you deliberately left out. In its Evidence section, reference each
 screenshot by its absolute path, e.g. `![after](/tmp/evidence/after.png)`. The
 workflow uploads them.
+
+The Evidence section must also hold the command you ran and its real output,
+pasted in a ``` block: the test that fails before your change and passes after
+it. A sentence that says it passes does not count. scripts/check_pr_evidence.py
+fails the pull request without a picture or such a block.
