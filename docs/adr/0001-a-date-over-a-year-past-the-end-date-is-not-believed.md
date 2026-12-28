@@ -18,7 +18,9 @@ believed, wherever it comes from (`license._state_limit`,
 past the end date is believed and blocks a clock turned back.
 
 The price: a PC nobody started for over a year after the end date can turn its
-clock back once. The clock-change log closes most of that.
+clock back once. The clock-change log closes most of that
+(`test_a_clock_set_back_after_the_end_date_is_refused_by_the_event_log` in
+`tests/test_clock_floor.py`).
 
 Tests: `test_a_date_over_a_year_past_the_end_date_is_not_believed` and
 `test_a_date_under_a_year_past_the_end_date_blocks_a_clock_turned_back` in
