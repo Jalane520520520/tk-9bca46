@@ -49,9 +49,6 @@ def is_made(path: "str | os.PathLike[str]") -> bool:
 def start_made(
     path: "str | os.PathLike[str]", verb: Literal["open", "print"] = "open"
 ) -> None:
-    """Hand a file or folder the app made to the Windows shell.
-
-    Raises NotMadeByTheApp for any other path."""
     if not is_made(path):
         raise NotMadeByTheApp(f"not made by the app: {path}")
     os.startfile(path, verb)
