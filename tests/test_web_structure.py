@@ -22,6 +22,8 @@ from spm_report import (
     web_routes,
     web_state,
 )
+from tests.real_export import DATABASE
+from tests.real_web import RealDatabase
 from tests.web_support import F, Web, save_admin_limits
 
 NOON = datetime.datetime(2026, 12, 1, 12, 0, 0)
@@ -77,7 +79,7 @@ class LiveHandler(Web):
         return r.status, dict(r.getheaders()), r.read().decode("utf-8")
 
 
-class WhoMayAsk(LiveHandler):
+class WhoMayAsk(RealDatabase, LiveHandler):
     def test_an_operator_is_refused_every_admin_page_with_that_pages_own_text(
         self,
     ):
@@ -105,7 +107,7 @@ class WhoMayAsk(LiveHandler):
                 status, _, body = self.ask("GET", path)
                 self.assertEqual(status, 200)
                 self.assertIn("name=password", body)
-        status, _, body = self.ask("POST", "/devices", {"db": "db1"})
+        status, _, body = self.ask("POST", "/devices", {"db": DATABASE})
         self.assertEqual(status, 401)
         self.assertIn("请先登录", body)
 

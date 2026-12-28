@@ -85,16 +85,17 @@ class Databases:
     is_mock = False
     label = "两个数据库：BONM 的真实导出，和改了两个值的同一份"
 
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, edit_both=None):
         folder = Path(folder)
+        edit_both = edit_both or (lambda name, text: text)
         self.copies = {
-            DATABASE: real_source(folder / "first"),
+            DATABASE: real_source(folder / "first", edit_both),
             SECOND: real_source(
                 folder / "second",
                 edit=lambda name, text: (
-                    text.replace("D-00001", RENAMED)
+                    edit_both(name, text).replace("D-00001", RENAMED)
                     if name == "设备表.csv"
-                    else text
+                    else edit_both(name, text)
                 ),
             ),
         }

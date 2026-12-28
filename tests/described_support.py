@@ -35,7 +35,7 @@ class Live(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         os.environ.pop("LOCALAPPDATA", None)
-        self.src = Src()
+        self.src = self.make_source()
         old = dict(web_state.STATE)
         web_state.STATE["source"] = self.src
         web_state.STATE["settings"] = Settings(output_dir=self.tmp / "out")
@@ -66,6 +66,9 @@ class Live(unittest.TestCase):
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
         self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
+
+    def make_source(self):
+        return Src()
 
     def call(self, method, path, form=None, cookie="", raw=None, headers=None):
         data = (

@@ -16,7 +16,8 @@ from spm_report import (
 )
 from spm_report._version import __version__
 from spm_report.config import Settings
-from tests.web_support import Web
+from tests.real_export import MACHINE
+from tests.real_web import RealWeb
 
 
 class Pages(unittest.TestCase):
@@ -149,7 +150,7 @@ class Pages(unittest.TestCase):
         self.assertIn("（请联系管理员检查数据库连接）", none)
 
 
-class DbForm(Web):
+class DbForm(RealWeb):
     def test_db_values_remote_and_local(self):
         got = web_admin.db_values(
             {
@@ -295,12 +296,12 @@ class DbForm(Web):
         )
 
 
-class AdminSettings(Web):
+class AdminSettings(RealWeb):
     def test_title_and_numbers_are_saved_and_cleaned(self):
         got = json.dumps(
             {
                 "": {"速度 RMS": {"正常": "1", "预警": "x", "停机": "3"}},
-                "M-1": {"HDm": {"正常": "5"}},
+                MACHINE: {"HDm": {"正常": "5"}},
             }
         )
         ui = web_form.save_admin_settings(
@@ -313,7 +314,7 @@ class AdminSettings(Web):
             saved["thresholds"]["速度 RMS"], {"正常": 1.0, "停机": 3.0}
         )
         self.assertEqual(
-            saved["db_device_thresholds"][""]["M-1"]["HDm"], {"正常": 5.0}
+            saved["db_device_thresholds"][""][MACHINE]["HDm"], {"正常": 5.0}
         )
         self.assertEqual(ui_settings.load()["title"], "我的 表头")
 
@@ -324,7 +325,7 @@ class AdminSettings(Web):
         self.assertEqual(ui_settings.load()["title"], "")
 
 
-class LoginShells(Web):
+class LoginShells(RealWeb):
     def test_the_reset_and_first_setup_pages_use_the_login_look(self):
         with mock.patch.object(web_login, "_machine", lambda: "AAAA"):
             self.assertIn(

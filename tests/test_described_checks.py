@@ -1,6 +1,8 @@
 from spm_report import auth, web_admin, web_login, web_main_page, web_state
 from spm_report.web_admin import AdminDialog
 from tests.described_support import EVIL, MARK, Live
+from tests.real_export import DATABASE, MACHINE
+from tests.real_web import RealDatabase
 
 GET_ROUTES = [
     "/",
@@ -50,7 +52,7 @@ ADMIN_ONLY = {
 PUBLIC_GET = {"/ping", "/logout", "/forgot"}
 
 
-class PermissionMatrix(Live):
+class PermissionMatrix(RealDatabase, Live):
     def test_anonymous_gets_nothing_behind_the_login(self):
         bad = []
         for r in GET_ROUTES:
@@ -93,7 +95,7 @@ class PermissionMatrix(Live):
         st, _, _ = self.call(
             "POST",
             "/estimate",
-            {"db": ["db1"], "machine": ["M-1"], "item": ["速度 RMS"]},
+            {"db": [DATABASE], "machine": [MACHINE], "item": ["速度 RMS"]},
             ck,
         )
         self.assertEqual(st, 200)

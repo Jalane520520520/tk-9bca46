@@ -29,6 +29,7 @@ from spm_report import (
 )
 from spm_report.config import Settings
 from spm_report.web_report import Made
+from tests.real_web import RealDatabase
 from tests.web_support import Web
 
 
@@ -148,7 +149,7 @@ class Handlers(Web):
         self.assertFalse(h._sudo())
 
 
-class Routes(Web):
+class LiveServer(Web):
     def setUp(self):
         super().setUp()
         self.user = ("admin", "admin")
@@ -175,6 +176,8 @@ class Routes(Web):
         r = c.getresponse()
         return r.status, dict(r.getheaders()), r.read()
 
+
+class AccessRoutes(RealDatabase, LiveServer):
     def test_leaving_ends_the_verified_state_of_that_login(self):
         web_state.SUDO["abc"] = datetime.datetime.now() + datetime.timedelta(
             hours=1
@@ -188,6 +191,19 @@ class Routes(Web):
         self.assertIn("other", web_state.SUDO)
         self.assertEqual(headers["Set-Cookie"], "s=; Max-Age=0; Path=/")
 
+    def test_only_the_administrator_may_open_the_admin_pages(self):
+        self.user = ("op", "operator")
+        for path, text in (
+            ("/pictures", "仅管理员可更换测点图。<a href=/>返回</a>"),
+            ("/db", "仅管理员可修改数据库连接。<a href=/>返回</a>"),
+            ("/admin", "仅管理员可管理账号。<a href=/>返回</a>"),
+        ):
+            status, headers, body = self.get(path)
+            self.assertEqual(status, 403, path)
+            self.assertIn(text, body.decode("utf-8"))
+
+
+class Routes(LiveServer):
     def test_a_made_report_downloads_with_its_name_and_type(self):
         for name, kind in (
             (
@@ -251,17 +267,6 @@ class Routes(Web):
         self.assertIn(
             "没有这张图", self.get("/picture?m=NOPE")[2].decode("utf-8")
         )
-
-    def test_only_the_administrator_may_open_the_admin_pages(self):
-        self.user = ("op", "operator")
-        for path, text in (
-            ("/pictures", "仅管理员可更换测点图。<a href=/>返回</a>"),
-            ("/db", "仅管理员可修改数据库连接。<a href=/>返回</a>"),
-            ("/admin", "仅管理员可管理账号。<a href=/>返回</a>"),
-        ):
-            status, headers, body = self.get(path)
-            self.assertEqual(status, 403, path)
-            self.assertIn(text, body.decode("utf-8"))
 
     def test_the_demo_report_is_made_and_the_browser_is_sent_to_its_download(
         self,
