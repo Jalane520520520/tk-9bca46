@@ -23,15 +23,14 @@ from spm_report.decode import (
     readable_record,
 )
 from spm_report.measurement_catalog import (
-    CANONICAL,
     NEED_SAMPLE,
     NO_RECORDS,
     READABLE,
-    VALUE_NAMES,
     VERIFIED,
     kind_of,
     read_record,
     record_bytes,
+    technique_items,
 )
 from spm_report.model import setup_name
 
@@ -108,16 +107,13 @@ def _audit_technique(
         rows,
         [read_record(b, title)[1] for b in blobs],
     )
-    fields = VERIFIED[kind] if kind is not None else []
-    items = [label for _, label, _ in fields]
-    keys = {label: k for k, label, _ in fields}
-    for token in VALUE_NAMES.findall(title):
-        label = CANONICAL[token.lower()]
-        if label not in items:
-            items.append(label)
+    items = [
+        (label, key if is_verified else None)
+        for key, label, _, is_verified in technique_items(kind, title)
+    ]
     return [
-        _audit_item(technique, label, keys.get(label))
-        for label in items or [title]
+        _audit_item(technique, label, value_key)
+        for label, value_key in items or [(title, None)]
     ]
 
 

@@ -312,34 +312,36 @@ def build_catalog(techniques, records):
     return out
 
 
-def _group(a, title, kind, readable, missing):
-    values = []
-    for key, label, unit in VERIFIED.get(kind, []):
-        present = key in readable
-        values.append(
-            {
-                "key": key,
-                "label": label,
-                "unit": unit,
-                "supported": present,
-                "short": label.split("（")[0] if kind == 3 else label,
-                "reason": "" if present else missing,
-            }
-        )
-    known = {v["label"] for v in values}
+def technique_items(kind, title):
+    """(key, label, unit, is_verified) of every Item a technique lists: the
+    verified values of its kind, then each value its name names that is not
+    among them (key is then the label)."""
+    items = [
+        (k, label, unit, True) for k, label, unit in VERIFIED.get(kind, [])
+    ]
+    known = {label for _, label, _, _ in items}
     for token in VALUE_NAMES.findall(title):
         label = CANONICAL[token.lower()]
         if label not in known:
-            values.append(
-                {
-                    "key": label,
-                    "label": label,
-                    "unit": "",
-                    "supported": False,
-                    "reason": missing,
-                }
-            )
+            items.append((label, label, "", False))
             known.add(label)
+    return items
+
+
+def _group(a, title, kind, readable, missing):
+    values = []
+    for key, label, unit, is_verified in technique_items(kind, title):
+        present = is_verified and key in readable
+        value = {
+            "key": key,
+            "label": label,
+            "unit": unit,
+            "supported": present,
+            "reason": "" if present else missing,
+        }
+        if is_verified:
+            value["short"] = label.split("（")[0] if kind == 3 else label
+        values.append(value)
     return {
         "assignment": a,
         "name": title,
