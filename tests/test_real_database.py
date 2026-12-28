@@ -1,3 +1,4 @@
+import datetime
 import os
 import unittest
 from unittest import mock
@@ -5,11 +6,11 @@ from unittest import mock
 from tests import real_database
 from tests.real_database import (
     FORCE,
-    RECORD_SQL,
     ChosenDatabase,
     FactoryDatabase,
     LocalCopy,
     Unreachable,
+    record_sql,
 )
 
 FIRST = ("1", "2024-07-23 11:12:23")
@@ -17,28 +18,35 @@ SECOND = ("105", "2025-03-21 10:15:21")
 MISSING = ("1", "1999-01-01 00:00:00")
 
 
+def stored(key, symcache=b"\x01"):
+    point, measured_at = key
+    return {
+        "point": int(point),
+        "measured_at": datetime.datetime.fromisoformat(measured_at),
+        "symcache": symcache,
+    }
+
+
 class FactoryDatabaseRecords(unittest.TestCase):
-    def test_one_parameterised_query_per_key(self):
-        answers = {
-            (1, FIRST[1]): [{"symcache": b"\x08\x70"}],
-            (105, SECOND[1]): [{"symcache": b"\xab\xcd"}],
-            (1, MISSING[1]): [],
-        }
-        asked = []
-
-        def query(database, sql, params):
-            asked.append((database, sql, params))
-            return answers[params]
-
+    def test_one_parameterised_query_for_every_key(self):
+        rows = [
+            stored(FIRST, b"\x08\x70"),
+            stored(SECOND, b"\xab\xcd"),
+            stored((SECOND[0], FIRST[1]), b"\xff"),
+        ]
         factory = FactoryDatabase()
-        with mock.patch.object(factory, "query", side_effect=query):
+        with mock.patch.object(factory, "query", return_value=rows) as query:
             got = factory.records("SITEDB", [FIRST, SECOND, MISSING])
 
         self.assertEqual(got, {FIRST: "0870", SECOND: "ABCD"})
-        self.assertEqual(
-            asked,
-            [("SITEDB", RECORD_SQL, params) for params in answers],
+        query.assert_called_once_with(
+            "SITEDB",
+            record_sql(2, 3),
+            (1, 105, MISSING[1], FIRST[1], SECOND[1]),
         )
+
+    def test_the_query_has_one_placeholder_per_parameter(self):
+        self.assertEqual(record_sql(2, 3).count("?"), 5)
 
 
 class ChosenDatabaseRecords(unittest.TestCase):
@@ -76,7 +84,9 @@ class ChosenDatabaseRecords(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, {FORCE: ""}),
             mock.patch.object(
-                FactoryDatabase, "query", return_value=[{"symcache": b"\x01"}]
+                FactoryDatabase,
+                "query",
+                side_effect=[[stored(FIRST)], [stored(SECOND)]],
             ) as query,
         ):
             first = chosen.records("SITEDB", [FIRST])

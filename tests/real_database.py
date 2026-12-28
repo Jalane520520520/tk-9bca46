@@ -46,10 +46,21 @@ $b=[Text.Encoding]::UTF8.GetBytes($o.ToString()); $w.Write($b,0,$b.Length); $w.C
 """
 
 
-RECORD_SQL = (
-    "SELECT SymCache AS symcache FROM measva "
-    "WHERE MpktInt = ? AND CONVERT(varchar(19), DateTime, 120) = ?"
-)
+def placeholders(count: int) -> str:
+    return ",".join("?" * count)
+
+
+def record_sql(points: int, times: int) -> str:
+    return " ".join(
+        (
+            "SELECT MpktInt AS point, DateTime AS measured_at,",
+            "SymCache AS symcache FROM measva WHERE MpktInt IN (",
+            placeholders(points),
+            ") AND CONVERT(varchar(19), DateTime, 120) IN (",
+            placeholders(times),
+            ")",
+        )
+    )
 
 
 class RecordSource(Protocol):
@@ -159,12 +170,18 @@ class FactoryDatabase:
         ]
 
     def records(self, database: str, keys: Iterable[Key]) -> Dict[Key, str]:
-        found: Dict[Key, str] = {}
-        for point, measured_at in keys:
-            rows = self.query(database, RECORD_SQL, (int(point), measured_at))
-            if rows:
-                found[(point, measured_at)] = rows[0]["symcache"].hex().upper()
-        return found
+        keys = list(keys)
+        points = sorted({int(p) for p, _ in keys})
+        times = sorted({t for _, t in keys})
+        sql = record_sql(len(points), len(times))
+        rows = self.query(database, sql, (*points, *times))
+        found = {
+            (str(r["point"]), r["measured_at"].strftime("%Y-%m-%d %H:%M:%S")): (
+                r["symcache"].hex().upper()
+            )
+            for r in rows
+        }
+        return {k: found[k] for k in keys if k in found}
 
 
 class LocalCopy:
