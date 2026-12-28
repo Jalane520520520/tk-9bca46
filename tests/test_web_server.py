@@ -28,7 +28,7 @@ from spm_report import (
     web_state,
 )
 from spm_report.config import Settings
-from spm_report.web_report import Made
+from spm_report.made_files import Made
 from tests.web_support import Web
 
 

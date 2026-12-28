@@ -15,22 +15,14 @@ from spm_report import (
     ui_settings,
     web_state,
 )
-from spm_report.host import is_mac, is_windows, start_in_windows
+from spm_report.host import is_mac, is_windows
+from spm_report.made_files import register_made, start_made
 from spm_report.render_report import ReportOptions
 from spm_report.web_form import (
     page_counts,
     save_admin_settings,
     selection,
 )
-
-MAX_LINKS = 500
-
-
-class Made(NamedTuple):
-    """One Report the app made: where it is and which account made it. Only that account may fetch it."""
-
-    path: Path
-    owner: str
 
 
 class NewReport(NamedTuple):
@@ -90,23 +82,6 @@ def make_report(user, f, now, request=None):
     return NewReport(out, len(devices), pages, decimals, key), ""
 
 
-def register_made(path: Path, owner: str) -> str:
-    """Remember a Report for its owner; returns the name its download link carries.
-
-    Two Reports with one file name (two folders) must not share a link, so the second gets
-    `name~2.docx`, the third `name~3.docx` and so on."""
-    made = web_state.STATE.setdefault("made", {})
-    key, k = path.name, 2
-    entry = Made(path, owner)
-    while made.get(key, entry) != entry:
-        key = f"{path.stem}~{k}{path.suffix}"
-        k += 1
-    made[key] = entry
-    while len(made) > MAX_LINKS:
-        del made[next(iter(made))]
-    return key
-
-
 def make_demo(user, now: datetime.datetime) -> str:
     """Build the demo Report; returns its link name. Only the account that asked may fetch it."""
     from spm_report.demo import build_demo
@@ -149,7 +124,7 @@ def print_file(path: str, printer: str = ""):
 
     def run():
         try:
-            start_in_windows(path, "print")
+            start_made(path, "print")
         except OSError as e:
             err.append(e)
 
@@ -175,4 +150,4 @@ def open_file(path: str) -> None:
 
 def _startfile(path: str) -> None:
     with contextlib.suppress(OSError):
-        start_in_windows(path)
+        start_made(path)

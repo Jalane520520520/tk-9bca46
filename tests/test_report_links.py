@@ -4,7 +4,7 @@ import urllib.parse
 from pathlib import Path
 from unittest import mock
 
-from spm_report import web_report
+from spm_report import made_files
 from tests import real_export
 from tests.live_app import LiveApp
 from tests.real_export import DATABASE, MACHINE
@@ -119,7 +119,7 @@ class ReportLinks(LiveApp):
         self.assertEqual(self.req("GET", link, who="admin").status, 404)
 
     def test_only_the_newest_links_are_kept(self):
-        with mock.patch.object(web_report, "MAX_LINKS", 2):
+        with mock.patch.object(made_files, "MAX_LINKS", 2):
             links = [
                 self.make("op", outdir=self.d / f"folder{i}") for i in range(3)
             ]
