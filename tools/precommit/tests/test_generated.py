@@ -20,9 +20,16 @@ class ExemptList(unittest.TestCase):
         for path, reason in entries:
             self.assertGreater(len(reason.strip()), 10, path)
 
-    def test_only_the_two_requirements_files_are_named(self):
+    def test_only_the_requirements_files_and_matts_workflow_are_named(self):
         paths = sorted(p for p, _ in declared_generated())
-        self.assertEqual(paths, ["ci/app/requirements.txt", "requirements.txt"])
+        self.assertEqual(
+            paths,
+            [
+                ".github/workflows/agent-implement-spec.yml",
+                "ci/app/requirements.txt",
+                "requirements.txt",
+            ],
+        )
 
     def test_no_folder_or_pattern_is_exempt(self):
         for path, _ in declared_generated():
@@ -37,6 +44,19 @@ class ExemptBehaviour(HookCase):
         self.repo.write("ci/app/requirements.txt", big)
         self.repo.add("requirements.txt", "ci/app/requirements.txt")
         self.assertPasses(*self.repo.commit())
+
+    def test_matts_implement_spec_workflow_passes_when_big(self):
+        path = ".github/workflows/agent-implement-spec.yml"
+        self.repo.write(path, exact(LIMIT_BYTES * 2, "# "))
+        self.repo.add(path)
+        self.assertPasses(*self.repo.commit())
+
+    def test_another_workflow_is_measured(self):
+        path = ".github/workflows/agent-other.yml"
+        self.repo.write(path, exact(LIMIT_BYTES + 1, "# "))
+        self.repo.add(path)
+        rc, out = self.repo.commit()
+        self.assertBlocked(rc, out, f"{PROJ_REL}/{path}")
 
     def test_same_name_in_another_folder_is_measured(self):
         self.repo.write("tools/requirements.txt", exact(LIMIT_BYTES + 1))
