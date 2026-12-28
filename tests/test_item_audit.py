@@ -227,6 +227,18 @@ class UnsupportedItemsNameTheirReason(unittest.TestCase):
         why = self.reason(raw, title="振动速度", item="速度峰峰值")
         self.assertIn("第 13 位没置 1", why)
 
+    def test_value_stored_but_not_a_number_does_not_claim_its_bit_is_unset(
+        self,
+    ):
+        raw = record(
+            decode.VIBRATION,
+            "振动速度",
+            {"RPM": 745, "速度Rms": 2.5, "速度峰峰值": float("nan")},
+        )
+        why = self.reason(raw, title="振动速度", item="速度峰峰值")
+        self.assertNotIn("没置 1", why)
+        self.assertIn("第 13 位置了 1", why)
+
     def test_impossible_rpm_is_named(self):
         raw = record(decode.SHOCK, "HDm/HDc", {"RPM": -1, "HDm": 3, "HDc": 1})
         self.assertIn("RPM 读出来是 -1", self.reason(raw))

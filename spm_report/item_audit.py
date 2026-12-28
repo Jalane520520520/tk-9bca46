@@ -178,6 +178,11 @@ def _why_item_missing(row: dict, technique: _Technique, label: str) -> str:
     if label not in {verified for _, verified, _ in VERIFIED[kind]}:
         return f"类别 {family} 的记录里没有核对过的 {label}，不读"
     bit = _bit_of(family, kind, label)
+    if bit in marker_bits(record.marker):
+        return (
+            f"标记里第 {bit} 位置了 1，但那里没有能读的数（不是有限的数，或记录在那里断了），"
+            "更早的记录里也没有"
+        )
     return f"标记里第 {bit} 位没置 1，这条记录没存 {label}，更早的记录里也没有"
 
 
