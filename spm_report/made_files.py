@@ -54,4 +54,4 @@ def start_made(
     Raises NotMadeByTheApp for any other path."""
     if not is_made(path):
         raise NotMadeByTheApp(f"not made by the app: {path}")
-    os.startfile(path, verb)  # noqa: S606
+    os.startfile(path, verb)
