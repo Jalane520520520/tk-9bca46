@@ -94,17 +94,20 @@ class ThePagesReadTheRecordedCopy(RealWeb):
         self.src.list_machines(DATABASE)
         self.assertEqual(self.src.asked, [SECOND, DATABASE])
 
-    def test_an_edit_reaches_the_pages_and_both_databases(self):
-        self.use_export(lambda name, text: text.replace("主齿轮箱", "新名"))
+    def test_an_edit_reaches_the_pages_and_both_databases_and_keeps_sitedbs_rename(
+        self,
+    ):
+        self.use_export(
+            lambda name, text: "\r\n".join(
+                line for line in text.split("\r\n") if "PG-7006" not in line
+            )
+        )
         source = web_state.STATE["source"]
         self.assertIs(source, self.src)
-        first = {m.no: m.name for m in source.list_machines(DATABASE)}
-        second = {m.no: m.name for m in source.list_machines(SECOND)}
-        self.assertEqual(
-            (first["YM-7001"], second["YM-7001"]), ("新名", "新名")
-        )
-        self.assertIn(RENAMED, second)
-        self.assertNotIn(RENAMED, first)
+        first = [m.no for m in source.list_machines(DATABASE)]
+        second = [m.no for m in source.list_machines(SECOND)]
+        self.assertEqual(first, ["YM-7001", MACHINE, "D-00001"])
+        self.assertEqual(second, ["YM-7001", MACHINE, RENAMED])
 
 
 class TheLiveServerReadsTheRecordedCopy(RealDatabase, Live):
