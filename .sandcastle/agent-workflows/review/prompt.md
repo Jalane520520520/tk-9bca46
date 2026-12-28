@@ -8,49 +8,43 @@ Review it with the code-review skill, .agents/skills/code-review/SKILL.md:
 - standards: CODING_STANDARDS.md
 
 A split that the size check (`tools/precommit/check_size.py`) forced is in scope for any
-ticket, as a pure move: tell both axes so. Check moved code with
+ticket: tell both axes so. Check moved code with
 `git diff --color-moved=plain --color-moved-ws=allow-indentation-change origin/{{BASE_REF}}...HEAD`,
 which shows any line that changed on the way.
 
-## Sort every finding into one of three
+## Fix everything a person does not have to decide
 
-- **Fix**: the PR wrote the line, or broke something that worked. Fix it on
-  `{{BRANCH}}`, tests included, one commit per finding. The workflow pushes
-  your commits. Leave `.github/` untouched.
-- **Decision**: a person has to choose, because the ticket leaves product
-  behaviour open or two documented rules pull apart. It becomes an inline
-  comment on the first line it concerns, one per finding, whose body says
-  what decision it needs. You will be asked for these as structured output.
-- **Follow-up**: the violation is older than this PR, moved code included, or
-  its fix would reach into files the PR has no other reason to touch. List it
-  in the verdict and leave the code as it is.
+The human reviewer gets **decisions** only: product behaviour the ticket
+leaves open, or a trade-off between two documented rules. Everything else you
+fix on `{{BRANCH}}`, however large: deepening a module, moving behaviour out of a web
+route, writing the tests a module lacks, extracting a shared component,
+splitting a function off a lint exemption list. A fix is done when
+`bash scripts/check-commit.sh` and `bash scripts/check-push.sh` pass (the PDF
+tests that fail on this Linux machine with 找不到可用的中文字体 are not yours)
+and the hook accepts its commit. Commit each fix on
+its own. The workflow pushes your commits. Leave `.github/` untouched.
 
-While you fix, run the tests of the files you changed
-(`bash scripts/run-suite.sh <file>`). Chain each commit to its test with `&&`, unpiped,
-so a failing test stops the commit. After the last fix, run `bash scripts/check-push.sh`
-once, and again only after correcting what it found.
+Every finding you leave becomes an inline comment on the first line it
+concerns, one comment per finding. You will be asked for them as structured
+output. Its body says what decision it needs.
 
 ## The verdict
 
-Write your verdict on the branch, after your fixes, to /tmp/review-verdict.md.
-Each finding has one home, and the commit message holds the detail of a fix:
+Write your verdict on the branch, after your fixes, to /tmp/review-verdict.md:
 
     ## Standards: PASS | CHANGES REQUESTED
-    One sentence on the result as a whole. Then one line per fix, worst
-    first: its commit, the rule by heading, and what was wrong in a few words.
+    One line of reasoning, then each finding you fixed, worst first: its
+    commit, citing the rule by heading.
 
     ## Spec: PASS | CHANGES REQUESTED
-    The same.
-
-    ## For a follow-up ticket
-    One line per follow-up: its file and line, and the rule by heading.
+    One line of reasoning, then each finding you fixed.
 
     ## Rules this review wanted and could not find
-    One line per rule you wanted to fail the change for that no standard
-    covers. The retro reads this list.
+    Anything you wanted to fail the change for that no standard covers.
+    The retro reads this list.
 
-The workflow adds each decision to its section, from your structured output,
-so the verdict you write covers fixes and follow-ups only.
+The workflow adds the findings you left to each section, from your structured
+output. They appear there once, not in your text.
 
 ## Evidence
 

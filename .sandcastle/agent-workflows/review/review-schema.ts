@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 
-// The findings that need a person to decide. The workflow posts each one as an
+// The findings the review left unfixed. The workflow posts each one as an
 // inline comment on the pull request, on its file and line, and lists it by
 // title in the verdict.
 export const reviewSchema = z
@@ -32,12 +32,12 @@ export const reviewSchema = z
             .string()
             .min(1)
             .describe(
-              "The finding, in Markdown: the rule or spec line it concerns, the decision it needs, and the options."
+              "The finding, in Markdown: the rule or spec line it breaks, why it could not be fixed here, and what to do instead."
             ),
         })
       )
       .describe(
-        "One entry per finding that needs a person to decide, on the first line it concerns. Follow-ups stay in the verdict. Empty is fine."
+        "One entry per finding you left unfixed, on the first line it concerns. Empty is fine."
       ),
   })
   .describe("The review's inline comments.");
