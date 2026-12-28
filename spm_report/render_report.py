@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import (
     Callable,
@@ -59,6 +58,7 @@ from spm_report.render_word import (
     small,
     song_normal,
 )
+from spm_report.rounding import TooLargeToRound, rounded
 
 ITEMS: List[Tuple[str, str]] = [
     ("HDm", "HDn"),
@@ -92,14 +92,7 @@ def over_limit(label: str, value: Optional[float], thresholds) -> bool:
 
 
 def fmt2(v: Optional[float], decimals: int = 2) -> str:
-    if v is None:
-        return "—"
-    q = Decimal(1).scaleb(-decimals)
-    try:
-        got = Decimal(repr(v)).quantize(q, rounding=ROUND_HALF_UP)
-    except InvalidOperation:
-        return NO_DATA
-    return str(abs(got) if got == 0 else got) if got.is_finite() else NO_DATA
+    return "—" if v is None else str(rounded(v, decimals))
 
 
 def fmt_time(t) -> str:
@@ -137,8 +130,9 @@ def _value_text(r, decimals, over_limit_at) -> Tuple[str, bool]:
         return NO_DATA, False
     if r.value is None:
         return ABNORMAL, False
-    value, at_two_decimals = fmt2(r.value, decimals), fmt2(r.value, 2)
-    if NO_DATA in (value, at_two_decimals):
+    try:
+        value, at_two_decimals = fmt2(r.value, decimals), rounded(r.value, 2)
+    except TooLargeToRound:
         return ABNORMAL, False
     if over_limit_at(float(at_two_decimals)):
         return value + " " + WARN, True

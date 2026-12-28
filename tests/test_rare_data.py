@@ -5,9 +5,11 @@ from pathlib import Path
 import docx
 
 from spm_report import render_report as rr
+from spm_report import ui_settings
 from spm_report.config import ReportConfig
 from spm_report.printable import printable, printable_config
 from spm_report.render_layout import info_text
+from spm_report.rounding import TooLargeToRound
 from tests.real_export import (
     DATABASE,
     MACHINE,
@@ -44,13 +46,21 @@ def word_text(path: Path) -> str:
 
 
 class ValueTooLargeToRound(unittest.TestCase):
-    def test_a_value_too_large_or_not_a_number_prints_three_dots(self):
+    def test_a_value_too_large_or_not_a_number_cannot_be_rounded(self):
         for value in (1e26, 1e30, -1e30, 1.7e308, float("inf"), float("nan")):
             with self.subTest(value=value):
-                self.assertEqual(rr.fmt2(value), "...")
+                with self.assertRaises(TooLargeToRound):
+                    rr.fmt2(value)
 
     def test_the_largest_value_that_still_rounds_prints_as_a_number(self):
         self.assertEqual(rr.fmt2(1e25), "10000000000000000000000000.00")
+
+    def test_the_largest_limit_a_person_can_type_prints_on_the_limit_line(self):
+        largest = ui_settings.parse_number("9" * 25)
+        self.assertEqual(
+            rr.limit_lines({"速度 RMS": {"停机": largest}}, 2),
+            ["速度 RMS（mm/sec）：停机 10000000000000000000000000.00"],
+        )
 
     def test_its_row_shows_three_dots_and_raises_no_alarm(self):
         rows = rr.table_rows(
