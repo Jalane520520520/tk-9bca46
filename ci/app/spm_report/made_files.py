@@ -18,7 +18,7 @@ class Made(NamedTuple):
 
 
 class NotMadeByTheApp(PermissionError):
-    """A path the app did not make in this run: Windows is never asked to open it."""
+    pass
 
 
 def register_made(path: Path, owner: str) -> str:
