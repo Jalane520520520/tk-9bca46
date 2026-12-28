@@ -24,6 +24,7 @@ LOCK_NAMES = {
 GENERATED = {
     "requirements.txt": "written by `uv export` (hash lines; never edited)",
     "ci/app/requirements.txt": "build copy of requirements.txt",
+    ".github/workflows/agent-implement-spec.yml": "Matt Pocock's workflow, kept whole so it diffs against his (owner, 12-28)",
 }
 GUIDED_FILES = 8
 TOP_ITEMS = 8
