@@ -343,7 +343,7 @@ class Oct11DesignsTest(unittest.TestCase):
             )
             httpd = web.serve("csv", port=0, open_browser=False)
             # BONM is listed second, and only BONM has this Machine (SECOND calls it real_export.RENAMED)
-            only_in_bonm = "D-00001"
+            only_in_bonm = real_export.ONLY_IN_DATABASE
             source = real_export.Databases(Path(d))
             source.names = [real_export.SECOND, real_export.DATABASE]
             web_state.STATE["source"] = source

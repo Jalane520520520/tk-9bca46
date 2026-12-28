@@ -101,16 +101,15 @@ POINT = (
 )
 SECOND = "SITEDB"  # another Database of the Client's server (tests/real_database.py reads it)
 CHANGED = 4.8  # the newest 速度 RMS Reading at POINT in SECOND; in DATABASE it is the real 0.029
-RENAMED = (
-    "D-00002"  # the Machine D-00001 of the export has this number in SECOND
-)
+ONLY_IN_DATABASE = "D-00001"  # an export Machine SECOND renumbers
+RENAMED = "D-00002"  # ONLY_IN_DATABASE's number in SECOND
 
 
 class Databases:
     """A server with two Databases, for the tests of which one an Operator reads.
 
     DATABASE is the real export. SECOND holds the same recorded rows under the other real
-    Database name, with two values changed: the Machine D-00001 is called RENAMED (the device
+    Database name, with two values changed: the Machine ONLY_IN_DATABASE is called RENAMED (the device
     list differs) and the newest 速度 RMS Reading at POINT is CHANGED (a Report differs).
     `names` is what the server lists; a test may shorten it."""
 
@@ -124,7 +123,7 @@ class Databases:
             SECOND: real_source(
                 folder / "second",
                 edit=lambda name, text: (
-                    text.replace("D-00001", RENAMED)
+                    text.replace(ONLY_IN_DATABASE, RENAMED)
                     if name == "设备表.csv"
                     else text
                 ),
