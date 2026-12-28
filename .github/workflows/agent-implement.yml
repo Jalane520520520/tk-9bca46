@@ -201,6 +201,19 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: npx tsx .sandcastle/agent-workflows/implement/implement.ts
 
+      - name: Send the sessions to Langfuse
+        # Also after a failed run: that is the one worth reading.
+        continue-on-error: true
+        if: always()
+        env:
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          # Only for masking: mask.py replaces these values word for word; the hook never sees them.
+          FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: bash .sandcastle/langfuse/send-sessions.sh implement "$ISSUE_NUMBER"
+
       - name: Check the agent committed
         # The agent owns the commits now, so this step owns the question of
         # whether there are any. No commit means no pull request, and the run
