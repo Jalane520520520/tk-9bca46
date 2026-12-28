@@ -35,7 +35,7 @@ class CertificatePage(ChecklistPage):
             p.start()
             self.addCleanup(p.stop)
 
-    def send(self, expires, password, confirm=None):
+    def certificate(self, expires=None):
         cert = self.d / "重设管理员.lic"
         cert.write_text(
             json.dumps(
@@ -43,10 +43,17 @@ class CertificatePage(ChecklistPage):
             ),
             "utf-8",
         )
+        return cert
+
+    def filled(self, cert, password, confirm=None):
         page = self.open("/forgot")
         page.set_input_files("input[name=cert]", str(cert))
         page.fill("input[name=new]", password)
         page.fill("input[name=confirm]", confirm or password)
+        return page
+
+    def send(self, expires, password, confirm=None):
+        page = self.filled(self.certificate(expires), password, confirm)
         page.click("form button", force=True)
         page.wait_for_load_state()
         return page
@@ -68,6 +75,39 @@ class CertificatePage(ChecklistPage):
         page = self.send(None, "Factory-2026", confirm="Factory-2027")
         self.assertIn("两次输入的密码不一致", page.inner_text("body"))
         self.assertEqual(page.locator("input[name=new]").count(), 1)
+
+
+class PressedTwice(CertificatePage):
+    """Ticket 98: → pressed twice 40 ms apart reset the password, then the page said the
+    certificate was used, and the Admin asked the supplier for a new one for nothing."""
+
+    def test_pressing_the_arrow_twice_shows_that_the_password_was_reset(self):
+        page = self.filled(self.certificate(), "Factory-2026")
+        page.evaluate(
+            """() => {
+              const go = document.querySelector('form button');
+              go.click();
+              setTimeout(() => go.click(), 40);
+            }"""
+        )
+        page.wait_for_timeout(500)  # both presses are in, and their replies
+        page.wait_for_selector(".okmsg, .err")
+        text = page.inner_text("body")
+        self.assertIn("密码已重设，请使用 admin 和新密码登录", text)
+        self.assertNotIn("该重设证书已使用", text)
+
+    def test_a_certificate_used_earlier_is_still_refused(self):
+        cert = self.certificate()
+        first = self.filled(cert, "Factory-2026")
+        first.click("form button")
+        first.wait_for_load_state()
+        self.assertIn("密码已重设", first.inner_text("body"))
+        again = self.filled(cert, "Factory-2027")
+        again.click("form button")
+        again.wait_for_load_state()
+        self.assertIn(
+            "该重设证书已使用，请联系供应商重新获取", again.inner_text("body")
+        )
 
 
 if __name__ == "__main__":
