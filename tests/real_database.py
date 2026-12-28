@@ -10,7 +10,7 @@ import subprocess
 import sys
 import zlib
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Protocol, Tuple
 
 from spm_report.sources.sql_queries import check_read_only
 
@@ -44,6 +44,18 @@ try{ $k=$c.CreateCommand(); $k.Transaction=$x; $k.CommandTimeout=60
 $m=New-Object IO.MemoryStream; $w=New-Object IO.Compression.GZipStream $m,([IO.Compression.CompressionMode]::Compress)
 $b=[Text.Encoding]::UTF8.GetBytes($o.ToString()); $w.Write($b,0,$b.Length); $w.Close(); "BEGIN"+[Convert]::ToBase64String($m.ToArray())+"END"
 """
+
+
+RECORD_SQL = (
+    "SELECT SymCache AS symcache FROM measva "
+    "WHERE MpktInt = ? AND CONVERT(varchar(19), DateTime, 120) = ?"
+)
+
+
+class RecordSource(Protocol):
+    name: str
+
+    def records(self, database: str, keys: Iterable[Key]) -> Dict[Key, str]: ...
 
 
 class Unreachable(RuntimeError):
@@ -147,25 +159,12 @@ class FactoryDatabase:
         ]
 
     def records(self, database: str, keys: Iterable[Key]) -> Dict[Key, str]:
-        keys = list(keys)
-        points = sorted({int(p) for p, _ in keys})
-        times = sorted({t for _, t in keys})
-        sql = (
-            "SELECT MpktInt AS point, DateTime AS measured_at, "  # noqa: S608
-            "SymCache AS symcache FROM measva WHERE MpktInt IN ("
-            + ",".join("?" * len(points))
-            + ") AND CONVERT(varchar(19), DateTime, 120) IN ("
-            + ",".join("?" * len(times))
-            + ")"
-        )
-        rows = self.query(database, sql, (*points, *times))
-        found = {
-            (str(r["point"]), r["measured_at"].strftime("%Y-%m-%d %H:%M:%S")): (
-                r["symcache"].hex().upper()
-            )
-            for r in rows
-        }
-        return {k: found[k] for k in keys if k in found}
+        found: Dict[Key, str] = {}
+        for point, measured_at in keys:
+            rows = self.query(database, RECORD_SQL, (int(point), measured_at))
+            if rows:
+                found[(point, measured_at)] = rows[0]["symcache"].hex().upper()
+        return found
 
 
 class LocalCopy:
@@ -184,26 +183,31 @@ class LocalCopy:
 
 class ChosenDatabase:
     def __init__(self) -> None:
-        self.source: Optional[object] = None
+        self.source: Optional[RecordSource] = None
 
-    def _use(self, source, why: str = "") -> None:
+    def _use(self, source: RecordSource, why: str = "") -> RecordSource:
         self.source = source
         say(f"Database for this run: {source.name}{why}")
+        return source
 
     def records(self, database: str, keys: Iterable[Key]) -> Dict[Key, str]:
         keys = list(keys)
-        if self.source is None and os.environ.get(FORCE) == "local":
-            self._use(LocalCopy(), f" ({FORCE}=local)")
-        if self.source is None:
-            factory = FactoryDatabase()
-            try:
-                got = factory.records(database, keys)
-            except Unreachable as e:
-                self._use(LocalCopy(), f" (factory server unreachable: {e})")
-            else:
-                self._use(factory)
-                return got
-        return self.source.records(database, keys)  # type: ignore[union-attr]
+        if self.source is not None:
+            return self.source.records(database, keys)
+        if os.environ.get(FORCE) == "local":
+            return self._use(LocalCopy(), f" ({FORCE}=local)").records(
+                database, keys
+            )
+        factory = FactoryDatabase()
+        try:
+            got = factory.records(database, keys)
+        except Unreachable as e:
+            local = self._use(
+                LocalCopy(), f" (factory server unreachable: {e})"
+            )
+            return local.records(database, keys)
+        self._use(factory)
+        return got
 
 
 _CHOSEN = ChosenDatabase()
