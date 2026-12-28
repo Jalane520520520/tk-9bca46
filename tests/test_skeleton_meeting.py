@@ -307,7 +307,6 @@ class MeetingChangesTest(unittest.TestCase):
                     ck,
                 )
                 self.assertIn("YM-7001 的测点图已保存", h)
-                # saved in the Machine's own Database, the folder the report reads it from
                 saved_at = find_picture(
                     Path(d) / "pics", "YM-7001", real_export.DATABASE
                 )

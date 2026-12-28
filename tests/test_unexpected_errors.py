@@ -1,5 +1,3 @@
-"""Ticket 33: an error nobody planned for must give a readable Chinese message and a log entry, never a blank page."""
-
 import http.client
 import io
 import json
@@ -101,9 +99,6 @@ NUMBER = re.compile(r"错误编号：([0-9A-F]{6})")
 
 
 class TheLogCannotBeWritten(Base):
-    """Ticket 59 item 4: the error page shows a short number; the same number is in desktop.log, at once or at
-    the next start when the log folder could not be written."""
-
     def setUp(self):
         super().setUp()
         self.second_place = self.dir / "second"
@@ -152,18 +147,14 @@ class TheLogCannotBeWritten(Base):
         self.assertTrue(
             any(number in p.read_text("utf-8") for p in kept if p.is_file())
         )
-        (
-            self.dir / "log"
-        ).unlink()  # the next start: the folder can be made again
+        (self.dir / "log").unlink()
         faultlog.append_log(self.dir / "log", "window_start")
         text = self.log()
         self.assertIn(f"fault {number} POST /generate", text)
         self.assertLess(text.index(number), text.index("window_start"))
         self.assertFalse(any(p.is_file() for p in self.second_place.rglob("*")))
         faultlog.append_log(self.dir / "log", "window_start")
-        self.assertEqual(
-            self.log().count(number), 1
-        )  # moved once, not copied again
+        self.assertEqual(self.log().count(number), 1)
 
     def test_when_the_second_place_cannot_be_written_either_it_is_kept_in_memory(
         self,
@@ -177,8 +168,6 @@ class TheLogCannotBeWritten(Base):
 
 
 class DamagedSettingsFiles(Base):
-    """Since ticket 50 these are planned for: the page opens and names the file kept as .bad."""
-
     def assertOpensAndNames(self, status, body, name):
         self.assertEqual(status, 200)
         self.assertIn(f"{name}.bad", body)
@@ -298,9 +287,7 @@ class WhatStaysTheSame(Base):
                 except (http.client.HTTPException, OSError):
                     pass
         self.assertEqual(self.log(), "")
-        self.assertEqual(
-            self.req("GET", "/ping")[0], 200
-        )  # the server is still answering
+        self.assertEqual(self.req("GET", "/ping")[0], 200)
 
 
 class RouteAndPasswordsInTheLog(Base):
@@ -368,9 +355,7 @@ class ReplyAlreadyStarted(unittest.TestCase):
         h.log_folder = Path(tempfile.mkdtemp())
 
         def died_before_the_headers_were_sent():
-            h.send_response(
-                200
-            )  # queued, not sent: end_headers() was never reached
+            h.send_response(200)
             raise ValueError("died early")
 
         with mock.patch.object(web_state, "STATE", {}):

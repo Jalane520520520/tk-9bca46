@@ -1,6 +1,3 @@
-"""Reading a measuring-point picture: upright, the way every output draws it, or
-PictureUnreadable when the file cannot be read all the way."""
-
 from __future__ import annotations
 
 import dataclasses

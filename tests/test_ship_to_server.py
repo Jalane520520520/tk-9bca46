@@ -1,9 +1,3 @@
-"""A failed install must leave the old app complete and running (the factory server's half).
-
-Nothing here reaches the relay, Aliyun or the factory server: every outside call is replaced.
-The Mac half (no process left behind) has its own file.
-"""
-
 import json
 import os
 import shutil
@@ -26,12 +20,7 @@ OLD_DLL, NEW_DLL, SQL = (
 SEND = [EXE, OLD_DLL, NEW_DLL, SQL]
 
 
-# ---- factory server: swap ----
-
-
 class Server:
-    """The app folder before the swap, the received zip, and an app that can be closed and started."""
-
     def __init__(self, tmp_path, monkeypatch):
         self.swap_dir, self.app = tmp_path / "t_swap", tmp_path / "app"
         self.swap_dir.mkdir()

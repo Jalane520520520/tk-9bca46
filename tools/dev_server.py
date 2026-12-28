@@ -1,14 +1,3 @@
-"""The running app, for agent-browser: the real web server over the Client's recorded
-Database export, with an Admin "admin" and an Operator "op" (password: PASSWORD in
-tests/live_app.py) and the licence check open, as scripts/run-suite.sh opens it.
-
-    python tools/dev_server.py
-
-It prints the address on a line that starts with http://, then serves until it is
-stopped. Every file the app writes goes to a new temporary folder, removed when it
-stops.
-"""
-
 import sys
 import threading
 from pathlib import Path
@@ -26,7 +15,7 @@ from tests.live_app import PASSWORD, LiveApp
 
 class DevServer(LiveApp):
     def runTest(self):
-        """unittest needs a test method to build the case; the server is the point."""
+        pass
 
 
 def main():

@@ -1,7 +1,3 @@
-"""What the page reads from the boxes it shares with the server: a limit and a day
-(standards H3 and H14, spec S2). The page's script is built from the server's
-patterns; these check the two agree on the text a person types."""
-
 import unittest
 
 from spm_report import ui_settings
@@ -11,7 +7,6 @@ from tests.test_page_script import WARN, PageScript
 
 class LimitReading(PageScript):
     def message(self):
-        """The line under the limits table, '' when there is none."""
         el = self.p.locator("table.th + .fieldmsg")
         return el.inner_text() if el.count() else ""
 
@@ -45,8 +40,6 @@ class LimitReading(PageScript):
 
 
 class DayReading(PageScript):
-    """The page reads a typed day the way the server does (standards H14)."""
-
     def test_the_page_and_the_server_read_the_same_text_the_same_way(self):
         for text in (
             "2026/11/28 2026-11-28 2026.11.28 20261128 2026/1/5 2026-01-05 "

@@ -1,17 +1,3 @@
-"""Stop an agent run whose ticket names a red-team file that is not in the repo (retro 12-22, finding 4).
-
-Tickets 78 and 79 named red-team tests that lived only on a side branch. The implementer said
-"That file is not in this repo" and wrote a weaker test of its own, which hid a real failure.
-This runs before the agent starts and fails the run, so the label comes off and the ticket says why.
-
-Only `backticked` paths under redteam-results/ are checked: those are files the agent must copy,
-never write. Other paths in a ticket may be files the ticket asks the agent to create, so their
-absence says nothing. A trailing ":120" or "::TestName" is a place inside the file and is dropped.
-Each path must exist in git at REV (default HEAD); a trailing "/" means a folder.
-
-Usage: python3 scripts/check_ticket_paths.py TICKET_MD [REV]   (exit 0 = all found, 1 = missing)
-"""
-
 import re
 import subprocess
 import sys
@@ -23,7 +9,6 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def candidate_paths(text):
-    """The red-team paths the ticket names, in order, once each."""
     seen = []
     for word in BACKTICKED.findall(text):
         path = word.split(":", 1)[0].rstrip(".,;")

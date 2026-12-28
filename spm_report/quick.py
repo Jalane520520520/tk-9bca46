@@ -37,7 +37,6 @@ KEYS = (
 
 
 def _read(path: Path, default):
-    """A damaged file is set aside as <name>.bad and the default used (ticket 50)."""
     return state_files.read_json(path, default, type(default))
 
 

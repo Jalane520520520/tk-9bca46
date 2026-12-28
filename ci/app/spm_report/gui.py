@@ -87,7 +87,7 @@ class App:
             DbError,
             OSError,
             ValueError,
-        ) as e:  # the database, the folder, or the data
+        ) as e:
             self.say(f"生成失败：{e}")
             return
         self.last_file = path

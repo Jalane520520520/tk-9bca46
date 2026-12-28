@@ -1,11 +1,3 @@
-"""The earliest date this PC can really be at, found without trusting its clock.
-
-A PC that is offline cannot ask anyone the time. It can still remember it: Windows keeps a record of every clock
-change, and files keep the date they were last written. A clock turned back to get more time on a dated
-certificate cannot undo those. `known_floor` gives the latest date any of them proves; the licence refuses when
-the PC's clock is earlier (license.py).
-"""
-
 from __future__ import annotations
 
 import datetime
@@ -20,24 +12,22 @@ from typing import Iterable, NamedTuple, Optional
 from spm_report import faultlog
 from spm_report.config import ROOT
 
-# A clock put back by up to this much is Windows' time sync, or daylight saving: not a person turning it back.
-TOLERANCE = datetime.timedelta(days=1)
-LOOK_BACK = 500  # how many entries of the Windows log are read: far more than a PC makes in years
+CLOCK_SYNC_ALLOWANCE = datetime.timedelta(days=1)
+CLOCK_CHANGES_READ = 500
+LOG_CLEARINGS_READ = 50
+CLOCK_CHANGED_EVENT = 1
+LOG_CLEARED_EVENT = 104
 EVENT_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d")
 
 
 class ClockChange(NamedTuple):
-    old: datetime.datetime  # what the clock said before the change (UTC)
-    new: datetime.datetime  # what it said after
+    old: datetime.datetime
+    new: datetime.datetime
 
 
 class ClockLog(NamedTuple):
-    changes: list[
-        ClockChange
-    ]  # Kernel-General event 1, the record of every change of the PC clock
-    cleared: list[
-        datetime.datetime
-    ]  # System event 104: somebody cleared the log (when)
+    changes: list[ClockChange]
+    cleared: list[datetime.datetime]
 
 
 def _time(text: Optional[str]) -> Optional[datetime.datetime]:
@@ -49,10 +39,8 @@ def _name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-KERNEL_GENERAL = "Microsoft-Windows-Kernel-General"  # writes event 1, "the system time changed"
-EVENTLOG = (
-    "Microsoft-Windows-Eventlog"  # writes event 104, "the log was cleared"
-)
+KERNEL_GENERAL = "Microsoft-Windows-Kernel-General"
+EVENTLOG = "Microsoft-Windows-Eventlog"
 
 
 def parse_events(xml_text: str) -> ClockLog:
@@ -71,7 +59,7 @@ def parse_events(xml_text: str) -> ClockLog:
             parts["Provider"].get("Name") if "Provider" in parts else None
         )
         event_id = parts["EventID"].text if "EventID" in parts else None
-        if provider == KERNEL_GENERAL and event_id == "1":
+        if provider == KERNEL_GENERAL and event_id == str(CLOCK_CHANGED_EVENT):
             data = {
                 e.get("Name"): e.text
                 for e in event.iter()
@@ -82,7 +70,7 @@ def parse_events(xml_text: str) -> ClockLog:
                 log.changes.append(ClockChange(old, new))
         elif (
             provider == EVENTLOG
-            and event_id == "104"
+            and event_id == str(LOG_CLEARED_EVENT)
             and "TimeCreated" in parts
         ):
             created = _time(parts["TimeCreated"].get("SystemTime"))
@@ -116,7 +104,10 @@ def read_clock_log() -> ClockLog:
     if sys.platform != "win32":
         return ClockLog([], [])
     try:
-        return parse_events(_wevtutil(1, LOOK_BACK) + _wevtutil(104, 50))
+        return parse_events(
+            _wevtutil(CLOCK_CHANGED_EVENT, CLOCK_CHANGES_READ)
+            + _wevtutil(LOG_CLEARED_EVENT, LOG_CLEARINGS_READ)
+        )
     except (OSError, subprocess.SubprocessError):
         return ClockLog([], [])
 
@@ -127,14 +118,13 @@ def floor_from_log(log: ClockLog) -> Optional[datetime.date]:
     dates = [
         change.old.date()
         for change in log.changes
-        if change.old - change.new > TOLERANCE
+        if change.old - change.new > CLOCK_SYNC_ALLOWANCE
     ]
     dates += [when.date() for when in log.cleared]
     return max(dates, default=None)
 
 
 def watched_folders() -> list[Path]:
-    """Where files are written all the time: Windows' own logs and the app's own folders (not looked into)."""
     folders = [Path(ROOT), faultlog.profile_dir()]
     windows = os.environ.get("SystemRoot")
     if windows:

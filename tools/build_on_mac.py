@@ -105,7 +105,6 @@ def env():
 
 
 def wine(args, cwd, log, timeout):
-    """在 Wine 里跑一条 Windows 命令；输出写进 log（Wine 的控制台输出接管道会丢，写文件才稳）。"""
     with open(log, "ab") as f:
         f.write(f"\n$ {' '.join(map(str, args))}\n".encode())
         f.flush()

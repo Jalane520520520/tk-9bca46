@@ -25,7 +25,6 @@ SITEDB = Path(__file__).parent / "fixtures" / "sitedb_samples_2026-12-14"
 
 
 def sitedb_lines():
-    """The SITEDB rows, read from the part files in name order."""
     return "".join(
         part.read_text() for part in sorted(SITEDB.glob("part_*.tsv"))
     ).splitlines()
@@ -106,7 +105,6 @@ class CatalogTest(unittest.TestCase):
         self.assertIsNone(catalog.kind_of("随便起的名字"))
 
     def test_family_comes_from_the_record_not_the_assignment_number(self):
-        # SITEDB：序号 1 在有的测点是冲击脉冲，在有的测点是振动速度。
         shock = record(
             decode.SHOCK, "现场起的名字", SHOCK, assignment=1, version=8
         )

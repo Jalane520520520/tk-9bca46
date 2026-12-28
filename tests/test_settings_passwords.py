@@ -11,7 +11,6 @@ from tests.settings_support import PW, tmp
 
 class StoredPassword(unittest.TestCase):
     def setUp(self):
-        # the "dev:" form is what a computer without Windows stores; on Windows it is DPAPI (WindowsPassword below)
         patcher = patch.object(sys, "platform", "linux")
         patcher.start()
         self.addCleanup(patcher.stop)

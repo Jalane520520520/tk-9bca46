@@ -1,10 +1,3 @@
-"""The size check's exempt list stays tiny: lock files and two generated files.
-
-Rule from the course repo (scripts/check-file-tokens.js): only files that a
-tool writes and nobody edits by hand are exempt. Everything else is split when
-it is touched. These tests keep the list from growing back into a skip list.
-"""
-
 import re
 import unittest
 
@@ -14,7 +7,6 @@ MAX_EXEMPT_FILES = 4
 
 
 def declared_generated():
-    """The paths named in GENERATED, read from the source of check_size.py."""
     source = (PRECOMMIT / "check_size.py").read_text(encoding="utf-8")
     block = re.search(r"GENERATED = \{(.*?)\n\}", source, re.S).group(1)
     return re.findall(r'^\s+"([^"]+)": "([^"]*)",', block, re.M)

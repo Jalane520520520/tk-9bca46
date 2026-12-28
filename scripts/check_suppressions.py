@@ -1,16 +1,3 @@
-"""Usage:
-python check_suppressions.py <package-dir> --baseline suppressions_baseline.json
-python check_suppressions.py <package-dir> --write-baseline suppressions_baseline.json
-
-Counts the comments that switch a check off (`# noqa: CODE`, bare `# noqa`,
-`# pyright: ignore`, `# type: ignore`, `# nosemgrep`) in the package, by kind.
-Every kind has its own count, and each count may fall but never rise. A total
-that falls does not pay for a kind that rises. Three things fail the check:
-a kind above its baseline (a new suppression), a kind below its baseline (lower
-the baseline, so no slack is left to grow into), and a baseline file that raises
-a kind over the one committed at git HEAD (in CI, the PR's base).
-"""
-
 import argparse
 import io
 import json
@@ -25,7 +12,6 @@ CODES = re.compile(r"[A-Z]+[0-9]+")
 
 
 def kinds(comment: str):
-    """The names of the checks one comment switches off."""
     found = []
     for m in re.finditer(r"noqa(?::\s*([A-Z0-9, ]+))?", comment):
         codes = CODES.findall(m.group(1) or "")
@@ -52,7 +38,6 @@ def count(root: pathlib.Path) -> Counter:
 
 
 def committed(baseline: pathlib.Path):
-    """The baseline as committed at git HEAD, or None when git has none."""
     drop = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
     r = subprocess.run(
         ["git", "show", f"HEAD:./{baseline.name}"],

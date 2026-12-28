@@ -1,6 +1,3 @@
-"""The database error type and the plain-words error text of the SQL source (moved
-out of sql.py unchanged; sql.py re-exports every name)."""
-
 from __future__ import annotations
 
 import re
@@ -41,11 +38,9 @@ def not_spm(e: Exception) -> NotSpm:
 
 
 class DbTarget(NamedTuple):
-    """Where the app tried to connect."""
-
     server: str
-    remote: bool  # another computer, not this one
-    auth: str = ""  # "windows" or "sql"; "" when not known
+    remote: bool
+    auth: str = ""
 
 
 def friendly_error(

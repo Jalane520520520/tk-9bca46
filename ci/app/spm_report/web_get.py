@@ -1,5 +1,3 @@
-"""GET routes: one method per path in web_routes.GET_ROUTES."""
-
 from __future__ import annotations
 
 import os

@@ -57,7 +57,6 @@ def sha(path):
 
 
 def content_hash(path):
-    """PyInstaller packs base_library.zip in a different order each time, so a zip is hashed by its members."""
     if str(path).endswith(".zip"):
         with zipfile.ZipFile(path) as z:
             return hashlib.sha256(
@@ -68,9 +67,6 @@ def content_hash(path):
                 ).encode()
             ).hexdigest()
     return sha(path)
-
-
-# ---- factory server ----
 
 
 def processes(exe):
@@ -320,7 +316,6 @@ def main():
         elif a.on_server:
             on_server()
         else:
-            # The Mac half is a sibling file; the factory server gets this file alone and never gets here.
             from ship_mac import ship
 
             ship(a)
@@ -329,6 +324,5 @@ def main():
 
 
 if __name__ == "__main__":
-    # ship_mac imports this file by its name, so it must be this very module and not a second copy
     sys.modules.setdefault("ship_to_server", sys.modules[__name__])
     main()

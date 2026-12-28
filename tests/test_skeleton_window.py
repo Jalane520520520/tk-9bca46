@@ -25,8 +25,6 @@ class WindowDesignTest(unittest.TestCase):
         }
 
     def test_a_limit_line_takes_a_row_off_the_first_page(self):
-        """The first page of a Machine starts 0.504 cm lower for each line of limits (calibrated on Word,
-        render_layout.LIMIT_LINE): 速度 RMS limits typed in move one row of YM-7001A to its second page."""
         limits = '{"": {"速度 RMS": {"正常": 2.8, "预警": 4.5, "停机": 7.2}}}'
         d = preview_data(dict(self.form, th_all=[limits]))
         sheets = d["html"].split("<div class=sheet")[1:]
@@ -40,7 +38,6 @@ class WindowDesignTest(unittest.TestCase):
         ]
 
     def test_preview_pages_match_word(self):
-        # a new install has no limits (ui_settings.DEFAULT_THRESHOLDS, ticket 48): no limit line, 43 rows fit
         d = preview_data(self.form)
         self.assertEqual(d["total"], 4)
         self.assertEqual(d["per"], {"YM-7001": 1, "YM-7001A": 2, "PG-7006": 1})

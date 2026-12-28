@@ -12,7 +12,7 @@ from unittest import mock
 
 from spm_report import auth, config, quick, ui_settings, web, web_state
 from spm_report.config import ReportConfig, Settings
-from tests.fakes import Src
+from tests.web_support import Src
 
 MARK = "ZXQ"
 

@@ -1,5 +1,3 @@
-"""The account, picture and database pages."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -67,11 +65,11 @@ def pictures_page(user, msg: str = "", error: str = "") -> bytes:
 class AdminDialog:
     """The account being edited on the page and what its dialog shows."""
 
-    edit: str = ""  # the account name, "+" for a new one, "" for none
-    ask: bool = False  # ask before deleting it
-    pending: Any = None  # (path, fields) waiting for the Admin's password
+    edit: str = ""
+    ask: bool = False
+    pending: Any = None
     dialog_error: str = ""
-    values: Optional[dict] = None  # what was typed, shown again
+    values: Optional[dict] = None
 
 
 def _selected(values: dict, days: int) -> str:
@@ -79,7 +77,6 @@ def _selected(values: dict, days: int) -> str:
 
 
 def _password_dialog(pending, dialog_error: str) -> str:
-    """The Admin's password asked again, over the account page."""
     esc = html.escape
     path, fields = pending
     who = esc(fields.get("name", ""))
@@ -92,7 +89,6 @@ def _password_dialog(pending, dialog_error: str) -> str:
         for k, v in fields.items()
     )
     derr = f"<p class=err>{esc(dialog_error)}</p>" if dialog_error else ""
-    # Too many wrong passwords: the wait is the one line, as on the login page.
     waits = dialog_error == login_guard.LOCKED_MESSAGE
     return (
         f"<div class=ovl><form class=dlg method=post action='{esc(path)}'><b>身份验证</b>"
@@ -206,7 +202,7 @@ def db_page(
     error: str = "",
     found: Optional[List[str]] = None,
 ) -> bytes:
-    tested = found is not None  # found = what a passing connection test found
+    tested = found is not None
     s = web_state.STATE["settings"]
     v = values or {
         "模式": s.mode

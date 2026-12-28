@@ -1,6 +1,3 @@
-"""A password reset ends the account's logins, and a login does not outlive its limit
-(ticket 74, red team ticket 60: "Session cookie survives a password reset")."""
-
 import datetime
 import unittest
 from unittest import mock
@@ -43,7 +40,7 @@ class LoginsEnd(LiveApp):
     def test_the_admin_resetting_their_own_password_stays_in_but_other_logins_end(
         self,
     ):
-        other = self.login("admin")  # the same Admin on another computer
+        other = self.login("admin")
         self.reset("admin")
         self.assertTrue(self.opens_main_page("admin"))
         self.cookie["other"] = other

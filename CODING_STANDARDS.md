@@ -61,8 +61,18 @@ each type it takes. A state you did not see is a finding: name it.
 2. Parse at the edge, one parser per format; inside, trust the parsed value. A
    date, a limit or a connection string is read in one place, and the writer
    and reader share it.
-3. A comment says why, not what. A name says what the thing is or returns,
-   unabbreviated.
+3. No comments. A name says what the thing is or returns, unabbreviated; a
+   surprise in our own code is fixed with a rename, an extracted function, a
+   type or a test, not explained. The `new-comment-line` rule in
+   `semgrep-mechanical.yml` blocks a new `#` line; docstrings it cannot see, so
+   the reviewer holds them to the same keep list, the only things that survive:
+   - a licence header;
+   - behaviour forced by something we cannot change (Windows, Word,
+     Condmaster's database, a library), proven true today;
+   - a lint suppression whose rule is wrong or style-only;
+   - a docstring that defines a public entry point, or one the program prints
+     as usage text (`__doc__`);
+   - a link to an issue that explains a limit code cannot express.
 4. A boolean reads as a question: `is_`, `has_`, `can_`.
 5. State lives once; derive the rest.
 6. Design **deep modules**: "a lot of behaviour behind a small interface,

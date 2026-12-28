@@ -339,7 +339,7 @@ def run_checks(
     for name, fn in checks:
         try:
             state, value = fn()
-        except Exception as e:  # one failed check must not stop the others
+        except Exception as e:
             logger.exception("selfcheck %s", name)
             state, value = UNKNOWN, f"{type(e).__name__}: {e}"[:300]
         items.append(Item(name, state, value))
@@ -376,7 +376,7 @@ def desktop_dir() -> Path:
     except (
         ImportError,
         OSError,
-    ):  # no registry, or no such value: the home folder below
+    ):
         pass
     home = Path.home() / "Desktop"
     return home if home.is_dir() else ROOT

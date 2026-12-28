@@ -1,9 +1,3 @@
-"""Long titles, Machine names and point names stay inside the page (PR 10, ticket 17).
-
-Read with pypdfium2 (pinned), so the suite runs this file. Data: the Client's real export
-(tests/real_export.py); a test changes only the name under test.
-"""
-
 import dataclasses
 import re
 import tempfile
@@ -42,12 +36,10 @@ ITEMS = [label for label, _ in rr.ITEMS]
 
 
 def machine(name=None):
-    """The real Machine YM-7001A; name= changes only its name."""
     return dataclasses.replace(REAL_MACHINE, name=name or REAL_MACHINE.name)
 
 
 def readings(n=None, name=None):
-    """The first n real Readings of YM-7001A; name= changes only the point names."""
     rows = REAL_READINGS[:n] if n else REAL_READINGS[:1]
     return [
         dataclasses.replace(r, point_name=name or r.point_name) for r in rows
@@ -55,7 +47,6 @@ def readings(n=None, name=None):
 
 
 def ink_span(pdf, page=0):
-    """First and last column with ink at 72 dpi (grey under 200)."""
     bitmap = pdfium.PdfDocument(str(pdf))[page].render(scale=1)
     dark = ImageOps.invert(bitmap.to_pil().convert("L")).point(
         lambda v: 255 if v > 55 else 0

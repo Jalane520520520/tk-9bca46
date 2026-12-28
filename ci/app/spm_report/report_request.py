@@ -1,6 +1,3 @@
-"""What a report is asked for, read once: the form of the page and a quick-report card
-both end here, so the period and the problems are worded in one place."""
-
 from __future__ import annotations
 
 import dataclasses

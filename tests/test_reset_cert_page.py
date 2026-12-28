@@ -1,8 +1,3 @@
-"""The forgotten-password page after a refusal (ticket 82, Jalane's PR 46 comment): a
-certificate that cannot reset (expired, used, not for this PC) leaves nothing to type,
-so the page shows only why, the machine code to send for a new one, and 返回登录.
-A password mistake keeps the form: it can be fixed on the spot."""
-
 import base64
 import datetime
 import json
@@ -67,9 +62,7 @@ class CertificatePage(ChecklistPage):
         self.assertIn("返回登录", text)
         for gone in ("input[name=cert]", "input[name=new]", ".pwr"):
             self.assertEqual(page.locator(gone).count(), 0, gone)
-        self.assertNotIn(
-            "以获取", text
-        )  # the reason already says: ask the supplier
+        self.assertNotIn("以获取", text)
 
     def test_two_passwords_that_differ_keep_the_form_to_fix_it(self):
         page = self.send(None, "Factory-2026", confirm="Factory-2027")

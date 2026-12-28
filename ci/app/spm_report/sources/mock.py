@@ -17,7 +17,6 @@ _MACHINES = {
 
 
 def _hist(no, name, tech, unit, history):
-    """One point's readings; history is (time, value) pairs, newest first."""
     return [Reading(no, name, tech, v, unit, t) for t, v in history]
 
 

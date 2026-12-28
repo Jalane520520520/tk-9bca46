@@ -140,3 +140,31 @@ rules:
           - metavariable-regex:
               metavariable: $F
               regex: "^_[A-Za-z]"
+
+  - id: new-comment-line
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A new comment. Say it in a name, a type or a test instead. Only a tool pragma
+      (noqa, type ignore, pyright ignore, pragma, nosemgrep, fmt) or a line that holds
+      only an issue link may start with a hash. The keep list for docstrings is in
+      CODING_STANDARDS.md, Reading and naming.
+    paths:
+      include:
+        - /spm_report/**/*.py
+        - /tests/**/*.py
+        - /tests/**/*.sh
+        - /tests/**/*.yml
+        - /tools/**/*.py
+        - /tools/**/*.sh
+        - /tools/**/*.yml
+        - /scripts/**/*.py
+        - /scripts/**/*.sh
+        - /scripts/**/*.yml
+        - /*.yml
+        - /.github/workflows/*.yml
+      exclude:
+        - /.github/workflows/agent-*.yml
+        - /tools/precommit/node_modules/
+        - /tools/precommit/tests/fixtures/
+    pattern-regex: '(?m)^(?:(?:[^"''\n]|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*'')*?[ \t])?#(?=[ \t]|$)(?![ \t]*(?:noqa(?::[ \t]*[A-Z]+[0-9]+(?:[ \t]*,[ \t]*[A-Z]+[0-9]+)*)?|type:[ \t]*ignore(?:\[[^\]\n]*\])?|pyright:[ \t]*ignore(?:\[[^\]\n]*\])?|pragma:[ \t]*no[ \t]+(?:cover|branch)|nosemgrep(?::[ \t]*[\w.\-]+(?:[ \t]*,[ \t]*[\w.\-]+)*)?|fmt:[ \t]*(?:off|on|skip)|shellcheck[ \t]+(?:disable|source|shell)=\S+)[ \t]*(?:#|$))(?![ \t]*https://github\.com/\S+/(?:issues|pull)/\d+[ \t]*$).*$'

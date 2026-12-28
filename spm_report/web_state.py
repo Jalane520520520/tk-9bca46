@@ -1,5 +1,3 @@
-"""What the web layer shares: the open session state, the one clock, constants."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -15,12 +13,12 @@ from spm_report import auth
 class Login:
     name: str
     role: str
-    password_hash: str  # a later password change shows as a different hash
+    password_hash: str
     started: datetime.datetime
 
 
-LOGINS: Dict[str, Login] = {}  # by the token in the browser's cookie
-_LOCK = threading.Lock()  # a login is changed by one request at a time
+LOGINS: Dict[str, Login] = {}
+_LOCK = threading.Lock()
 SUDO = {}
 SUDO_SECONDS = 2 * 3600
 KEEP_LOGIN_SECONDS = 30 * 24 * 3600

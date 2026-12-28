@@ -1,11 +1,3 @@
-"""The real web server on loopback, with real accounts, over the Client's recorded Database export.
-
-A test class that subclasses LiveApp gets a running server (the app's own `web.serve`), an Admin
-called "admin", an Operator called "op" (more through `accounts`), the data of tests/real_export.py
-and a request helper that sends the cookie of one account. Every file the app writes (accounts,
-settings, quick reports, the Operators' Database choice) goes to a folder that is new for the test.
-"""
-
 from __future__ import annotations
 
 import http.client
@@ -31,17 +23,16 @@ PASSWORD = "Pw-123456"
 
 class Reply(NamedTuple):
     status: int
-    cookie: str  # the Set-Cookie value of the reply, "" when none
+    cookie: str
     text: str
     body: bytes
-    location: str = ""  # the Location header of a redirect, "" when none
+    location: str = ""
 
 
 class LiveApp(unittest.TestCase):
     accounts = (("admin", "admin"), ("op", "operator"))
 
     def make_source(self, folder: Path):
-        """The data the server reads; a test class that needs more than one Database overrides this."""
         return real_export.real_source(folder)
 
     def setUp(self):
@@ -75,8 +66,7 @@ class LiveApp(unittest.TestCase):
         self.start()
 
     def start(self, restart: bool = False):
-        """Start the server; restart=True is a new run of the program: the state in memory is gone."""
-        if restart:  # a new process: what the old one kept in memory is gone
+        if restart:
             web_state.STATE.pop("made", None)
             web_state.LOGINS.clear()
         serve = web.serve.real if restart else web.serve
@@ -96,8 +86,6 @@ class LiveApp(unittest.TestCase):
         ).cookie
 
     def req(self, method, path, form=None, who=None, body=None) -> Reply:
-        """One request as the account `who` (nobody when None); form is a dict of lists or strings,
-        body the raw bytes to send instead."""
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
         c.request(
             method,
@@ -123,11 +111,9 @@ class LiveApp(unittest.TestCase):
         )
 
     def download_link(self, page: str) -> str:
-        """The address behind 下载报告 on a page that says a report was made."""
         return re.search(r"<a download href='([^']+)'>", page).group(1)
 
     def report_text(self, link: str, who: str) -> str:
-        """All the text of the Word or PDF Report behind a download link, fetched as `who`."""
         got = self.req("GET", link, who=who)
         self.assertEqual(got.status, 200, link)
         if got.body.startswith(b"%PDF"):

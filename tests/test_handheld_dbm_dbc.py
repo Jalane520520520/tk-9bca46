@@ -1,7 +1,3 @@
-"""手持仪器（或手输）的 dBm、dBc：存在 MEASRES.dBm_dBc，dBc * 256 + dBm，空是 NULL。
-真实样本只有一条：1804 = dBm 12、dBc 7（工厂机上手输后，安装的软件读出 12、7）。
-负数、低字节 ≥ 128 没见过，不读。"""
-
 import unittest
 
 from spm_report import decode

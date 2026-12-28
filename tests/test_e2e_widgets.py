@@ -1,10 +1,3 @@
-"""The typed boxes of the main page, driven in a real browser (ticket 52, H17).
-
-The time box and the date box are typed into key by key, the way a person does,
-and read back from the page. The Alarm-value boxes are typed the same way in
-tests/test_page_script.py::TypedLimits.
-"""
-
 import re
 import sys
 import unittest

@@ -1,17 +1,3 @@
-"""One screenshot of the real app (scripts/evidence.sh copies this into tests/ of the
-tree it photographs, runs it, and removes it again; it is never committed).
-
-The app is the one the tests use (tests/live_app.LiveApp): the real web server over
-the Client's recorded export, an Admin "admin" and an Operator "op" with PASSWORD,
-the licence check off (scripts/run-suite.sh). Google Chrome is driven like a person.
-
-The steps file (EVIDENCE_STEPS) defines `steps(shot)` and may define `App`, a LiveApp
-subclass to start instead (for example one with two Databases). `shot` gives:
-  shot.page     the Chrome page, 1180 x 720
-  shot.url      the app's address, e.g. shot.page.goto(shot.url + "/admin")
-  shot.app      the running LiveApp (its .d folder, .req(), .cookie ...)
-  shot.log_in(who, password=PASSWORD)  through the login form
-The page as `steps` leaves it is the screenshot (EVIDENCE_SHOT)."""
 
 import importlib.util
 import os

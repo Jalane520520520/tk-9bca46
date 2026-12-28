@@ -1,11 +1,3 @@
-"""CI runs the page's browser checks on Windows, in Edge (ticket 52, 12-18 change).
-
-The client's app window is Edge WebView2, so the browser checks run on the Windows runner
-with the Edge that is already there: no Chrome set-up, no browser download, and a missing
-browser is a red run, not a skip. Only a Windows CI run proves the Edge part itself; this
-test reads the workflow file.
-"""
-
 import re
 import unittest
 from pathlib import Path
@@ -16,7 +8,6 @@ WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/checks.yml"
 
 
 def jobs():
-    """Job name -> its text, read from the two-space-indented keys under `jobs:`."""
     text = WORKFLOW.read_text(encoding="utf-8")
     body = text.split("\njobs:\n", 1)[1]
     parts = re.split(r"^  ([a-z][\w-]*):\n", body, flags=re.M)
@@ -37,7 +28,6 @@ class BrowserChecksOnWindows(unittest.TestCase):
             self.assertRegex(job, r"REQUIRE_UI:\s*\S*\bplaywright\b")
 
     def test_the_windows_job_runs_the_browser_files(self):
-        # The full suite (scripts/run-suite.sh with no file list) takes them in.
         for job in self.windows:
             self.assertRegex(job, RUN_SUITE_OPTIONS_ONLY)
 

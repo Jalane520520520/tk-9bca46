@@ -1,5 +1,3 @@
-"""Making, printing and opening a report from the form."""
-
 from __future__ import annotations
 
 import contextlib
@@ -25,7 +23,7 @@ from spm_report.web_form import (
     selection,
 )
 
-MAX_LINKS = 500  # the newest download links kept; an older link stops working
+MAX_LINKS = 500
 
 
 class Made(NamedTuple):
@@ -40,7 +38,7 @@ class NewReport(NamedTuple):
     devices: int
     pages: int
     decimals: int
-    key: str  # the name its download link carries
+    key: str
 
 
 def make_report(user, f, now, request=None):
@@ -152,7 +150,7 @@ def print_file(path: str, printer: str = ""):
     def run():
         try:
             start_in_windows(path, "print")
-        except OSError as e:  # no program for the file, or no default printer
+        except OSError as e:
             err.append(e)
 
     th = threading.Thread(target=run, daemon=True)
@@ -171,14 +169,10 @@ def open_file(path: str) -> None:
         threading.Thread(target=_startfile, args=(path,), daemon=True).start()
         return
     if is_mac():
-        with contextlib.suppress(
-            OSError
-        ):  # opening is a convenience; the page has the link
+        with contextlib.suppress(OSError):
             subprocess.Popen(["open", path])
 
 
 def _startfile(path: str) -> None:
-    with contextlib.suppress(
-        OSError
-    ):  # no program for the file: the page has the link
+    with contextlib.suppress(OSError):
         start_in_windows(path)

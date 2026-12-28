@@ -1,6 +1,3 @@
-"""Before/after screenshots load fast in a pull request: at most 300 KB, still PNG,
-and one already that small is left untouched (scripts/evidence.sh)."""
-
 import importlib.util
 import os
 import tempfile

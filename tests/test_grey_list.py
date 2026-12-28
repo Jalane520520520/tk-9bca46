@@ -77,7 +77,6 @@ class GreyWordingTest(unittest.TestCase):
         )
 
     def test_value_saved_in_the_other_table_says_needs_data(self):
-        """轴承温度：125 条存在 MEASRES，不在 measva，所以 symcache 是空的，但不能说「无记录」。"""
         row = dict(rec("轴承温度", None, 0), elsewhere=1)
         self.assertEqual(
             self.reasons([tech("轴承温度", 0)], [row], "轴承温度")[0], "不支持"
@@ -114,7 +113,6 @@ class GreyWordingTest(unittest.TestCase):
 
 
 def settings_blob(name, unit):
-    """测点设置里自定义值那一段的真实排列（SITEDB 测点 A-0001-04，12-15 读到）。"""
 
     def part(s):
         return len(s).to_bytes(2, "little") + s.encode("utf-16le")

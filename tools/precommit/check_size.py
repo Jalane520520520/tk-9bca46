@@ -1,9 +1,3 @@
-"""Block commits that stage a text file over MAX_TOKENS.
-
-Tokens are estimated as bytes / BYTES_PER_TOKEN. The message is written for a
-coding agent: for each file it says where the weight is and how to split it.
-"""
-
 import argparse
 import ast
 import json
@@ -27,10 +21,6 @@ LOCK_NAMES = {
     "Cargo.lock",
     "composer.lock",
 }
-# The course repo's rule (cohort-005-course, scripts/check-file-tokens.js): the
-# only files exempt are those a tool writes that nobody edits by hand, and files
-# that cannot be split. Paths are relative to the project folder; every entry
-# needs a reason. Keep this list tiny: split everything else when you touch it.
 GENERATED = {
     "requirements.txt": "written by `uv export` (hash lines; never edited)",
     "ci/app/requirements.txt": "build copy of requirements.txt",
@@ -54,13 +44,11 @@ def is_lock_file(path):
 
 
 def is_exempt(path, prefix=""):
-    """Lock files, and the few generated files named in GENERATED."""
     rel = staged.in_project(path, prefix) or path
     return is_lock_file(path) or rel in GENERATED
 
 
 def find_oversized(files, prefix=""):
-    """Every staged text file over the limit, except the exempt ones."""
     sizes = staged.blob_sizes(
         [f.sha for f in files if not is_exempt(f.path, prefix)]
     )

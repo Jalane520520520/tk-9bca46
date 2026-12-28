@@ -1,5 +1,3 @@
-"""The style sheets of the web pages."""
-
 from __future__ import annotations
 
 CSS = """

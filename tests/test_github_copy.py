@@ -1,9 +1,3 @@
-"""The GitHub repo's copy of the check files equals the project's (ticket 46 review).
-
-The project folder in Galaxy is the one source of truth; a PR into the GitHub repo copies
-these files over. scripts/check_github_copy.py names every file that is missing or differs.
-"""
-
 import shutil
 import subprocess
 import sys

@@ -219,8 +219,6 @@ class SharedConnectionTest(unittest.TestCase):
 
 
 class ConnectionQuotingTest(unittest.TestCase):
-    """Ticket 20: a login with ; { } = or edge spaces reaches the driver as it was typed."""
-
     def text(self, user, password):
         settings = Settings(
             server="localhost,1433", auth="sql", user=user, password=password
@@ -248,7 +246,6 @@ class ConnectionQuotingTest(unittest.TestCase):
                 )
 
     def test_a_database_or_server_name_cannot_add_settings(self):
-        # a database named x;SERVER=evil.example sent the SQL login to that server
         for server, database in (
             ("localhost,1433", "x;SERVER=evil.example"),
             ("localhost,1433", "a}b;UID=sa"),
@@ -272,7 +269,7 @@ class ConnectionQuotingTest(unittest.TestCase):
 
     def test_a_driver_name_cannot_add_settings(
         self,
-    ):  # it comes from settings.ini
+    ):
         settings = Settings(server="srv", auth="sql", user="u", password="p")
         got = odbc_fields(
             connection_string(settings, "BONM", "x};SERVER=evil.example")
@@ -286,7 +283,6 @@ class ConnectionQuotingTest(unittest.TestCase):
         self.assertIn(";UID=sa;PWD=Plain-pass_1.2;", text + ";")
 
     def test_the_driver_is_given_exactly_that_text(self):
-        # No public call opens a connection without a server; _connect is the one that hands the text over.
         settings = Settings(
             server="localhost,1433",
             auth="sql",

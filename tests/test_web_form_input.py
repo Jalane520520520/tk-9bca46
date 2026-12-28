@@ -490,8 +490,6 @@ class Selection(Web):
 
 
 class BadFormBody(LiveApp):
-    """A form body that is not valid UTF-8 (a normal browser never sends one) gets a 400 reply."""
-
     def test_a_form_body_that_is_not_utf8_gets_a_400_reply(self):
         for path in ("/generate", "/login", "/estimate"):
             with self.subTest(path):

@@ -1,9 +1,3 @@
-"""The browser the page checks open (ticket 52).
-
-Windows: Microsoft Edge, the client's app window is Edge WebView2, and Windows already
-has it. Elsewhere: Google Chrome. SPM_BROWSER names another installed channel.
-"""
-
 import os
 import sys
 

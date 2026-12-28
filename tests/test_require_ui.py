@@ -1,8 +1,3 @@
-"""REQUIRE_UI=playwright turns a browser test that could not open Chrome into a failure.
-
-CI sets it (ticket 52): a runner without Chrome must go red, not skip in silence.
-"""
-
 import os
 import subprocess
 import sys
@@ -60,9 +55,7 @@ class RequireUi(unittest.TestCase):
     def test_no_chrome_fails_when_playwright_is_required(self):
         rc, out = run("playwright")
         self.assertNotEqual(rc, 0, out)
-        self.assertRegex(
-            out, r"1 (failed|error)"
-        )  # a setUpClass skip turns into an error
+        self.assertRegex(out, r"1 (failed|error)")
 
     def test_no_chrome_is_a_skip_on_a_machine_that_does_not_require_it(self):
         rc, out = run("")

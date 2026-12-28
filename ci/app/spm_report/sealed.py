@@ -1,9 +1,3 @@
-"""A value kept in a small JSON file and sealed with a key made from this PC.
-
-Two things use it: the latest date the app was started (license.py) and the PC's hardware id (pc_identity.py).
-A file copied from another PC, or edited by hand, does not unseal and is ignored.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -15,8 +9,8 @@ from typing import Iterable, NamedTuple
 
 from spm_report.atomic import write_atomic
 
-SEAL_FIELD = "seal"  # the name of the seal inside the file
-OLD_SEAL_FIELD = "mac"  # what older versions called it; read once, then moved (see move_old_saved)
+SEAL_FIELD = "seal"
+OLD_SEAL_FIELD = "mac"
 
 
 class NotSealed(ValueError):
@@ -60,14 +54,14 @@ def read_texts(paths: Iterable[Path]) -> list[str]:
         try:
             texts.append(path.read_text("utf-8"))
         except (OSError, ValueError):
-            continue  # a missing or unreadable copy is just not there
+            continue
     return texts
 
 
 def save_everywhere(paths: Iterable[Path], text: str) -> None:
     """Write the same text to every copy. A copy that cannot be written is skipped: the others still hold it."""
     for path in paths:
-        with contextlib.suppress(OSError):  # the other copies still hold it
+        with contextlib.suppress(OSError):
             path.parent.mkdir(parents=True, exist_ok=True)
             write_atomic(path, text)
 
@@ -77,4 +71,4 @@ def delete_all(paths: Iterable[Path]) -> None:
         try:
             path.unlink(missing_ok=True)
         except OSError:
-            pass  # a copy that cannot be deleted is read as the old kind again next start, and moved again
+            pass

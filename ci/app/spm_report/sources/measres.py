@@ -1,6 +1,3 @@
-"""MEASRES 表里的读数：用户自定义的值（如轴承温度），和手持仪器（或手输）的 dBm、dBc。
-在线测量不在这张表，在 measva。"""
-
 from __future__ import annotations
 
 from typing import Dict, List

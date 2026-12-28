@@ -81,9 +81,7 @@ class LimitsPerDatabaseTest(unittest.TestCase):
         self.edit("A", "M1", 5.5)
         self.assertEqual(self.limits("A"), {"预警": 5.5})
         self.assertEqual(self.limits("B"), {"预警": 4.0})
-        self.assertEqual(
-            self.limits("A"), {"预警": 5.5}
-        )  # second start: nothing is copied over the edit
+        self.assertEqual(self.limits("A"), {"预警": 5.5})
 
     def test_the_old_keys_stay_as_they_were_so_the_old_version_still_reads_them(
         self,
@@ -117,13 +115,11 @@ class LimitsPerDatabaseTest(unittest.TestCase):
         src = source()
         with patch.dict(web_state.STATE, {"source": src}):
             devices = web_form.selection(form())[0].devices
-        self.assertEqual(
-            {m.db for m, _ in devices}, {"SITEDB"}
-        )  # every machine knows its database
+        self.assertEqual({m.db for m, _ in devices}, {"SITEDB"})
         self.assertEqual(
             web_form.form_thresholds({"db": ["A"]}).per["M1"]["速度 RMS"],
             {"预警": 5.5},
-        )  # no th_all, like a saved report
+        )
 
 
 class PicturesPerDatabaseTest(unittest.TestCase):
@@ -155,12 +151,8 @@ class PicturesPerDatabaseTest(unittest.TestCase):
         self.assertEqual(
             find_picture(self.folder, "M1", "B").read_bytes(), b"today"
         )
-        self.assertEqual(
-            (self.folder / "M1.png").read_bytes(), b"today"
-        )  # the old version still sees what it saw
-        save_picture(
-            self.folder, "A", "M1", ".png", b"newer"
-        )  # replaces, does not leave two pictures of A
+        self.assertEqual((self.folder / "M1.png").read_bytes(), b"today")
+        save_picture(self.folder, "A", "M1", ".png", b"newer")
         self.assertEqual(
             find_picture(self.folder, "M1", "A").read_bytes(), b"newer"
         )
@@ -218,9 +210,7 @@ class PicturesPerDatabaseTest(unittest.TestCase):
                 out,
             )
             self.assertEqual(len(Document(str(out)).inline_shapes), shapes)
-        (
-            self.folder / "M1.png"
-        ).unlink()  # today's picture gone: B has none, A keeps its own
+        (self.folder / "M1.png").unlink()
         counts = {}
         for db in ("A", "B"):
             out = Path(self.tmp.name) / f"{db}2.docx"

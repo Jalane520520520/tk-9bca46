@@ -1,9 +1,3 @@
-"""The hook looks only at the project folder and only at what is committed.
-
-Galaxy holds thousands of staged files from other people, and other agents
-commit there with `git commit -- <paths>`.
-"""
-
 import subprocess
 import sys
 import unittest
@@ -13,7 +7,6 @@ from support import BAD_JSON, BAD_MD, LIMIT_BYTES, PROJ_REL, HookCase, exact
 
 class OthersWorkIsNotChecked(HookCase):
     def stage_other_peoples_work(self, count=120):
-        """Many staged files outside and inside the project that would block."""
         for i in range(count):
             self.repo.write(
                 f"Project/other/big_{i}.py",
@@ -107,8 +100,6 @@ class OthersWorkIsNotChecked(HookCase):
 
 
 class LinkedWorktree(HookCase):
-    """Agents commit from `git worktree add` copies; git hands the hook GIT_DIR there."""
-
     def commit_in_worktree(self, name, content):
         self.repo.base_commit()
         wt = self.repo.top.parent / "wt"
@@ -136,8 +127,6 @@ class LinkedWorktree(HookCase):
 
 
 class ProjectIsTheRepoTop(HookCase):
-    """In the GitHub repo the project folder is the repo top; CI runs the same hook."""
-
     proj_rel = ""
 
     def test_a_small_file_commits_and_is_counted(self):

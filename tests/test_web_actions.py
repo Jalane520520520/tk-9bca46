@@ -205,7 +205,6 @@ class MakeReport(Web):
         )
 
     def test_made_file_does_not_look_in_the_report_folder(self):
-        """A file nobody registered is not a link, whatever its name (spec story 49)."""
         out = self.tmp / "out"
         out.mkdir()
         for name in ("x.pdf", "X.DOCX"):
@@ -409,9 +408,6 @@ class Running(unittest.TestCase):
             self.assertEqual(web.launcher_dirs(), [self.tmp])
 
     def test_launcher_dirs_without_the_override_follow_the_platform(self):
-        """No SPM_LAUNCHER_DIR: none off Windows, the user's Desktop on Windows. Both are asked on any computer
-        with the platform stood in (the first version asked the host and failed on Windows CI: the runner's
-        real Desktop came back), and no real folder of the host is named."""
         from spm_report import web_server
 
         def ask(platform, environ, path_class):

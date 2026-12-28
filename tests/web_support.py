@@ -24,7 +24,6 @@ D = datetime.datetime
 
 
 def clock():
-    """The real time, for tests that call what the handler is given a clock for."""
     return datetime.datetime.now()
 
 
@@ -115,7 +114,6 @@ class Src:
         return self.catalog
 
 
-# 新装没有报警值（ticket 48）；要用报警值的测试先像管理员一样存一份
 ADMIN_LIMITS = {"速度 RMS": {"正常": 2.8, "预警": 4.5, "停机": 7.2}}
 
 

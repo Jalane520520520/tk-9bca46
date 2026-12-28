@@ -47,11 +47,9 @@ def shade(cell, color):
 
 @dataclasses.dataclass(frozen=True)
 class CellStyle:
-    """How a table cell's text is set."""
-
     bold: bool = False
     size: float = 9
-    align: str = "center"  # "left" or "center"
+    align: str = "center"
     font: str = "宋体"
     color: Optional[RGBColor] = None
 
@@ -154,7 +152,6 @@ PICTURE_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff")
 
 
 def _safe(name: str, keep: int = 80) -> str:
-    """库名、设备号当文件名用：把 / : .. 之类都转成 %xx，过长的用摘要。"""
     q = urllib.parse.quote(name, safe="")
     if len(q) > keep:
         q = hashlib.sha1(name.encode("utf-8")).hexdigest()[:20]
@@ -166,16 +163,13 @@ def picture_folder(folder: Path, db: str) -> Path:
 
 
 def find_picture(folder: Path, machine_no: str, db: str) -> Optional[Path]:
-    # 先找本库自己的图；没有就用原来放在图片文件夹里的那张（旧版也读它），所以各库一开始都有今天的图
     plain = (
         not any(ch in machine_no for ch in '/\\:*?"<>|')
         and ".." not in machine_no
     )
     for where, name in [
         (picture_folder(folder, db), _safe(machine_no)),
-        *(
-            [(folder, machine_no)] if plain else []
-        ),  # the old unencoded name: only a plain file name
+        *([(folder, machine_no)] if plain else []),
     ]:
         for ext in PICTURE_EXTS:
             f = where / f"{name}{ext}"
@@ -213,7 +207,6 @@ def _add_photo(p, pic: Path) -> None:
 
 
 def _limits_row(box, cfg: ReportConfig) -> None:
-    """限值那一行（表格第二行）；没有限值时表格只有一行。"""
     if not cfg.limits:
         return
     p = setcell(box.rows[1].cells[0], "", CellStyle(align="left"))
@@ -287,9 +280,7 @@ def build(
     rt.font.size = Pt(18)
     ea(rt, "黑体")
 
-    box = doc.add_table(
-        rows=2 if cfg.limits else 1, cols=1
-    )  # 新装没有限值：不印空的一行
+    box = doc.add_table(rows=2 if cfg.limits else 1, cols=1)
     box.style = "Table Grid"
     box.alignment = WD_TABLE_ALIGNMENT.CENTER
     c0 = box.rows[0].cells[0]

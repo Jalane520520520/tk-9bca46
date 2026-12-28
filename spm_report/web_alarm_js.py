@@ -1,8 +1,3 @@
-"""How the page says a wrong entry: when it happens, at the box, in one look.
-
-The box turns red and one red line sits right under its group: the limit table, the
-date boxes, a device's picture. Loaded before the page's other scripts."""
-
 ALARM_JS = r"""
 (function () {
   window.spmAlarm = function (boxes, bad, after, text) {   // 错的框标红，紧跟 after 下面一行红字；text 为空就清掉

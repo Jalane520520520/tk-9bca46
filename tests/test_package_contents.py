@@ -1,15 +1,3 @@
-"""What goes into the installer (ticket 54).
-
-Reads the build and installer definitions, not a built installer (that needs Windows):
-- the build copies into the package only the files listed here: never notes/, sql/ or a key
-  (Jalane 12-18: they hold the Provider's Database exports, internal notes and a script that
-  changes the server);
-- an upgrade never overwrites a file the Site owns;
-- every package a build installs is pinned with ==;
-- the build copy of the app (ci/app) equals the source, or the failure names every difference.
-Each rule has a deliberate bad example next to the check on today's files.
-"""
-
 import ast
 import re
 import shutil
@@ -19,9 +7,7 @@ DEAL = Path(__file__).resolve().parents[1]
 CI_APP = DEAL / "ci" / "app"
 ISS = DEAL / "ci" / "installer" / "SPMReport.iss"
 
-# Files the build adds next to the PyInstaller output. Nothing else goes into the package folder.
 SHIPPED_EXTRAS = {"report.ini", "settings.example.ini", "queries.sql"}
-# The Site writes or edits these next to the exe; an upgrade must leave them alone.
 SITE_FILES = {
     "settings.ini",
     "report.ini",
@@ -36,9 +22,7 @@ SITE_FILES = {
     "pc_hardware_uuid.json",
     "机器码.txt",
 }
-# Folders and file kinds that must never reach a customer PC.
 NEVER_SHIP = (r"\notes", r"\sql", "*.pem", "*.key")
-# Copies of source files kept in ci/app; ci/app/run_web.py and spm.ico exist only there.
 MIRRORED = (
     "requirements.txt",
     "queries.sql",
@@ -60,11 +44,7 @@ def ps_build_files():
     )
 
 
-# ---- what the build copies into the package folder ----
-
-
 def ps_package_copies(text):
-    """Names a PowerShell build copies into the package folder $d."""
     names = []
     for m in re.finditer(r"Copy-Item\b([^\n;]*?)\s+\$d\b", text):
         for word in m.group(1).split():
@@ -74,7 +54,6 @@ def ps_package_copies(text):
 
 
 def _into_package(node):
-    """True for `d` or `d / "x"`: the package folder in build_on_mac.py."""
     while isinstance(node, ast.BinOp):
         node = node.left
     return isinstance(node, ast.Name) and node.id == "d"
@@ -91,7 +70,6 @@ def _is_copy(node):
 
 
 def py_package_copies(text):
-    """Names a Python build copies into the package folder `d`."""
     names = []
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, ast.For) and any(
@@ -149,11 +127,7 @@ def test_a_build_copying_notes_sql_or_a_key_is_caught():
     assert py_package_copies(py) == ["notes", "sql", "key.pem"]
 
 
-# ---- the installer ----
-
-
 def iss_entries(text, section):
-    """[{param: value}] for each line of an Inno Setup section."""
     m = re.search(rf"^\[{section}\]\s*$(.*?)(?=^\[)", text, re.M | re.S)
     entries = []
     for line in (m.group(1) if m else "").splitlines():
@@ -164,7 +138,6 @@ def iss_entries(text, section):
 
 
 def never_ships(source):
-    """True when an installer Source is inside a NEVER_SHIP folder or vendor/, or is a key."""
     low = source.lower()
     folders = [p.lower() + "\\" for p in NEVER_SHIP if not p.startswith("*")]
     kinds = [p[1:].lower() for p in NEVER_SHIP if p.startswith("*")]
@@ -174,7 +147,6 @@ def never_ships(source):
 
 
 def excludes_faults(entry):
-    """The line that ships the whole package folder must leave out Site files and secrets."""
     excludes = {x.strip() for x in entry.get("Excludes", "").split(",")}
     faults = [
         f"upgrade overwrites {x}: not in Excludes"
@@ -232,8 +204,6 @@ def test_a_bad_installer_is_caught():
     assert "upgrade deletes {app}\\settings.ini" in faults
 
 
-# ---- pinned dependencies ----
-
 _TAKES_VALUE = {
     "-r",
     "-c",
@@ -245,7 +215,6 @@ _TAKES_VALUE = {
 
 
 def unpinned_pip(text):
-    """Packages named on a `pip install` line without an exact == version."""
     found = []
     for line in text.splitlines():
         m = re.search(r"pip install\b(.*)", line)
@@ -264,7 +233,6 @@ def unpinned_pip(text):
 
 
 def unpinned_requirements(text):
-    """Lines of a requirements file that do not pin an exact version."""
     text = text.replace("\\\n", " ")
     return [
         line.split()[0]
@@ -276,7 +244,6 @@ def unpinned_requirements(text):
 
 
 def extras_next_to_requirements(text):
-    """Packages named on a `pip install -r ...` line; hash mode refuses them."""
     found = []
     for line in text.splitlines():
         m = re.search(r"pip install\b(.*)", line)
@@ -350,12 +317,7 @@ def test_a_hashed_requirements_install_names_nothing_else():
     assert faults == []
 
 
-# ---- ci/app equals the source ----
-
-
 def copy_differences(src, copy):
-    """Every file of the source app that is missing from or differs in the build copy, and
-    every code file only the build copy has."""
     out = []
     pkg_src, pkg_copy = src / "spm_report", copy / "spm_report"
 

@@ -1,5 +1,3 @@
-"""The two account roles, spelled once."""
-
 from __future__ import annotations
 
 ADMIN = "admin"

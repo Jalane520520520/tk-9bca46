@@ -113,7 +113,6 @@ class InstallerTest(unittest.TestCase):
             and "ui_settings.json" in ln
             and "Excludes" not in ln
         ]
-        # 新装没有任何报警值（Jalane 12-18，工单 48）：不带默认的 ui_settings.json
         self.assertEqual(line, [], "ui_settings.json 不随包带")
 
     def test_ci_release_asserts_release_key(self):

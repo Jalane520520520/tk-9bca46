@@ -1,14 +1,3 @@
-"""What the app writes, it reads back the same (ticket 48; standards rank 2, rows 2.1, 2.3, 2.4, 2.5, 2.7).
-
-Every check goes through the running web app: it saves on one request and reads back on the
-next, the way a browser does. Faults already fixed before this file, with the PR that fixed them:
-the ; } = password (PR 7, ticket 20), slash dates in a saved Quick report (PR 13, ticket 27),
-decimals in a saved Quick report (PR 14, ticket 28).
-
-The Database is a slice of the Client's real export (tests/real_export.py); a test changes only
-the one value under test.
-"""
-
 import datetime
 import html
 import http.client
@@ -126,8 +115,6 @@ class RoundTrip(unittest.TestCase):
 
 
 class Dates(RoundTrip):
-    """Row 2.1: the page writes yyyy/mm/dd, Quick reports and stored choices once wrote yyyy-mm-dd."""
-
     def test_slash_and_dash_days_print_the_same_rows(self):
         slash = self.preview(
             period="range",
@@ -153,7 +140,7 @@ class Dates(RoundTrip):
 
     def test_a_quick_report_saved_with_slash_days_keeps_its_length(
         self,
-    ):  # PR 13
+    ):
         card = {
             "name": "六天",
             "db": DATABASE,
@@ -177,11 +164,9 @@ class Dates(RoundTrip):
 
 
 class Decimals(RoundTrip):
-    """Row 2.4: decimals survive a save and a reload."""
-
     def test_a_quick_report_saved_with_whole_numbers_reloads_with_whole_numbers(
         self,
-    ):  # PR 14
+    ):
         card = {
             "name": "整数",
             "db": DATABASE,
@@ -204,16 +189,12 @@ class Decimals(RoundTrip):
             web_state.STATE["source"], MACHINE, f"{MACHINE}-10", "速度 RMS", 9.9
         )
         got = self.preview(decimals="0")
-        self.assertIn(
-            ">10<", got
-        )  # the newest Reading, changed to 9.9, as a whole number
+        self.assertIn(">10<", got)
         self.assertNotIn("9.90", got)
         self.assertIn("9.90", self.preview(decimals="2"))
 
 
 class AlarmValues(RoundTrip):
-    """Rows 2.4 and 2.7: Alarm values survive a save and a reload; a fresh install has none."""
-
     def shown_limits(self, page):
         out = {}
         for label, _ in ITEMS:
@@ -240,7 +221,7 @@ class AlarmValues(RoundTrip):
         self,
     ):
         self.assertNotIn(WARN, self.preview())
-        self.preview(  # the real newest Reading at YM-7001A-04 is 0.0357
+        self.preview(
             title="表头", th_all=json.dumps({"": {"速度 RMS": {"停机": 0.03}}})
         )
         self.assertIn(WARN, self.preview())
@@ -266,12 +247,6 @@ class AlarmValues(RoundTrip):
 
 
 class Pictures(RoundTrip):
-    """Row 2.3: a picture saved through the "all Databases" path is the one its Report shows.
-
-    The real export holds one Database, so a Machine found in another Database is not checked
-    here (it needs a recorded second Database).
-    """
-
     def upload(self, machine, db):
         b = "----spmtest"
         body = (
@@ -318,12 +293,7 @@ class Pictures(RoundTrip):
 
 
 class Passwords(RoundTrip):
-    """Row 2.5: a SQL password with ; } = is saved, read back and sent to the driver unchanged (PR 7)."""
-
     def test_the_saved_password_reaches_the_driver_unchanged(self):
-        # No driver here, so no 测试连接 (the page saves only after a test that connects):
-        # the page's own save and load of settings.ini, then sql.connection_string, which is
-        # exactly the text the driver is given.
         for pw in ("p;q", "a}b", "x=y", "{p;q}}=r", " pad ", "100%;}=;"):
             with self.subTest(pw=pw):
                 write_db_settings(
@@ -348,8 +318,6 @@ class Passwords(RoundTrip):
 
 
 class WordLimits(unittest.TestCase):
-    """Row 2.7: a Word Report from a fresh install prints no empty 振动限值 line."""
-
     def word_text(self, cfg):
         import dataclasses
 

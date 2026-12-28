@@ -76,7 +76,7 @@ def table(doc, rows, widths, grid=False):
     t.autofit = False
     if grid:
         t.style = "Table Grid"
-    lay = OxmlElement("w:tblLayout")  # 列宽固定，Word 不自己重排
+    lay = OxmlElement("w:tblLayout")
     lay.set(qn("w:type"), "fixed")
     t._tbl.tblPr.append(lay)
     for g, w in zip(t._tbl.tblGrid.findall(qn("w:gridCol")), widths):

@@ -1,13 +1,3 @@
-"""The mechanical-mistake check (semgrep-mechanical.yml): one command for the hook and CI.
-
-Usage, from the project folder: python3 tools/precommit/check_mechanical.py [file ...]
-
-With files (the hook's staged files) it scans those; with none (scripts/check-commit.sh)
-it scans PATHS. Only findings that are new against HEAD are reported, so an old line
-waits until someone edits it; editing it makes its finding new. In a repo with no
-commit nothing is old, so every finding counts. Exit 0 only if nothing new is found.
-"""
-
 import os
 import shutil
 import subprocess
@@ -17,13 +7,16 @@ RULES = "semgrep-mechanical.yml"
 PATHS = (
     "spm_report",
     "tests",
-    "tools/precommit/tests",
+    "tools",
+    "scripts",
+    "semgrep-mechanical.yml",
+    "semgrep-rules.yml",
+    ".github/workflows",
     "report.ini",
     "settings.example.ini",
     "ci/app/report.ini",
     "ci/app/settings.example.ini",
 )
-# --disable-nosem: no comment can silence these rules.
 FLAGS = (
     "--disable-nosem",
     "--metrics=off",
@@ -62,7 +55,7 @@ def command(files):
         RULES,
         *baseline,
         *FLAGS,
-        *(files or PATHS),
+        *(files or [path for path in PATHS if os.path.exists(path)]),
     ]
 
 

@@ -30,7 +30,9 @@ except ImportError:
 NOW = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
 WARN = "input[name='th|速度 RMS|预警']"
 FIRST_PAGE_MS = 30000
-NO_CHROME = "没有浏览器（Windows 用 Edge，其他用 Chrome），Playwright 打不开：{}"  # "Playwright": REQUIRE_UI fails it
+NO_CHROME = (
+    "没有浏览器（Windows 用 Edge，其他用 Chrome），Playwright 打不开：{}"
+)
 
 
 @unittest.skipIf(sync_playwright is None, "没有 Playwright")
@@ -87,8 +89,6 @@ class PageScript(unittest.TestCase):
         self.addCleanup(self.p.close)
         self.p.set_default_timeout(8000)
         self.url = f"http://127.0.0.1:{httpd.server_address[1]}/"
-        # A worker's first page in a fresh browser can take over 8 s while the other
-        # parts run (seen on Windows part 5); the steps of each test keep the 8 s limit.
         self.p.goto(self.url, timeout=FIRST_PAGE_MS)
         self.p.fill("input[name=user]", "admin")
         self.p.fill("input[name=password]", "pw-123456")
@@ -347,7 +347,6 @@ class QuickReport(PageScript):
 
 class NewestPreview(PageScript):
     def answer(self, *plan):
-        """Hold every /preview; each item is (delay in seconds, "ok" or "fail") for that request."""
         js = """plan => { var real = window.fetch; window.fetch = function (url, o) {
             if (url !== '/preview' || !plan.length) return real.apply(this, arguments);
             var step = plan.shift(), got = real.apply(this, arguments);
@@ -364,7 +363,6 @@ class NewestPreview(PageScript):
         self.p.wait_for_timeout(400)
 
     def drawn(self, pages):
-        """Wait until the newest answer is on screen; a fixed wait is too short on a busy runner."""
         self.p.wait_for_function(
             "t => document.querySelector('#pages').textContent === t",
             arg=pages,

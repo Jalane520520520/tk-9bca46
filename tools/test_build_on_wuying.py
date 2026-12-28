@@ -213,8 +213,6 @@ class NoRuntimesTestBuild(unittest.TestCase):
 
 
 class RequirementsReadableOnChineseWindows(unittest.TestCase):
-    """11-24: pip on 无影 reads requirements.txt as GBK; a UTF-8 Chinese comment (added 11-16) broke the build at pip."""
-
     def test_requirements_is_ascii(self):
         data = (HERE.parent / "ci" / "app" / "requirements.txt").read_bytes()
         bad = [

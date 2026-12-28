@@ -85,9 +85,7 @@ class CsvSource:
 
     def readings(self, database: str, machine: Machine) -> List[Reading]:
         rows: List[Reading] = []
-        names = self.techniques(
-            database
-        )  # 导出里有的行没有 TechName，同一个设置要用同一个名字
+        names = self.techniques(database)
         for mp in self.points.values():
             if clean_no(mp["MpCompno"]) != machine.no:
                 continue

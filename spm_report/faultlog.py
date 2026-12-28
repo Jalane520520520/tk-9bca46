@@ -1,5 +1,3 @@
-"""Where the app writes what went wrong: desktop.log in the per-folder profile directory."""
-
 from __future__ import annotations
 
 import hashlib
@@ -29,12 +27,10 @@ def profile_dir(root=ROOT, base=None):
 
 
 STAMPED = "%(asctime)s %(message)s"
-# Entries that could be written neither to desktop.log nor to the second place; written at the next chance.
-kept_in_memory: list[tuple[str, str]] = []  # (log folder, finished line)
+kept_in_memory: list[tuple[str, str]] = []
 
 
 def _second_place(folder) -> Path:
-    """Where a line goes when desktop.log cannot be written: the temp folder, one file per log folder."""
     return (
         Path(tempfile.gettempdir())
         / "SPMReport"
@@ -136,9 +132,7 @@ class DesktopLogHandler(logging.Handler):
 
 
 logger = logging.getLogger("spm")
-logger.propagate = (
-    False  # desktop.log only; the windowed program has no console
-)
+logger.propagate = False
 logger.setLevel(logging.INFO)
 if not any(isinstance(h, DesktopLogHandler) for h in logger.handlers):
     logger.addHandler(DesktopLogHandler())

@@ -202,9 +202,7 @@ class Oct11DesignsTest(unittest.TestCase):
         )  # 浏览器的时间框会按电脑语言显示上午/下午（用户 11-26：只要 24 小时）
         self.assertNotIn("flatpickr", page)
         self.assertIn("imask", page.lower())
-        self.assertIn(
-            "IMask(element, {", page
-        )  # 官方 guide 的调用法（全局 IMask 就是函数，没有 IMask.default）
+        self.assertIn("IMask(element, {", page)
         self.assertIn("mask: 'HH:MM'", page)
         self.assertIn("from: 0, to: 23, maxLength: 2", page)
         self.assertIn("from: 0, to: 59, maxLength: 2", page)

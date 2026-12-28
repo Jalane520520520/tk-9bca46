@@ -1,6 +1,3 @@
-"""An unknown account name costs the same password hash as a real one, so the
-login time does not list which names exist (ticket 79, red team ticket 60)."""
-
 import tempfile
 import time
 import unittest
@@ -54,8 +51,6 @@ class LoginTiming(unittest.TestCase):
 
 
 class LoginPageTiming(LiveApp):
-    """The red team's check (run 50636669643), through the real login page."""
-
     def login_seconds(self, name):
         start = time.perf_counter()
         for _ in range(4):
