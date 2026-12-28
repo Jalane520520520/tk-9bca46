@@ -74,10 +74,27 @@ class OpeningOnlyWhatTheAppMade(Web):
             start_made(stranger, "print")
         self.assertEqual(self.opened, [])
 
-    def test_printing_a_file_the_app_did_not_make_never_reaches_windows(self):
+    def test_printing_a_file_the_app_did_not_make_is_refused_not_blamed_on_word(
+        self,
+    ):
         stranger = self.a_file_the_app_did_not_make()
-        ok, _ = web_post_report.print_file(str(stranger))
-        self.assertFalse(ok)
+        with self.assertRaises(NotMadeByTheApp):
+            web_post_report.print_file(str(stranger))
+        self.assertEqual(self.opened, [])
+
+    def test_opening_a_file_the_app_did_not_make_is_refused_out_loud(self):
+        stranger = self.a_file_the_app_did_not_make()
+        with (
+            mock.patch.object(
+                web_report.threading,
+                "Thread",
+                lambda target, args, daemon: types.SimpleNamespace(
+                    start=lambda: target(*args)
+                ),
+            ),
+            self.assertRaises(NotMadeByTheApp),
+        ):
+            web_report.open_file(str(stranger))
         self.assertEqual(self.opened, [])
 
     def test_a_file_with_a_reports_name_in_another_folder_is_refused(self):

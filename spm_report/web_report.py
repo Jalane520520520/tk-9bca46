@@ -16,7 +16,11 @@ from spm_report import (
     web_state,
 )
 from spm_report.host import is_mac, is_windows
-from spm_report.made_files import register_made, start_made
+from spm_report.made_files import (
+    NotMadeByTheApp,
+    register_made,
+    start_made,
+)
 from spm_report.render_report import ReportOptions
 from spm_report.web_form import (
     page_counts,
@@ -133,6 +137,8 @@ def print_file(path: str, printer: str = ""):
     th.join(10)
     if th.is_alive():
         return False, "打印状态未确认，请先检查 Word 或打印窗口，勿重复点击"
+    if err and isinstance(err[0], NotMadeByTheApp):
+        raise err[0]
     if err:
         return False, "无法打印：未安装 Word 或 WPS，或未设置默认打印机"
     return True, ""
@@ -149,5 +155,9 @@ def open_file(path: str) -> None:
 
 
 def _startfile(path: str) -> None:
-    with contextlib.suppress(OSError):
+    try:
         start_made(path)
+    except NotMadeByTheApp:
+        raise
+    except OSError:
+        pass
