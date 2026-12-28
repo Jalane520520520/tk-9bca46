@@ -62,14 +62,17 @@ class AdminSetsPasswords(LiveApp):
             who="admin",
         )
 
-    def test_a_chinese_character_or_accented_letter_is_not_a_symbol(self):
-        for password in ("Abcdefg1中", "Abcdefg1é"):
+    def test_a_chinese_character_accented_letter_or_full_width_mark_is_not_a_symbol(
+        self,
+    ):
+        for password in ("Abcdefg1中", "Abcdefg1é", "Abcdefg1！", "Abcdefg1？"):
             self.assertIn("符号", self.add("op2", password).text)
         self.assertNotIn("op2", auth.load()["users"])
 
-    def test_a_full_width_question_or_exclamation_mark_is_a_symbol(self):
-        self.add("op2", "Abcdefg1！")
-        self.assertEqual(auth.verify("op2", "Abcdefg1！"), "operator")
+    def test_an_ascii_question_or_exclamation_mark_is_a_symbol(self):
+        for name, password in (("op2", "Abcdefg1?"), ("op3", "Abcdefg1!")):
+            self.add(name, password)
+            self.assertEqual(auth.verify(name, password), "operator")
 
     def test_a_refusal_keeps_the_account_name_and_type_typed(self):
         got = self.add("小王", WEAK, trial="3")
