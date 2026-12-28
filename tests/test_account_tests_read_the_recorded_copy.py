@@ -17,9 +17,12 @@ ACCOUNT_FILES = (
     "test_web_login_pages.py",
     "test_web_admin_pages.py",
     "test_access_*.py",
-    "test_settings_passwords.py",
+    "test_account*.py",
+    "test_*password*.py",
+    "test_login_*.py",
     "test_reset_admin.py",
-    "test_login_guess_limit.py",
+    "test_operator_*.py",
+    "test_skeleton_accounts.py",
 )
 ACCESS_CLASSES_BESIDE_OTHER_BATCHES = {
     "test_described_checks": ("PermissionMatrix",),
@@ -55,12 +58,17 @@ class NoAccountTestReadsTheFake(unittest.TestCase):
         ]
         self.assertEqual(on_the_fake, [])
 
-    def test_the_area_is_found(self):
+    def test_every_account_file_and_named_access_class_is_read(self):
         found = {cls.__name__ for cls in account_test_classes()}
         self.assertLessEqual(
             {
                 "AdminPage",
                 "DbForm",
+                "AdminSetsPasswords",
+                "LoginsEnd",
+                "LoginPageTiming",
+                "OperatorDbTest",
+                "TrialAccountTest",
                 *(
                     cls_name
                     for cls_names in ACCESS_CLASSES_BESIDE_OTHER_BATCHES.values()
