@@ -9,12 +9,17 @@ def checklist(box: str, can_be_empty: bool = False) -> str:
     """The list for the password box named `box`; `can_be_empty`: an empty box keeps
     the old password, so it does not lock the button."""
     lines = "".join(
-        f"<li data-re='{html.escape(r.page_pattern)}'>{html.escape(r.label)}</li>"
+        f"<li data-re='{html.escape(r.pattern)}'>{html.escape(r.label)}</li>"
         for r in RULES
     )
     empty_ok = " data-optional" if can_be_empty else ""
-    return f"<ul class=pwr data-box='{html.escape(box)}'{empty_ok}>{lines}</ul>{SCRIPT}"
+    head = (
+        f"class=pwr data-box='{html.escape(box)}' data-flags={PAGE_REGEX_FLAGS}"
+    )
+    return f"<ul {head}{empty_ok}>{lines}</ul>{SCRIPT}"
 
+
+PAGE_REGEX_FLAGS = "su"
 
 SCRIPT = """<script>
 (function () {
@@ -26,7 +31,7 @@ SCRIPT = """<script>
   function check() {
     var all = true;
     lines.forEach(function (li) {
-      var ok = new RegExp(li.dataset.re, 'su').test(box.value);
+      var ok = new RegExp(li.dataset.re, list.dataset.flags).test(box.value);
       li.classList.toggle('ok', ok);
       all = all && ok;
     });

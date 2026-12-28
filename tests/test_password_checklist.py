@@ -58,11 +58,11 @@ class AdminChecklist(ChecklistPage):
     def test_the_list_counts_like_the_program_does(self):
         page = self.open("/admin?edit=%2B", who="admin")
         box, go = "input[name=password]", ".ar.ed button.go"
-        for typed in ("Ab1!😀😀", "Abcdefg1中"):
+        for typed in ("Ab1!😀😀", "Abcdefg1中", "Abcdefg1！"):
             page.fill(box, typed)
             self.assertEqual(self.met(page), RULES - 1, typed)
             self.assertTrue(page.locator(go).is_disabled(), typed)
-        page.fill(box, "Abcdefg1！")
+        page.fill(box, "Abcdefg1~")
         self.assertEqual(self.met(page), RULES)
 
     def test_leaving_the_new_password_empty_still_saves_a_rename(self):
