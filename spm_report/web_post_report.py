@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import json
 import os
 import threading
+from collections.abc import Iterator
 
 from spm_report import output, quick, ui_settings, web_dbchoice, web_state
 from spm_report.report_request import PERIOD_RANGE
@@ -32,26 +34,32 @@ from spm_report.web_report import (
 _SAVE_ORDER = threading.Lock()
 
 
-def _is_newest(user: str, seq: str) -> bool:
+@contextlib.contextmanager
+def _newest_preview(user: str, seq: str) -> Iterator[bool]:
     """The page numbers its previews, counting up; the server is threaded, so a slow
-    older one can finish after a newer one. Only the newest number saves. A request
-    without a number (no script) always saves. Call with _SAVE_ORDER held."""
-    if not seq.isdigit():
-        return True
-    newest = web_state.STATE.setdefault(
-        "newest_preview", {}
-    )  # user name -> number
-    if int(seq) <= newest.get(user, -1):
-        return False
-    newest[user] = int(seq)
-    return True
+    older one can finish after a newer one. Yields whether this preview is the newest
+    so far, holding _SAVE_ORDER until the with-block ends, so its writes cannot
+    interleave with another preview's. A request without a number (no script) always
+    saves."""
+    with _SAVE_ORDER:
+        if not seq.isdigit():
+            yield True
+            return
+        newest = web_state.STATE.setdefault(
+            "newest_preview", {}
+        )  # user name -> number
+        if int(seq) <= newest.get(user, -1):
+            yield False
+            return
+        newest[user] = int(seq)
+        yield True
 
 
 def _save_choices(user, f) -> None:
     """What a preview remembers: the chosen database, the last selection and, for
     the admin, the title and limits. Only the newest preview saves."""
-    with _SAVE_ORDER:
-        if not _is_newest(user[0], f.get("seq", [""])[0]):
+    with _newest_preview(user[0], f.get("seq", [""])[0]) as is_newest:
+        if not is_newest:
             return
         choose_operators_db(user, f.get("db", [""])[0])
         quick.remember(user[0], f)

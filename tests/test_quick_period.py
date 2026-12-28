@@ -4,9 +4,11 @@ running web app, on the Client's real export (tests/real_export.py)."""
 
 import datetime
 import json
+import threading
 import unittest
+from unittest import mock
 
-from spm_report import web_state
+from spm_report import quick, web_state
 from spm_report.render_report import ITEMS
 from tests.real_export import DATABASE, MACHINE
 from tests.test_roundtrip import RoundTrip
@@ -163,6 +165,28 @@ class OlderPreviewComesLast(RoundTrip):
         form = {"db": DATABASE, "machine": MACHINE, "item": ITEM, "seq": "3"}
         got = json.loads(self.req("POST", "/preview", form, self.admin)[2])
         self.assertGreater(got["total"], 0)
+
+    def test_a_newer_preview_sent_while_an_older_one_saves_wins(self):
+        older_is_saving, let_older_finish = threading.Event(), threading.Event()
+        real_remember = quick.remember
+
+        def stalled_remember(user, form):
+            if form.get("seq") == ["1"]:
+                older_is_saving.set()
+                let_older_finish.wait(10)
+            real_remember(user, form)
+
+        with mock.patch.object(quick, "remember", stalled_remember):
+            older = threading.Thread(target=self.preview, args=(1, "旧的表头"))
+            older.start()
+            self.assertTrue(older_is_saving.wait(10))
+            newer = threading.Thread(target=self.preview, args=(2, "新的表头"))
+            newer.start()
+            newer.join(0.5)
+            let_older_finish.set()
+            older.join(10)
+            newer.join(10)
+        self.assertEqual(self.saved_title(), "新的表头")
 
 
 if __name__ == "__main__":
