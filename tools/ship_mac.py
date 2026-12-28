@@ -1,3 +1,13 @@
+"""Build the app on this Mac, send what changed to the factory server, swap it in, time every step.
+
+python3 tools/ship_mac.py               rehearsal in D:\\SPM测试\\t_swap\\rehearsal
+python3 tools/ship_mac.py --install     the installed app (closes it, backs up, swaps, reopens)
+--source DIR   tree with spm_report/, queries.sql and ci/app (default: this deal folder)
+--backup NAME  backup folder under D:\\SPM测试 (default: 旧版备份_<month day_time>)
+--full         analyse every import again
+"""
+
+import argparse
 import ast
 import base64
 import contextlib
@@ -433,3 +443,26 @@ def ship(a):
     if status != "Success" or "\nRESULT ok" not in "\n" + out:
         raise Stop("the swap did not finish, read the lines above")
     shipped_file.write_text(json.dumps(manifest, ensure_ascii=False), "utf-8")
+
+
+def main():
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("--install", action="store_true")
+    p.add_argument(
+        "--source",
+        type=pathlib.Path,
+        default=pathlib.Path(__file__).resolve().parents[1],
+    )
+    p.add_argument("--backup")
+    p.add_argument("--full", action="store_true")
+    try:
+        ship(p.parse_args())
+    except Stop as e:
+        sys.exit(f"STOP: {e}")
+
+
+if __name__ == "__main__":
+    main()
