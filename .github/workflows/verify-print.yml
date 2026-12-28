@@ -35,7 +35,7 @@ jobs:
         run: |
           uv venv --python "$(cat .python-version)" "$RUNNER_TEMP/app"
           uv pip install --python "$RUNNER_TEMP/app/Scripts/python.exe" --require-hashes -r requirements.txt
-          grep -E '^(playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/pins.txt"
+          grep -E '^(pytest|playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/pins.txt"
           uv pip install --python "$RUNNER_TEMP/app/Scripts/python.exe" -r "$RUNNER_TEMP/pins.txt"
       - name: A printer that writes to a file
         shell: pwsh

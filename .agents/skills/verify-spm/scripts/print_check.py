@@ -55,10 +55,16 @@ def main():
         stderr=subprocess.STDOUT,
     )
     try:
-        for _ in range(60):
-            if (evidence / "state.json").exists():
+        for _ in range(90):
+            if (evidence / "state.json").exists() or app.poll() is not None:
                 break
             time.sleep(1)
+        if not (evidence / "state.json").exists():
+            log.flush()
+            sys.stdout.write(
+                (evidence / "server.log").read_text(errors="replace")
+            )
+            raise SystemExit("FAIL: the app did not start; its log is above")
         state = json.loads((evidence / "state.json").read_text())
         with sync_playwright() as pw:
             page = pw.chromium.launch(channel="msedge").new_page()
