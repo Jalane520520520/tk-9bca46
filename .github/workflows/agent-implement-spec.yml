@@ -44,22 +44,10 @@ name: Agent — Implement A Spec
 #   The workflow has no memory between runs; the queue on GitHub is the state.
 #   That is the trick — the issues are the program counter.
 #
-# WHAT IT IS POINTED AT: ADMIN PLATFORM ANALYTICS
+# WHAT IT IS POINTED AT
 #
-#   The spec this was built for is the admin platform analytics rollup: revenue
-#   and enrolment reporting for the whole platform, over a date range, over the
-#   `purchases`, `refunds`, `courses` and `enrollments` tables that are already
-#   there. Per-course revenue net of refunds, per-instructor rollups, and a
-#   month-by-month trend, read by an admin and nobody else.
-#
-#   ⚠ `purchases.created_at` and `courses.instructor_id` have NO INDEX, and
-#   this workflow is not allowed to add one. Every date-ranged report the queue
-#   builds is therefore a full scan, and it gets slower with every seeded row.
-#   That is not an oversight and it is not yours to tidy up: the slow-query
-#   detector later in this section is supposed to find it, file its own ticket
-#   about it, and hand that ticket back to this same queue. Fix it now and you
-#   have nothing for the detector to find. The prompt below says so to the
-#   agent, in as many words.
+#   Whichever open issue carries the `agent:implement-spec` label: an SPM spec
+#   written with the to-spec skill.
 #
 # WHAT IT NEEDS
 #
@@ -438,10 +426,9 @@ jobs:
           npm install -g agent-browser@0.27.0
           agent-browser install
 
-      - name: Migrate and seed the database
-        run: |
-          npm run db:migrate
-          npm run db:seed
+      - name: Install SPM's Python tools
+        # The app's Python, the checking tools and the pre-commit hook.
+        run: bash scripts/agent-setup.sh
 
       - name: Claim the ticket
         # Moving the label first is what stops a cron tick that lands during a
@@ -492,9 +479,9 @@ jobs:
           git checkout -b "$BRANCH"
           echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           # Same as agent-implement.yml: the agent commits through the repo's
-          # pre-commit hook, which `npm ci` installed. Fail if it did not.
-          if [ "$(git config core.hooksPath)" != ".husky/_" ]; then
-            echo "::error::The pre-commit hook is not installed (core.hooksPath is '$(git config core.hooksPath)')."
+          # pre-commit hook, which agent-setup.sh installed. Fail if it did not.
+          if ! grep -q "^# spm-precommit-stub$" .git/hooks/pre-commit; then
+            echo "::error::The pre-commit hook is not installed."
             exit 1
           fi
 
