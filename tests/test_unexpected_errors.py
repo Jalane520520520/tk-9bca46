@@ -24,10 +24,16 @@ from spm_report import (
     web_state,
 )
 from spm_report.sources.sql import DbError
+from tests import real_export
 
 SECRET = "Secret-Value-9137"
 MESSAGE = "程序发生错误，本次操作未完成"
-FORM = {"db": "CNTV", "machine": ["A-0002"], "item": "HDm", "period": "latest"}
+FORM = {
+    "db": real_export.DATABASE,
+    "machine": [real_export.MACHINE],
+    "item": "速度 RMS",
+    "period": "latest",
+}
 
 
 class Base(unittest.TestCase):
@@ -35,7 +41,7 @@ class Base(unittest.TestCase):
         self.dir = Path(tempfile.mkdtemp())
         (self.dir / "out").mkdir()
         (self.dir / "settings.ini").write_text(
-            "[数据源]\n类型 = mock\n输出文件夹 = %s\n" % (self.dir / "out"),
+            "[数据源]\n类型 = csv\n输出文件夹 = %s\n" % (self.dir / "out"),
             encoding="utf-8",
         )
         for target, name, value in (
@@ -53,7 +59,8 @@ class Base(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         auth.set_password("admin", "pw-123456", role="admin")
-        self.httpd = web.serve("mock", port=0, open_browser=False)
+        self.httpd = web.serve("csv", port=0, open_browser=False)
+        web_state.STATE["source"] = real_export.real_source(self.dir)
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.shutdown)
@@ -248,7 +255,7 @@ class FailuresWhileMakingAReport(Base):
             status, _, body = self.req(
                 "POST",
                 "/pictures/upload",
-                {"machine": "A-0002"},
+                {"machine": real_export.MACHINE},
                 self.ck,
                 {"X-Inline": "1"},
             )

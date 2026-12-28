@@ -75,7 +75,7 @@ class ServeWritesLauncherTest(unittest.TestCase):
         self.addCleanup(lambda: os.environ.pop("SPM_LAUNCHER_DIR", None))
         root = Path(tempfile.mkdtemp())
         with unittest.mock.patch.object(web, "ROOT", root):
-            httpd = web.serve("mock", port=0, open_browser=False)
+            httpd = web.serve("csv", port=0, open_browser=False)
         self.addCleanup(httpd.server_close)
         self.assertFalse((d / "打开报告.url").exists())
         self.assertEqual(
