@@ -1,7 +1,7 @@
 # A full copy of the install is accepted while PowerShell is down
 
-Status: replaced by #175 (written down 2026-12-19 as "the owner decides", never
-dated; replaced 2026-12-28)
+Status: in force until #175 ships (written down 2026-12-19 as "the owner
+decides", never dated; the owner chose to replace it on 2026-12-28)
 
 ## Context
 

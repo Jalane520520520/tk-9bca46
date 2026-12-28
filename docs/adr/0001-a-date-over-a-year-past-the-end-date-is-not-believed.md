@@ -1,6 +1,7 @@
 # A date over a year past the Certificate's end date is not believed
 
-Status: replaced by #174 (decided 2026-12-19, ticket 59; replaced 2026-12-28)
+Status: in force until #174 ships (decided 2026-12-19, ticket 59; the owner
+chose to replace it on 2026-12-28)
 
 ## Context
 
