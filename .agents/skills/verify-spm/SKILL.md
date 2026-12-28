@@ -1,0 +1,97 @@
+---
+name: verify-spm
+description: Launch and drive the SPM 振动测量报告 web app (sign-in, report form, Word/PDF reports, 常用报告, account and database admin pages) in a browser with agent-browser, and capture proof. Use to check that a change works the way a person uses the app, to answer a question about a page yourself, or to collect PR evidence for a change the tests cannot see.
+---
+
+# Verify the SPM report app
+
+The app is a local web server (`spm_report/web.py`). A person opens it in a browser, signs in, ticks machines, and gets a Word or PDF vibration report. On site it reads 方总's Condmaster SQL Server. For verification it reads the recorded Database export in `tests/real_export.py` instead, through `tests/live_app.py`, the same harness the tests use.
+
+Run every command from the repo root. Set `PYTHON` to the app's Python (the one with `requirements.txt` installed), as for `scripts/run-suite.sh`.
+
+## Launch
+
+```bash
+RUN=$(date +%Y%m%d-%H%M%S)
+bash .agents/skills/verify-spm/scripts/launch.sh "$RUN"
+```
+
+It starts `scripts/serve.py`, which is `tools/dev_server.py` plus a clean stop and a state file. Each run gets:
+
+- its own free port (no fixed port, so runs can go side by side);
+- a fresh temporary data folder (users, settings, 常用报告, login counts, output folder), deleted at cleanup;
+- two accounts, `admin` (Admin) and `op` (Operator), both with the password in `tests/live_app.py` (`PASSWORD`, also in `state.json`);
+- the licence check opened (as `scripts/run-suite.sh` does for tests).
+
+Ready means the script printed `ready: run=… evidence=…`. It waits for `/ping` to answer `SPMReport-running`, after the accounts exist. It prints `state.json`: `url`, `port`, `pid`, `data_dir`, `commit`. It exits 1 with the server log if the app does not come up in 60 s.
+
+Then point agent-browser at this run, once per shell:
+
+```bash
+export AGENT_BROWSER_SESSION="verify-spm-$RUN"
+URL=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["url"])' "verify-evidence/$RUN/state.json")
+```
+
+`agent-browser` is a global npm CLI. If `doctor.sh` says it is missing: `npm install -g agent-browser && agent-browser install`. On Linux, Chinese text needs a Chinese font (`scripts/agent-setup.sh` installs one in the agent workflows).
+
+## Doctor
+
+```bash
+bash .agents/skills/verify-spm/scripts/doctor.sh "$RUN"
+```
+
+Read-only. Exit 0 only when all hold: the recorded pid is alive and is this run's `serve.py`, that pid owns the port, `/ping` answers, the app runs the commit checked out now, `admin` signs in, `agent-browser` is installed. Run it before the first drive, and again after any drive that failed or looked odd. A `build` failure means you changed commits after launch: clean up and launch again. The app loads `spm_report/` once at launch, so an edit after launch is not in the running app either; doctor notes uncommitted edits but cannot tell when they were made.
+
+## Drive
+
+Use `agent-browser`, one command per user action, against `$URL`. `docs/agents/agent-browser.md` covers the commands. Read the DOM for a yes or no (`get text`, `get count`, `is checked`, `eval`), and take screenshots for evidence.
+
+Sign in first. Every page except the login page needs it:
+
+```bash
+agent-browser open "$URL/"
+agent-browser fill 'input[name=user]' admin
+agent-browser fill 'input[name=password]' "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["password"])' "verify-evidence/$RUN/state.json")"
+agent-browser press Enter
+agent-browser get text '#s_m'          # 已选 3 台: signed in, main page loaded
+```
+
+Stable handles on the main page: `input[name=machine]`, `input[name=period]`, `input[name=item]`, `input[name=fmt]` (`docx`/`pdf`), `#gobtn` (生成报告), `#prbtn` (打印), `#preview`, `.done` (the result line; class `done ok` or `done err`), `.done a[download]` (the report link; a bare `a[download]` matches 演示报告 first), `#printstatus` (打印's answer), `#qs` (常用报告 cards). Routes are in `spm_report/web_routes.py`. The feature map in `features/` has one recipe per feature.
+
+The preview and the 常用报告 answer late. Poll the element until it changes rather than sleeping a fixed time.
+
+## Evidence
+
+Everything for one run goes in `verify-evidence/$RUN/` (gitignored, kept by cleanup):
+
+- `server.log`: the app's own output;
+- screenshots: `agent-browser screenshot "verify-evidence/$RUN/<feature>-<step>.png"`;
+- the DOM answers you relied on: `agent-browser get text '.done' | tee -a "verify-evidence/$RUN/<feature>.txt"`;
+- produced files: download them before cleanup with the browser's own session (`curl -s --noproxy '*' -b "$(agent-browser cookies | paste -sd';' -)" "$URL$href" -o "verify-evidence/$RUN/…"`) or copy them out of the output folder. The output folder is inside the app's temporary data folder, which cleanup deletes.
+
+Proof standards:
+
+- Go through the page the way a person does. Do not call `/preview`, `/generate` or other routes with curl to stand in for a click, and do not patch app state.
+- Capture the action and what it changed: the page before and after, plus the side effect, such as the `.docx`/`.pdf` written, the account in the list, the 常用报告 card that stays after a reload.
+- Open produced reports and check their content (`python-docx`, `pypdfium2`; `tests/live_app.py` `report_text` shows how). A success line alone is not proof that the right report was made.
+- What the dev server switches off, check by observing. `打印` and 常用报告 printing build the PDF but send nothing to a printer, and nothing opens Word. Those paths are verified only up to the PDF.
+
+For a before/after pair of one screen on the base and on your branch, `bash scripts/evidence.sh STEPS.py NAME` already exists (see `CODING_STANDARDS.md`). This skill is for driving and checking. That script makes the two pictures for a PR.
+
+## Cleanup
+
+```bash
+bash .agents/skills/verify-spm/scripts/cleanup.sh "$RUN"
+```
+
+It closes the browser session `verify-spm-$RUN`, stops the recorded pid with SIGTERM (only if it is still this run's `serve.py`, never by name), and checks that the app's temporary data folder is gone. It keeps `verify-evidence/$RUN/` and lists it. Run it after failed attempts too. Never stop an app you did not launch, and never drive the app installed on the user's own computer (its port is in `运行端口.txt`).
+
+## Not covered here
+
+Say so in a report. Do not imply these were verified:
+
+- The real SQL Server (`/db` 测试数据库连接 against a Condmaster database). No SQL Server runs here, so `/db` can be driven only to its refusal.
+- The licence screens (machine code, activation, clock checks). The licence check is opened for verification. Licence behavior is covered by the tests.
+- Windows-only steps: real printing, the folder picker (`选择…` says to type the path on other systems), opening Word, the desktop launcher (`python -m spm_report`), the installer.
+- The command line `python -m spm_report.cli`, a separate surface not mapped yet.
+- First-run setup (`/setup`, no accounts yet). The harness always creates `admin` and `op`.

@@ -25,3 +25,5 @@ node_modules/
 tests/evidence_run.py
 # written by the app on each PC (license.py CODE_NAME); a test run makes one here
 机器码.txt
+# verify-spm skill: proof from each run, kept after cleanup
+verify-evidence/
