@@ -2,6 +2,7 @@ import csv
 import datetime
 import io
 import re
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -289,7 +290,9 @@ class CatalogTest(unittest.TestCase):
         from tools.check_measurement_truth import matched_truth
 
         try:
-            _, matches = matched_truth()
+            with tempfile.TemporaryDirectory() as folder:
+                export_folder = real_export.write_notes(Path(folder))
+                _, matches = matched_truth(export_folder)
         except ImportError:
             self.skipTest(
                 "openpyxl is needed only for original Excel verification"

@@ -89,11 +89,46 @@ class FullSuite(unittest.TestCase):
                 missing[top] = where
         self.assertEqual(missing, {})
 
+    def test_test_pins_stay_out_of_the_app(self):
+        # requirements-check.txt holds what only the checks and tests use (openpyxl
+        # reads the original Excel, ticket 57); requirements.txt is what the
+        # installer ships, so a name in both would ship a test tool to the client.
+        shared = pins("requirements.txt") & pins("requirements-check.txt")
+        self.assertEqual(shared, set())
+
     def test_ci_installs_the_pins_the_tests_import(self):
         text = (ROOT / ".github" / "workflows" / "checks.yml").read_text(
             "utf-8"
         )
         greps = re.findall(r"grep -E '\^\(([^)]*)\)", text)
         self.assertEqual(len(greps), 2)
+        windows = greps[1].split("|")
+        pins = {
+            line.split("==")[0].strip().lower()
+            for line in (ROOT / "requirements-check.txt")
+            .read_text("utf-8")
+            .splitlines()
+            if "==" in line and not line.startswith("#")
+        }
+        imported = set()
+        # Tests import tools/ too (tools/check_measurement_truth.py reads openpyxl).
+        sources = [
+            *(ROOT / "tests").rglob("*.py"),
+            *(ROOT / "tools").glob("*.py"),
+        ]
+        for path in sources:
+            for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+                if isinstance(node, ast.Import):
+                    imported |= {a.name.split(".")[0] for a in node.names}
+                elif (
+                    isinstance(node, ast.ImportFrom)
+                    and node.module
+                    and not node.level
+                ):
+                    imported.add(node.module.split(".")[0])
+        # Every checking-tools pin a test imports is installed where the suite runs.
+        needed = {pin for pin in pins if pin.replace("-", "_") in imported}
+        self.assertEqual(needed - set(windows), set())
         for names in greps:
             self.assertIn("pypdf", names.split("|"))
+            self.assertIn("openpyxl", names.split("|"))

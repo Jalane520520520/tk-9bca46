@@ -67,7 +67,7 @@ jobs:
         run: |
           uv venv --python "$(which python)" "$RUNNER_TEMP/app"
           uv pip install --python "$RUNNER_TEMP/app/bin/python" --require-hashes -r requirements.txt
-          grep -E '^(pytest|pytest-cov|hypothesis|coverage|pypdf)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          grep -E '^(pytest|pytest-cov|hypothesis|coverage|pypdf|openpyxl)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
           uv pip install --python "$RUNNER_TEMP/app/bin/python" -r "$RUNNER_TEMP/test-pins.txt"
           echo "PYTHON=$RUNNER_TEMP/app/bin/python" >> "$GITHUB_ENV"
       - name: Checking tools
@@ -153,7 +153,7 @@ jobs:
         run: |
           uv venv --python "$(cat .python-version)" "$RUNNER_TEMP/app"
           uv pip install --python "$RUNNER_TEMP/app/Scripts/python.exe" --require-hashes -r requirements.txt
-          grep -E '^(pytest|pytest-cov|pytest-timeout|pytest-xdist|hypothesis|coverage|pypdf|playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
+          grep -E '^(pytest|pytest-cov|pytest-timeout|pytest-xdist|hypothesis|coverage|pypdf|playwright|openpyxl)(==|$)' requirements-check.txt > "$RUNNER_TEMP/test-pins.txt"
           uv pip install --python "$RUNNER_TEMP/app/Scripts/python.exe" -r "$RUNNER_TEMP/test-pins.txt"
           echo "PYTHON=$RUNNER_TEMP/app/Scripts/python" >> "$GITHUB_ENV"
       - name: Full suite, part ${{ matrix.shard }} of 5

@@ -7,7 +7,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def matched_truth():
+def matched_truth(export_folder):
+    """Rows of the original Excel matched to the rows of the export in export_folder.
+
+    The Excel is committed in notes/; the export CSVs are git-ignored there, so a
+    test hands in the recorded copy (tests/real_export.py) instead.
+    """
     import openpyxl
 
     book = openpyxl.load_workbook(
@@ -23,7 +28,7 @@ def matched_truth():
         book.close()
     raw = []
     for filename in ("所有测点最近两条data.csv", "无标题.csv"):
-        with (ROOT / "notes" / filename).open(encoding="utf-8-sig") as f:
+        with (Path(export_folder) / filename).open(encoding="utf-8-sig") as f:
             raw.extend(csv.DictReader(f))
     index = {}
     for row in raw:
@@ -48,7 +53,7 @@ def matched_truth():
 
 
 def main():
-    truth, matches = matched_truth()
+    truth, matches = matched_truth(ROOT / "notes")
     fields = [
         ("RPM1", 179),
         ("位移, Rms (RMS)", 183),
