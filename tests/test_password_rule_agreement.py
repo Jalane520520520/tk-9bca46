@@ -1,18 +1,19 @@
-import json
-import shutil
-import subprocess
 import unittest
-from html.parser import HTMLParser
+
+from playwright.sync_api import sync_playwright
 
 from spm_report import password_rule, web_password_js
+from tests.browser_support import browser_channel
 
-PAGE_VERDICTS = """
-const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-const rules = input.patterns.map((p) => new RegExp(p, input.flags));
-const unmet = input.passwords.map((pw) =>
-  input.labels.filter((label, i) => !rules[i].test(pw)));
-process.stdout.write(JSON.stringify(unmet));
-"""
+TYPE_EACH_AND_READ_THE_LIST = """(passwords) => {
+  const box = document.querySelector('input[name=new]');
+  return passwords.map((pw) => {
+    box.value = pw;
+    box.dispatchEvent(new Event('input'));
+    const unmet = [...document.querySelectorAll('.pwr li:not(.ok)')];
+    return [box.value, unmet.map((li) => li.textContent)];
+  });
+}"""
 
 SAMPLES = (
     "",
@@ -47,51 +48,18 @@ def every_character_after_a_strong_start():
     ]
 
 
-class _Checklist(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.patterns = []
-        self.labels = []
-        self.flags = None
-        self._in_item = False
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "ul":
-            self.flags = dict(attrs)["data-flags"]
-        if tag == "li":
-            self.patterns.append(dict(attrs)["data-re"])
-            self._in_item = True
-
-    def handle_data(self, data):
-        if self._in_item:
-            self.labels.append(data)
-            self._in_item = False
-
-
 def page_unmet(passwords):
-    page = _Checklist()
-    page.feed(web_password_js.checklist("new"))
-    node = shutil.which("node")
-    if node is None:
-        raise RuntimeError(
-            "the page's rule runs in Node, and node is not on PATH"
-        )
-    sent = {
-        "patterns": page.patterns,
-        "labels": page.labels,
-        "flags": page.flags,
-        "passwords": passwords,
-    }
-    done = subprocess.run(
-        [node, "-e", PAGE_VERDICTS],
-        input=json.dumps(sent),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-        timeout=120,
-    )
-    return json.loads(done.stdout)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=browser_channel(), headless=True)
+        try:
+            page = browser.new_page()
+            page.set_content(
+                "<form><input type=password name=new>"
+                f"{web_password_js.checklist('new')}<button>go</button></form>"
+            )
+            return page.evaluate(TYPE_EACH_AND_READ_THE_LIST, passwords)
+        finally:
+            browser.close()
 
 
 def server_unmet(password):
@@ -104,9 +72,9 @@ class ThePageAndTheServerAgree(unittest.TestCase):
         page = page_unmet(passwords)
         self.assertEqual(len(page), len(passwords))
         disagree = [
-            (pw, server, seen)
-            for pw, seen in zip(passwords, page)
-            if (server := server_unmet(pw)) != seen
+            (typed, server, seen)
+            for typed, seen in page
+            if (server := server_unmet(typed)) != seen
         ]
         self.assertEqual(disagree[:10], [], f"{len(disagree)} disagree")
 
