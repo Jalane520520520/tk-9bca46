@@ -44,6 +44,14 @@ class DbSelectTest(unittest.TestCase):
             r.read().decode("utf-8"),
         )
 
+    def _add(self, name):
+        form = {
+            "name": name,
+            "password": "Pw-123456",
+            "confirm_pw": "Pw-123456",
+        }
+        return self.req("POST", "/admin/adduser", form, self.ck)[2]
+
     def test_refresh_keeps_chosen_db(self):
         web_state.STATE.pop("last_db", None)
         self.req("POST", "/devices", {"db": "BONM"}, self.ck)
@@ -336,14 +344,6 @@ class ImportThenOpenTest(unittest.TestCase):
 
 
 class AccountNameTest(DbSelectTest):
-    def _add(self, name):
-        form = {
-            "name": name,
-            "password": "Pw-123456",
-            "confirm_pw": "Pw-123456",
-        }
-        return self.req("POST", "/admin/adduser", form, self.ck)[2]
-
     def test_long_or_multiline_name_rejected(self):
         for name in ("长" * 200, "a\nb"):
             self.assertIn("账号名", self._add(name))
@@ -355,24 +355,36 @@ class AccountNameTest(DbSelectTest):
         self.assertIn("已添加操作员 小王", self._add("小王"))
 
 
-class PostRefresh(unittest.TestCase):
-    def test_post_pages_reset_address(self):
-        from spm_report.web_handler import _back_to_get
+class PostRefresh(DbSelectTest):
+    """A page answered to a POST puts the GET address back in the address bar,
+    so F5 reloads the page instead of sending the form again."""
 
-        b = b"<html><body>x</body></html>"
-        for path, home in (
-            ("/login", "/"),
-            ("/generate", "/"),
-            ("/setup", "/"),
-            ("/admin/save", "/admin"),
-            ("/db/test", "/db"),
-            ("/pictures/upload", "/pictures"),
-        ):
-            self.assertIn(
-                f"history.replaceState(null,'','{home}')".encode(),
-                _back_to_get(path, b),
-                path,
-            )
+    @staticmethod
+    def address_bar_reset_to(home):
+        return f"history.replaceState(null,'','{home}')"
+
+    def test_failed_login_page_points_back_to_home(self):
+        st, _, page = self.req(
+            "POST", "/login", {"user": "admin", "password": "wrong"}
+        )
+        self.assertEqual(st, 401)
+        self.assertIn(self.address_bar_reset_to("/"), page)
+
+    def test_admin_page_after_adding_an_operator_points_back_to_admin(self):
+        page = self._add("小李")
+        self.assertIn("已添加操作员 小李", page)
+        self.assertIn(self.address_bar_reset_to("/admin"), page)
+
+    def test_database_page_after_a_failed_test_points_back_to_db(self):
+        page = self.req("POST", "/db/test", {"host": ""}, self.ck)[2]
+        self.assertIn("请输入服务器名称或 IP 地址", page)
+        self.assertIn(self.address_bar_reset_to("/db"), page)
+
+    def test_pictures_page_after_a_failed_upload_points_back_to_pictures(self):
+        form = {"machine": "NO-SUCH"}
+        page = self.req("POST", "/pictures/upload", form, self.ck)[2]
+        self.assertIn("未找到该设备", page)
+        self.assertIn(self.address_bar_reset_to("/pictures"), page)
 
 
 class InstallerChinese(unittest.TestCase):

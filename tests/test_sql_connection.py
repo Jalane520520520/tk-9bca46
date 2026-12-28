@@ -7,7 +7,6 @@ from spm_report.sources import sql
 from spm_report.sources.sql import (
     DbError,
     SqlSource,
-    _pick_driver,
     friendly_error,
     scan_local,
     test_connection,
@@ -162,30 +161,39 @@ class NotSpmDatabase(unittest.TestCase):
 
 
 class DriverChoice(unittest.TestCase):
+    def driver_in_connection_string(self, installed):
+        fake = FakePyodbc(drivers=installed)
+        with use(fake):
+            SqlSource(
+                remote_settings(driver="auto"), {"databases": "SELECT 1"}
+            ).list_databases()
+        return fake.connects[0][0].split(";", 1)[0]
+
     def test_newest_installed_driver_wins(self):
-        every = FakePyodbc(
-            drivers=[
-                "SQL Server",
-                "ODBC Driver 17 for SQL Server",
-                "ODBC Driver 18 for SQL Server",
-            ]
-        )
-        self.assertEqual(_pick_driver(every), "ODBC Driver 18 for SQL Server")
         self.assertEqual(
-            _pick_driver(
-                FakePyodbc(
-                    drivers=["SQL Server", "ODBC Driver 17 for SQL Server"]
-                )
+            self.driver_in_connection_string(
+                [
+                    "SQL Server",
+                    "ODBC Driver 17 for SQL Server",
+                    "ODBC Driver 18 for SQL Server",
+                ]
             ),
-            "ODBC Driver 17 for SQL Server",
+            "DRIVER={ODBC Driver 18 for SQL Server}",
         )
         self.assertEqual(
-            _pick_driver(FakePyodbc(drivers=["SQL Server"])), "SQL Server"
+            self.driver_in_connection_string(
+                ["SQL Server", "ODBC Driver 17 for SQL Server"]
+            ),
+            "DRIVER={ODBC Driver 17 for SQL Server}",
+        )
+        self.assertEqual(
+            self.driver_in_connection_string(["SQL Server"]),
+            "DRIVER={SQL Server}",
         )
 
     def test_no_driver_says_to_call_the_supplier(self):
         with self.assertRaises(DbError) as cm:
-            _pick_driver(FakePyodbc(drivers=["Other"]))
+            self.driver_in_connection_string(["Other"])
         self.assertEqual(
             str(cm.exception),
             "未安装数据库驱动（ODBC Driver 18 for SQL Server），请联系供应商",
