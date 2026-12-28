@@ -1,7 +1,3 @@
-# Real printing, checked on a Windows machine (verify-spm skill).
-# The app prints only on Windows. A printer made with the "Microsoft Print To
-# PDF" driver whose port is a file takes the print with no dialog, so the run
-# can count the pages the printer actually produced.
 name: verify-print
 
 on:
@@ -21,6 +17,8 @@ jobs:
   print:
     runs-on: windows-latest
     timeout-minutes: 20
+    env:
+      PYTHONUTF8: 1
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v10.4.2
