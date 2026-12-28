@@ -1,4 +1,3 @@
-import importlib.util
 import sys
 import tempfile
 import unittest
@@ -340,16 +339,6 @@ class DbConnectionTest(unittest.TestCase):
                 auth.USERS_PATH = auth.ROOT / "users.json"
 
     def test_missing_driver_is_explained(self):
-        from spm_report.config import Settings
-        from spm_report.sources.sql import test_connection
-
-        if importlib.util.find_spec("pyodbc") is not None:
-            self.skipTest("这台电脑装了 pyodbc")
-        with self.assertRaises(RuntimeError) as e:
-            test_connection(Settings(source="sql", server="x"))
-        self.assertIn("缺少数据库组件", str(e.exception))
-
-    def test_missing_driver_is_explained_where_pyodbc_is_installed(self):
         from spm_report.config import Settings
         from spm_report.sources.sql import test_connection
 
