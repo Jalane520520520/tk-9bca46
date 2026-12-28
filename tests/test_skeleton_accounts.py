@@ -1,6 +1,9 @@
+import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 class TrialAccountTest(unittest.TestCase):
@@ -340,14 +343,19 @@ class DbConnectionTest(unittest.TestCase):
         from spm_report.config import Settings
         from spm_report.sources.sql import test_connection
 
-        try:
-            import pyodbc  # noqa: F401
-
+        if importlib.util.find_spec("pyodbc") is not None:
             self.skipTest("这台电脑装了 pyodbc")
-        except ImportError:
-            pass
         with self.assertRaises(RuntimeError) as e:
             test_connection(Settings(source="sql", server="x"))
+        self.assertIn("缺少数据库组件", str(e.exception))
+
+    def test_missing_driver_is_explained_where_pyodbc_is_installed(self):
+        from spm_report.config import Settings
+        from spm_report.sources.sql import test_connection
+
+        with mock.patch.dict(sys.modules, {"pyodbc": None}):
+            with self.assertRaises(RuntimeError) as e:
+                test_connection(Settings(source="sql", server="x"))
         self.assertIn("缺少数据库组件", str(e.exception))
 
 
