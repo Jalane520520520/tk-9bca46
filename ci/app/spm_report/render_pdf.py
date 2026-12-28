@@ -177,7 +177,7 @@ def build_pdf(
                 len(rows), len(limits), di == len(devices) - 1, heights=hs
             )
             dense = rl.is_dense(len(rows))
-            pitch, y_next = rl.GEOM[dense].pitch, rl.GEOM[dense].y_next
+            pitch, y_next = rl.GEOM[dense].pitch, rl.GEOM[dense].next_page_start
             shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
             k = 0
             for pi, count in enumerate(counts):

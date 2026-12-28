@@ -144,16 +144,26 @@ SAFETY = 0.05
 LIMIT_LINE = 0.504
 
 
-class Geom(NamedTuple):
+class RowSizeLayout(NamedTuple):
     pitch: float
-    y_first: float
-    y_next: float
-    tail: float
+    first_page_start: float
+    next_page_start: float
+    footer_below_last_row: float
 
 
 GEOM = {
-    True: Geom(pitch=0.3962, y_first=10.298, y_next=2.501, tail=2.979),
-    False: Geom(pitch=0.4756, y_first=10.315, y_next=2.541, tail=3.021),
+    True: RowSizeLayout(
+        pitch=0.3962,
+        first_page_start=10.298,
+        next_page_start=2.501,
+        footer_below_last_row=2.979,
+    ),
+    False: RowSizeLayout(
+        pitch=0.4756,
+        first_page_start=10.315,
+        next_page_start=2.541,
+        footer_below_last_row=3.021,
+    ),
 }
 
 
@@ -168,11 +178,13 @@ def paginate_device(
     heights: Optional[Sequence[float]] = None,
 ) -> Tuple[List[int], bool]:
     dense = is_dense(n_rows)
-    geom = GEOM[dense]
-    pitch, y_next = geom.pitch, geom.y_next
+    layout = GEOM[dense]
+    pitch, y_next = layout.pitch, layout.next_page_start
     bottom = PAGE_BOTTOM - SAFETY
     y0 = (
-        geom.y_first + LIMIT_LINE * n_limit_lines if box else NOBOX_FIRST[dense]
+        layout.first_page_start + LIMIT_LINE * n_limit_lines
+        if box
+        else NOBOX_FIRST[dense]
     )
     n = max(n_rows, 1)
     hs = list(heights)[:n] if heights else []
@@ -192,7 +204,9 @@ def paginate_device(
         if k < n:
             top = y_next - pitch / 2
     last_bottom = top
-    return counts, bool(last and last_bottom - pitch / 2 + geom.tail > bottom)
+    return counts, bool(
+        last and last_bottom - pitch / 2 + layout.footer_below_last_row > bottom
+    )
 
 
 TWIPS_PER_CM = 567
@@ -284,7 +298,7 @@ def page_one(title: str, machine: Machine, shape: PageShape) -> PageOne:
     n_limits, dense = shape.n_limits, shape.dense
     tsize, tlines = title_lines(title)
     isize, ilines = info_lines(info_text(machine))
-    first = GEOM[dense].y_first + LIMIT_LINE * n_limits
+    first = GEOM[dense].first_page_start + LIMIT_LINE * n_limits
     return PageOne(
         title_size=tsize,
         title_lines=tlines,

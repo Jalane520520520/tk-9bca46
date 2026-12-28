@@ -220,14 +220,20 @@ class WordMeasurements(unittest.TestCase):
     def test_each_row_size_names_the_four_numbers_measured_in_word(self):
         self.assertEqual(
             render_layout.GEOM[True],
-            render_layout.Geom(
-                pitch=0.3962, y_first=10.298, y_next=2.501, tail=2.979
+            render_layout.RowSizeLayout(
+                pitch=0.3962,
+                first_page_start=10.298,
+                next_page_start=2.501,
+                footer_below_last_row=2.979,
             ),
         )
         self.assertEqual(
             render_layout.GEOM[False],
-            render_layout.Geom(
-                pitch=0.4756, y_first=10.315, y_next=2.541, tail=3.021
+            render_layout.RowSizeLayout(
+                pitch=0.4756,
+                first_page_start=10.315,
+                next_page_start=2.541,
+                footer_below_last_row=3.021,
             ),
         )
 
@@ -237,7 +243,9 @@ class WordMeasurements(unittest.TestCase):
             real_machine(),
             render_layout.PageShape(0, False),
         )
-        self.assertEqual(page.first_row, render_layout.GEOM[False].y_first)
+        self.assertEqual(
+            page.first_row, render_layout.GEOM[False].first_page_start
+        )
 
 
 class Paging(unittest.TestCase):
