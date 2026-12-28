@@ -29,6 +29,8 @@ Preconditions: baseline from `README.md`, signed in as `admin`, and this account
 - **PDF.** The same with `input[name=fmt][value=pdf]`. The file starts with `%PDF`, and its text (via `pypdfium2`) has the ticked machines.
 - **Bad period.** `agent-browser click 'input[name=period][value=range]'`, `fill 'input[name=date_from]' 2026/10/08`, `fill 'input[name=date_to]' 2026/01/01`, `click '#s_m'` (moves focus off the dates). Poll `get text '#pages'` until `开始日期不能晚于结束日期`. `get text '#dates + .fieldmsg'` is the same. `click '#gobtn'`, and `#done` reads the same with class `done err`.
 - **Print.** `agent-browser click 'input[name=period][value=latest]'`, `click '#prbtn'`, then poll `get text '#printstatus'` while it reads `正在生成并打印…`. It ends as `已打印 P 页（N 台设备）`.
+- **From SQL Server.** Launch with `--sql` (`../SKILL.md`, SQL Server) and do Word again. The page shows database `BONM`, the same 3 tickable machines, and the .docx has the same readings (for example HDm `-18.70` on `YM-7001-01`) without the `演示` mark.
+- **Real printer.** Only on Windows: `.github/workflows/verify-print.yml` (`../SKILL.md`, Printing).
 - **Demo.** `curl -s --noproxy '*' -b "<cookies>" -o /dev/null -w '%{http_code} %{redirect_url}' "$URL/demo"` gives `302 …/download?f=%E6%BC%94%E7%A4%BA…docx`.
 - **Proof.** Screenshot the page with `#done`, and keep the downloaded files.
 

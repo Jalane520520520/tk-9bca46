@@ -52,4 +52,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: verify-print
-          path: verify-evidence/print
+          path: |
+            verify-evidence/print
+            !verify-evidence/print/test_vendor_key.pem

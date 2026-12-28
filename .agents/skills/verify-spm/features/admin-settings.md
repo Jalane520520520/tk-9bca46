@@ -27,6 +27,7 @@ These are Admin-only settings:
 Preconditions: baseline from `README.md`. Signed in as `admin`. A small real PNG: `"$PYTHON" -c "from PIL import Image; Image.new('RGB',(40,30),(200,30,30)).save('verify-evidence/$RUN/pic.png')"`.
 
 - **DB form.** `agent-browser open "$URL/db"`. `get text 'form#dbf'` has `连接方式`, `服务器 *` and `身份验证`. `eval 'document.querySelector("form#dbf button.go").disabled'` is `true`.
+- **DB test passes (run launched with `--sql`, `sql_up.py` running).** `fill 'input[name=host]' 127.0.0.1`, `select 'select[name=auth]' sql`, `fill 'input[name=user]' spm_reader`, `fill 'input[name=password]' <reader_password from verify-evidence/sqlserver.env>`, `find text 测试数据库连接 click`. `p.note.ok` reads `连接成功，1 个库`, the chip shows `BONM`, and 保存 becomes enabled (do not press it). A wrong password gives `登录失败：账号或密码错误`.
 - **DB refusal.** `fill 'input[name=host]' '127.0.0.1,1'` and `agent-browser find text 测试数据库连接 click`. Poll `get text 'p.note.err'`: expect one of `本机缺少数据库组件（pyodbc），请重新安装软件` (no network attempt), `未安装数据库驱动（ODBC Driver 18 for SQL Server），请联系供应商`, or `无法连接到主机 127.0.0.1,1：…` (a real attempt, up to 10 s). Record which. 保存 is still disabled.
 - **Picture refused.** `agent-browser open "$URL/pictures"`, `agent-browser upload 'input[name=picture]' <a .txt file>`, then `eval 'document.querySelector("form[action=\"/pictures/upload\"] button").click()'`. `get text 'p.note.err'` is `请选择图片文件（PNG、JPG、BMP、GIF、TIF）`.
 - **Picture upload.** The same with `pic.png`. `get text 'p.note.ok'` is `YM-7001 的测点图已保存` (the first form is `YM-7001`). On `/`, poll `get count "#preview img[src*='/picture?m=']"` until it is `1`. `eval "document.querySelector('[data-no=\"YM-7001\"]').className"` is `thumb has`.
@@ -37,7 +38,8 @@ Preconditions: baseline from `README.md`. Signed in as `admin`. A small real PNG
 
 ## Gotchas
 
-- Never press `/db` 保存 in a verification run. It writes the repo's real `settings.ini`, not the run's data folder. The run cannot reach a SQL Server anyway, so 保存 stays disabled.
+- Never press `/db` 保存 in a verification run, even when the test passes and enables it. It writes the repo's real `settings.ini`, not the run's data folder.
+- `p.note` alone also matches the grey hint `远端主机：…`. Read `p.note.ok` or `p.note.err`.
 - `button:has-text(...)` is not an agent-browser selector. It matches nothing, and `is enabled` on it still answers `true`. Use `find text … click`, or ids and classes.
 - Pictures are written into the run's data folder (`pics`), which cleanup deletes. Screenshot and download before cleanup.
 - `/pictures` lists only the first database's machines.

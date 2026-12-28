@@ -36,7 +36,9 @@ This folder is the maintained source for verifying what a person does in the SPM
 - [Accounts](./accounts.md): the Admin adds an Operator behind the 身份验证 dialog, the 5-rule password checklist, sign-in as the new account, delete with its confirm row.
 - [Database and pictures](./admin-settings.md): `/db` connection form (refusal only here), the 数据库 section, measuring-point pictures, 高级选项 (title, alarm limits) carried into the Word file.
 
-Last full pass (12-28, `/pstack:maintain-verification-skill`): every feature was read from source and driven live on commit ecbf039. Not drivable here:
-- `forgot` success: needs a vendor-signed reset certificate.
-- A passing `/db` test and 保存: no SQL Server, and this Python has no pyodbc.
-- Real printing and opening files: switched off in the verification app.
+Last full pass (12-28, `/pstack:maintain-verification-skill`): every feature was read from source and driven live on commit ecbf039. The same day these became drivable:
+- reset certificates, signed by the run's test key (`issue_cert.py`);
+- a passing `/db` test and reports read from SQL Server (`sql_up.py`, `--sql`);
+- real printing on Windows (`verify-print.yml`).
+
+Still not verified: `/db` 保存 (writes the repo's `settings.ini`), opening files, and a paper printer.
