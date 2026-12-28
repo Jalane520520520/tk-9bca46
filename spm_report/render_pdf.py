@@ -15,6 +15,7 @@ from spm_report import render_layout as rl
 from spm_report import render_report as rr
 from spm_report.faultlog import logger
 from spm_report.picture_read import picture_for_report
+from spm_report.printable import printable_config
 from spm_report.render_word import find_picture
 
 GREY = (0.65, 0.65, 0.65)
@@ -60,14 +61,14 @@ def build_pdf(
         o.thresholds,
         o.shows_every_reading,
     )
-    title, trial = o.title, o.trial
+    cfg, trial = printable_config(cfg, o.title), o.trial
     font = register_font()
     now = now or clock.now()
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_name(out_path.name + ".partial")
     c = canvas.Canvas(str(tmp), pagesize=(21 * CM, 29.7 * CM))
-    c.setTitle(cfg.title if title is None else title)
+    c.setTitle(cfg.title)
     page_no = 0
 
     def text(at, value, size: float = 9, center=False, color=None):
@@ -123,7 +124,7 @@ def build_pdf(
 
     def page_one(machine, limits, dense):
         one = rl.page_one(
-            cfg.title if title is None else title,
+            cfg.title,
             machine,
             rl.PageShape(len(limits), dense),
         )

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import (
     Callable,
@@ -29,6 +29,7 @@ from spm_report.model import Machine, Reading
 from spm_report.picture_read import (
     word_picture,
 )
+from spm_report.printable import printable, printable_config
 from spm_report.render_layout import (
     BOTTOM_MARGIN,
     BOX_H,
@@ -94,8 +95,11 @@ def fmt2(v: Optional[float], decimals: int = 2) -> str:
     if v is None:
         return "—"
     q = Decimal(1).scaleb(-decimals)
-    got = Decimal(repr(v)).quantize(q, rounding=ROUND_HALF_UP)
-    return str(abs(got) if got == 0 else got)
+    try:
+        got = Decimal(repr(v)).quantize(q, rounding=ROUND_HALF_UP)
+    except InvalidOperation:
+        return NO_DATA
+    return str(abs(got) if got == 0 else got) if got.is_finite() else NO_DATA
 
 
 def fmt_time(t) -> str:
@@ -128,17 +132,15 @@ def _cell_border(cell, side, sz="8"):
     borders.append(b)
 
 
-def _at_two_decimals(value: float) -> float:
-    return float(fmt2(value, 2))
-
-
 def _value_text(r, decimals, over_limit_at) -> Tuple[str, bool]:
     if r is None:
         return NO_DATA, False
     if r.value is None:
         return ABNORMAL, False
-    value = fmt2(r.value, decimals)
-    if over_limit_at(_at_two_decimals(r.value)):
+    value, at_two_decimals = fmt2(r.value, decimals), fmt2(r.value, 2)
+    if NO_DATA in (value, at_two_decimals):
+        return ABNORMAL, False
+    if over_limit_at(float(at_two_decimals)):
         return value + " " + WARN, True
     return value, False
 
@@ -152,13 +154,13 @@ def table_rows(
 ) -> List[List[str]]:
     names: Dict[str, str] = {}
     by_point: Dict[str, Dict[str, List[Reading]]] = {}
-    units = dict(ITEMS)
+    units: Dict[Tuple[str, str], str] = {}
     for r in readings:
         names.setdefault(r.point_no, r.point_name)
         slot = by_point.setdefault(r.point_no, {})
         label = r.technique or r.outside
         if label:
-            units[label] = r.unit
+            units[(r.point_no, label)] = r.unit
             found = slot.setdefault(label, [])
             if r.technique:
                 found.append(r)
@@ -170,7 +172,7 @@ def table_rows(
         for label in [
             i for i in dict.fromkeys(items) if i in by_point[point]
         ] or [""]:
-            unit = units.get(label, "")
+            unit = units.get((point, label), "")
             found = sorted(
                 by_point[point].get(label, []),
                 key=lambda r: r.measured_at or datetime.datetime.min,
@@ -216,7 +218,7 @@ def table_rows(
             [point, names[point], label, unit, value, ALARM_WORD]
             for point, label, unit, value in alarms
         ]
-    return rows
+    return [[printable(cell) for cell in row] for row in rows]
 
 
 def _cant_split(row):
@@ -500,9 +502,7 @@ def build_report(
     title, trial = o.title, o.trial
     now = now or clock.now()
     doc = new_document(now, trial)
-    if title is not None:
-        cfg = dataclasses.replace(cfg, title=title)
-    base = cfg
+    base = printable_config(cfg, title)
     for i, (m, readings) in enumerate(devices):
         th = th_of(thresholds, m.no)
         cfg = (

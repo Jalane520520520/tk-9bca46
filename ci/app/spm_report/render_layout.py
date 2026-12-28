@@ -18,6 +18,7 @@ import re
 from typing import List, Optional, Sequence, Tuple
 
 from spm_report.model import Machine
+from spm_report.printable import printable
 
 BOX_W, BOX_H = 8.0, 5.0
 TEXT_LINE = 0.463
@@ -98,7 +99,7 @@ INFO_PT, INFO_MIN_PT = 10.5, 7.0
 
 
 def info_text(machine: Machine) -> str:
-    return f"设备编号：{machine.no}　　设备名称：{machine.name}"
+    return printable(f"设备编号：{machine.no}　　设备名称：{machine.name}")
 
 
 def info_lines(text: str) -> Tuple[float, List[str]]:
