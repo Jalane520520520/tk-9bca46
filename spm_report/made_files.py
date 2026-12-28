@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from spm_report import web_state
 
@@ -46,8 +46,10 @@ def is_made(path: "str | os.PathLike[str]") -> bool:
     )
 
 
-def start_made(path: "str | os.PathLike[str]", verb: str = "open") -> None:
-    """Hand a file or folder the app made to the Windows shell (`verb` is "open" or "print").
+def start_made(
+    path: "str | os.PathLike[str]", verb: Literal["open", "print"] = "open"
+) -> None:
+    """Hand a file or folder the app made to the Windows shell.
 
     Raises NotMadeByTheApp for any other path."""
     if not is_made(path):
