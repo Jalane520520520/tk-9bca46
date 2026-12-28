@@ -21,11 +21,13 @@ class RecordedDatabases(real_export.Databases):
 class RealDatabase:
     tmp: Path
 
-    def make_source(self):
-        return RecordedDatabases(Path(tempfile.mkdtemp(dir=self.tmp)))
+    def make_source(self, edit_both=None):
+        return RecordedDatabases(
+            Path(tempfile.mkdtemp(dir=self.tmp)), edit_both
+        )
 
     def use_export(self, edit):
-        self.src = RecordedDatabases(Path(tempfile.mkdtemp(dir=self.tmp)), edit)
+        self.src = self.make_source(edit)
         web_state.STATE["source"] = self.src
         return self.src
 

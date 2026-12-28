@@ -81,6 +81,10 @@ CHANGED = 4.8
 RENAMED = "D-00002"
 
 
+def rename_in_machine_table(name: str, text: str) -> str:
+    return text.replace("D-00001", RENAMED) if name == "设备表.csv" else text
+
+
 class Databases:
     is_mock = False
     label = "两个数据库：BONM 的真实导出，和改了两个值的同一份"
@@ -92,10 +96,8 @@ class Databases:
             DATABASE: real_source(folder / "first", edit_both),
             SECOND: real_source(
                 folder / "second",
-                edit=lambda name, text: (
-                    edit_both(name, text).replace("D-00001", RENAMED)
-                    if name == "设备表.csv"
-                    else edit_both(name, text)
+                edit=lambda name, text: rename_in_machine_table(
+                    name, edit_both(name, text)
                 ),
             ),
         }
