@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Start one SPM app for verification and wait until it is usable.
-# Usage: launch.sh [RUN]    RUN defaults to the current time (YYYYMMDD-HHMMSS).
+# Usage: launch.sh [RUN] [--sql]    RUN defaults to the current time (YYYYMMDD-HHMMSS).
+# --sql: read the local SQL Server from sql_up.py instead of the recorded copy.
 # Prints the run's state.json (url, port, pid, data_dir, commit) and exits 0,
 # or prints the server log and exits 1.
 set -uo pipefail
@@ -15,7 +16,7 @@ if [ -e "$ev/state.json" ]; then
 fi
 mkdir -p "$ev"
 cd "$root"
-nohup "$py" "$here/serve.py" "$ev" >"$ev/server.log" 2>&1 &
+nohup "$py" "$here/serve.py" "$ev" "${@:2}" >"$ev/server.log" 2>&1 &
 echo $! >"$ev/launch.pid"
 for _ in $(seq 1 60); do
   if [ -s "$ev/state.json" ]; then

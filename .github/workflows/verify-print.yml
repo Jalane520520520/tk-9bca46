@@ -1,0 +1,57 @@
+# Real printing, checked on a Windows machine (verify-spm skill).
+# The app prints only on Windows. A printer made with the "Microsoft Print To
+# PDF" driver whose port is a file takes the print with no dialog, so the run
+# can count the pages the printer actually produced.
+name: verify-print
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - spm_report/pdf_print.py
+      - spm_report/web_report.py
+      - spm_report/web_post_report.py
+      - .agents/skills/verify-spm/scripts/**
+      - .github/workflows/verify-print.yml
+
+permissions:
+  contents: read
+
+jobs:
+  print:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-python: true
+          cache-dependency-glob: requirements*.txt
+      - name: App environment
+        shell: bash
+        env:
+          UV_PYTHON_PREFERENCE: only-managed
+        run: |
+          uv venv --python "$(cat .python-version)" "$RUNNER_TEMP/app"
+          uv pip install --python "$RUNNER_TEMP/app/Scripts/python.exe" --require-hashes -r requirements.txt
+          grep -E '^(playwright)(==|$)' requirements-check.txt > "$RUNNER_TEMP/pins.txt"
+          uv pip install --python "$RUNNER_TEMP/app/Scripts/python.exe" -r "$RUNNER_TEMP/pins.txt"
+      - name: A printer that writes to a file
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\spm | Out-Null
+          Add-PrinterPort -Name 'C:\spm\printed.pdf'
+          Add-Printer -Name 'SPM Verify PDF' -DriverName 'Microsoft Print To PDF' -PortName 'C:\spm\printed.pdf'
+          Get-Printer | Select-Object Name, DriverName, PortName | Format-Table -AutoSize
+      - name: Print a report through the page
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/app/Scripts/python.exe" .agents/skills/verify-spm/scripts/print_check.py \
+            verify-evidence/print 'SPM Verify PDF' 'C:\spm\printed.pdf'
+      - name: Keep the evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-print
+          path: verify-evidence/print
