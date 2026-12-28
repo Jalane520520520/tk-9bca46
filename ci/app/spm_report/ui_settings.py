@@ -11,6 +11,7 @@ from typing import Dict, Optional
 from spm_report import state_files
 from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_report
+from spm_report.rounding import TooLargeToRound, rounded
 
 PATH = ROOT / "ui_settings.json"
 _FILE_LOCK = threading.Lock()
@@ -138,8 +139,16 @@ def stored_number(value) -> Optional[float]:
     """A limit read back from the file: a number is a number (str(1e-05) is code to
     parse_number), text is read as a typed one."""
     if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value) if math.isfinite(value) else None
+        return float(value) if _can_round(value) else None
     return parse_number(str(value))
+
+
+def _can_round(value: float) -> bool:
+    try:
+        rounded(value, 2)
+    except TooLargeToRound:
+        return False
+    return True
 
 
 def show_number(v: float) -> str:
