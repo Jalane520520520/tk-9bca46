@@ -22,9 +22,9 @@ ACCOUNT_FILES = (
     "test_login_guess_limit.py",
 )
 ACCESS_CLASSES_BESIDE_OTHER_BATCHES = {
-    "test_described_checks": "PermissionMatrix",
-    "test_web_structure": "WhoMayAsk",
-    "test_web_server": "AccessRoutes",
+    "test_described_checks": ("PermissionMatrix",),
+    "test_web_structure": ("WhoMayAsk", "AdminVerifiedAtTheHandlersTime"),
+    "test_web_server": ("AccessRoutes", "VerifiedState"),
 }
 
 
@@ -37,8 +37,10 @@ def account_test_classes():
         for _, cls in inspect.getmembers(module, inspect.isclass):
             if cls.__module__ == module.__name__:
                 yield cls
-    for name, cls_name in ACCESS_CLASSES_BESIDE_OTHER_BATCHES.items():
-        yield getattr(importlib.import_module(f"tests.{name}"), cls_name)
+    for name, cls_names in ACCESS_CLASSES_BESIDE_OTHER_BATCHES.items():
+        module = importlib.import_module(f"tests.{name}")
+        for cls_name in cls_names:
+            yield getattr(module, cls_name)
 
 
 class NoAccountTestReadsTheFake(unittest.TestCase):
@@ -59,7 +61,11 @@ class NoAccountTestReadsTheFake(unittest.TestCase):
             {
                 "AdminPage",
                 "DbForm",
-                *ACCESS_CLASSES_BESIDE_OTHER_BATCHES.values(),
+                *(
+                    cls_name
+                    for cls_names in ACCESS_CLASSES_BESIDE_OTHER_BATCHES.values()
+                    for cls_name in cls_names
+                ),
             },
             found,
         )

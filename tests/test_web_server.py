@@ -67,7 +67,7 @@ class Threads(unittest.TestCase):
         self.assertTrue(made[0].daemon)
 
 
-class Handlers(Web):
+class OneHandler(Web):
     def handler(self, headers=None):
         h = object.__new__(web.Handler)
         h.sent = []
@@ -82,6 +82,8 @@ class Handlers(Web):
         h.path = "/"
         return h
 
+
+class Handlers(OneHandler):
     def test_json_replies_are_utf8_with_chinese_kept_readable(self):
         h = self.handler()
         h._json({"text": "没连上"})
@@ -132,6 +134,8 @@ class Handlers(Web):
         self.assertIn("<h2>每台设备一张测点图</h2>", out[0].decode("utf-8"))
         self.assertIn("已上传", out[0].decode("utf-8"))
 
+
+class VerifiedState(RealDatabase, OneHandler):
     def test_the_verified_state_ends_exactly_at_its_time(self):
         h = self.handler()
         h._tok = lambda: "tok"

@@ -135,26 +135,20 @@ class WhoMayAsk(RealDatabase, LiveHandler):
         self.assertFalse(roles.is_admin(None))
 
 
-class TheHandlerIsGivenTheTime(LiveHandler):
+class HandlerAtNoon(LiveHandler):
     def setUp(self):
         super().setUp()
         p = mock.patch.object(web.Handler, "clock", staticmethod(lambda: NOON))
         p.start()
         self.addCleanup(p.stop)
 
+
+class TheHandlerIsGivenTheTime(HandlerAtNoon):
     def test_the_demo_report_is_named_by_the_handlers_time(self):
         status, headers, _ = self.ask("GET", "/demo")
         self.assertEqual(status, 302)
         self.assertIn(
             "20261201-120000", urllib.parse.unquote(headers["Location"])
-        )
-
-    def test_the_verified_state_of_an_admin_runs_from_the_handlers_time(self):
-        with mock.patch.object(auth, "verify", lambda name, pw: "admin"):
-            self.ask("POST", "/admin/save", {"name": "x", "confirm_pw": "p"})
-        (until,) = web_state.SUDO.values()
-        self.assertEqual(
-            until, NOON + datetime.timedelta(seconds=web_state.SUDO_SECONDS)
         )
 
     def test_a_report_made_from_the_page_is_stamped_with_the_handlers_time(
@@ -176,6 +170,16 @@ class TheHandlerIsGivenTheTime(LiveHandler):
         )
         self.assertEqual(status, 200)
         self.assertIn("20261201", body)
+
+
+class AdminVerifiedAtTheHandlersTime(RealDatabase, HandlerAtNoon):
+    def test_the_verified_state_of_an_admin_runs_from_the_handlers_time(self):
+        with mock.patch.object(auth, "verify", lambda name, pw: "admin"):
+            self.ask("POST", "/admin/save", {"name": "x", "confirm_pw": "p"})
+        (until,) = web_state.SUDO.values()
+        self.assertEqual(
+            until, NOON + datetime.timedelta(seconds=web_state.SUDO_SECONDS)
+        )
 
 
 class MakeReportTakesTheTime(Web):
