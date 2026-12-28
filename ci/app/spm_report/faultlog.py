@@ -11,6 +11,7 @@ import tempfile
 import traceback
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from typing import NamedTuple
 
 from spm_report.config import ROOT
 
@@ -29,8 +30,14 @@ def profile_dir(root=ROOT, base=None):
 
 
 STAMPED = "%(asctime)s %(message)s"
-# Entries that could be written neither to desktop.log nor to the second place; written at the next chance.
-kept_in_memory: list[tuple[str, str]] = []  # (log folder, finished line)
+
+
+class KeptLine(NamedTuple):
+    folder: str
+    line: str
+
+
+kept_in_memory: list[KeptLine] = []
 
 
 def _second_place(folder) -> Path:
@@ -71,7 +78,7 @@ def _keep_elsewhere(folder, line: str) -> None:
         with place.open("a", encoding="utf-8") as out:
             out.write(line + "\n")
     except OSError:
-        kept_in_memory.append((str(folder), line))
+        kept_in_memory.append(KeptLine(str(folder), line))
 
 
 def move_kept_lines(folder) -> None:
@@ -81,9 +88,11 @@ def move_kept_lines(folder) -> None:
         lines = place.read_text("utf-8").splitlines()
     except OSError:
         pass
-    mine = [line for where, line in kept_in_memory if where == str(folder)]
+    mine = [k.line for k in kept_in_memory if k.folder == str(folder)]
     if (lines or mine) and _write_lines(folder, "\n".join(lines + mine)):
-        kept_in_memory[:] = [k for k in kept_in_memory if k[0] != str(folder)]
+        kept_in_memory[:] = [
+            k for k in kept_in_memory if k.folder != str(folder)
+        ]
         try:
             place.unlink(missing_ok=True)
         except OSError:
