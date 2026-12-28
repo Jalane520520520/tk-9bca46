@@ -19,7 +19,7 @@ from tests.real_export import (
     real_source,
 )
 from tests.report_support import rd
-from tests.rows_per_point_support import source
+from tests.rows_per_point_support import add_point, source
 
 SPEED_LIMITS = {"速度 RMS": {"预警": 4.5, "停机": 7.2}}
 
@@ -34,14 +34,18 @@ def real_word_report(folder: str, source, machine, options) -> str:
     return word_text(out)
 
 
-def word_text(path: Path) -> str:
+def word_rows(path: Path) -> list:
     doc = docx.Document(str(path))
-    cells = [
-        cell.text
+    return [
+        [cell.text for cell in row.cells]
         for table in doc.tables
         for row in table.rows
-        for cell in row.cells
     ]
+
+
+def word_text(path: Path) -> str:
+    doc = docx.Document(str(path))
+    cells = [cell for row in word_rows(path) for cell in row]
     return "\n".join([p.text for p in doc.paragraphs] + cells)
 
 
@@ -80,18 +84,21 @@ class ValueTooLargeToRound(unittest.TestCase):
         )
         self.assertEqual(rows[0][4], "...")
 
-    def test_the_word_report_is_still_made(self):
+    def test_the_word_report_is_still_made_with_three_dots_in_its_row(self):
         with tempfile.TemporaryDirectory() as folder:
             src = one_value_changed(
                 real_source(Path(folder)), MACHINE, POINT, "速度 RMS", 1e30
             )
-            text = real_word_report(
-                folder,
-                src,
-                real_machine(),
+            out = rr.build_report(
+                [(real_machine(), src.readings(DATABASE, real_machine()))],
+                ReportConfig(picture_dir=Path(folder)),
+                Path(folder) / "r.docx",
                 rr.ReportOptions(items=["速度 RMS"]),
             )
-        self.assertIn("...", text)
+            rows = [row for row in word_rows(out) if row[0] == POINT]
+        self.assertEqual(
+            [row[2:5] for row in rows], [["速度 RMS", "mm/sec", "..."]]
+        )
 
 
 class ControlCharacterInAName(unittest.TestCase):
@@ -172,9 +179,9 @@ class RepeatedPointNumbers(unittest.TestCase):
     def test_a_point_without_a_number_in_the_database_prints_a_blank_number(
         self,
     ):
-        src = source(site={6: []}, temperature=None)
-        src._conns["SITEDB"].execute("UPDATE MPKT SET MpNumber = NULL")
+        src = source(site={}, temperature=None)
+        add_point(src, 6, "   A-0001", None)
         readings = src.readings("SITEDB", src.list_machines("SITEDB")[0])
         self.assertEqual(
-            [(r.point_no, r.point_name) for r in readings], [("", "点6")]
+            [(r.point_no, r.point_name) for r in readings], [("", "轴承座")]
         )
