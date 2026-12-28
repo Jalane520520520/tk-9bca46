@@ -15,8 +15,6 @@ SYMBOLS = string.punctuation
 
 
 def _character_class(characters: str) -> str:
-    """A regex class of exactly `characters`, read the same by Python and by a
-    browser's RegExp with the 'u' flag."""
     escaped = "".join("\\" + c if c in "\\]^-" else c for c in characters)
     return f"[{escaped}]"
 
