@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, web, web_form, web_state
+from tests.made_support import made_by_the_app
 
 
 class DbSelectTest(unittest.TestCase):
@@ -398,6 +399,9 @@ class ResultVisible(unittest.TestCase):
 
 
 class OpenFileNoBlock(unittest.TestCase):
+    def setUp(self):
+        made_by_the_app(self, "x.docx")
+
     def test_windows_open_does_not_wait_for_app_picker(self):
         import os
         import sys
@@ -406,19 +410,20 @@ class OpenFileNoBlock(unittest.TestCase):
 
         from spm_report import web_report
 
-        gate = threading.Event()
+        gate, reached = threading.Event(), threading.Event()
         with (
             mock.patch.object(sys, "platform", "win32"),
             mock.patch.object(
                 os,
                 "startfile",
-                side_effect=lambda p, verb: gate.wait(5),
+                side_effect=lambda p, verb: reached.set() or gate.wait(5),
                 create=True,
             ),
         ):
             t0 = time.time()
             web_report.open_file("x.docx")
             self.assertLess(time.time() - t0, 1)
+            self.assertTrue(reached.wait(5))
         gate.set()
 
 
