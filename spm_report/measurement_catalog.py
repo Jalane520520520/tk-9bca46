@@ -119,10 +119,6 @@ def _rank(value):
     )
 
 
-# 每种核对过的值（VERIFIED 的键）存在哪一测量类别的记录里；kind_of 反过来查
-FAMILY_OF_KIND = {1: SHOCK, 2: VIBRATION, 3: VIBRATION, 4: ENVELOPE, 5: LR_HR}
-
-
 def kind_of(title="", family=None):
     if family == LR_HR:  # 类别 5 已用真实记录核对，标题里有 LR/HR 也照读
         return 5

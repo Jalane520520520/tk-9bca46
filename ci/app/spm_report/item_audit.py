@@ -24,7 +24,6 @@ from spm_report.decode import (
 )
 from spm_report.measurement_catalog import (
     CANONICAL,
-    FAMILY_OF_KIND,
     NEED_SAMPLE,
     NO_RECORDS,
     READABLE,
@@ -173,8 +172,6 @@ def _why_item_missing(row: dict, technique: _Technique, label: str) -> str:
             f"{label} 这一位还没用真实读数核对过，不读"
             + _unconfirmed_bits(record)
         )
-    if FAMILY_OF_KIND.get(kind) != family:
-        return f"这条是类别 {family} 的记录，{label} 不在这一类里"
     if label not in {verified for _, verified, _ in VERIFIED[kind]}:
         return f"类别 {family} 的记录里没有核对过的 {label}，不读"
     bit = _bit_of(family, kind, label)
