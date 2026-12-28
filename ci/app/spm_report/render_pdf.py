@@ -15,7 +15,7 @@ from spm_report import render_layout as rl
 from spm_report import render_report as rr
 from spm_report.faultlog import logger
 from spm_report.picture_read import picture_for_report
-from spm_report.printable import printable_config
+from spm_report.printable import printed_config
 from spm_report.render_word import find_picture
 
 GREY = (0.65, 0.65, 0.65)
@@ -61,7 +61,7 @@ def build_pdf(
         o.thresholds,
         o.shows_every_reading,
     )
-    cfg, trial = printable_config(cfg, o.title), o.trial
+    cfg, trial = printed_config(cfg, o.title), o.trial
     font = register_font()
     now = now or clock.now()
     out_path = Path(out_path)

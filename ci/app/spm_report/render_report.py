@@ -28,7 +28,7 @@ from spm_report.model import Machine, Reading
 from spm_report.picture_read import (
     word_picture,
 )
-from spm_report.printable import printable, printable_config
+from spm_report.printable import printable, printed_config
 from spm_report.render_layout import (
     BOTTOM_MARGIN,
     BOX_H,
@@ -496,7 +496,7 @@ def build_report(
     title, trial = o.title, o.trial
     now = now or clock.now()
     doc = new_document(now, trial)
-    base = printable_config(cfg, title)
+    base = printed_config(cfg, title)
     for i, (m, readings) in enumerate(devices):
         th = th_of(thresholds, m.no)
         cfg = (

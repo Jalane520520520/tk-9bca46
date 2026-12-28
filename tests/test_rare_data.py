@@ -7,7 +7,7 @@ import docx
 from spm_report import render_report as rr
 from spm_report import ui_settings
 from spm_report.config import ReportConfig
-from spm_report.printable import printable, printable_config
+from spm_report.printable import printable, printed_config
 from spm_report.render_layout import info_text
 from spm_report.rounding import TooLargeToRound
 from tests.real_export import (
@@ -110,10 +110,10 @@ class ControlCharacterInAName(unittest.TestCase):
     def test_machine_name_title_and_limit_lines_are_printable(self):
         machine = real_machine(no="A\x01-1", name="泵\x07")
         self.assertEqual(info_text(machine), "设备编号：A-1　　设备名称：泵")
-        cfg = printable_config(ReportConfig(limits=["限\x01值"]), "报\x07告")
+        cfg = printed_config(ReportConfig(limits=["限\x01值"]), "报\x07告")
         self.assertEqual((cfg.title, cfg.limits), ("报告", ["限值"]))
         self.assertEqual(
-            printable_config(ReportConfig(title="标\x01题"), None).title, "标题"
+            printed_config(ReportConfig(title="标\x01题"), None).title, "标题"
         )
 
     def test_the_word_report_is_made_with_the_names_cleaned(self):
