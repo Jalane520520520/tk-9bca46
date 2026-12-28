@@ -186,7 +186,7 @@ class ClockTest(unittest.TestCase):
         self.put(issue(self.key, "测试", A, expires="2027-06-30"))
         self.assertTrue(self.chk(D(2026, 12, 15))[0])
 
-    def test_known_trade_first_start_over_a_year_after_the_end_date_leaves_no_evidence(
+    def test_a_date_over_a_year_past_the_end_date_is_not_believed(
         self,
     ):
         self.put(issue(self.key, "测试", A, expires="2026-01-02"))
@@ -196,7 +196,7 @@ class ClockTest(unittest.TestCase):
         self.assertIn("已过期", why)
         self.assertTrue(self.chk(D(2026, 1, 1))[0])
 
-    def test_known_trade_wrong_date_less_than_a_year_past_the_end_date_still_expires(
+    def test_a_date_under_a_year_past_the_end_date_blocks_a_clock_turned_back(
         self,
     ):
         self.put(issue(self.key, "测试", A, expires="2026-06-30"))
