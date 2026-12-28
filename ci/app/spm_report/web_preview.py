@@ -143,7 +143,7 @@ def preview_data(f, now=None, trial: bool = False):
         )
         per[m.no] = len(counts) + (1 if alone else 0)
         dense = rl.is_dense(len(rows))
-        pitch, _, y_next, _ = GEOM[dense]
+        pitch, y_next = GEOM[dense].pitch, GEOM[dense].y_next
         shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
         k = 0
         for pi, c in enumerate(counts):

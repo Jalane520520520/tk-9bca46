@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
-from typing import List, Optional, Sequence, Tuple
+from typing import List, NamedTuple, Optional, Sequence, Tuple
 
 from spm_report.model import Machine
 
@@ -142,9 +142,18 @@ PAGE_WARN = 10
 PAGE_BOTTOM = 27.9
 SAFETY = 0.05
 LIMIT_LINE = 0.504
+
+
+class Geom(NamedTuple):
+    pitch: float
+    y_first: float
+    y_next: float
+    tail: float
+
+
 GEOM = {
-    True: (0.3962, 10.298, 2.501, 2.979),
-    False: (0.4756, 10.315, 2.541, 3.021),
+    True: Geom(pitch=0.3962, y_first=10.298, y_next=2.501, tail=2.979),
+    False: Geom(pitch=0.4756, y_first=10.315, y_next=2.541, tail=3.021),
 }
 
 
@@ -159,9 +168,12 @@ def paginate_device(
     heights: Optional[Sequence[float]] = None,
 ) -> Tuple[List[int], bool]:
     dense = is_dense(n_rows)
-    pitch, y_first, y_next, tail = GEOM[dense]
+    geom = GEOM[dense]
+    pitch, y_next = geom.pitch, geom.y_next
     bottom = PAGE_BOTTOM - SAFETY
-    y0 = y_first + LIMIT_LINE * n_limit_lines if box else NOBOX_FIRST[dense]
+    y0 = (
+        geom.y_first + LIMIT_LINE * n_limit_lines if box else NOBOX_FIRST[dense]
+    )
     n = max(n_rows, 1)
     hs = list(heights)[:n] if heights else []
     hs += [pitch] * (n - len(hs))
@@ -180,7 +192,7 @@ def paginate_device(
         if k < n:
             top = y_next - pitch / 2
     last_bottom = top
-    return counts, bool(last and last_bottom - pitch / 2 + tail > bottom)
+    return counts, bool(last and last_bottom - pitch / 2 + geom.tail > bottom)
 
 
 TWIPS_PER_CM = 567
@@ -272,7 +284,7 @@ def page_one(title: str, machine: Machine, shape: PageShape) -> PageOne:
     n_limits, dense = shape.n_limits, shape.dense
     tsize, tlines = title_lines(title)
     isize, ilines = info_lines(info_text(machine))
-    first = GEOM[dense][1] + LIMIT_LINE * n_limits
+    first = GEOM[dense].y_first + LIMIT_LINE * n_limits
     return PageOne(
         title_size=tsize,
         title_lines=tlines,
