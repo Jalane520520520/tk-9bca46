@@ -21,7 +21,7 @@ This is not a hole: the hardware UUID still ties the Certificate to the PC.
 
 Tests in `tests/test_pc_code_stable.py`:
 `test_an_unreadable_machine_guid_gives_the_hardware_only_code`,
-`test_a_certificate_for_the_hardware_only_code_is_accepted_on_its_own_pc` and
+`test_a_certificate_for_the_hardware_only_code_is_accepted_while_the_machine_guid_stays_unreadable` and
 `test_a_certificate_for_the_hardware_only_code_is_refused_on_other_hardware`.
 
 ## Rejected

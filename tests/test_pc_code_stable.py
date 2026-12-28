@@ -258,7 +258,7 @@ class MachineCodeStableTest(unittest.TestCase):
         self.assertEqual(broken, expected_code(UUID_A))
         self.assertNotEqual(broken, healthy)
 
-    def test_a_certificate_for_the_hardware_only_code_is_accepted_on_its_own_pc(
+    def test_a_certificate_for_the_hardware_only_code_is_accepted_while_the_machine_guid_stays_unreadable(
         self,
     ):
         pc, _ = self.licensed_pc(guid=None)
