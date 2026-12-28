@@ -57,14 +57,16 @@ def main():
         "password": PASSWORD,
     }
     (evidence / "state.json").write_text(json.dumps(state, indent=1))
-    print(json.dumps(state), flush=True)
+    sys.stdout.write(json.dumps(state) + "\n")
+    sys.stdout.flush()
     try:
         threading.Event().wait()
     except KeyboardInterrupt:
         pass
     finally:
         app.doCleanups()
-        print("verify-spm: stopped, data folder removed", flush=True)
+        sys.stdout.write("verify-spm: stopped, data folder removed\n")
+        sys.stdout.flush()
 
 
 if __name__ == "__main__":
