@@ -1,7 +1,7 @@
 """Usage: python scripts/check_github_copy.py <checkout of the GitHub repo>
 
 The project folder in Galaxy is the one source of truth for the check files; the GitHub
-repo (Jalane520520520/deal_0929_SPM) holds copies, which a PR copies over. Run this on the
+repo (OCCUPY-GALAXY/deal_0929_SPM) holds copies, which a PR copies over. Run this on the
 PR's checkout before opening or updating it: it names every shared file that is missing
 from the copy or differs by a byte, and exits 1 if there is any.
 
