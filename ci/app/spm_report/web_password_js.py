@@ -13,10 +13,10 @@ def checklist(box: str, can_be_empty: bool = False) -> str:
         for r in RULES
     )
     empty_ok = " data-optional" if can_be_empty else ""
-    head = (
+    list_attributes = (
         f"class=pwr data-box='{html.escape(box)}' data-flags={PAGE_REGEX_FLAGS}"
     )
-    return f"<ul {head}{empty_ok}>{lines}</ul>{SCRIPT}"
+    return f"<ul {list_attributes}{empty_ok}>{lines}</ul>{SCRIPT}"
 
 
 PAGE_REGEX_FLAGS = "su"
