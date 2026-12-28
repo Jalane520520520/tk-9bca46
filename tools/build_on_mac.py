@@ -32,6 +32,7 @@ WINE = (
 PREFIX = HOME / ".wine-spm"
 DL = HOME / ".local" / "wine-dl"
 WORK = HOME / ".local" / "spm-build"
+OUT = "out"  # 工作目录里打完唯一留下的文件夹
 PY = r"C:\Python312\python.exe"
 ISCC = (
     PREFIX
@@ -104,6 +105,10 @@ def env():
     return e
 
 
+def stop_wine():
+    subprocess.run([str(WINE.parent / "wineserver"), "-k"], env=env())
+
+
 def wine(args, cwd, log, timeout):
     with open(log, "ab") as f:
         f.write(f"\n$ {' '.join(map(str, args))}\n".encode())
@@ -117,8 +122,12 @@ def wine(args, cwd, log, timeout):
                 stderr=subprocess.STDOUT,
                 timeout=timeout,
             ).returncode
+        except KeyboardInterrupt:
+            # Wine 的子进程不随 Ctrl-C 停，还在往工作目录写，清理就删不干净。
+            stop_wine()
+            raise
         except subprocess.TimeoutExpired as err:
-            subprocess.run([str(WINE.parent / "wineserver"), "-k"], env=env())
+            stop_wine()
             raise Stop(
                 f"超时 {timeout} 秒：{' '.join(map(str, args))[:120]}（看 {log}）"
             ) from err
@@ -205,8 +214,22 @@ def copy_source(work):
     for top in ("app", "checks", "installer"):
         shutil.copytree(ci / top, work / top, ignore=skip)
     shutil.copy2(ci / "patch_key.py", work)
-    for d in ("vendor", "out"):
-        (work / d).mkdir()
+    (work / "vendor").mkdir()
+
+
+def keep_only_out(work):
+    """一次打包约 373 MB，只有 out/ 有用；不清的话，打几次 Mac 的盘就满了。"""
+    for item in work.iterdir():
+        if item.name == OUT:
+            continue
+        try:
+            if item.is_dir() and not item.is_symlink():
+                shutil.rmtree(item)
+            else:
+                item.unlink()
+        except OSError as e:
+            # 清不掉只提醒：安装包已经在 out/，结果由打包本身决定，不由清理决定。
+            print(f"没清掉 {item}：{e}", file=sys.stderr)
 
 
 def build(no_runtimes):
@@ -222,8 +245,15 @@ def build(no_runtimes):
             f"Wine 里的 Python 不是 {PY_VER}：把 {PREFIX} 移走，再跑 --setup"
         )
     work = WORK / uuid.uuid4().hex[:12]
-    work.mkdir(parents=True)
-    log = work / "out" / "build.log"
+    (work / OUT).mkdir(parents=True)
+    try:
+        return build_in(work)
+    finally:
+        keep_only_out(work)
+
+
+def build_in(work):
+    log = work / OUT / "build.log"
     t0 = time.time()
     r = {
         "work": str(work),
@@ -304,7 +334,7 @@ def build(no_runtimes):
             [ISCC, "/DNoRuntimes", r"installer\SPMReport.iss"], work, log, 900
         ):
             raise Stop("iscc")
-        setup_exe = work / "out" / f"{NAME}_测试版_安装.exe"
+        setup_exe = work / OUT / f"{NAME}_测试版_安装.exe"
         if not (
             setup_exe.exists()
             and (d / f"{NAME}.exe").exists()
@@ -318,10 +348,11 @@ def build(no_runtimes):
             size=setup_exe.stat().st_size,
             sha256=sha256(setup_exe).upper(),
         )
-    except Stop as e:
+    except (Stop, OSError) as e:
+        # OSError 多半是盘满（11-28 ENOSPC）：写进结果，清理后才看得到原因。
         r["error"] = str(e)
     r["secs"] = int(time.time() - t0)
-    (work / "out" / "build_result.json").write_text(
+    (work / OUT / "build_result.json").write_text(
         json.dumps(r, ensure_ascii=False, indent=1), "utf-8"
     )
     print(json.dumps(r, ensure_ascii=False, indent=1))
