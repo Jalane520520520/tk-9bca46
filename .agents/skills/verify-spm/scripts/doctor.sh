@@ -1,34 +1,28 @@
 #!/usr/bin/env bash
 set -uo pipefail
-here="$(cd "$(dirname "$0")" && pwd -P)"
-root="$(cd "$here/../../../.." && pwd -P)"
-run="${1:?usage: doctor.sh RUN}"
-ev="$root/verify-evidence/$run"
-py="${PYTHON:-python}"
+source "$(dirname "$0")/common.sh"
+run_folders "${1:?usage: doctor.sh RUN}"
 bad=0
 check() { if [ "$2" = ok ]; then echo "ok   $1"; else echo "FAIL $1: $2"; bad=1; fi; }
 if [ ! -s "$ev/state.json" ]; then
   echo "FAIL state: no $ev/state.json; run launch.sh $run"
   exit 1
 fi
-get() { "$py" -c 'import json,sys;print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$ev/state.json" "$1"; }
-url="$(get url)"; port="$(get port)"; pid="$(get pid)"; commit="$(get commit)"
+url="$(state_get url)"; port="$(state_get port)"; pid="$(state_get pid)"; commit="$(state_get commit)"
 cmd="$(ps -o command= -p "$pid" 2>/dev/null)"
-case "$cmd" in
-  *"verify-spm/scripts/serve.py $ev"*) check process ok ;;
-  "") check process "pid $pid is not running" ;;
-  *) check process "pid $pid is something else: $cmd" ;;
-esac
+if is_this_runs_server "$pid"; then check process ok
+elif [ -z "$cmd" ]; then check process "pid $pid is not running"
+else check process "pid $pid is something else: $cmd"; fi
 owner="$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | head -1)"
 [ "$owner" = "$pid" ] && check port ok || check port "port $port is owned by '${owner:-nobody}', not $pid"
-[ "$(curl -s --noproxy '*' --max-time 5 "$url/ping")" = "SPMReport-running" ] && check ping ok || check ping "$url/ping did not answer SPMReport-running"
+answers_ping "$url" && check ping ok || check ping "$url/ping did not answer SPMReport-running"
 now="$(git -C "$root" rev-parse HEAD)"
 dirty="$(git -C "$root" status --porcelain -- spm_report tests | head -1)"
 if [ "$now" != "$commit" ]; then check build "app started on $commit, checkout is now $now: cleanup and launch again"
 elif [ -n "$dirty" ]; then echo "note build: spm_report/ or tests/ has uncommitted edits; the app loaded them at launch only"; check build ok
 else check build ok; fi
 code="$(curl -s --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' -D - \
-  --data-urlencode user=admin --data-urlencode "password=$(get password)" "$url/login" | grep -ci '^set-cookie:')"
+  --data-urlencode user=admin --data-urlencode "password=$(state_get password)" "$url/login" | grep -ci '^set-cookie:')"
 [ "${code:-0}" -ge 1 ] && check login ok || check login "admin could not sign in (no session cookie)"
 command -v agent-browser >/dev/null && check agent-browser ok || check agent-browser "not installed: npm install -g agent-browser && agent-browser install"
 exit $bad

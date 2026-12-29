@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
-here="$(cd "$(dirname "$0")" && pwd -P)"
-root="$(cd "$here/../../../.." && pwd -P)"
-run="${1:-$(date +%Y%m%d-%H%M%S)}"
-ev="$root/verify-evidence/$run"
-py="${PYTHON:-python}"
+source "$(dirname "$0")/common.sh"
+run_folders "${1:-$(date +%Y%m%d-%H%M%S)}"
 if [ -e "$ev/state.json" ]; then
   echo "run $run already exists: pick a new RUN, or run cleanup.sh $run first" >&2
   exit 1
@@ -15,8 +12,8 @@ nohup "$py" "$here/serve.py" "$ev" "${@:2}" >"$ev/server.log" 2>&1 &
 echo $! >"$ev/launch.pid"
 for _ in $(seq 1 60); do
   if [ -s "$ev/state.json" ]; then
-    url="$("$py" -c 'import json,sys;print(json.load(open(sys.argv[1]))["url"])' "$ev/state.json")"
-    if [ "$(curl -s --noproxy '*' --max-time 5 "$url/ping")" = "SPMReport-running" ]; then
+    url="$(state_get url)"
+    if answers_ping "$url"; then
       cat "$ev/state.json"
       echo
       echo "ready: run=$run evidence=$ev"
