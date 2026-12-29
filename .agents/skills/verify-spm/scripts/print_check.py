@@ -48,19 +48,18 @@ def main():
     )
     evidence.mkdir(parents=True, exist_ok=True)
     printed.unlink(missing_ok=True)
-    log = open(evidence / "server.log", "w")
-    app = subprocess.Popen(
-        [sys.executable, str(HERE / "serve.py"), str(evidence), "--print"],
-        stdout=log,
-        stderr=subprocess.STDOUT,
-    )
+    with open(evidence / "server.log", "w") as log:
+        app = subprocess.Popen(
+            [sys.executable, str(HERE / "serve.py"), str(evidence), "--print"],
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
     try:
         for _ in range(90):
             if (evidence / "state.json").exists() or app.poll() is not None:
                 break
             time.sleep(1)
         if not (evidence / "state.json").exists():
-            log.flush()
             sys.stdout.write(
                 (evidence / "server.log").read_text(errors="replace")
             )
