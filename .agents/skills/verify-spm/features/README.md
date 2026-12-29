@@ -20,7 +20,7 @@ This folder is the maintained source for verifying what a person does in the SPM
 - `button:has-text(...)` is not an agent-browser selector: it matches nothing, and `is enabled` on it still answers `true`. Use `agent-browser find text <text> click`, ids and classes, or `eval`.
 - The main page restores each account's last form. `已选 3 台` holds only on that account's first visit in a RUN.
 - Every account change needs the 身份验证 dialog once per sign-in (`accounts.md`).
-- Never press `/db` 保存. It writes the repo's real `settings.ini` (`admin-settings.md`).
+- Leave `/db` 保存 unpressed, even when 测试数据库连接 passes and enables it: it writes the repo's real `settings.ini`, outside the run's data folder.
 
 ## Proof and skip reporting
 
@@ -34,11 +34,6 @@ This folder is the maintained source for verifying what a person does in the SPM
 - [Make a report](./report.md): tick machines, choose the period and the measurements, see the preview, generate Word or PDF, download, the error messages, 打印 (builds the PDF only here), 演示报告.
 - [常用报告 cards](./quick-reports.md): save the current choice as a card, reload, print from a card (toast answer), delete with 撤销.
 - [Accounts](./accounts.md): the Admin adds an Operator behind the 身份验证 dialog, the 5-rule password checklist, sign-in as the new account, delete with its confirm row.
-- [Database and pictures](./admin-settings.md): `/db` connection form (refusal only here), the 数据库 section, measuring-point pictures, 高级选项 (title, alarm limits) carried into the Word file.
+- [Database and pictures](./admin-settings.md): `/db` connection form (a passing test needs `--sql`), the 数据库 section, measuring-point pictures, 高级选项 (title, alarm limits) carried into the Word file.
 
-Last full pass (12-28, `/pstack:maintain-verification-skill`): every feature was read from source and driven live on commit ecbf039. The same day these became drivable:
-- reset certificates, signed by the run's test key (`issue_cert.py`);
-- a passing `/db` test and reports read from SQL Server (`sql_up.py`, `--sql`);
-- real printing on Windows (`verify-print.yml`).
-
-Still not verified: `/db` 保存 (writes the repo's `settings.ini`), opening files, and a paper printer.
+What no recipe verifies is listed in `../SKILL.md`, Not covered here.

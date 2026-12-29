@@ -38,9 +38,7 @@ Preconditions: baseline from `README.md`. Signed in as `admin`. A small real PNG
 
 ## Gotchas
 
-- Never press `/db` 保存 in a verification run, even when the test passes and enables it. It writes the repo's real `settings.ini`, not the run's data folder.
 - `p.note` alone also matches the grey hint `远端主机：…`. Read `p.note.ok` or `p.note.err`.
-- `button:has-text(...)` is not an agent-browser selector. It matches nothing, and `is enabled` on it still answers `true`. Use `find text … click`, or ids and classes.
 - Pictures are written into the run's data folder (`pics`), which cleanup deletes. Screenshot and download before cleanup.
 - `/pictures` lists only the first database's machines.
 - An Operator gets `仅管理员可…` on `/db` and `/pictures`. 高级选项 and 数据库 are simply absent for them, and the server drops those fields.

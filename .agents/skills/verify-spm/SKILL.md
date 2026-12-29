@@ -19,7 +19,7 @@ bash .agents/skills/verify-spm/scripts/launch.sh "$RUN"          # recorded expo
 bash .agents/skills/verify-spm/scripts/launch.sh "$RUN" --sql    # local SQL Server (run sql_up.py first)
 ```
 
-It starts `scripts/serve.py`, which is `tools/dev_server.py` plus a clean stop, a state file and a test vendor key. Each run gets:
+It starts `scripts/serve.py`, which is `tools/dev_server.py` plus what its docstring lists. Each run gets:
 
 - its own free port (no fixed port, so runs can go side by side);
 - a fresh temporary data folder (users, settings, 常用报告, login counts, output folder), deleted at cleanup;
@@ -27,13 +27,14 @@ It starts `scripts/serve.py`, which is `tools/dev_server.py` plus a clean stop, 
 - the licence check opened (as `scripts/run-suite.sh` does for tests);
 - its own test vendor key (`test_vendor_key.pem` in the evidence folder), the only key the app trusts in this run. See Reset certificates.
 
-Ready means the script printed `ready: run=… evidence=…`. It waits for `/ping` to answer `SPMReport-running`, after the accounts exist. It prints `state.json`: `url`, `port`, `pid`, `data_dir`, `commit`, `machine` (this PC's machine code), `source`. It exits 1 with the server log if the app does not come up in 60 s.
+Ready means the script printed `ready: run=… evidence=…`. It waits for `/ping` to answer `SPMReport-running`, after the accounts exist. It prints `state.json`, whose fields `scripts/serve.py` writes. It exits 1 with the server log if the app does not come up in 60 s.
 
 Then point agent-browser at this run, once per shell:
 
 ```bash
 export AGENT_BROWSER_SESSION="verify-spm-$RUN"
-URL=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["url"])' "verify-evidence/$RUN/state.json")
+source .agents/skills/verify-spm/scripts/common.sh && run_folders "$RUN"
+URL=$(state_get url)
 ```
 
 `agent-browser` is a global npm CLI. If `doctor.sh` says it is missing: `npm install -g agent-browser && agent-browser install`. On Linux, Chinese text needs a Chinese font (`scripts/agent-setup.sh` installs one in the agent workflows).
@@ -55,16 +56,14 @@ Sign in first. Every page except the login page needs it:
 ```bash
 agent-browser open "$URL/"
 agent-browser fill 'input[name=user]' admin
-agent-browser fill 'input[name=password]' "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["password"])' "verify-evidence/$RUN/state.json")"
+agent-browser fill 'input[name=password]' "$(state_get password)"
 agent-browser press Enter
 agent-browser get text '#s_m'          # 已选 3 台: signed in, main page loaded
 ```
 
 Stable handles on the main page: `input[name=machine]`, `input[name=period]`, `input[name=item]`, `input[name=fmt]` (`docx`/`pdf`), `#gobtn` (生成报告), `#prbtn` (打印), `#preview`, `#done` (the result line; class `done ok` or `done err`), `#done a[download]` (the report link; a bare `a[download]` matches 演示报告 first), `#printstatus` (打印's answer, also class `done`, so read both by id), `#qs` (常用报告 cards; their answers come as a toast in `.snack b`). Routes are in `spm_report/web_routes.py`. The feature map in `features/` has one recipe per feature.
 
-The preview and the 常用报告 answer late. Poll the element until it changes rather than sleeping a fixed time. Click radios (`check` does not fire the page's handler), and do not use `button:has-text(...)`: agent-browser does not support it, and `is enabled` on it answers `true`. `features/README.md` lists these driving rules.
-
-Never press 保存 on `/db`. It writes the repo's real `settings.ini`, outside the run's data folder.
+Read the driving conventions in `features/README.md` before the first drive: they are what agent-browser and this page need, `/db` 保存 included.
 
 ## Reset certificates
 
@@ -90,17 +89,17 @@ bash .agents/skills/verify-spm/scripts/launch.sh "$RUN" --sql      # the app rea
 
 With `--sql` the app goes through its own SQL code (`spm_report/sources/sql.py`, `queries.sql`, ODBC Driver 18), and `/db` 测试数据库连接 to `127.0.0.1` with `spm_reader` answers `连接成功，1 个库`.
 
-Once per Mac:
+This path runs on macOS only (colima, `--vz-rosetta`). Once per Mac:
 - `brew install colima docker unixodbc`;
-- Microsoft's ODBC Driver 18 (`msodbcsql18`). Homebrew refuses it while the Xcode Command Line Tools are old. This Mac has it unpacked from Homebrew's verified download into `~/.local/msodbcsql18` and registered with `/opt/homebrew/bin/odbcinst -i -d -f ~/.local/msodbcsql18/odbcinst.ini`. `pyodbc.drivers()` must list `ODBC Driver 18 for SQL Server`.
+- Microsoft's ODBC Driver 18 (`msodbcsql18`). Where Homebrew refuses it (old Xcode Command Line Tools), unpack Homebrew's verified download into `~/.local/msodbcsql18` and register it with `odbcinst -i -d -f ~/.local/msodbcsql18/odbcinst.ini`. `pyodbc.drivers()` must list `ODBC Driver 18 for SQL Server`.
 
-When `docker pull` crawls (Microsoft's download host gave 0.2 MB/s per connection here), use `scripts/pull_sql_image.sh`. It downloads the layers with 16 connections each, checks every sha256, and loads them into the VM. Both licences (SQL Server Developer and ODBC 18) were accepted by the owner on 12-28.
+When `docker pull` crawls, use `scripts/pull_sql_image.sh` (needs `aria2c`). It downloads the layers with 16 connections each, checks every sha256, and loads them into the VM. The owner has accepted both licences (SQL Server Developer and ODBC 18).
 
 Stop it with `docker stop verify-spm-sql` (`DOCKER_HOST=unix://$HOME/.colima/verify-spm/docker.sock`) or `colima stop verify-spm`. Never touch the colima profile `default`.
 
 ## Printing (Windows)
 
-The app prints only on Windows (`spm_report/pdf_print.py`). `.github/workflows/verify-print.yml` runs on a GitHub Windows machine. It adds a printer `SPM Verify PDF` (driver "Microsoft Print To PDF", port the file `C:\spm\printed.pdf`), and `scripts/print_check.py` drives the page in Edge: it signs in, picks that printer in 打印机, clicks 打印, and waits for `#printstatus`. It passes only when the printer wrote the file and its page count equals the `已打印 N 页` the app showed. The run uploads the screenshot and `printed.pdf` as the artifact `verify-print` (never the test key). First pass, 12-28: `已打印 4 页（3 台设备）`, and the printer wrote a 4-page PDF of the report. The runner's PDF printer uses US Letter paper, and the app fits the page to the printer's paper. It runs on every pull request that touches printing or this skill's scripts, and by hand with `gh workflow run verify-print.yml`.
+The app prints only on Windows (`spm_report/pdf_print.py`). `.github/workflows/verify-print.yml` runs on a GitHub Windows machine. It adds a printer `SPM Verify PDF` (driver "Microsoft Print To PDF", port the file `C:\spm\printed.pdf`), and `scripts/print_check.py` drives the page in Edge: it signs in, picks that printer in 打印机, clicks 打印, and waits for `#printstatus`. It passes only when the printer wrote the file and its page count equals the `已打印 N 页` the app showed. The run uploads the screenshot and `printed.pdf` as the artifact `verify-print` (never the test key). The runner's PDF printer uses US Letter paper, and the app fits the page to the printer's paper. It runs on every pull request that touches printing or this skill's scripts, and by hand with `gh workflow run verify-print.yml`.
 
 ## Evidence
 
@@ -116,7 +115,7 @@ Proof standards:
 - Go through the page the way a person does. Do not call `/preview`, `/generate` or other routes with curl to stand in for a click, and do not patch app state.
 - Capture the action and what it changed: the page before and after, plus the side effect, such as the `.docx`/`.pdf` written, the account in the list, the 常用报告 card that stays after a reload.
 - Open produced reports and check their content (`python-docx`, `pypdfium2`; `tests/live_app.py` `report_text` shows how). A success line alone is not proof that the right report was made.
-- What the verification app switches off, check by observing. On the Mac, `打印` and 常用报告 printing build the PDF but send nothing to a printer, and nothing opens Word. The printer itself is proven only by the Windows run (Printing above).
+- What the verification app switches off, check by observing. In a run from `launch.sh`, `打印` and 常用报告 printing build the PDF but send nothing to a printer, and nothing opens Word. The printer itself is proven only by the Windows run (Printing above).
 
 For a before/after pair of one screen on the base and on your branch, `bash scripts/evidence.sh STEPS.py NAME` already exists (see `CODING_STANDARDS.md`). This skill is for driving and checking. That script makes the two pictures for a PR.
 

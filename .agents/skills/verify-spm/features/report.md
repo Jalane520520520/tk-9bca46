@@ -36,7 +36,6 @@ Preconditions: baseline from `README.md`, signed in as `admin`, and this account
 
 ## Gotchas
 
-- Radios need `click`, not `check`. `agent-browser check` on `input[name=period][value=range]` leaves the date boxes disabled.
 - Read `#done` and `#printstatus` by id. Both have class `done`, `#printstatus` comes first in the page, and a bare `a[download]` first matches the top bar's 演示报告 link.
 - The page remembers each account's last form. A later recipe may open with 2 machines ticked, so set what you need, and expect `#s_m` to show what the last drive left.
 - The output folder (`#outdir`) is inside the app's temporary data folder. Download or copy reports before cleanup.
