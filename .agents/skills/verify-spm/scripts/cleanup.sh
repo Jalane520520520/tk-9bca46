@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Tear down what launch.sh RUN started. Keeps verify-evidence/RUN/.
-# Usage: cleanup.sh RUN
-# Closes the agent-browser session verify-spm-RUN, sends SIGTERM to the
-# recorded pid only if it is still this run's serve.py (never by name), waits
-# for the app's temporary data folder to go, then lists the evidence kept.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd -P)"
 root="$(cd "$here/../../../.." && pwd -P)"

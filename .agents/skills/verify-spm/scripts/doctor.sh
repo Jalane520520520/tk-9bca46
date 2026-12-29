@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Read-only: is this run's app worth driving? Exit 0 = yes, 1 = no.
-# Usage: doctor.sh RUN
-# Checks: the recorded pid is alive and is this run's serve.py; that pid owns
-# the port; /ping answers; the app runs the commit checked out now; the admin
-# account signs in; agent-browser is installed.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd -P)"
 root="$(cd "$here/../../../.." && pwd -P)"

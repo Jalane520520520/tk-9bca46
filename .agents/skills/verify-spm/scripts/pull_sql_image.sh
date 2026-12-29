@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Get mcr.microsoft.com/mssql/server:2019-latest (linux/amd64) into the colima
-# VM verify-spm when `docker pull` crawls. On this Mac (12-28) one connection
-# to Microsoft's download host gave 0.2 MB/s on both the VPN and en0, and 16
-# connections per file gave about 1.1 MB/s. So: download the image's config
-# and layers with aria2c -x16, check each sha256, pack them as an OCI image
-# and `docker load` it. Usage: pull_sql_image.sh   (needs curl, aria2c, python3)
 set -euo pipefail
 IMAGE=mssql/server TAG=2019-latest REF=mcr.microsoft.com/mssql/server:2019-latest
 work="${TMPDIR:-/tmp}/verify-spm-image"

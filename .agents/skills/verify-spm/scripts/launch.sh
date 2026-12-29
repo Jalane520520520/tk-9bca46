@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Start one SPM app for verification and wait until it is usable.
-# Usage: launch.sh [RUN] [--sql]    RUN defaults to the current time (YYYYMMDD-HHMMSS).
-# --sql: read the local SQL Server from sql_up.py instead of the recorded copy.
-# Prints the run's state.json (url, port, pid, data_dir, commit) and exits 0,
-# or prints the server log and exits 1.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd -P)"
 root="$(cd "$here/../../../.." && pwd -P)"
