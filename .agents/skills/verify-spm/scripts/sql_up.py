@@ -2,19 +2,10 @@
 
 Usage: python sql_up.py [--rebuild]
 
-- Runs Microsoft's mssql/server:2019-latest (方总's site runs 2019 Express) in
-  the colima VM `verify-spm`, as container `verify-spm-sql`, published on
-  127.0.0.1:1433 only, restarting with the VM. Leaves it running.
-- Builds database BONM from tests/fixtures/bonm_export_2026-10-08 the way
-  tools/windows/build_db.py does on Windows: COMPREG, MPKT, MPKT_TECH, measva,
-  and the read-only login spm_reader (db_datareader only). It also makes what
-  queries.sql reads since 12-15 and build_db.py lacks: MPKT.MpData and an
-  empty MEASRES (the export has no MEASRES rows). No MR_OLD3: the app drops
-  those lines when the table is missing, as on a real site without it.
-- Keeps the test logins in verify-evidence/sqlserver.env (gitignored).
-- Skips the load when BONM already has its rows, unless --rebuild.
-
-Needs: colima, docker, unixODBC and ODBC Driver 18 (SKILL.md, SQL Server).
+Runs container verify-spm-sql in the colima VM verify-spm, on 127.0.0.1:1433
+only, and leaves it running. Builds database BONM from the recorded export
+with the read-only login spm_reader, unless a finished build is there already
+or --rebuild is given. Keeps the logins in verify-evidence/sqlserver.env.
 """
 
 import argparse
@@ -148,7 +139,7 @@ def wait_ready(sa):
         except pyodbc.Error:
             time.sleep(2)
     raise SystemExit(
-        "SQL Server did not accept the sa login within 240 s; see: docker logs verify-spm-sql"
+        f"SQL Server did not accept the sa login within 240 s; see: docker logs {NAME}"
     )
 
 
@@ -158,12 +149,12 @@ def rows(*names):
             yield from csv.DictReader(f)
 
 
-def day(s):
-    return datetime.datetime.strptime(s.strip(), "%d/%m/%Y %H:%M:%S")
+def export_time(text):
+    return datetime.datetime.strptime(text.strip(), "%d/%m/%Y %H:%M:%S")
 
 
-def build(c, sa, who):
-    cur = c.cursor()
+def build(master, sa, test_logins):
+    cur = master.cursor()
     for (sid,) in cur.execute(
         "SELECT session_id FROM sys.dm_exec_sessions WHERE login_name = ?",
         READER,
@@ -174,31 +165,31 @@ def build(c, sa, who):
         "WITH ROLLBACK IMMEDIATE; DROP DATABASE BONM END"
     )
     cur.execute("CREATE DATABASE BONM")
-    b = conn(sa, "BONM").cursor()
-    b.fast_executemany = True
-    b.execute(
+    bonm = conn(sa, "BONM").cursor()
+    bonm.fast_executemany = True
+    bonm.execute(
         "CREATE TABLE COMPREG (CompIntno int, CompNumber nvarchar(50), CompName nvarchar(200))"
     )
-    b.execute(
+    bonm.execute(
         "CREATE TABLE MPKT (MpIntno int, MpNumber nvarchar(50), MpCompno nvarchar(50), MpName nvarchar(200), MpMachineInt int, MpData varbinary(max) NULL)"
     )
-    b.execute(
+    bonm.execute(
         "CREATE TABLE MEASRES (MrMpIntno int, MrDateTime datetime, Alt1 float NULL, dBm_dBc int NULL)"
     )
-    b.execute(
+    bonm.execute(
         "CREATE TABLE MPKT_TECH (ID int, MpktInt int, TechType int, AssType int, AssInt int, TechName nvarchar(200))"
     )
-    b.execute(
+    bonm.execute(
         "CREATE TABLE measva (IntNo int IDENTITY(1,1), MpktInt int, AssignmentInt int, [DateTime] datetime, SymCache varbinary(max))"
     )
-    b.executemany(
+    bonm.executemany(
         "INSERT INTO COMPREG VALUES (?,?,?)",
         [
             (int(r["CompIntno"]), r["CompNumber"], r["CompName"])
             for r in rows("设备表.csv")
         ],
     )
-    b.executemany(
+    bonm.executemany(
         "INSERT INTO MPKT (MpIntno, MpNumber, MpCompno, MpName, MpMachineInt) VALUES (?,?,?,?,?)",
         [
             (
@@ -211,7 +202,7 @@ def build(c, sa, who):
             for r in rows("测点表.csv")
         ],
     )
-    b.executemany(
+    bonm.executemany(
         "INSERT INTO MPKT_TECH VALUES (?,?,?,?,?,?)",
         [
             (
@@ -237,38 +228,54 @@ def build(c, sa, who):
                 (
                     int(r["MpktInt"]),
                     int(r["AssignmentInt"]),
-                    day(r["DateTime"]),
+                    export_time(r["DateTime"]),
                     bytes.fromhex(r["symcache_hex"]),
                 )
             )
-    b.fast_executemany = False
+    bonm.fast_executemany = False
     for v in values:
-        b.execute(
+        bonm.execute(
             "INSERT INTO measva (MpktInt, AssignmentInt, [DateTime], SymCache) VALUES (?,?,?,?)",
             *v,
         )
     cur.execute(f"IF SUSER_ID('{READER}') IS NOT NULL DROP LOGIN {READER}")
     cur.execute(
-        f"CREATE LOGIN {READER} WITH PASSWORD='{who['reader_password']}', CHECK_POLICY=OFF"
+        f"CREATE LOGIN {READER} WITH PASSWORD='{test_logins['reader_password']}', CHECK_POLICY=OFF"
     )
-    b.execute(f"CREATE USER {READER} FOR LOGIN {READER}")
-    b.execute(f"ALTER ROLE db_datareader ADD MEMBER {READER}")
+    bonm.execute(f"CREATE USER {READER} FOR LOGIN {READER}")
+    bonm.execute(f"ALTER ROLE db_datareader ADD MEMBER {READER}")
     say(f"built BONM: measva {len(values)} rows, read-only login {READER}")
 
 
+def is_bonm_built(master, sa):
+    bonm_id = master.cursor().execute("SELECT DB_ID('BONM')").fetchone()[0]
+    if bonm_id is None:
+        return False
+    readers = (
+        conn(sa, "BONM")
+        .cursor()
+        .execute(
+            "SELECT COUNT(*) FROM sys.database_principals WHERE name = ?",
+            READER,
+        )
+        .fetchone()[0]
+    )
+    return readers > 0
+
+
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--rebuild", action="store_true")
-    a = ap.parse_args()
-    who = logins()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rebuild", action="store_true")
+    arguments = parser.parse_args()
+    test_logins = logins()
+    sa = test_logins["sa_password"]
     vm_up()
-    container_up(who["sa_password"])
-    c = wait_ready(who["sa_password"])
-    has = c.cursor().execute("SELECT DB_ID('BONM')").fetchone()[0]
-    if a.rebuild or has is None:
-        build(c, who["sa_password"], who)
+    container_up(sa)
+    master = wait_ready(sa)
+    if arguments.rebuild or not is_bonm_built(master, sa):
+        build(master, sa, test_logins)
     counts = (
-        conn(who["sa_password"], "BONM")
+        conn(sa, "BONM")
         .cursor()
         .execute(
             "SELECT (SELECT COUNT(*) FROM COMPREG),(SELECT COUNT(*) FROM MPKT),"
