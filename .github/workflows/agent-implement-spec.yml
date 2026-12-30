@@ -51,9 +51,9 @@ name: Agent — Implement A Spec
 #
 # WHAT IT NEEDS
 #
-#   secrets.CLAUDE_CODE_OAUTH_TOKEN — the agent's auth token. Both agents are
-#                               Sandcastle scripts in
-#                               .sandcastle/agent-workflows/implement-spec/.
+#   secrets.CODEX_AUTH_JSON — the Codex CLI auth.json for a ChatGPT account
+#                             with Codex access. Both agents are Sandcastle
+#                             scripts in .sandcastle/agent-workflows/implement-spec/.
 #   secrets.FACTORY_PAT       — a fine-grained PAT on this repository with
 #                               Issues, Pull requests, Contents, Workflows and
 #                               Actions, all read/write. Every step that talks
@@ -291,8 +291,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+      - name: Install Codex CLI
+        run: npm install -g @openai/codex
 
       - name: Cache agent-browser's Chrome
         uses: actions/cache@v4
@@ -309,7 +309,7 @@ jobs:
 
       - name: Decompose the spec into a queue
         env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
           OUTPUT_DIR: ${{ runner.temp }}
         # Reads only. The queue comes back as queue.json, shaped and validated
         # by .sandcastle/agent-workflows/implement-spec/decomposition-schema.ts.
@@ -410,8 +410,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+      - name: Install Codex CLI
+        run: npm install -g @openai/codex
 
       - name: Cache agent-browser's Chrome
         uses: actions/cache@v4
@@ -487,7 +487,7 @@ jobs:
 
       - name: Build the ticket
         env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
         run: npx tsx .sandcastle/agent-workflows/implement-spec/build.ts
 
       - name: Check the agent committed

@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import * as sandcastle from "@ai-hero/sandcastle";
 
@@ -21,16 +22,27 @@ export const writeJson = (filename: string, value: unknown): void => {
   );
 };
 
-// The one agent every factory workflow runs. It authenticates with a Claude
-// subscription. To bill the API instead, pass ANTHROPIC_API_KEY here and in
-// the workflow's env in place of CLAUDE_CODE_OAUTH_TOKEN.
+// The one agent every factory workflow runs. CODEX_AUTH_JSON is the auth.json
+// created by logging into Codex with ChatGPT. Keep it in a temporary Codex
+// home so these jobs use the ChatGPT subscription instead of API billing.
 //
-// Sandcastle runs every agent with its permission checks skipped, so it can
-// use any tool. Claude Code also accepts `permissionMode: "auto"` here for
-// AI-mediated approvals instead (Claude only; other agents don't offer it).
-export const claudeAgent = () =>
-  sandcastle.claudeCode("claude-opus-5-5", {
-    env: {
-      CLAUDE_CODE_OAUTH_TOKEN: required("CLAUDE_CODE_OAUTH_TOKEN"),
-    },
+// Sandcastle runs the agent with its approval and sandbox checks bypassed, so
+// it can use the repository's full toolchain.
+export const codexAgent = () => {
+  const authJson = required("CODEX_AUTH_JSON");
+  const codexHome = fs.mkdtempSync(
+    path.join(process.env.RUNNER_TEMP ?? os.tmpdir(), "codex-home-")
+  );
+  fs.writeFileSync(path.join(codexHome, "auth.json"), authJson, {
+    mode: 0o600,
   });
+  delete process.env.CODEX_AUTH_JSON;
+  process.env.CODEX_HOME = codexHome;
+  process.on("exit", () => {
+    fs.rmSync(codexHome, { recursive: true, force: true });
+  });
+
+  return sandcastle.codex("gpt-6.1-sol", {
+    env: { CODEX_HOME: codexHome },
+  });
+};

@@ -10,7 +10,11 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
-from spm_report.render_report import DEFAULT_ITEMS, _picture_file, table_rows  # noqa: PLC2701
+from spm_report.render_report import (
+    DEFAULT_ITEMS,
+    _picture_file,
+    table_rows,
+)
 from spm_report.render_word import add_field, find_picture
 from spm_report.sources.csvdump import CsvSource
 

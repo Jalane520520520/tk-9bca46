@@ -6,7 +6,11 @@ from pathlib import Path
 
 from spm_report.config import load_report
 from spm_report.model import Machine
-from spm_report.render_report import _device_page, _end_block, new_document  # noqa: PLC2701
+from spm_report.render_report import (
+    _device_page,
+    _end_block,
+    new_document,
+)
 
 WORD_DIR = Path.home() / "Library/Containers/com.microsoft.Word/Data/spm_calib"
 CM = 2.54 / 72

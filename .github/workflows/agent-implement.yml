@@ -26,9 +26,8 @@ name: Agent — Implement A Ticket
 #   to it in prompt.md.
 #
 # WHAT IT NEEDS
-#   secrets.CLAUDE_CODE_OAUTH_TOKEN — the agent's auth token, from a Claude
-#     subscription. To bill the API instead, see
-#     .sandcastle/agent-workflows/shared/common.ts.
+#   secrets.CODEX_AUTH_JSON — the Codex CLI auth.json for a ChatGPT account
+#     with Codex access. The workflow passes it only to the agent step.
 #   secrets.FACTORY_PAT — a fine-grained PAT on this repository with Issues,
 #     Pull requests, Contents, Workflows and Actions, all read/write. Every
 #     step that talks to GitHub uses it: reading the ticket, pushing, opening
@@ -134,8 +133,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+      - name: Install Codex CLI
+        run: npm install -g @openai/codex
 
       - name: Cache agent-browser's Chrome
         uses: actions/cache@v4
@@ -198,7 +197,7 @@ jobs:
 
       - name: Build the ticket
         env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
         run: npx tsx .sandcastle/agent-workflows/implement/implement.ts
 
       - name: Check the agent committed

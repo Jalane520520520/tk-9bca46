@@ -16,7 +16,9 @@ import base64  # noqa: E402
 import license_tool  # noqa: E402
 import make_license as ml  # noqa: E402
 from cryptography.hazmat.primitives import serialization as s  # noqa: E402
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+)
 
 from spm_report import auth, clock  # noqa: E402
 from spm_report import license as lic  # noqa: E402
