@@ -224,7 +224,7 @@ def _cant_split(row):
     trPr.append(OxmlElement("w:cantSplit"))
 
 
-def _device_page(
+def add_device_page(
     doc,
     device: Tuple[Machine, List[List[str]]],
     cfg: ReportConfig,
@@ -333,7 +333,7 @@ END_LINES = [
 ]
 
 
-def _end_block(doc, alone: bool = False):
+def add_signoff_block(doc, alone: bool = False):
     for i, line in enumerate(END_LINES):
         lp = doc.add_paragraph()
         if alone and i == 0:
@@ -511,7 +511,7 @@ def build_report(
             else base
         )
         rows = table_rows(readings, items, decimals, every, th)
-        _device_page(doc, (m, rows), cfg, now, first=(i == 0))
+        add_device_page(doc, (m, rows), cfg, now, first=(i == 0))
     alone = (
         paginate_device(
             len(rows),
@@ -523,7 +523,7 @@ def build_report(
         if devices
         else False
     )
-    _end_block(doc, alone)
+    add_signoff_block(doc, alone)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out_path))

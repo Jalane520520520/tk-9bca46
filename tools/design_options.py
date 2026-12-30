@@ -10,11 +10,8 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
-from spm_report.render_report import (
-    DEFAULT_ITEMS,
-    _picture_file,
-    table_rows,
-)
+from spm_report.picture_read import word_picture
+from spm_report.render_report import DEFAULT_ITEMS, table_rows
 from spm_report.render_word import add_field, find_picture
 from spm_report.sources.csvdump import CsvSource
 
@@ -137,10 +134,10 @@ def title(doc, size=18, after=8):
 def picture(cell, pics, machine):
     p = cell.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    pic = find_picture(Path(pics), machine.no)
+    pic = find_picture(Path(pics), machine.no, machine.db)
     h = 0.46
     if pic:
-        shp = p.add_run().add_picture(_picture_file(pic), width=Cm(8))
+        shp = p.add_run().add_picture(word_picture(pic), width=Cm(8))
         if shp.height > Cm(5):
             shp.width, shp.height = int(shp.width * Cm(5) / shp.height), Cm(5)
         h = shp.height / Cm(1)

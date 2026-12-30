@@ -7,8 +7,8 @@ from pathlib import Path
 from spm_report.config import load_report
 from spm_report.model import Machine
 from spm_report.render_report import (
-    _device_page,
-    _end_block,
+    add_device_page,
+    add_signoff_block,
     new_document,
 )
 
@@ -36,15 +36,14 @@ def make(name, n_rows, n_limits, picture_dir, devices=1):
             ]
             for i in range(n_rows)
         ]
-        _device_page(
+        add_device_page(
             doc,
-            Machine("PIC", "PIC", "校准设备"),
-            rows,
+            (Machine("PIC", "PIC", "校准设备"), rows),
             cfg,
             now,
             first=(d == 0),
         )
-    _end_block(doc)
+    add_signoff_block(doc)
     doc.save(str(WORD_DIR / f"{name}.docx"))
 
 

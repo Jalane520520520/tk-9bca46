@@ -1,4 +1,6 @@
+import base64
 import datetime
+import importlib
 import json
 import os
 import shutil
@@ -9,19 +11,18 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
-import base64  # noqa: E402
-
-import license_tool  # noqa: E402
-import make_license as ml  # noqa: E402
-from cryptography.hazmat.primitives import serialization as s  # noqa: E402
+from cryptography.hazmat.primitives import serialization as s
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
 )
 
-from spm_report import auth, clock  # noqa: E402
-from spm_report import license as lic  # noqa: E402
+from spm_report import auth, clock
+from spm_report import license as lic
+
+ROOT = Path(__file__).resolve().parents[1]
+with mock.patch.object(sys, "path", [str(ROOT / "tools"), *sys.path]):
+    license_tool = importlib.import_module("license_tool")
+    ml = importlib.import_module("make_license")
 
 M = "AAAA-BBBB-CCCC-DDDD"
 
