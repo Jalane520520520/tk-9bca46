@@ -47,7 +47,7 @@ name: Agent — Review A Pull Request
 #   still a human's.
 #
 # WHAT IT NEEDS
-#   secrets.CODEX_AUTH_JSON — the Codex CLI auth.json for a ChatGPT account with Codex access.
+#   secrets.CODEX_ACCESS_TOKEN — a ChatGPT access token for Codex.
 #   secrets.FACTORY_PAT — the factory's one token. Only the steps that call
 #     GitHub get it; the agent's step does not. It pushes the review's
 #     commits and posts its verdict and inline comments, so it needs
@@ -198,7 +198,7 @@ jobs:
 
       - name: Review the pull request
         env:
-          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+          CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
           OUTPUT_DIR: ${{ runner.temp }}
         run: npx tsx .sandcastle/agent-workflows/review/review.ts
 

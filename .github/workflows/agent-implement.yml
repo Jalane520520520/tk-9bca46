@@ -26,8 +26,8 @@ name: Agent — Implement A Ticket
 #   to it in prompt.md.
 #
 # WHAT IT NEEDS
-#   secrets.CODEX_AUTH_JSON — the Codex CLI auth.json for a ChatGPT account
-#     with Codex access. The workflow passes it only to the agent step.
+#   secrets.CODEX_ACCESS_TOKEN — a ChatGPT access token for Codex.
+#     The workflow passes it only to the agent step.
 #   secrets.FACTORY_PAT — a fine-grained PAT on this repository with Issues,
 #     Pull requests, Contents, Workflows and Actions, all read/write. Every
 #     step that talks to GitHub uses it: reading the ticket, pushing, opening
@@ -197,7 +197,7 @@ jobs:
 
       - name: Build the ticket
         env:
-          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+          CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
         run: npx tsx .sandcastle/agent-workflows/implement/implement.ts
 
       - name: Check the agent committed

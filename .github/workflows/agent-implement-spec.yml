@@ -51,9 +51,8 @@ name: Agent — Implement A Spec
 #
 # WHAT IT NEEDS
 #
-#   secrets.CODEX_AUTH_JSON — the Codex CLI auth.json for a ChatGPT account
-#                             with Codex access. Both agents are Sandcastle
-#                             scripts in .sandcastle/agent-workflows/implement-spec/.
+#   secrets.CODEX_ACCESS_TOKEN — a ChatGPT access token for Codex. Both agents are
+#                                Sandcastle scripts in .sandcastle/agent-workflows/implement-spec/.
 #   secrets.FACTORY_PAT       — a fine-grained PAT on this repository with
 #                               Issues, Pull requests, Contents, Workflows and
 #                               Actions, all read/write. Every step that talks
@@ -309,7 +308,7 @@ jobs:
 
       - name: Decompose the spec into a queue
         env:
-          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+          CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
           OUTPUT_DIR: ${{ runner.temp }}
         # Reads only. The queue comes back as queue.json, shaped and validated
         # by .sandcastle/agent-workflows/implement-spec/decomposition-schema.ts.
@@ -487,7 +486,7 @@ jobs:
 
       - name: Build the ticket
         env:
-          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+          CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
         run: npx tsx .sandcastle/agent-workflows/implement-spec/build.ts
 
       - name: Check the agent committed
