@@ -4,7 +4,7 @@
   "spm_report/measurement_catalog.py::build_catalog": 65,
   "spm_report/render_pdf.py::build_pdf": 161,
   "spm_report/render_report.py": 532,
-  "spm_report/render_report.py::_device_page": 59,
+  "spm_report/render_report.py::add_device_page": 59,
   "spm_report/render_report.py::table_rows": 74,
   "spm_report/render_word.py::build": 181,
   "spm_report/sources/sql.py::_readings": 73,
