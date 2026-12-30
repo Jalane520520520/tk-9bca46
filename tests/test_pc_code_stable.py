@@ -68,7 +68,6 @@ def fake_winreg(guid, store=None):
 
 
 def powershell(answer):
-
     def run(cmd, **kw):
         if answer == "timeout":
             raise subprocess.TimeoutExpired(cmd, kw.get("timeout", 20))

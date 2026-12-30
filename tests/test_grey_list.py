@@ -113,7 +113,6 @@ class GreyWordingTest(unittest.TestCase):
 
 
 def settings_blob(name, unit):
-
     def part(s):
         return len(s).to_bytes(2, "little") + s.encode("utf-16le")
 

@@ -32,7 +32,6 @@ LABELS = [label for label, _ in ITEMS]
 
 
 def machine_with(points, point_name=None, machine_name=None):
-
     def edit(name, text):
         if name == "设备表.csv" and machine_name:
             return text.replace("分配箱", machine_name)

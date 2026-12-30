@@ -133,7 +133,6 @@ class NoSecretInAPage(Live):
             self.assertNotIn(s, text)
 
     def test_the_server_error_page_does_not_name_paths_or_code(self):
-
         body = web_login.db_down_page(("boss", "admin"), "x").decode("utf-8")
         for needle in ("Traceback", ".py", 'File "'):
             self.assertNotIn(needle, body)

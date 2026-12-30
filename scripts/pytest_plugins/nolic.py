@@ -2,7 +2,6 @@ import pytest
 
 
 def gate_opened(real, message="test gate open"):
-
     def check(folder=None, *a, **k):
         if folder is None and not a and not k:
             return True, message
