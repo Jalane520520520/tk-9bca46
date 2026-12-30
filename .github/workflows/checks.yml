@@ -31,7 +31,7 @@ name: checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, galaxy-base-eb06c48]
 
 permissions:
   contents: read
@@ -170,10 +170,16 @@ jobs:
         # -nauto --dist=loadscope: the part runs on all the runner's cores, one test class per
         #   worker at a time (one word each, so the line stays options-only).
         #   --durations=0: every test's time is in the log.
-        run: bash scripts/run-suite.sh -vv --timeout=300 --timeout-method=thread --durations=0 -pshard --shard="$SHARD" -nauto --dist=loadscope
+        run: bash scripts/run-suite.sh -vv --timeout=300 --timeout-method=thread --durations=0 -pshard --shard="$SHARD" -nauto --dist=loadscope --cov=spm_report --cov-report=xml:coverage.xml
       - name: The suite left every tracked file as it was
         # A test that writes into the checkout (the app folder is the repo root
         # when it runs from source) would otherwise end up in someone's commit.
         if: ${{ !cancelled() }}
         shell: bash
         run: git diff --exit-code --stat
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@v5
+        with:
+          files: coverage.xml
+          fail_ci_if_error: true
