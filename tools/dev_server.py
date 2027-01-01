@@ -18,6 +18,15 @@ class DevServer(LiveApp):
         pass
 
 
+def serve_until_stopped(app):
+    try:
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        app.doCleanups()
+
+
 def main():
     lic.check = gate_opened(lic.check, "dev server: licence check open")
     app = DevServer()
@@ -26,12 +35,7 @@ def main():
         f"http://127.0.0.1:{app.port}  admin / op, password {PASSWORD}\n"
     )
     sys.stdout.flush()
-    try:
-        threading.Event().wait()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        app.doCleanups()
+    serve_until_stopped(app)
 
 
 if __name__ == "__main__":
