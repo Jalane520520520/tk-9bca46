@@ -346,11 +346,11 @@ class BuildCatalog(unittest.TestCase):
 
 class BytesHelper(unittest.TestCase):
     def test_bad_or_missing_input_is_empty_bytes(self):
-        self.assertEqual(catalog._bytes("not hex"), b"")
-        self.assertEqual(catalog._bytes(None), b"")
-        self.assertEqual(catalog._bytes(""), b"")
-        self.assertEqual(catalog._bytes("0a0B"), b"\x0a\x0b")
-        self.assertEqual(catalog._bytes(bytearray(b"ab")), b"ab")
+        self.assertEqual(catalog.record_bytes("not hex"), b"")
+        self.assertEqual(catalog.record_bytes(None), b"")
+        self.assertEqual(catalog.record_bytes(""), b"")
+        self.assertEqual(catalog.record_bytes("0a0B"), b"\x0a\x0b")
+        self.assertEqual(catalog.record_bytes(bytearray(b"ab")), b"ab")
 
 
 class DisplayGroups(unittest.TestCase):

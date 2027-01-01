@@ -28,7 +28,7 @@ from __future__ import annotations
 import math
 import struct
 from datetime import datetime, timedelta
-from typing import Dict, NamedTuple, Optional, Union
+from typing import Dict, List, NamedTuple, Optional, Union
 
 SHOCK, VIBRATION, ENVELOPE, LR_HR = 4, 0, 7, 5
 AFTER_POINT = {7: b"\x01\x3b", 8: b"\x01\x40"}
@@ -60,12 +60,38 @@ SEEN = {
 UNCONFIRMED = {SHOCK: (14, 15, 17, 18)}
 
 
-def offsets(family: int, marker: bytes) -> Dict[str, int]:
-    if len(marker) != 5 or marker[0] != 0:
-        return {}
+class UnreadableRecord(ValueError):
+    """这条记录读不出来；消息说是哪一处不对。"""
+
+
+def marker_bits(marker: bytes) -> List[int]:
+    """标记里置 1 的位号，从小到大（标记 = 00 + 4 字节小端）。"""
     mask = int.from_bytes(marker[1:], "little")
-    stored = [bit for bit in range(32) if mask >> bit & 1]
-    if not set(stored) <= SEEN.get(family, set()):
+    return [bit for bit in range(32) if mask >> bit & 1]
+
+
+def stored_bits(family: int, marker: bytes) -> List[int]:
+    """标记里存了的位号；标记读不出（类别、形状、没见过的位）就抛 UnreadableRecord。"""
+    if family not in SEEN:
+        raise UnreadableRecord(f"测量类别 {family} 没见过（只见过 0、4、5、7）")
+    if len(marker) != 5 or marker[0] != 0:
+        raise UnreadableRecord(
+            f"RPM 前的标记 {marker.hex(' ')} 不是 00 加 4 字节"
+        )
+    stored = marker_bits(marker)
+    unseen = [bit for bit in stored if bit not in SEEN[family]]
+    if unseen:
+        raise UnreadableRecord(
+            f"标记里有没见过的位 {'、'.join(map(str, unseen))}，"
+            "不知道占几个字节，整条不读"
+        )
+    return stored
+
+
+def offsets(family: int, marker: bytes) -> Dict[str, int]:
+    try:
+        stored = stored_bits(family, marker)
+    except UnreadableRecord:
         return {}
     out = {
         name: 4 * stored.index(bit)
@@ -89,28 +115,54 @@ class Record(NamedTuple):
 
 def parse_record(data: bytes) -> Optional[Record]:
     try:
-        after_title = DATE_AFTER_TITLE[data[0]]
-        p = 6 if data[5] & 0x80 else 10
-        if data[p : p + 2] != AFTER_POINT[data[0]]:
-            return None
-        assignment = struct.unpack_from("<i", data, p + 2)[0]
-        family, length = data[p + 6], data[p + 9]
-        if data[p + 7 : p + 9] != b"\x01\x01" or not length & 0x80:
-            return None
-        if data[0] not in ONLY_VERSIONS.get(family, AFTER_POINT):
-            return None
-        start = p + 10
-        end = start + 2 * (length & 0x7F)
-        title = data[start:end].decode("utf-16le")
-        date_at = end + after_title
-        days = struct.unpack_from("<d", data, date_at)[0]
-        if not 30000 < days < 80000:
-            return None
-        measured_at = datetime(1899, 12, 30) + timedelta(
-            seconds=round(days * 86400)
-        )
-    except (IndexError, KeyError, struct.error, UnicodeDecodeError):
+        return _parse(data)
+    except UnreadableRecord:
         return None
+
+
+def _parse(data: bytes) -> Record:
+    try:
+        return _parse_layout(data)
+    except (IndexError, struct.error):
+        raise UnreadableRecord(
+            f"记录只有 {len(data)} 字节，没到测量时间就断了"
+        ) from None
+    except UnicodeDecodeError:
+        raise UnreadableRecord("技术名称不是 UTF-16LE 文字") from None
+
+
+def _parse_layout(data: bytes) -> Record:
+    if not data:
+        raise UnreadableRecord("SymCache 是空的")
+    if data[0] not in AFTER_POINT:
+        raise UnreadableRecord(f"版本 {data[0]:02x} 没见过（只见过 07、08）")
+    after_title = DATE_AFTER_TITLE[data[0]]
+    p = 6 if data[5] & 0x80 else 10
+    if data[p : p + 2] != AFTER_POINT[data[0]]:
+        raise UnreadableRecord(
+            f"测点号后面是 {data[p : p + 2].hex(' ')}，"
+            f"版本 {data[0]:02x} 应是 {AFTER_POINT[data[0]].hex(' ')}"
+        )
+    assignment = struct.unpack_from("<i", data, p + 2)[0]
+    family, length = data[p + 6], data[p + 9]
+    if data[p + 7 : p + 9] != b"\x01\x01" or not length & 0x80:
+        raise UnreadableRecord("测量类别后面不是 01 01 加名称长度")
+    if data[0] not in ONLY_VERSIONS.get(family, AFTER_POINT):
+        raise UnreadableRecord(
+            f"类别 {family} 只见过版本 08 的记录，版本 {data[0]:02x} 的不读"
+        )
+    start = p + 10
+    end = start + 2 * (length & 0x7F)
+    title = data[start:end].decode("utf-16le")
+    date_at = end + after_title
+    days = struct.unpack_from("<d", data, date_at)[0]
+    if not 30000 < days < 80000:
+        raise UnreadableRecord(
+            f"测量时间位置上的数 {days:g} 不是 1982–2119 年的日期"
+        )
+    measured_at = datetime(1899, 12, 30) + timedelta(
+        seconds=round(days * 86400)
+    )
     rpm_at = date_at + RPM_AFTER_DATE
     return Record(
         assignment,
@@ -120,6 +172,18 @@ def parse_record(data: bytes) -> Optional[Record]:
         data[date_at + 8 : rpm_at],
         rpm_at,
     )
+
+
+def readable_record(data: bytes) -> Record:
+    """这条记录能读出数时返回它；读不出就抛 UnreadableRecord，消息说为什么。"""
+    rec = _parse(data)
+    stored_bits(rec.family, rec.marker)
+    values = decode_symcache(data)
+    if not looks_valid(values):
+        raise UnreadableRecord(
+            f"RPM 读出来是 {values.get('RPM')}，不在 0–100000 之间，整条不当真"
+        )
+    return rec
 
 
 def _f32(b: bytes, offset: int):
