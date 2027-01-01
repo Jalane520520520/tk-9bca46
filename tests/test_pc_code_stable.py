@@ -226,7 +226,7 @@ class MachineCodeStableTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("已过期", why)
 
-    def test_known_trade_full_copy_of_the_windows_install_with_powershell_down_is_accepted(
+    def test_a_full_copy_of_the_install_is_accepted_while_powershell_is_down(
         self,
     ):
         pc_a, code_a = self.licensed_pc()
@@ -251,11 +251,26 @@ class MachineCodeStableTest(unittest.TestCase):
         pc = Pc(GUID_A)
         self.assertEqual(pc.code("timeout"), expected_code(GUID_A))
 
-    def test_known_limit_unreadable_machine_guid_changes_the_code(self):
+    def test_an_unreadable_machine_guid_gives_the_hardware_only_code(self):
         healthy = Pc(GUID_A).code(UUID_A)
         broken = Pc(None).code(UUID_A)
         self.assertEqual(broken, expected_code(UUID_A))
         self.assertNotEqual(broken, healthy)
+
+    def test_a_certificate_for_the_hardware_only_code_is_accepted_while_the_machine_guid_stays_unreadable(
+        self,
+    ):
+        pc, _ = self.licensed_pc(guid=None)
+        ok, why = pc.check(UUID_A, self.key, self.pub)
+        self.assertTrue(ok, why)
+
+    def test_a_certificate_for_the_hardware_only_code_is_refused_on_other_hardware(
+        self,
+    ):
+        pc, _ = self.licensed_pc(guid=None)
+        ok, why = pc.check(UUID_B, self.key, self.pub)
+        self.assertFalse(ok)
+        self.assertIn(lic.M_OTHER, why)
 
     def test_nothing_readable_gives_no_code_and_no_certificate_request(self):
         pc = Pc(None)
