@@ -1,6 +1,8 @@
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 class TrialAccountTest(unittest.TestCase):
@@ -340,14 +342,9 @@ class DbConnectionTest(unittest.TestCase):
         from spm_report.config import Settings
         from spm_report.sources.sql import test_connection
 
-        try:
-            import pyodbc  # noqa: F401
-
-            self.skipTest("这台电脑装了 pyodbc")
-        except ImportError:
-            pass
-        with self.assertRaises(RuntimeError) as e:
-            test_connection(Settings(source="sql", server="x"))
+        with mock.patch.dict(sys.modules, {"pyodbc": None}):
+            with self.assertRaises(RuntimeError) as e:
+                test_connection(Settings(source="sql", server="x"))
         self.assertIn("缺少数据库组件", str(e.exception))
 
 

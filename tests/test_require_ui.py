@@ -9,7 +9,7 @@ DEAL = Path(__file__).resolve().parents[1]
 
 CASE = """
 import unittest
-from tests.test_page_script import NO_CHROME
+from tests.browser_support import NO_CHROME
 
 
 class Browser(unittest.TestCase):

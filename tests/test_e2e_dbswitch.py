@@ -9,8 +9,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import auth, ui_settings, web, web_dbchoice, web_state
 from spm_report.sources import mock as mock_source
-from tests.browser_support import browser_channel
-from tests.test_page_script import NO_CHROME
+from tests.browser_support import NO_CHROME, browser_channel
 
 try:
     from playwright.sync_api import sync_playwright
