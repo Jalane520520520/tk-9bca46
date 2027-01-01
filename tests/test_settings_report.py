@@ -247,6 +247,8 @@ class WindowReportSettings(unittest.TestCase):
             ("inf", None),
             ("-inf", None),
             ("1e999", None),
+            ("9" * 25, 1e25),
+            ("9" * 26, None),
         ):
             with self.subTest(text=text):
                 self.assertEqual(pn(text), want)
@@ -257,6 +259,12 @@ class WindowReportSettings(unittest.TestCase):
             {"HDm": {"正常": 1e-05, "预警": 2e16, "停机": 3}}
         )
         self.assertEqual(got["HDm"], {"正常": 1e-05, "预警": 2e16, "停机": 3.0})
+
+    def test_a_limit_saved_too_large_to_round_is_dropped(self):
+        got = ui_settings.clean_thresholds(
+            {"HDm": {"预警": 1e25, "停机": 1e30}, "HDc": {"停机": float("inf")}}
+        )
+        self.assertEqual((got["HDm"], got.get("HDc", {})), ({"预警": 1e25}, {}))
 
     def test_a_title_loses_control_characters_but_keeps_spaces_and_unicode(
         self,

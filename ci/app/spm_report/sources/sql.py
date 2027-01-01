@@ -376,9 +376,10 @@ class SqlSource:
         rows: List[Reading] = []
         for p in points:
             got = False
+            number = str(p["point_no"] or "")
+            name = str(p["point_name"] or "")
             for value in typed.get(int(p["point_id"]), []):
-                name = str(p["point_name"] or "")
-                rows.append(Reading(str(p["point_no"]), name, *value))
+                rows.append(Reading(number, name, *value))
                 got = True
             for r in meas.get(int(p["point_id"]), {}).values():
                 fields, vals = read_record(
@@ -388,8 +389,8 @@ class SqlSource:
                 for vkey, label, unit in fields:
                     rows.append(
                         Reading(
-                            str(p["point_no"]),
-                            str(p["point_name"] or ""),
+                            number,
+                            name,
                             label,
                             vals.get(vkey),
                             unit,
@@ -399,11 +400,7 @@ class SqlSource:
                     )
                     got = True
             if not got:
-                rows.append(
-                    Reading.empty(
-                        str(p["point_no"]), str(p["point_name"] or "")
-                    )
-                )
+                rows.append(Reading.empty(number, name))
         self._keep(key, (limits, rows))
         return list(rows)
 
