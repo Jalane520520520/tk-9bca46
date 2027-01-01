@@ -1,10 +1,7 @@
-"""Build the app on this Mac, send what changed to the factory server, swap it in, time every step.
+"""Swap a build sent by tools/ship_mac.py into the app on the factory server.
 
-python3 tools/ship_to_server.py               rehearsal in D:\\SPM测试\\t_swap\\rehearsal
-python3 tools/ship_to_server.py --install     the installed app (closes it, backs up, swaps, reopens)
---source DIR   tree with spm_report/, queries.sql and ci/app (default: this deal folder)
---backup NAME  backup folder under D:\\SPM测试 (default: 旧版备份_<month day_time>)
---full         analyse every import again
+--on-server    start the one-time task that swaps, wait for it, print its log
+--swap-task    the swap itself, run by that task in the logged-in session
 """
 
 import argparse
@@ -299,30 +296,18 @@ def main():
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("--install", action="store_true")
-    p.add_argument(
-        "--source",
-        type=pathlib.Path,
-        default=pathlib.Path(__file__).resolve().parents[1],
-    )
-    p.add_argument("--backup")
-    p.add_argument("--full", action="store_true")
-    p.add_argument("--on-server", action="store_true", help=argparse.SUPPRESS)
-    p.add_argument("--swap-task", action="store_true", help=argparse.SUPPRESS)
+    step = p.add_mutually_exclusive_group(required=True)
+    step.add_argument("--on-server", action="store_true")
+    step.add_argument("--swap-task", action="store_true")
     a = p.parse_args()
     try:
         if a.swap_task:
             swap_task()
-        elif a.on_server:
-            on_server()
         else:
-            from ship_mac import ship
-
-            ship(a)
+            on_server()
     except Stop as e:
         sys.exit(f"STOP: {e}")
 
 
 if __name__ == "__main__":
-    sys.modules.setdefault("ship_to_server", sys.modules[__name__])
     main()

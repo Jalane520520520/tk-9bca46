@@ -1,3 +1,4 @@
+import ast
 import json
 import os
 import signal
@@ -152,3 +153,44 @@ def test_no_en0_address_stops_before_anything_starts(mac):
     with pytest.raises(ship.Stop, match="en0 has no address"):
         mac.ship()
     assert mac.children == []
+
+
+def test_a_stop_run_as_a_script_prints_stop_and_exits_non_zero(tmp_path):
+    bin_dir, home = tmp_path / "bin", tmp_path / "home"
+    bin_dir.mkdir()
+    (bin_dir / "rsync").write_text("#!/bin/sh\n")
+    (bin_dir / "rsync").chmod(0o755)
+    license_file = home / ".local/spm-build/fast/app/spm_report/license.py"
+    license_file.parent.mkdir(parents=True)
+    license_file.write_text("KEY = 'not the release key'")
+    run = subprocess.run(
+        [sys.executable, ship_mac.__file__, "--source", str(tmp_path)],
+        env=dict(
+            os.environ,
+            HOME=str(home),
+            PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        ),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert run.returncode != 0
+    assert run.stderr.strip() == (
+        "STOP: the release public key is not in license.py"
+    )
+
+
+def test_the_server_script_does_not_import_the_mac_tool():
+    tree = ast.parse(Path(ship.__file__).read_text("utf-8"))
+    imported = {
+        name
+        for node in ast.walk(tree)
+        for name in (
+            [a.name for a in node.names]
+            if isinstance(node, ast.Import)
+            else [node.module]
+            if isinstance(node, ast.ImportFrom)
+            else []
+        )
+    }
+    assert "ship_mac" not in imported
