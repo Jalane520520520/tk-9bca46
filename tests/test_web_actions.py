@@ -24,7 +24,8 @@ from spm_report import (
     web_server,
     web_state,
 )
-from spm_report.web_report import Made
+from spm_report.made_files import Made
+from tests.made_support import made_by_the_app
 from tests.web_support import D, F, Web, make_report, save_admin_limits
 
 
@@ -213,6 +214,9 @@ class MakeReport(Web):
 
 
 class Printing(unittest.TestCase):
+    def setUp(self):
+        made_by_the_app(self, "a.docx")
+
     def test_pdf_goes_to_the_pdf_printer_module(self):
         import spm_report.pdf_print as pp
 
@@ -306,6 +310,9 @@ class Printing(unittest.TestCase):
 
 
 class Opening(unittest.TestCase):
+    def setUp(self):
+        made_by_the_app(self, "p")
+
     def test_mac_opens_with_the_open_command(self):
         with (
             mock.patch.object(sys, "platform", "darwin"),

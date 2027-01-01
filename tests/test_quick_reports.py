@@ -23,6 +23,7 @@ from spm_report.render_report import (
     build_report,
     estimate_report_pages,
 )
+from tests.made_support import made_by_the_app
 
 
 class CardRequestTest(unittest.TestCase):
@@ -73,6 +74,9 @@ class CardRequestTest(unittest.TestCase):
 
 
 class PrintDispatchTest(unittest.TestCase):
+    def setUp(self):
+        made_by_the_app(self, "report.docx")
+
     def test_hung_print_does_not_report_success(self):
         from unittest.mock import patch
 

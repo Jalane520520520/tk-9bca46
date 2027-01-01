@@ -15,7 +15,8 @@ from spm_report.atomic import write_atomic
 from spm_report.config import ROOT, load_settings
 from spm_report.console import say
 from spm_report.faultlog import logger
-from spm_report.host import is_windows, start_in_windows
+from spm_report.host import is_windows
+from spm_report.made_files import NO_ACCOUNT, register_made, start_made
 
 CREATE_NO_WINDOW = 0x08000000
 ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME = 2, 4
@@ -394,8 +395,9 @@ def main(out_dir: Optional[Path] = None, open_file: bool = True) -> Path:
         render(items, host, f"{now:%Y-%m-%d %H:%M:%S}"),
         encoding="utf-8-sig",
     )
+    register_made(path, NO_ACCOUNT)
     if open_file and is_windows():
-        start_in_windows(path)
+        start_made(path)
     return path
 
 
