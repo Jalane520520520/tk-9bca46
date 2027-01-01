@@ -134,7 +134,7 @@ class Web(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "pics").mkdir()
-        self.src = Src()
+        self.src = self.make_source()
         old = dict(web_state.STATE)
         web_state.STATE["source"] = self.src
         web_state.STATE["settings"] = Settings(output_dir=self.tmp / "out")
@@ -153,3 +153,6 @@ class Web(unittest.TestCase):
         ):
             p.start()
             self.addCleanup(p.stop)
+
+    def make_source(self):
+        return Src()

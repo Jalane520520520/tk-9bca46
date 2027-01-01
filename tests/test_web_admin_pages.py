@@ -16,11 +16,12 @@ from spm_report import (
     web_dbchoice,
     web_form,
 )
-from spm_report.model import Machine
-from tests.web_support import F, Web, png, save_admin_limits
+from tests.real_export import DATABASE, MACHINE, RENAMED, SECOND
+from tests.real_web import RealWeb
+from tests.web_support import F, png, save_admin_limits
 
 
-class AdminPage(Web):
+class AdminPage(RealWeb):
     ME = ("admin", "admin")
     USERS = {"admin": {"role": "admin"}, "o&p": {"role": "operator"}}
 
@@ -300,26 +301,26 @@ class AdminPage(Web):
         )
 
 
-class PictureList(Web):
+class PictureList(RealWeb):
     ME = ("admin", "admin")
 
     def test_each_machine_of_the_first_database_gets_a_row_with_its_picture_state(
         self,
     ):
-        (self.tmp / "pics" / "M-1.png").write_bytes(png(40, 10))
+        (self.tmp / "pics" / f"{MACHINE}.png").write_bytes(png(40, 10))
         got = web_admin.pictures_page(self.ME).decode("utf-8")
         self.assertIn(
-            "<div class=row><div class=av>图</div><div class=n><b>M-1　泵一</b>"
+            f"<div class=row><div class=av>图</div><div class=n><b>{MACHINE}　分配箱</b>"
             "<span class=muted>已有图片 ✓</span></div>",
             got,
         )
         self.assertIn(
-            "<div class=n><b>M-2　泵二</b><span class=muted>还没有图片</span></div>",
+            "<div class=n><b>PG-7006　熔融泵齿轮箱</b><span class=muted>还没有图片</span></div>",
             got,
         )
-        self.assertNotIn("M-9", got)
-        self.assertEqual(self.src.asked, ["db1"])
-        self.assertIn("<input type=hidden name=machine value='M-2'>", got)
+        self.assertNotIn(RENAMED, got)
+        self.assertEqual(self.src.asked, [DATABASE])
+        self.assertIn("<input type=hidden name=machine value='PG-7006'>", got)
         self.assertIn("<title>测点图</title>", got)
         self.assertIn("<b>测点图</b>", got)
         self.assertIn(
@@ -327,13 +328,17 @@ class PictureList(Web):
         )
 
     def test_machine_numbers_and_names_are_escaped(self):
-        self.src.machines["db1"] = [Machine("1", "A<1>", "泵&一")]
+        self.use_export(
+            lambda name, text: text.replace(
+                '"D-00001","测试"', '"A<1>","泵&一"'
+            )
+        )
         got = web_admin.pictures_page(self.ME).decode("utf-8")
         self.assertIn("<b>A&lt;1&gt;　泵&amp;一</b>", got)
         self.assertIn("name=machine value='A&lt;1&gt;'", got)
 
     def test_no_database_means_no_rows_and_no_question_to_the_source(self):
-        self.src.machines = {}
+        self.src.names = []
         got = web_admin.pictures_page(self.ME).decode("utf-8")
         self.assertIn("<div class=card></div>", got)
         self.assertEqual(self.src.asked, [])
@@ -352,7 +357,7 @@ class PictureList(Web):
         )
 
 
-class SmallHelpers(Web):
+class SmallHelpers(RealWeb):
     def test_page_notes_are_exactly_what_was_given(self):
         self.assertEqual(web_admin._notes("", ""), "")
         self.assertEqual(
@@ -372,8 +377,10 @@ class SmallHelpers(Web):
         )
 
     def test_a_machine_number_with_the_letter_x_is_a_real_machine(self):
-        self.src.machines["db1"] = [Machine("1", "AX-1", "泵")]
-        self.assertTrue(web_dbchoice._has_machine(self.src, "AX-1", "db1"))
+        self.use_export(lambda name, text: text.replace('"D-00001"', '"AX-1"'))
+        self.assertEqual(
+            web_dbchoice.machine_db(self.src, "AX-1", DATABASE), DATABASE
+        )
         for bad in (
             "a/b",
             "a\\b",
@@ -387,27 +394,29 @@ class SmallHelpers(Web):
             "a..b",
             "",
         ):
-            self.assertFalse(
-                web_dbchoice._has_machine(self.src, bad, "db1"), bad
+            self.assertIsNone(
+                web_dbchoice.machine_db(self.src, bad, DATABASE), bad
             )
 
     def test_the_chosen_database_is_asked_first_and_alone_when_it_has_the_machine(
         self,
     ):
-        self.assertTrue(web_dbchoice._has_machine(self.src, "M-9", "db2"))
-        self.assertEqual(self.src.asked, ["db2"])
+        self.assertEqual(
+            web_dbchoice.machine_db(self.src, RENAMED, SECOND), SECOND
+        )
+        self.assertEqual(self.src.asked, [SECOND])
 
     def test_technique_names_are_not_asked_for_without_a_database(self):
-        asked = []
-
-        class S:
-            def techniques(self, db):
-                asked.append(db)
-                return {"a": "b"}
-
-        self.assertEqual(web_dbchoice.technique_names(S(), ""), {})
-        self.assertEqual(asked, [])
-        self.assertEqual(web_dbchoice.technique_names(S(), "db1"), {"a": "b"})
+        real = self.src.techniques(DATABASE)
+        with mock.patch.object(
+            self.src, "techniques", wraps=self.src.techniques
+        ) as asked:
+            self.assertEqual(web_dbchoice.technique_names(self.src, ""), {})
+            asked.assert_not_called()
+            self.assertEqual(
+                web_dbchoice.technique_names(self.src, DATABASE), real
+            )
+        self.assertIn("1000 Hz, 1600 线数，振动速度", real.values())
 
     def test_the_page_estimate_uses_the_report_settings_and_the_chosen_limits(
         self,
@@ -418,14 +427,14 @@ class SmallHelpers(Web):
             render_report,
             "estimate_report_pages",
             lambda devices, cfg, options: (
-                seen.append((cfg, options)) or [("M-1", 1)]
+                seen.append((cfg, options)) or [(MACHINE, 1)]
             ),
         ):
-            web_form.estimate_text(F())
+            web_form.estimate_text(F(db=DATABASE, machine=(MACHINE,)))
         cfg, options = seen[0]
         self.assertEqual(cfg.picture_dir, self.tmp / "pics")
         self.assertEqual(options.items, ["速度 RMS"])
-        self.assertEqual(options.thresholds("M-1")["速度 RMS"]["停机"], 7.2)
+        self.assertEqual(options.thresholds(MACHINE)["速度 RMS"]["停机"], 7.2)
 
     def test_no_licence_stops_the_program_with_code_2_and_keeps_the_reason(
         self,
