@@ -1,0 +1,58 @@
+name: Duet mailbox
+
+# Tells Claude Duet that a ticket is waiting. Duet cannot see a label on an issue, but it is
+# woken by a comment on a pull request it watches: the mailbox, the open PR of the branch
+# `duet-mailbox`.
+#
+#   issues        `agent:duet` on a ticket passes on that ticket's number. GitHub runs this
+#                 trigger only from the default branch, so it does nothing until merged.
+#   pull_request  the test of the wake-up, which works unmerged: `agent:duet` on the mailbox
+#                 PR passes on TEST_TICKET. Remove it once the first trigger is live.
+#
+# The comment holds a ticket number and nothing a person wrote. No agent runs here, and no
+# Claude token is used.
+
+on:
+  issues:
+    types: [labeled]
+  pull_request:
+    types: [labeled]
+
+permissions:
+  pull-requests: write # the comment on the mailbox PR
+
+jobs:
+  wake:
+    if: >-
+      github.event.label.name == 'agent:duet' &&
+      (github.event_name == 'issues' || github.event.pull_request.head.ref == 'duet-mailbox')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      ACTOR: ${{ github.actor }}
+      TEST_TICKET: "54"
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - name: Only someone with write access can wake Duet
+        run: |
+          set -euo pipefail
+          permission="$(gh api "repos/$GH_REPO/collaborators/$ACTOR/permission" --jq .permission)"
+          case "$permission" in
+            admin | write) ;;
+            *)
+              echo "::error::$ACTOR has '$permission' access, not write."
+              exit 1
+              ;;
+          esac
+      - name: Put the ticket number in the mailbox
+        run: |
+          set -euo pipefail
+          mailbox="$(gh api "repos/$GH_REPO/pulls?state=open&head=$OWNER:duet-mailbox" --jq '.[0].number // empty')"
+          if [ -z "$mailbox" ]; then
+            echo "::error::No open pull request from duet-mailbox."
+            exit 1
+          fi
+          gh api "repos/$GH_REPO/issues/$mailbox/comments" --silent -f body="agent:duet ticket ${ISSUE:-$TEST_TICKET}"
