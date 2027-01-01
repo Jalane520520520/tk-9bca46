@@ -151,7 +151,7 @@ def small(
 PICTURE_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff")
 
 
-def _safe(name: str, keep: int = 80) -> str:
+def _encode_file_name(name: str, keep: int = 80) -> str:
     q = urllib.parse.quote(name, safe="")
     if len(q) > keep:
         q = hashlib.sha1(name.encode("utf-8")).hexdigest()[:20]
@@ -159,7 +159,7 @@ def _safe(name: str, keep: int = 80) -> str:
 
 
 def picture_folder(folder: Path, db: str) -> Path:
-    return folder / f"db-{_safe(db)}"
+    return folder / f"db-{_encode_file_name(db)}"
 
 
 def find_picture(folder: Path, machine_no: str, db: str) -> Optional[Path]:
@@ -168,7 +168,7 @@ def find_picture(folder: Path, machine_no: str, db: str) -> Optional[Path]:
         and ".." not in machine_no
     )
     for where, name in [
-        (picture_folder(folder, db), _safe(machine_no)),
+        (picture_folder(folder, db), _encode_file_name(machine_no)),
         *([(folder, machine_no)] if plain else []),
     ]:
         for ext in PICTURE_EXTS:
@@ -193,8 +193,10 @@ def save_picture(
     where = picture_folder(folder, db)
     where.mkdir(parents=True, exist_ok=True)
     for old_ext in PICTURE_EXTS:
-        (where / f"{_safe(machine_no)}{old_ext}").unlink(missing_ok=True)
-    out = where / f"{_safe(machine_no)}{ext}"
+        (where / f"{_encode_file_name(machine_no)}{old_ext}").unlink(
+            missing_ok=True
+        )
+    out = where / f"{_encode_file_name(machine_no)}{ext}"
     write_atomic(out, data)
     return out
 
