@@ -9,13 +9,21 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from spm_report import license as lic
 
+
+def _can_open_a_window(tk_module):
+    try:
+        tk_module.Tk().destroy()
+    except tk_module.TclError:
+        return False
+    return True
+
+
 try:
     import tkinter as tk
-
-    tk.Tk().destroy()
-    HAS_TK = True
-except Exception:  # noqa: BLE001
+except ImportError:
     HAS_TK = False
+else:
+    HAS_TK = _can_open_a_window(tk)
 
 
 @unittest.skipUnless(HAS_TK, "没有 tkinter：用 /usr/bin/python3 跑")

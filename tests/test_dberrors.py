@@ -161,8 +161,8 @@ class LoginWhenDbDownTest(unittest.TestCase):
 
 class SharedConnectionTest(unittest.TestCase):
     def test_simultaneous_queries_take_turns(self):
-        import threading
         import time
+        from concurrent.futures import ThreadPoolExecutor
 
         class BusyConn:
             def __init__(self):
@@ -200,20 +200,9 @@ class SharedConnectionTest(unittest.TestCase):
         src = SqlSource(S(), {"q": "SELECT name FROM t"})
         conn = BusyConn()
         src._connect = lambda database: conn
-        out, errs = [], []
-
-        def go():
-            try:
-                out.append(src._run("BONM", "q"))
-            except Exception as e:  # noqa: BLE001
-                errs.append(str(e))
-
-        ts = [threading.Thread(target=go) for _ in range(4)]
-        for t in ts:
-            t.start()
-        for t in ts:
-            t.join()
-        self.assertEqual(errs, [])
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            runs = [pool.submit(src._run, "BONM", "q") for _ in range(4)]
+            out = [run.result() for run in runs]
         self.assertEqual(len(out), 4)
         self.assertFalse(conn.closed)
 
