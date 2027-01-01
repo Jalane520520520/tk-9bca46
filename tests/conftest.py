@@ -3,6 +3,7 @@ import pytest
 from spm_report import state_files
 from spm_report.sources import csvdump
 from tests import machine_state, real_database, real_export
+from tests.redteam_app import app  # noqa: F401  the fixture of red-team tests copied here
 
 
 def pytest_terminal_summary(terminalreporter):

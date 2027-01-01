@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from spm_report import auth, login_guard, password_rule, web_state
+from spm_report import (
+    auth,
+    login_guard,
+    password_rule,
+    request_origin,
+    web_state,
+)
 from spm_report.sources import DbError
 from spm_report.web_handler import HandlerBase
 from spm_report.web_login import (
@@ -11,6 +17,10 @@ from spm_report.web_login import (
     setup_page,
 )
 from spm_report.web_main_page import main_page
+
+FOREIGN_PAGE = (
+    "此登录请求不是从本软件的登录页发出的，未登录。请在本软件的登录页重新登录。"
+)
 
 
 class PostLoginMixin(HandlerBase):
@@ -49,6 +59,10 @@ class PostLoginMixin(HandlerBase):
         )
 
     def _post_login(self, u, f, user):
+        try:
+            request_origin.check_sent_by_this_app(self.headers)
+        except request_origin.ForeignPage:
+            return self._send(login_page(FOREIGN_PAGE), 403)
         name, pw = (
             f.get("user", [""])[0].strip(),
             f.get("password", [""])[0],
