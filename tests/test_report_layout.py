@@ -12,6 +12,7 @@ from spm_report.config import ReportConfig
 from spm_report.model import Machine
 from spm_report.picture_read import PictureUnreadable, word_picture
 from spm_report.render_report import ReportOptions
+from tests.real_export import real_machine
 from tests.report_support import T1, rd
 
 
@@ -213,6 +214,38 @@ class RowHeights(unittest.TestCase):
         self.assertEqual(rr.row_heights([row] * 30), [270 / 567] * 30)
         self.assertEqual(rr.row_heights([row] * 31), [225 / 567] * 31)
         self.assertEqual(rr.row_heights([]), [])
+
+
+class WordMeasurements(unittest.TestCase):
+    def test_each_row_size_names_the_four_numbers_measured_in_word(self):
+        self.assertEqual(
+            render_layout.GEOM[True],
+            render_layout.RowSizeLayout(
+                pitch=0.3962,
+                first_page_start=10.298,
+                next_page_start=2.501,
+                footer_below_last_row=2.979,
+            ),
+        )
+        self.assertEqual(
+            render_layout.GEOM[False],
+            render_layout.RowSizeLayout(
+                pitch=0.4756,
+                first_page_start=10.315,
+                next_page_start=2.541,
+                footer_below_last_row=3.021,
+            ),
+        )
+
+    def test_the_first_page_table_starts_at_the_measured_first_row(self):
+        page = render_layout.page_one(
+            "T",
+            real_machine(),
+            render_layout.PageShape(0, False),
+        )
+        self.assertEqual(
+            page.first_row, render_layout.GEOM[False].first_page_start
+        )
 
 
 class Paging(unittest.TestCase):

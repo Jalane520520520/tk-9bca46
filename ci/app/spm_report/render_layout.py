@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
-from typing import List, Optional, Sequence, Tuple
+from typing import List, NamedTuple, Optional, Sequence, Tuple
 
 from spm_report.model import Machine
 
@@ -143,9 +143,28 @@ PAGE_WARN = 10
 PAGE_BOTTOM = 27.9
 SAFETY = 0.05
 LIMIT_LINE = 0.504
+
+
+class RowSizeLayout(NamedTuple):
+    pitch: float
+    first_page_start: float
+    next_page_start: float
+    footer_below_last_row: float
+
+
 GEOM = {
-    True: (0.3962, 10.298, 2.501, 2.979),
-    False: (0.4756, 10.315, 2.541, 3.021),
+    True: RowSizeLayout(
+        pitch=0.3962,
+        first_page_start=10.298,
+        next_page_start=2.501,
+        footer_below_last_row=2.979,
+    ),
+    False: RowSizeLayout(
+        pitch=0.4756,
+        first_page_start=10.315,
+        next_page_start=2.541,
+        footer_below_last_row=3.021,
+    ),
 }
 
 
@@ -160,9 +179,14 @@ def paginate_device(
     heights: Optional[Sequence[float]] = None,
 ) -> Tuple[List[int], bool]:
     dense = is_dense(n_rows)
-    pitch, y_first, y_next, tail = GEOM[dense]
+    layout = GEOM[dense]
+    pitch, y_next = layout.pitch, layout.next_page_start
     bottom = PAGE_BOTTOM - SAFETY
-    y0 = y_first + LIMIT_LINE * n_limit_lines if box else NOBOX_FIRST[dense]
+    y0 = (
+        layout.first_page_start + LIMIT_LINE * n_limit_lines
+        if box
+        else NOBOX_FIRST[dense]
+    )
     n = max(n_rows, 1)
     hs = list(heights)[:n] if heights else []
     hs += [pitch] * (n - len(hs))
@@ -181,7 +205,9 @@ def paginate_device(
         if k < n:
             top = y_next - pitch / 2
     last_bottom = top
-    return counts, bool(last and last_bottom - pitch / 2 + tail > bottom)
+    return counts, bool(
+        last and last_bottom - pitch / 2 + layout.footer_below_last_row > bottom
+    )
 
 
 TWIPS_PER_CM = 567
@@ -268,7 +294,7 @@ def page_one(title: str, machine: Machine, shape: PageShape) -> PageOne:
     n_limits, dense = shape.n_limits, shape.dense
     tsize, tlines = title_lines(title)
     isize, ilines = info_lines(info_text(machine))
-    first = GEOM[dense][1] + LIMIT_LINE * n_limits
+    first = GEOM[dense].first_page_start + LIMIT_LINE * n_limits
     return PageOne(
         title_size=tsize,
         title_lines=tlines,

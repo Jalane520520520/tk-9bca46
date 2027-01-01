@@ -177,12 +177,12 @@ def build_pdf(
                 len(rows), len(limits), di == len(devices) - 1, heights=hs
             )
             dense = rl.is_dense(len(rows))
-            pitch, _, next_y, _ = rl.GEOM[dense]
+            pitch, y_next = rl.GEOM[dense].pitch, rl.GEOM[dense].next_page_start
             shown = rows or [["（这台设备没有测量结果）", "", "", "", "", ""]]
             k = 0
             for pi, count in enumerate(counts):
                 header()
-                y = page_one(machine, limits, dense) if pi == 0 else next_y
+                y = page_one(machine, limits, dense) if pi == 0 else y_next
                 for ri, row in enumerate(shown[k : k + count]):
                     h = hs[k + ri] if rows else pitch
                     mid = y - pitch / 2 + h / 2
