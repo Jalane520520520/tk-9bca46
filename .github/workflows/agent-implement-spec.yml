@@ -53,7 +53,7 @@ name: Agent — Implement A Spec
 #
 #   Both agents are Sandcastle scripts in
 #                                .sandcastle/agent-workflows/implement-spec/.
-#                                They use Claude Opus 5.5 (`claude-opus-5-5-high`) on
+#                                They use Grok 4.7 Extra High (`grok-4.7-xhigh`) on
 #                                the Grok subscription login from `cursor-agent login`.
 #                                GitHub-hosted runners cannot use that login, so
 #                                labelled specs wait for a local run.

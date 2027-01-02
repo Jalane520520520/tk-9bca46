@@ -23,10 +23,9 @@ export const writeJson = (filename: string, value: unknown): void => {
   );
 };
 
-// Claude Opus 5.5 on the Grok Build CLI. The catalog id `claude-opus-5-5`
-// is rejected there; the CLI requires an effort suffix. High is the
-// recommended thinking level for this model.
-export const GROK_OPUS_MODEL = "claude-opus-5-5-high";
+// Grok 4.7 Extra High on the Grok Build CLI. This id draws from the weekly
+// subscription pool. Extra High is the effort for factory agent work.
+export const GROK_FACTORY_MODEL = "grok-4.7-xhigh";
 
 const grokBuildCli = (): string => {
   const local = path.join(os.homedir(), ".local", "bin", "cursor-agent");
@@ -58,8 +57,8 @@ const requireSubscriptionLogin = (cli: string): void => {
 };
 
 // The one agent every factory workflow runs. It uses the Grok subscription
-// login from `cursor-agent login`. Claude Opus 5.5 is a third-party model:
-// it bills prepaid credit, not the included Grok pool.
+// login from `cursor-agent login` and Grok 4.7 Extra High, which the weekly
+// pool covers.
 //
 // Sandcastle runs the agent with its approval and sandbox checks bypassed, so
 // it can use the repository's full toolchain.
@@ -68,7 +67,7 @@ export const grokAgent = () => {
   requireSubscriptionLogin(cli);
   const pathValue = shimAgentOnPath(cli);
   process.env.PATH = pathValue;
-  return sandcastle.cursor(GROK_OPUS_MODEL, {
+  return sandcastle.cursor(GROK_FACTORY_MODEL, {
     env: {
       PATH: pathValue,
     },

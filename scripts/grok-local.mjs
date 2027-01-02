@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const MODEL = "claude-opus-5-5-high";
+const MODEL = "grok-4.7-xhigh";
 const tasks = {
     explore:
         "Investigate the issue in the code. Give a verdict (easy-call, needs-a-human or blocked), evidence with file and line references, the affected modules and open questions.",
@@ -35,7 +35,7 @@ if (
 if (process.env.GITHUB_ACTIONS) fail("Run this command on your own computer.");
 
 // Only the local Grok subscription login is eligible. Do not inherit API
-// billing or GitHub tokens. The grok TUI cannot run Claude Opus 5.5.
+// billing or GitHub tokens. The grok TUI is a different CLI from cursor-agent.
 const env = {};
 for (const key of ["HOME", "PATH", "USER", "LANG", "TMPDIR"]) {
     if (process.env[key]) env[key] = process.env[key];
