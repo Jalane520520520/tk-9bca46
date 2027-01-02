@@ -64,7 +64,8 @@ each type it takes. A state you did not see is a finding: name it.
 3. No comments. A name says what the thing is or returns, unabbreviated; a
    surprise in our own code is fixed with a rename, an extracted function, a
    type or a test, not explained. The `new-comment-line` rule in
-   `semgrep-mechanical.yml` blocks a new `#` line; docstrings it cannot see, so
+   `semgrep-mechanical.yml` blocks a new `#` line, and `new-slash-comment-line`
+   blocks a new `//` line in `.sandcastle` and `scripts`; docstrings it cannot see, so
    the reviewer holds them to the same keep list, the only things that survive:
    - a licence header;
    - behaviour forced by something we cannot change (Windows, Word,

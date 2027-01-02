@@ -47,7 +47,9 @@ name: Agent — Review A Pull Request
 #   still a human's.
 #
 # WHAT IT NEEDS
-#   secrets.CODEX_ACCESS_TOKEN — optional workspace token for hosted Codex.
+#   The agent uses Grok 4.7 Extra High (`grok-4.7-xhigh`) on the Grok
+#     subscription login from `cursor-agent login`. GitHub-hosted runners
+#     cannot use that login, so labelled pull requests wait for a local run.
 #   secrets.FACTORY_PAT — the factory's one token. Only the steps that call
 #     GitHub get it; the agent's step does not. It pushes the review's
 #     commits and posts its verdict and inline comments, so it needs
@@ -93,8 +95,6 @@ jobs:
     with:
       task: review
       number: ${{ github.event.pull_request.number }}
-    secrets:
-      CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
 
   review:
     needs: auth
@@ -173,8 +173,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Codex CLI
-        run: npm install -g @openai/codex
+      - name: Install Grok Build CLI
+        run: |
+          curl https://cursor.com/install -fsS | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/agent" --version
 
       - name: Cache agent-browser's Chrome
         uses: actions/cache@v4
@@ -208,7 +211,6 @@ jobs:
 
       - name: Review the pull request
         env:
-          CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
           OUTPUT_DIR: ${{ runner.temp }}
         run: npx tsx .sandcastle/agent-workflows/review/review.ts
 

@@ -51,8 +51,12 @@ name: Agent — Implement A Spec
 #
 # WHAT IT NEEDS
 #
-#   secrets.CODEX_ACCESS_TOKEN — optional workspace token for hosted Codex. Both agents are
-#                                Sandcastle scripts in .sandcastle/agent-workflows/implement-spec/.
+#   Both agents are Sandcastle scripts in
+#                                .sandcastle/agent-workflows/implement-spec/.
+#                                They use Grok 4.7 Extra High (`grok-4.7-xhigh`) on
+#                                the Grok subscription login from `cursor-agent login`.
+#                                GitHub-hosted runners cannot use that login, so
+#                                labelled specs wait for a local run.
 #   secrets.FACTORY_PAT       — a fine-grained PAT on this repository with
 #                               Issues, Pull requests, Contents, Workflows and
 #                               Actions, all read/write. Every step that talks
@@ -257,10 +261,8 @@ jobs:
     if: needs.survey.outputs.mode == 'decompose' || needs.survey.outputs.mode == 'implement'
     uses: ./.github/workflows/agent-auth.yml
     with:
-      task: ${{ needs.survey.outputs.mode }}
+      task: ${{ needs.survey.outputs.mode == 'implement' && 'build' || needs.survey.outputs.mode }}
       number: ${{ fromJSON(needs.survey.outputs.ticket || needs.survey.outputs.spec) }}
-    secrets:
-      CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
 
   # ── LOOP ONE: decompose ───────────────────────────────────────────────────
   # One spec in, a queue of tickets out. Runs at most once per spec: the
@@ -300,8 +302,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Codex CLI
-        run: npm install -g @openai/codex
+      - name: Install Grok Build CLI
+        run: |
+          curl https://cursor.com/install -fsS | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/agent" --version
 
       - name: Cache agent-browser's Chrome
         uses: actions/cache@v4
@@ -318,7 +323,6 @@ jobs:
 
       - name: Decompose the spec into a queue
         env:
-          CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
           OUTPUT_DIR: ${{ runner.temp }}
         # Reads only. The queue comes back as queue.json, shaped and validated
         # by .sandcastle/agent-workflows/implement-spec/decomposition-schema.ts.
@@ -419,8 +423,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Codex CLI
-        run: npm install -g @openai/codex
+      - name: Install Grok Build CLI
+        run: |
+          curl https://cursor.com/install -fsS | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/agent" --version
 
       - name: Cache agent-browser's Chrome
         uses: actions/cache@v4
@@ -495,8 +502,6 @@ jobs:
           fi
 
       - name: Build the ticket
-        env:
-          CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
         run: npx tsx .sandcastle/agent-workflows/implement-spec/build.ts
 
       - name: Check the agent committed

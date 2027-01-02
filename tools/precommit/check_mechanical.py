@@ -9,6 +9,7 @@ PATHS = (
     "tests",
     "tools",
     "scripts",
+    ".sandcastle",
     "semgrep-mechanical.yml",
     "semgrep-rules.yml",
     ".github/workflows",

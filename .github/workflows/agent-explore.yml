@@ -65,7 +65,9 @@ name: Agent — Explore The Tickets
 #   its prompt next to it in prompt.md.
 #
 # WHAT IT NEEDS
-#   secrets.CODEX_ACCESS_TOKEN — optional workspace token for hosted Codex.
+#   The agent uses Grok 4.7 Extra High (`grok-4.7-xhigh`) on the Grok
+#     subscription login from `cursor-agent login`. GitHub-hosted runners
+#     cannot use that login, so labelled tickets wait for a local run.
 #   secrets.FACTORY_PAT — a fine-grained personal access token on this
 #     repository. Every call this workflow makes to GitHub uses it: listing
 #     the batch, posting the findings, moving the labels, closing duplicates.
@@ -102,8 +104,6 @@ jobs:
     with:
       task: explore
       number: ${{ github.event.issue.number }}
-    secrets:
-      CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
 
   explore:
     needs: auth
@@ -182,9 +182,12 @@ jobs:
         if: steps.batch.outputs.numbers != '[]'
         run: npm ci
 
-      - name: Install Codex CLI
+      - name: Install Grok Build CLI
         if: steps.batch.outputs.numbers != '[]'
-        run: npm install -g @openai/codex
+        run: |
+          curl https://cursor.com/install -fsS | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/agent" --version
 
       - name: Cache agent-browser's Chrome
         if: steps.batch.outputs.numbers != '[]'
@@ -204,7 +207,6 @@ jobs:
       - name: Explore
         if: steps.batch.outputs.numbers != '[]'
         env:
-          CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
           OUTPUT_DIR: ${{ runner.temp }}
         # The plan comes back as plan.json, shaped and validated by
         # .sandcastle/agent-workflows/explore/plan-schema.ts.

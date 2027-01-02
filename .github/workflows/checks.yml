@@ -101,6 +101,7 @@ jobs:
         run: |
           npm ci
           npx vitest run .sandcastle
+          node --test scripts/grok-local.test.mjs
 
   hook-tests:
     name: hook tests (tools/precommit/tests)

@@ -1,8 +1,10 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as sandcastle from "@ai-hero/sandcastle";
+
+export class SubscriptionLoginError extends Error {}
 
 export const outputDir = (): string => process.env.OUTPUT_DIR ?? "/tmp";
 
@@ -23,43 +25,56 @@ export const writeJson = (filename: string, value: unknown): void => {
   );
 };
 
-// Use a ChatGPT access token to sign in to an isolated Codex home.
-//
-// Sandcastle runs the agent with its approval and sandbox checks bypassed, so
-// it can use the repository's full toolchain.
-export const codexAgent = () => {
-  const accessToken = required("CODEX_ACCESS_TOKEN").trim();
-  delete process.env.CODEX_ACCESS_TOKEN;
-  const codexHome = fs.mkdtempSync(
-    path.join(process.env.RUNNER_TEMP ?? os.tmpdir(), "codex-home-")
-  );
+const grokBuildCli = (): string => {
+  const local = path.join(os.homedir(), ".local", "bin", "cursor-agent");
+  return fs.existsSync(local) ? local : "cursor-agent";
+};
+
+const shimAgentOnPath = (cli: string): string => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "grok-build-cli-"));
+  fs.symlinkSync(cli, path.join(dir, "agent"));
   process.once("exit", () => {
-    fs.rmSync(codexHome, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true });
   });
-  const env = { CODEX_HOME: codexHome };
-  fs.writeFileSync(
-    path.join(codexHome, "config.toml"),
-    'cli_auth_credentials_store = "file"\n',
-    { mode: 0o600 }
-  );
-  try {
-    execFileSync("codex", ["login", "--with-access-token"], {
-      env: { ...process.env, ...env },
-      input: accessToken,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-  } catch {
-    throw new Error(
-      "Codex login failed. Set CODEX_ACCESS_TOKEN to a current ChatGPT access token."
+  const parts = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
+  return [dir, ...parts.filter((part) => part !== dir)].join(path.delimiter);
+};
+
+const stripFactorySecrets = (): void => {
+  for (const name of [
+    "CURSOR_API_KEY",
+    "XAI_API_KEY",
+    "GROK_AUTH_JSON",
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+  ]) {
+    delete process.env[name];
+  }
+};
+
+const requireSubscriptionLogin = (cli: string): void => {
+  stripFactorySecrets();
+  const login = spawnSync(cli, ["status"], { encoding: "utf8" });
+  const text = `${login.stdout ?? ""}${login.stderr ?? ""}`;
+  if (
+    login.status !== 0 ||
+    !/logged in as/i.test(text) ||
+    /not logged in/i.test(text)
+  ) {
+    throw new SubscriptionLoginError(
+      "Sign in with cursor-agent login, then retry."
     );
   }
+};
 
-  const sessionsDir = path.join(codexHome, "sessions");
-  return sandcastle.codex("gpt-6.1-sol", {
-    env,
-    sessionStorage: {
-      hostSessionsDir: sessionsDir,
-      sandboxSessionsDir: sessionsDir,
+export const grokAgent = () => {
+  const cli = grokBuildCli();
+  requireSubscriptionLogin(cli);
+  const pathValue = shimAgentOnPath(cli);
+  process.env.PATH = pathValue;
+  return sandcastle.cursor("grok-4.7-xhigh", {
+    env: {
+      PATH: pathValue,
     },
   });
 };
