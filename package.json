@@ -1,7 +1,7 @@
 {
   "name": "spm-agent-launcher",
   "private": true,
-  "description": "Only for the agent workflows in .github/workflows/agent-*.yml: the tools that start Claude. The app is Python and uses nothing from here.",
+  "description": "Only for the agent workflows in .github/workflows/agent-*.yml: the tools that start Grok Build with Claude Opus 5.5. The app is Python and uses nothing from here.",
   "type": "module",
   "dependencies": {
     "@ai-hero/sandcastle": "0.14.0",

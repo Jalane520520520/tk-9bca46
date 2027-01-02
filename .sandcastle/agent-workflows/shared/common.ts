@@ -1,7 +1,6 @@
-import { execFileSync } from "node:child_process";
-import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import * as fs from "node:fs";
 import * as sandcastle from "@ai-hero/sandcastle";
 
 export const outputDir = (): string => process.env.OUTPUT_DIR ?? "/tmp";
@@ -23,43 +22,33 @@ export const writeJson = (filename: string, value: unknown): void => {
   );
 };
 
-// Use a ChatGPT access token to sign in to an isolated Codex home.
+// Official Grok Build model id for Claude Opus 5.5.
+export const GROK_OPUS_MODEL = "claude-opus-5-5";
+
+// Sandcastle's Cursor provider launches `agent --print`. On this Mac `agent`
+// is the Grok TUI, so put the Grok Build CLI (`cursor-agent`, also installed
+// as `agent`) first on PATH.
+const preferGrokBuildCli = (): void => {
+  const localBin = path.join(os.homedir(), ".local", "bin");
+  const parts = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
+  process.env.PATH = [localBin, ...parts.filter((part) => part !== localBin)].join(
+    path.delimiter
+  );
+};
+
+// The one agent every factory workflow runs. It authenticates with a Grok
+// Build subscription key (CURSOR_API_KEY). Claude Opus 5.5 is a third-party
+// model: it bills the account's prepaid credit, not the included Grok pool.
 //
 // Sandcastle runs the agent with its approval and sandbox checks bypassed, so
 // it can use the repository's full toolchain.
-export const codexAgent = () => {
-  const accessToken = required("CODEX_ACCESS_TOKEN").trim();
-  delete process.env.CODEX_ACCESS_TOKEN;
-  const codexHome = fs.mkdtempSync(
-    path.join(process.env.RUNNER_TEMP ?? os.tmpdir(), "codex-home-")
-  );
-  process.once("exit", () => {
-    fs.rmSync(codexHome, { recursive: true, force: true });
-  });
-  const env = { CODEX_HOME: codexHome };
-  fs.writeFileSync(
-    path.join(codexHome, "config.toml"),
-    'cli_auth_credentials_store = "file"\n',
-    { mode: 0o600 }
-  );
-  try {
-    execFileSync("codex", ["login", "--with-access-token"], {
-      env: { ...process.env, ...env },
-      input: accessToken,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-  } catch {
-    throw new Error(
-      "Codex login failed. Set CODEX_ACCESS_TOKEN to a current ChatGPT access token."
-    );
-  }
-
-  const sessionsDir = path.join(codexHome, "sessions");
-  return sandcastle.codex("gpt-6.1-sol", {
-    env,
-    sessionStorage: {
-      hostSessionsDir: sessionsDir,
-      sandboxSessionsDir: sessionsDir,
+export const grokAgent = () => {
+  preferGrokBuildCli();
+  const apiKey = required("CURSOR_API_KEY").trim();
+  return sandcastle.cursor(GROK_OPUS_MODEL, {
+    env: {
+      CURSOR_API_KEY: apiKey,
+      PATH: process.env.PATH ?? "",
     },
   });
 };
