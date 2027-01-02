@@ -51,9 +51,12 @@ name: Agent — Implement A Spec
 #
 # WHAT IT NEEDS
 #
-#   secrets.CURSOR_API_KEY    — optional Grok Build API key for hosted runs. Both agents are
-#                                Sandcastle scripts in .sandcastle/agent-workflows/implement-spec/.
-#                                They use Claude Opus 5.5 (`claude-opus-5-5`) on that subscription.
+#   Both agents are Sandcastle scripts in
+#                                .sandcastle/agent-workflows/implement-spec/.
+#                                They use Claude Opus 5.5 (`claude-opus-5-5`) on
+#                                the Grok subscription login from `cursor-agent login`.
+#                                GitHub-hosted runners cannot use that login, so
+#                                labelled specs wait for a local run.
 #   secrets.FACTORY_PAT       — a fine-grained PAT on this repository with
 #                               Issues, Pull requests, Contents, Workflows and
 #                               Actions, all read/write. Every step that talks
@@ -260,8 +263,6 @@ jobs:
     with:
       task: ${{ needs.survey.outputs.mode }}
       number: ${{ fromJSON(needs.survey.outputs.ticket || needs.survey.outputs.spec) }}
-    secrets:
-      CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
 
   # ── LOOP ONE: decompose ───────────────────────────────────────────────────
   # One spec in, a queue of tickets out. Runs at most once per spec: the
@@ -322,7 +323,6 @@ jobs:
 
       - name: Decompose the spec into a queue
         env:
-          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           OUTPUT_DIR: ${{ runner.temp }}
         # Reads only. The queue comes back as queue.json, shaped and validated
         # by .sandcastle/agent-workflows/implement-spec/decomposition-schema.ts.
@@ -502,8 +502,6 @@ jobs:
           fi
 
       - name: Build the ticket
-        env:
-          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
         run: npx tsx .sandcastle/agent-workflows/implement-spec/build.ts
 
       - name: Check the agent committed

@@ -65,8 +65,9 @@ name: Agent — Explore The Tickets
 #   its prompt next to it in prompt.md.
 #
 # WHAT IT NEEDS
-#   secrets.CURSOR_API_KEY — optional Grok Build API key for hosted runs.
-#     The agent uses Claude Opus 5.5 (`claude-opus-5-5`) on that subscription.
+#   The agent uses Claude Opus 5.5 (`claude-opus-5-5`) on the Grok
+#     subscription login from `cursor-agent login`. GitHub-hosted runners
+#     cannot use that login, so labelled tickets wait for a local run.
 #   secrets.FACTORY_PAT — a fine-grained personal access token on this
 #     repository. Every call this workflow makes to GitHub uses it: listing
 #     the batch, posting the findings, moving the labels, closing duplicates.
@@ -103,8 +104,6 @@ jobs:
     with:
       task: explore
       number: ${{ github.event.issue.number }}
-    secrets:
-      CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
 
   explore:
     needs: auth
@@ -208,7 +207,6 @@ jobs:
       - name: Explore
         if: steps.batch.outputs.numbers != '[]'
         env:
-          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           OUTPUT_DIR: ${{ runner.temp }}
         # The plan comes back as plan.json, shaped and validated by
         # .sandcastle/agent-workflows/explore/plan-schema.ts.

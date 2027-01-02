@@ -1,5 +1,6 @@
-// Run one agent task with this computer's Grok Build login. GitHub is read-only.
+// Run one agent task with this computer's Grok subscription login. GitHub is read-only.
 import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,8 +34,8 @@ if (
 }
 if (process.env.GITHUB_ACTIONS) fail("Run this command on your own computer.");
 
-// Only the local Grok Build login is eligible. Do not inherit API billing or
-// GitHub tokens. Prefer ~/.local/bin so `agent` is cursor-agent, not the TUI.
+// Only the local Grok subscription login is eligible. Do not inherit API
+// billing or GitHub tokens. The grok TUI cannot run Claude Opus 5.5.
 const env = {};
 for (const key of ["HOME", "PATH", "USER", "LANG", "TMPDIR"]) {
     if (process.env[key]) env[key] = process.env[key];
@@ -43,17 +44,15 @@ const localBin = join(homedir(), ".local", "bin");
 env.PATH = `${localBin}:${env.PATH ?? ""}`;
 env.NO_OPEN_BROWSER = "1";
 
-const cli = "cursor-agent";
+const localCli = join(localBin, "cursor-agent");
+const cli = existsSync(localCli) ? localCli : "cursor-agent";
 const login = spawnSync(cli, ["status"], {
     cwd: root,
     env,
     encoding: "utf8",
 });
-if (
-    login.status !== 0 ||
-    /not logged in/i.test(login.stdout + login.stderr)
-) {
-    fail("Sign in with Grok Build using cursor-agent login, then retry.");
+if (login.status !== 0 || /not logged in/i.test(login.stdout + login.stderr)) {
+    fail("Sign in with cursor-agent login, then retry.");
 }
 
 const gh = (...args) =>

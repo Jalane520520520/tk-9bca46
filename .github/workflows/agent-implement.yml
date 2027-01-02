@@ -26,9 +26,9 @@ name: Agent — Implement A Ticket
 #   to it in prompt.md.
 #
 # WHAT IT NEEDS
-#   secrets.CURSOR_API_KEY — optional Grok Build API key for hosted runs.
-#     The workflow passes it only to the agent step. The agent uses Claude
-#     Opus 5.5 (`claude-opus-5-5`) on that subscription.
+#   The agent uses Claude Opus 5.5 (`claude-opus-5-5`) on the Grok
+#     subscription login from `cursor-agent login`. GitHub-hosted runners
+#     cannot use that login, so labelled tickets wait for a local run.
 #   secrets.FACTORY_PAT — a fine-grained PAT on this repository with Issues,
 #     Pull requests, Contents, Workflows and Actions, all read/write. Every
 #     step that talks to GitHub uses it: reading the ticket, pushing, opening
@@ -97,8 +97,6 @@ jobs:
     with:
       task: implement
       number: ${{ github.event.issue.number }}
-    secrets:
-      CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
 
   implement:
     needs: auth
@@ -210,8 +208,6 @@ jobs:
           cat /tmp/ticket.md
 
       - name: Build the ticket
-        env:
-          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
         run: npx tsx .sandcastle/agent-workflows/implement/implement.ts
 
       - name: Check the agent committed

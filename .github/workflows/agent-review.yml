@@ -47,8 +47,9 @@ name: Agent — Review A Pull Request
 #   still a human's.
 #
 # WHAT IT NEEDS
-#   secrets.CURSOR_API_KEY — optional Grok Build API key for hosted runs.
-#     The agent uses Claude Opus 5.5 (`claude-opus-5-5`) on that subscription.
+#   The agent uses Claude Opus 5.5 (`claude-opus-5-5`) on the Grok
+#     subscription login from `cursor-agent login`. GitHub-hosted runners
+#     cannot use that login, so labelled pull requests wait for a local run.
 #   secrets.FACTORY_PAT — the factory's one token. Only the steps that call
 #     GitHub get it; the agent's step does not. It pushes the review's
 #     commits and posts its verdict and inline comments, so it needs
@@ -94,8 +95,6 @@ jobs:
     with:
       task: review
       number: ${{ github.event.pull_request.number }}
-    secrets:
-      CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
 
   review:
     needs: auth
@@ -212,7 +211,6 @@ jobs:
 
       - name: Review the pull request
         env:
-          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           OUTPUT_DIR: ${{ runner.temp }}
         run: npx tsx .sandcastle/agent-workflows/review/review.ts
 

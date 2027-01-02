@@ -1,6 +1,7 @@
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import * as fs from "node:fs";
 import * as sandcastle from "@ai-hero/sandcastle";
 
 export const outputDir = (): string => process.env.OUTPUT_DIR ?? "/tmp";
@@ -22,33 +23,53 @@ export const writeJson = (filename: string, value: unknown): void => {
   );
 };
 
-// Official Grok Build model id for Claude Opus 5.5.
+// Official Grok Build model id for Claude Opus 5.5. The grok TUI catalog
+// does not include this model; the Grok Build CLI (`cursor-agent`) does.
 export const GROK_OPUS_MODEL = "claude-opus-5-5";
 
-// Sandcastle's Cursor provider launches `agent --print`. On this Mac `agent`
-// is the Grok TUI, so put the Grok Build CLI (`cursor-agent`, also installed
-// as `agent`) first on PATH.
-const preferGrokBuildCli = (): void => {
-  const localBin = path.join(os.homedir(), ".local", "bin");
-  const parts = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
-  process.env.PATH = [localBin, ...parts.filter((part) => part !== localBin)].join(
-    path.delimiter
-  );
+const grokBuildCli = (): string => {
+  const local = path.join(os.homedir(), ".local", "bin", "cursor-agent");
+  return fs.existsSync(local) ? local : "cursor-agent";
 };
 
-// The one agent every factory workflow runs. It authenticates with a Grok
-// Build subscription key (CURSOR_API_KEY). Claude Opus 5.5 is a third-party
-// model: it bills the account's prepaid credit, not the included Grok pool.
+// Sandcastle's Cursor provider launches `agent --print`. On this Mac `agent`
+// is the grok TUI, so put a shim first on PATH that points `agent` at the
+// Grok Build CLI.
+const shimAgentOnPath = (cli: string): string => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "grok-build-cli-"));
+  fs.symlinkSync(cli, path.join(dir, "agent"));
+  process.once("exit", () => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const parts = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
+  return [dir, ...parts.filter((part) => part !== dir)].join(path.delimiter);
+};
+
+const requireSubscriptionLogin = (cli: string): void => {
+  delete process.env.CURSOR_API_KEY;
+  delete process.env.XAI_API_KEY;
+  const login = spawnSync(cli, ["status"], { encoding: "utf8" });
+  const text = `${login.stdout ?? ""}${login.stderr ?? ""}`;
+  if (login.status !== 0 || /not logged in/i.test(text)) {
+    console.error("Sign in with cursor-agent login, then retry.");
+    process.exit(1);
+  }
+};
+
+// The one agent every factory workflow runs. It uses the Grok subscription
+// login from `cursor-agent login`. Claude Opus 5.5 is a third-party model:
+// it bills prepaid credit, not the included Grok pool.
 //
 // Sandcastle runs the agent with its approval and sandbox checks bypassed, so
 // it can use the repository's full toolchain.
 export const grokAgent = () => {
-  preferGrokBuildCli();
-  const apiKey = required("CURSOR_API_KEY").trim();
+  const cli = grokBuildCli();
+  requireSubscriptionLogin(cli);
+  const pathValue = shimAgentOnPath(cli);
+  process.env.PATH = pathValue;
   return sandcastle.cursor(GROK_OPUS_MODEL, {
     env: {
-      CURSOR_API_KEY: apiKey,
-      PATH: process.env.PATH ?? "",
+      PATH: pathValue,
     },
   });
 };

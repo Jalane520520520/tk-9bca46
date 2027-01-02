@@ -9,9 +9,6 @@ on:
       number:
         required: true
         type: number
-    secrets:
-      CURSOR_API_KEY:
-        required: false
     outputs:
       hosted:
         value: ${{ jobs.route.outputs.hosted }}
@@ -25,20 +22,18 @@ jobs:
     outputs:
       hosted: ${{ steps.check.outputs.hosted }}
     steps:
-      - name: Check for a Grok Build API key
+      - name: Wait for the local Grok subscription login
         id: check
         env:
-          HOSTED: ${{ secrets.CURSOR_API_KEY != '' }}
           TASK: ${{ inputs.task }}
           NUMBER: ${{ inputs.number }}
         run: |
-          echo "hosted=$HOSTED" >> "$GITHUB_OUTPUT"
-          if [[ "$HOSTED" == true ]]; then exit 0; fi
-          echo "::notice::Waiting for local Grok. No hosted key configured. No agent ran."
+          echo "hosted=false" >> "$GITHUB_OUTPUT"
+          echo "::notice::Waiting for local Grok. GitHub-hosted runners cannot use the subscription login. No agent ran."
           {
             echo '### Waiting for local Grok'
-            echo 'No CURSOR_API_KEY is configured. No agent ran and no labels changed.'
-            echo 'From a trusted checkout signed in with Grok Build, run'
+            echo 'GitHub-hosted runners cannot use your Grok subscription login. No agent ran and no labels changed.'
+            echo 'From a trusted checkout signed in with `cursor-agent login`, run'
             echo
             printf '    node scripts/grok-local.mjs %s %s\n' "$TASK" "$NUMBER"
             echo
