@@ -53,7 +53,7 @@ for (const task of ["explore", "decompose", "review", "implement"]) {
         (t) => {
             const result = run(t, task, "185");
             assert.equal(result.status, 0, result.stderr);
-            assert.match(result.stdout, /--model claude-opus-5-5/);
+            assert.match(result.stdout, /--model claude-opus-5-5-high/);
             assert.match(
                 result.stdout,
                 task === "implement" ? /--force/ : /--mode ask/,

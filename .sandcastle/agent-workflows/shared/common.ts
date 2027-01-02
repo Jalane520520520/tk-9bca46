@@ -23,9 +23,10 @@ export const writeJson = (filename: string, value: unknown): void => {
   );
 };
 
-// Official Grok Build model id for Claude Opus 5.5. The grok TUI catalog
-// does not include this model; the Grok Build CLI (`cursor-agent`) does.
-export const GROK_OPUS_MODEL = "claude-opus-5-5";
+// Claude Opus 5.5 on the Grok Build CLI. The catalog id `claude-opus-5-5`
+// is rejected there; the CLI requires an effort suffix. High is the
+// recommended thinking level for this model.
+export const GROK_OPUS_MODEL = "claude-opus-5-5-high";
 
 const grokBuildCli = (): string => {
   const local = path.join(os.homedir(), ".local", "bin", "cursor-agent");

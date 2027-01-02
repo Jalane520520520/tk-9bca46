@@ -47,7 +47,7 @@ name: Agent — Review A Pull Request
 #   still a human's.
 #
 # WHAT IT NEEDS
-#   The agent uses Claude Opus 5.5 (`claude-opus-5-5`) on the Grok
+#   The agent uses Claude Opus 5.5 (`claude-opus-5-5-high`) on the Grok
 #     subscription login from `cursor-agent login`. GitHub-hosted runners
 #     cannot use that login, so labelled pull requests wait for a local run.
 #   secrets.FACTORY_PAT — the factory's one token. Only the steps that call

@@ -26,7 +26,7 @@ name: Agent — Implement A Ticket
 #   to it in prompt.md.
 #
 # WHAT IT NEEDS
-#   The agent uses Claude Opus 5.5 (`claude-opus-5-5`) on the Grok
+#   The agent uses Claude Opus 5.5 (`claude-opus-5-5-high`) on the Grok
 #     subscription login from `cursor-agent login`. GitHub-hosted runners
 #     cannot use that login, so labelled tickets wait for a local run.
 #   secrets.FACTORY_PAT — a fine-grained PAT on this repository with Issues,

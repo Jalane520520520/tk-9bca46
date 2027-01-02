@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-opus-5-5-high";
 const tasks = {
     explore:
         "Investigate the issue in the code. Give a verdict (easy-call, needs-a-human or blocked), evidence with file and line references, the affected modules and open questions.",
