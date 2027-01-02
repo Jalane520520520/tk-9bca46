@@ -59,7 +59,6 @@ const requireSubscriptionLogin = (cli: string): void => {
 // The one agent every factory workflow runs. It uses the Grok subscription
 // login from `cursor-agent login` and Grok 4.7 Extra High, which the weekly
 // pool covers.
-//
 // Sandcastle runs the agent with its approval and sandbox checks bypassed, so
 // it can use the repository's full toolchain.
 export const grokAgent = () => {

@@ -7,6 +7,12 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("grok-local.mjs", import.meta.url));
+const sandcastle = {
+    explore: ".sandcastle/agent-workflows/explore/explore.ts",
+    decompose: ".sandcastle/agent-workflows/implement-spec/decompose.ts",
+    implement: ".sandcastle/agent-workflows/implement/implement.ts",
+    review: ".sandcastle/agent-workflows/review/review.ts",
+};
 
 function run(t, task, number, login = "Logged in") {
     const home = mkdtempSync(join(tmpdir(), "grok-local-test-"));
@@ -21,8 +27,8 @@ function run(t, task, number, login = "Logged in") {
     stub(
         "gh",
         `case "$1 $2" in
-    "issue view"|"pr view") echo '{"comments":[{"authorAssociation":"OWNER","body":"trusted comment"},{"authorAssociation":"NONE","body":"outsider"},{"authorAssociation":"OWNER","body":"<!-- factory:status -->"}]}' ;;
-    "pr diff") echo 'sample diff' ;;
+    "issue view") echo '{"number":185,"title":"Ticket","body":"Body","createdAt":"2027-01-02T00:00:00Z","comments":[{"authorAssociation":"OWNER","author":{"login":"owner"},"createdAt":"2027-01-02T00:00:00Z","body":"trusted comment"},{"authorAssociation":"NONE","author":{"login":"outsider"},"createdAt":"2027-01-02T00:00:00Z","body":"outsider"},{"authorAssociation":"OWNER","author":{"login":"owner"},"createdAt":"2027-01-02T00:00:00Z","body":"<!-- factory:status -->"}]}' ;;
+    "pr view") echo '{"number":185,"title":"PR","body":"Closes #12","baseRefName":"main","headRefName":"agent/issue-12","comments":[]}' ;;
     *) exit 1 ;;
   esac`,
     );
@@ -31,6 +37,13 @@ function run(t, task, number, login = "Logged in") {
         `
     test -z "\${GH_TOKEN-}\${CURSOR_API_KEY-}\${XAI_API_KEY-}\${GROK_AUTH_JSON-}"
     if [ "$1" = status ]; then echo '${login}' >&2; exit 0; fi
+    echo "cursor-agent $@"
+    `,
+    );
+    stub(
+        "npx",
+        `
+    test -z "\${GH_TOKEN-}\${CURSOR_API_KEY-}\${XAI_API_KEY-}\${GROK_AUTH_JSON-}"
     echo "$@"
     `,
     );
@@ -49,21 +62,12 @@ function run(t, task, number, login = "Logged in") {
 
 for (const task of ["explore", "decompose", "review", "implement"]) {
     test(
-        task + " uses local Grok subscription login and limits write access",
+        task + " runs the Sandcastle factory script on the local login",
         (t) => {
             const result = run(t, task, "185");
             assert.equal(result.status, 0, result.stderr);
-            assert.match(result.stdout, /--model grok-4.7-xhigh/);
-            assert.match(
-                result.stdout,
-                task === "implement" ? /--force/ : /--mode ask/,
-            );
-            assert.match(result.stdout, /trusted comment/);
-            assert.doesNotMatch(result.stdout, /outsider|factory:status/);
-            assert.equal(
-                result.stdout.includes("sample diff"),
-                task === "review",
-            );
+            assert.match(result.stdout, new RegExp(`tsx ${sandcastle[task]}`));
+            assert.doesNotMatch(result.stdout, /cursor-agent --print/);
         },
     );
 }
