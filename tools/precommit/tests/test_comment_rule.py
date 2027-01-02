@@ -8,14 +8,15 @@ from support import PRECOMMIT, PROJECT, run, semgrep_on
 
 RULES = PROJECT / "semgrep-mechanical.yml"
 RULE = "new-comment-line"
+SLASH_RULE = "new-slash-comment-line"
 
 
-def reported_lines(source, name):
+def reported_lines(source, name, rule=RULE):
     exit_code, output = semgrep_on(source, name, RULES, "--json")
     lines = sorted(
         finding["start"]["line"]
         for finding in json.loads(output)["results"]
-        if finding["check_id"].endswith(RULE)
+        if finding["check_id"].endswith(rule)
     )
     if exit_code not in (0, 1):
         raise AssertionError(output)
@@ -112,6 +113,53 @@ class CommentLines(unittest.TestCase):
         )
         self.assertEqual(reported_lines(source, "tests/test_x.py"), [1, 2, 3])
 
+    def test_a_slash_comment_in_sandcastle_or_a_local_script_is_reported(self):
+        for name in (
+            ".sandcastle/agent-workflows/shared/common.ts",
+            "scripts/grok-local.mjs",
+        ):
+            with self.subTest(name):
+                self.assertEqual(
+                    reported_lines(
+                        'const model = "grok-4.7-xhigh";\n// the next agent narration\n',
+                        name,
+                        SLASH_RULE,
+                    ),
+                    [2],
+                )
+
+    def test_a_block_comment_in_sandcastle_is_reported(self):
+        self.assertEqual(
+            reported_lines(
+                'const model = "grok-4.7-xhigh";\n/* narration */\n',
+                ".sandcastle/agent-workflows/shared/common.ts",
+                SLASH_RULE,
+            ),
+            [2],
+        )
+
+    def test_a_regex_literal_that_holds_slashes_is_clean(self):
+        source = "assert.doesNotMatch(source, /^\\s*\\/\\//m);\n"
+        self.assertEqual(
+            reported_lines(source, "scripts/grok-local.test.mjs", SLASH_RULE),
+            [],
+        )
+
+    def test_a_url_and_prettier_ignore_in_typescript_are_clean(self):
+        source = (
+            'const url = "https://github.com/owner/repo";\n'
+            "// prettier-ignore\n"
+            "const kept = 1;\n"
+        )
+        self.assertEqual(
+            reported_lines(
+                source,
+                ".sandcastle/agent-workflows/shared/common.ts",
+                SLASH_RULE,
+            ),
+            [],
+        )
+
     def test_copied_files_and_fixtures_are_not_scanned(self):
         for name in (
             ".github/workflows/agent-implement.yml",
@@ -181,6 +229,52 @@ class TheHookBlocksOnlyNewCommentLines(unittest.TestCase):
         self.write(self.OLD + "import os  \x23 noqa: E402\n")
         exit_code, output = self.hook()
         self.assertEqual(exit_code, 0, output)
+
+    def test_a_new_slash_comment_in_common_ts_is_rejected(self):
+        path = (
+            self.repo
+            / ".sandcastle"
+            / "agent-workflows"
+            / "shared"
+            / "common.ts"
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            'export const model = "grok-4.7-xhigh";\n', encoding="utf-8"
+        )
+        self.git("add", "-A")
+        self.git(
+            "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ts"
+        )
+        path.write_text(
+            'export const model = "grok-4.7-xhigh";\n// narration\n',
+            encoding="utf-8",
+        )
+        self.git("add", "-A")
+        commands, globs = run.load_config(PRECOMMIT / "package.json")
+        todo = {
+            key: command
+            for key, command, _ in run.plan(
+                commands,
+                globs,
+                [".sandcastle/agent-workflows/shared/common.ts"],
+            )
+        }
+        command = todo["check:mechanical"].replace(
+            "tools/precommit/check_mechanical.py",
+            str(PRECOMMIT / "check_mechanical.py"),
+        )
+        result = subprocess.run(
+            ["sh", "-c", command],
+            cwd=self.repo,
+            env=run.tool_env(),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 1, output)
+        self.assertIn(SLASH_RULE, output)
 
 
 if __name__ == "__main__":

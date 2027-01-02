@@ -168,3 +168,18 @@ rules:
         - /tools/precommit/node_modules/
         - /tools/precommit/tests/fixtures/
     pattern-regex: '(?m)^(?:(?:[^"''\n]|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*'')*?[ \t])?#(?=[ \t]|$)(?![ \t]*(?:noqa(?::[ \t]*[A-Z]+[0-9]+(?:[ \t]*,[ \t]*[A-Z]+[0-9]+)*)?|type:[ \t]*ignore(?:\[[^\]\n]*\])?|pyright:[ \t]*ignore(?:\[[^\]\n]*\])?|pragma:[ \t]*no[ \t]+(?:cover|branch)|nosemgrep(?::[ \t]*[\w.\-]+(?:[ \t]*,[ \t]*[\w.\-]+)*)?|fmt:[ \t]*(?:off|on|skip)|shellcheck[ \t]+(?:disable|source|shell)=\S+)[ \t]*(?:#|$))(?![ \t]*https://github\.com/\S+/(?:issues|pull)/\d+[ \t]*$).*$'
+
+  - id: new-slash-comment-line
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A new comment. Say it in a name, a type or a test instead. Only
+      prettier-ignore or a line that holds only an issue link may start with
+      // or /*.
+    paths:
+      include:
+        - /.sandcastle/**/*.ts
+        - /scripts/**/*.mjs
+        - /scripts/**/*.js
+        - /scripts/**/*.ts
+    pattern-regex: '(?m)^(?:(?:[^"''`\n]|"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*''|`(?:[^`\\\n]|\\.)*`)*?)(?:(?<![:\\])//(?![ \t]*prettier-ignore\b)(?![ \t]*https://github\.com/\S+/(?:issues|pull)/\d+[ \t]*$)|(?<![:\\])/\*).*$'

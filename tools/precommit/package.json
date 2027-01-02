@@ -61,6 +61,8 @@
         "scripts/*.py",
         "scripts/*.sh",
         "scripts/*.yml",
+        "scripts/*.mjs",
+        ".sandcastle/*.ts",
         "semgrep-rules.yml",
         ".github/workflows/*.yml",
         "report.ini",

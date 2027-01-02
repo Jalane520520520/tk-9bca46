@@ -19,6 +19,7 @@ ALL_RULES = (
     MADE_UP_DATA_RULE,
     PRIVATE_NAME_RULE,
     NEW_COMMENT_RULE,
+    "new-slash-comment-line",
 )
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 NO_BASE = "0" * 40

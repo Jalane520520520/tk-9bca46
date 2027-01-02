@@ -1,5 +1,3 @@
-// Run one Sandcastle factory task with this computer's Grok subscription login.
-// GitHub is read-only: this command does not post or push.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -31,8 +29,6 @@ if (
 }
 if (process.env.GITHUB_ACTIONS) fail("Run this command on your own computer.");
 
-// Only the local Grok subscription login is eligible. Do not inherit API
-// billing or GitHub tokens. The grok TUI is a different CLI from cursor-agent.
 const env = {};
 for (const key of ["HOME", "PATH", "USER", "LANG", "TMPDIR"]) {
     if (process.env[key]) env[key] = process.env[key];

@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -71,6 +77,19 @@ for (const task of ["explore", "decompose", "review", "implement"]) {
         },
     );
 }
+
+test("common.ts launches Sandcastle cursor on grok-4.7-xhigh", () => {
+    const source = readFileSync(
+        fileURLToPath(
+            new URL(
+                "../.sandcastle/agent-workflows/shared/common.ts",
+                import.meta.url,
+            ),
+        ),
+        "utf8",
+    );
+    assert.match(source, /sandcastle\.cursor\("grok-4\.7-xhigh"/);
+});
 
 test("rejects a logged-out Grok Build CLI and invalid issue numbers", (t) => {
     assert.match(

@@ -23,18 +23,11 @@ export const writeJson = (filename: string, value: unknown): void => {
   );
 };
 
-// Grok 4.7 Extra High on the Grok Build CLI. This id draws from the weekly
-// subscription pool. Extra High is the effort for factory agent work.
-export const GROK_FACTORY_MODEL = "grok-4.7-xhigh";
-
 const grokBuildCli = (): string => {
   const local = path.join(os.homedir(), ".local", "bin", "cursor-agent");
   return fs.existsSync(local) ? local : "cursor-agent";
 };
 
-// Sandcastle's Cursor provider launches `agent --print`. On this Mac `agent`
-// is the grok TUI, so put a shim first on PATH that points `agent` at the
-// Grok Build CLI.
 const shimAgentOnPath = (cli: string): string => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "grok-build-cli-"));
   fs.symlinkSync(cli, path.join(dir, "agent"));
@@ -56,17 +49,12 @@ const requireSubscriptionLogin = (cli: string): void => {
   }
 };
 
-// The one agent every factory workflow runs. It uses the Grok subscription
-// login from `cursor-agent login` and Grok 4.7 Extra High, which the weekly
-// pool covers.
-// Sandcastle runs the agent with its approval and sandbox checks bypassed, so
-// it can use the repository's full toolchain.
 export const grokAgent = () => {
   const cli = grokBuildCli();
   requireSubscriptionLogin(cli);
   const pathValue = shimAgentOnPath(cli);
   process.env.PATH = pathValue;
-  return sandcastle.cursor(GROK_FACTORY_MODEL, {
+  return sandcastle.cursor("grok-4.7-xhigh", {
     env: {
       PATH: pathValue,
     },
