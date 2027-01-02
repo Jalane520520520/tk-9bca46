@@ -261,7 +261,7 @@ jobs:
     if: needs.survey.outputs.mode == 'decompose' || needs.survey.outputs.mode == 'implement'
     uses: ./.github/workflows/agent-auth.yml
     with:
-      task: ${{ needs.survey.outputs.mode }}
+      task: ${{ needs.survey.outputs.mode == 'implement' && 'build' || needs.survey.outputs.mode }}
       number: ${{ fromJSON(needs.survey.outputs.ticket || needs.survey.outputs.spec) }}
 
   # ── LOOP ONE: decompose ───────────────────────────────────────────────────

@@ -4,6 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as sandcastle from "@ai-hero/sandcastle";
 
+export class SubscriptionLoginError extends Error {}
+
 export const outputDir = (): string => process.env.OUTPUT_DIR ?? "/tmp";
 
 export const required = (name: string): string => {
@@ -38,14 +40,30 @@ const shimAgentOnPath = (cli: string): string => {
   return [dir, ...parts.filter((part) => part !== dir)].join(path.delimiter);
 };
 
+const stripFactorySecrets = (): void => {
+  for (const name of [
+    "CURSOR_API_KEY",
+    "XAI_API_KEY",
+    "GROK_AUTH_JSON",
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+  ]) {
+    delete process.env[name];
+  }
+};
+
 const requireSubscriptionLogin = (cli: string): void => {
-  delete process.env.CURSOR_API_KEY;
-  delete process.env.XAI_API_KEY;
+  stripFactorySecrets();
   const login = spawnSync(cli, ["status"], { encoding: "utf8" });
   const text = `${login.stdout ?? ""}${login.stderr ?? ""}`;
-  if (login.status !== 0 || /not logged in/i.test(text)) {
-    console.error("Sign in with cursor-agent login, then retry.");
-    process.exit(1);
+  if (
+    login.status !== 0 ||
+    !/logged in as/i.test(text) ||
+    /not logged in/i.test(text)
+  ) {
+    throw new SubscriptionLoginError(
+      "Sign in with cursor-agent login, then retry."
+    );
   }
 };
 
