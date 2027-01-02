@@ -47,7 +47,7 @@ name: Agent — Review A Pull Request
 #   still a human's.
 #
 # WHAT IT NEEDS
-#   secrets.CODEX_ACCESS_TOKEN — a ChatGPT access token for Codex.
+#   secrets.CODEX_ACCESS_TOKEN — optional workspace token for hosted Codex.
 #   secrets.FACTORY_PAT — the factory's one token. Only the steps that call
 #     GitHub get it; the agent's step does not. It pushes the review's
 #     commits and posts its verdict and inline comments, so it needs
@@ -87,8 +87,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  review:
+  auth:
     if: github.event.label.name == 'agent:review'
+    uses: ./.github/workflows/agent-auth.yml
+    with:
+      task: review
+      number: ${{ github.event.pull_request.number }}
+    secrets:
+      CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
+
+  review:
+    needs: auth
+    if: needs.auth.outputs.hosted == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 

@@ -26,7 +26,7 @@ name: Agent — Implement A Ticket
 #   to it in prompt.md.
 #
 # WHAT IT NEEDS
-#   secrets.CODEX_ACCESS_TOKEN — a ChatGPT access token for Codex.
+#   secrets.CODEX_ACCESS_TOKEN — optional workspace token for hosted Codex.
 #     The workflow passes it only to the agent step.
 #   secrets.FACTORY_PAT — a fine-grained PAT on this repository with Issues,
 #     Pull requests, Contents, Workflows and Actions, all read/write. Every
@@ -89,9 +89,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  implement:
+  auth:
     # Every other label on every other issue stops here, for free.
     if: github.event.label.name == 'agent:implement'
+    uses: ./.github/workflows/agent-auth.yml
+    with:
+      task: implement
+      number: ${{ github.event.issue.number }}
+    secrets:
+      CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
+
+  implement:
+    needs: auth
+    if: needs.auth.outputs.hosted == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 

@@ -65,7 +65,7 @@ name: Agent — Explore The Tickets
 #   its prompt next to it in prompt.md.
 #
 # WHAT IT NEEDS
-#   secrets.CODEX_ACCESS_TOKEN — a ChatGPT access token for Codex.
+#   secrets.CODEX_ACCESS_TOKEN — optional workspace token for hosted Codex.
 #   secrets.FACTORY_PAT — a fine-grained personal access token on this
 #     repository. Every call this workflow makes to GitHub uses it: listing
 #     the batch, posting the findings, moving the labels, closing duplicates.
@@ -96,8 +96,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  explore:
+  auth:
     if: github.event.label.name == 'agent:explore'
+    uses: ./.github/workflows/agent-auth.yml
+    with:
+      task: explore
+      number: ${{ github.event.issue.number }}
+    secrets:
+      CODEX_ACCESS_TOKEN: ${{ secrets.CODEX_ACCESS_TOKEN }}
+
+  explore:
+    needs: auth
+    if: needs.auth.outputs.hosted == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -373,8 +383,8 @@ jobs:
         run: |
           # Only the issues apply did not get to. One it did is already moved on.
           for n in $(jq -r '.[]' <<< "$BATCH"); do
-            gh issue view "$n" --json labels --jq '.labels[].name' \
-              | grep -qx "agent:in-progress" || continue
+            labels="$(gh issue view "$n" --json labels --jq '.labels[].name')" || continue
+            grep -Fqx "agent:in-progress" <<< "$labels" || continue
             gh issue edit "$n" --add-label "agent:blocked" || true
             gh issue comment "$n" --body \
               "Explore run **failed** — [logs](${RUN_URL}). Re-add \`agent:explore\` to retry. <!-- factory:status -->"

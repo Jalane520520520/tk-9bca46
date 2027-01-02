@@ -1,0 +1,46 @@
+name: Choose where to run Codex
+
+on:
+  workflow_call:
+    inputs:
+      task:
+        required: true
+        type: string
+      number:
+        required: true
+        type: number
+    secrets:
+      CODEX_ACCESS_TOKEN:
+        required: false
+    outputs:
+      hosted:
+        value: ${{ jobs.route.outputs.hosted }}
+
+permissions: {}
+
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      hosted: ${{ steps.check.outputs.hosted }}
+    steps:
+      - name: Check for a Codex workspace token
+        id: check
+        env:
+          HOSTED: ${{ secrets.CODEX_ACCESS_TOKEN != '' }}
+          TASK: ${{ inputs.task }}
+          NUMBER: ${{ inputs.number }}
+        run: |
+          echo "hosted=$HOSTED" >> "$GITHUB_OUTPUT"
+          if [[ "$HOSTED" == true ]]; then exit 0; fi
+          echo "::notice::Waiting for local Codex. No hosted token configured. No agent ran."
+          {
+            echo '### Waiting for local Codex'
+            echo 'No CODEX_ACCESS_TOKEN is configured. No agent ran and no labels changed.'
+            echo 'From a trusted checkout signed in with ChatGPT, run'
+            echo
+            printf '    node scripts/codex-local.mjs %s %s\n' "$TASK" "$NUMBER"
+            echo
+            echo 'Review the result locally. This command does not post or push changes.'
+          } >> "$GITHUB_STEP_SUMMARY"
